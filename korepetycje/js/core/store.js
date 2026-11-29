@@ -831,6 +831,57 @@ window.TF = window.TF || {};
     return { removed: pre.remove.length, kept: pre.keep.length };
   };
 
+  /**
+   * Usuwa wskazane lekcje (np. zaznaczone na liście serii albo z okresu „od … do …”).
+   * Gdy usunięto „ogon” serii (po usuniętych nie zostaje żadna lekcja), reguła kończy się
+   * na ostatniej pozostałej — nie dołoży już nowych terminów.
+   */
+  ops.deleteLessons = function (ids) {
+    const set = {};
+    (ids || []).forEach(function (id) { set[id] = true; });
+    const gone = Store.repo('lessons').where(function (l) { return set[l.id]; });
+    if (!gone.length) return { removed: 0 };
+    const lastGone = {};
+    gone.forEach(function (l) {
+      if (l.recurrenceId && (!lastGone[l.recurrenceId] || l.date > lastGone[l.recurrenceId])) lastGone[l.recurrenceId] = l.date;
+      Store.repo('lessons').remove(l.id, true);
+    });
+    Object.keys(lastGone).forEach(function (rid) {
+      const left = ops.seriesOf(rid);
+      if (!left.length) { if (ops.seriesRecord(rid)) Store.repo('series').remove(rid, true); return; }
+      if (!left.some(function (x) { return x.date > lastGone[rid]; })) closeSeries(rid);
+    });
+    Store.commit('lessons', 'remove-many', gone);
+    return { removed: gone.length };
+  };
+
+  /**
+   * Odwołuje wskazane zaplanowane lekcje naraz (jak setStatus dla każdej, jeden zapis).
+   * opts.charge: 'policy' — opłata tylko za odwołane później niż wg zasady (cancellationChargeable),
+   *              true — za wszystkie, false — bez opłaty. opts.reason — powód do notatki.
+   */
+  ops.cancelLessons = function (ids, status, opts) {
+    opts = opts || {};
+    const st = status === 'cancelled_tutor' ? 'cancelled_tutor' : 'cancelled_student';
+    let cancelled = 0, charged = 0, value = 0;
+    const done = [];
+    (ids || []).forEach(function (id) {
+      const l = Store.repo('lessons').byId(id);
+      if (!l || l.status !== 'planned') return;
+      const ch = opts.charge === 'policy' ? ops.cancellationChargeable(l) : !!opts.charge;
+      const patch = { status: st, chargeable: ch };
+      if (!ch) patch.paymentStatus = 'free';
+      else if (l.paymentStatus === 'free') patch.paymentStatus = 'unpaid';
+      if (opts.reason) patch.note = 'Odwołane: ' + opts.reason;
+      Store.repo('lessons').update(id, patch, true);
+      done.push(l);
+      cancelled++;
+      if (ch) { charged++; value += Number(l.price) || 0; }
+    });
+    if (cancelled) Store.commit('lessons', 'cancel-many', done);
+    return { cancelled: cancelled, charged: charged, value: value };
+  };
+
   ops.updateLesson = function (id, patch) {
     return Store.repo('lessons').update(id, patch);
   };

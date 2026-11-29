@@ -719,6 +719,115 @@ window.TF = window.TF || {};
    * jak Kalendarz Google; zamknięte lekcje (odbyte, opłacone, odwołane, przeszłe)
    * znikają tylko przy „Tylko ta lekcja”.
    */
+  /* ============================================================
+     LISTA LEKCJI SERII DO ZAZNACZENIA (odwoływanie / usuwanie)
+     cfg: { lessons, current, eligible(l) → bool, rangeLabel }
+     → { html, mount(el, onChange(ids)), selected(), refresh(), scrollToCurrent() }
+     ============================================================ */
+  function lessonTag(l) {
+    if (l.status === 'done') return 'odbyta';
+    if (l.status === 'cancelled_student' || l.status === 'cancelled_tutor') return 'odwołana';
+    if (l.status === 'rescheduled') return 'przełożona';
+    if (l.status === 'no_show') return 'nieobecność';
+    if (l.paymentStatus === 'paid' || l.paymentId) return 'opłacona';
+    if (l.paymentStatus === 'package' || l.packageId) return 'z pakietu';
+    if (C().isPast(l)) return 'przeszła';
+    return '';
+  }
+  function lessonsAccus(n) { return n + ' ' + U.plural(n, 'lekcję', 'lekcje', 'lekcji'); }
+
+  function seriesPicker(cfg) {
+    const cur = cfg.current;
+    const list = cfg.lessons;
+    const byId = {};
+    list.forEach(function (x) { byId[x.id] = x; });
+    const first = list.length ? list[0].date : cur.date;
+    const last = list.length ? list[list.length - 1].date : cur.date;
+    const rows = list.map(function (x) {
+      const ok = !!cfg.eligible(x);
+      const tag = lessonTag(x);
+      const isCur = x.id === cur.id;
+      return '<label class="check sp-row' + (isCur ? ' is-current' : '') + (ok ? '' : ' is-disabled') + '">' +
+        '<input type="checkbox" value="' + x.id + '" data-date="' + x.date + '"' + (ok && isCur ? ' checked' : '') + (ok ? '' : ' disabled') + '>' +
+        '<span class="check__box">' + icon('check', 12) + '</span>' +
+        '<span class="sp-row__date">' + U.DOW_SHORT[U.dow(x.date)].toLowerCase() + ', ' + U.esc(U.fmtDate(x.date, 'medium')) + '</span>' +
+        '<span class="sp-row__time">' + U.esc(U.fmtTime(x.start)) + '</span>' +
+        (isCur ? '<span class="sp-row__tag sp-row__tag--cur">ta lekcja</span>' : '') +
+        (tag ? '<span class="sp-row__tag">' + tag + '</span>' : '') +
+      '</label>';
+    }).join('');
+    const html =
+      '<div class="sp">' +
+        '<div class="sp-range">' +
+          '<span class="small">' + U.esc(cfg.rangeLabel || 'Zaznacz') + ' od</span>' +
+          '<input class="input input--sm" type="date" data-sp-from value="' + cur.date + '" aria-label="Od dnia">' +
+          '<span class="small">do</span>' +
+          '<input class="input input--sm" type="date" data-sp-to value="' + cur.date + '" aria-label="Do dnia">' +
+        '</div>' +
+        '<div class="sp-quick">' +
+          '<button type="button" class="btn btn--xs" data-sp-q="future">Ta i następne</button>' +
+          '<button type="button" class="btn btn--xs" data-sp-q="all">Wszystkie</button>' +
+          '<button type="button" class="btn btn--xs" data-sp-q="none">Odznacz</button>' +
+        '</div>' +
+        '<div class="sp-list" data-sp-list role="group" aria-label="Lekcje w serii">' + rows + '</div>' +
+        '<div class="sp-sum small" data-sp-sum></div>' +
+      '</div>';
+
+    let root = null, onChange = null;
+    function boxes() { return root ? Array.prototype.slice.call(root.querySelectorAll('[data-sp-list] input:not([disabled])')) : []; }
+    function selected() { return boxes().filter(function (b) { return b.checked; }).map(function (b) { return b.value; }); }
+    function setRange(from, to) {
+      boxes().forEach(function (b) {
+        const d = b.getAttribute('data-date');
+        b.checked = (!from || d >= from) && (!to || d <= to);
+      });
+    }
+    function refresh() {
+      if (!root) return;
+      const ids = selected();
+      const ls = ids.map(function (id) { return byId[id]; }).filter(Boolean);
+      const sumEl = root.querySelector('[data-sp-sum]');
+      if (!ls.length) sumEl.innerHTML = '<span class="dim">Nic nie zaznaczono.</span>';
+      else {
+        const value = U.sum(ls, function (x) { return Number(x.price) || 0; });
+        sumEl.innerHTML = 'Zaznaczone: <b>' + U.lessonsLabel(ls.length) + '</b>' +
+          (ls.length > 1 ? ' · ' + U.fmtDate(ls[0].date, 'medium') + ' – ' + U.fmtDate(ls[ls.length - 1].date, 'medium') : ' · ' + U.fmtDate(ls[0].date, 'medium')) +
+          (value ? ' · ' + U.money(value) : '');
+      }
+      if (onChange) onChange(ids);
+    }
+    function mount(el, cb) {
+      root = el; onChange = cb;
+      const fromI = root.querySelector('[data-sp-from]'), toI = root.querySelector('[data-sp-to]');
+      root.addEventListener('change', function (e) {
+        if (e.target === fromI || e.target === toI) {
+          if (fromI.value && toI.value && toI.value < fromI.value) {
+            if (e.target === fromI) toI.value = fromI.value; else fromI.value = toI.value;
+          }
+          setRange(fromI.value, toI.value);
+        }
+        refresh();
+      });
+      root.addEventListener('click', function (e) {
+        const q = e.target.closest('[data-sp-q]');
+        if (!q) return;
+        const k = q.getAttribute('data-sp-q');
+        if (k === 'future') { fromI.value = cur.date; toI.value = last; setRange(cur.date, ''); }
+        else if (k === 'all') { fromI.value = first; toI.value = last; setRange('', ''); }
+        else boxes().forEach(function (b) { b.checked = false; });
+        refresh();
+      });
+      refresh();
+    }
+    function scrollToCurrent() {
+      if (!root) return;
+      const listEl = root.querySelector('[data-sp-list]');
+      const c = root.querySelector('.sp-row.is-current');
+      if (listEl && c) listEl.scrollTop = Math.max(0, c.offsetTop - listEl.offsetTop - 40);
+    }
+    return { html: html, mount: mount, selected: selected, refresh: refresh, scrollToCurrent: scrollToCurrent };
+  }
+
   F.deleteLesson = function (id, done) {
     const l = S().repo('lessons').byId(id);
     if (!l) return;
@@ -751,24 +860,63 @@ window.TF = window.TF || {};
       };
     }
     const fut = desc('future'), all = desc('all');
-    UI().choice({
+    // lista: tylko lekcje, które da się usunąć z serii (zaplanowane, nieopłacone, przyszłe) + ta lekcja
+    const picker = seriesPicker({
+      lessons: series.all, current: l, rangeLabel: 'Usuń zajęcia',
+      eligible: (x) => x.id === l.id || !S().ops.isLocked(x)
+    });
+    const opts = [
+      ['one', 'Tylko ta lekcja', when + '.', false],
+      ['future', 'Ta i następne', fut.text, !fut.n],
+      ['all', 'Wszystkie w serii', all.text, !all.n],
+      ['pick', 'Wybrane lekcje', 'Zaznacz lekcje na liście albo wybierz okres „od … do …”.', false]
+    ];
+    const modal = UI().modal({
+      key: 'lesson-delete',
       title: 'Usunąć lekcję cykliczną?',
       subtitle: who + ' · ' + series.rhythmLabel,
-      options: [
-        { value: 'one', label: 'Tylko ta lekcja', desc: when + '.' },
-        { value: 'future', label: 'Ta i następne', desc: fut.text, disabled: !fut.n },
-        { value: 'all', label: 'Wszystkie w serii', desc: all.text, disabled: !all.n }
-      ],
-      value: 'one',
-      note: series.lockedCount ? 'Odbyte, opłacone, odwołane i przeszłe lekcje zostają w historii — taką lekcję usuniesz pojedynczo („Tylko ta lekcja”).' : '',
-      confirmLabel: 'Usuń',
-      danger: true
-    }).then(function (scope) {
-      if (!scope) return;
-      const res = S().ops.deleteSeries(id, scope);
-      finish(scope === 'one' ? 'Zajęcia usunięte' : U.lessonsLabel(res.removed) + ' ' + U.plural(res.removed, 'usunięta', 'usunięte', 'usuniętych'),
-        scope === 'one' ? when : (res.kept ? res.kept + ' ' + U.plural(res.kept, 'zamknięta została', 'zamknięte zostały', 'zamkniętych zostało') + ' w historii' : 'Seria zakończona'));
+      body:
+        '<div class="choice-list" role="radiogroup" id="delScope">' + opts.map(function (o) {
+          return '<label class="choice' + (o[3] ? ' is-disabled' : '') + '">' +
+            '<input type="radio" name="delScope" value="' + o[0] + '"' + (o[0] === 'one' ? ' checked' : '') + (o[3] ? ' disabled' : '') + '>' +
+            '<span class="choice__dot"></span>' +
+            '<span class="choice__text"><b>' + U.esc(o[1]) + '</b><small>' + U.esc(o[2]) + '</small></span></label>';
+        }).join('') + '</div>' +
+        '<div id="delPick" class="mt-3" hidden>' + picker.html + '</div>' +
+        (series.lockedCount ? '<div class="insight insight--info mt-3"><span class="insight__ico">🔒</span><div class="insight__body small">' +
+          'Odbyte, opłacone, odwołane i przeszłe lekcje zostają w historii — taką lekcję usuniesz pojedynczo („Tylko ta lekcja”).</div></div>' : ''),
+      footer: '<div class="grow"></div><button class="btn" data-modal-close>Anuluj</button>' +
+        '<button class="btn btn--danger" data-del-go>Usuń</button>',
+      noAutofocus: true
     });
+    const pickWrap = modal.el.querySelector('#delPick');
+    const goBtn = modal.el.querySelector('[data-del-go]');
+    const scope = function () { const c = modal.el.querySelector('input[name="delScope"]:checked'); return c ? c.value : 'one'; };
+    picker.mount(pickWrap, function (ids) {
+      goBtn.textContent = scope() === 'pick' ? 'Usuń zaznaczone (' + ids.length + ')' : 'Usuń';
+      goBtn.disabled = scope() === 'pick' && !ids.length;
+    });
+    modal.el.querySelector('#delScope').addEventListener('change', function () {
+      pickWrap.hidden = scope() !== 'pick';
+      if (!pickWrap.hidden) picker.scrollToCurrent();
+      picker.refresh();
+    });
+    goBtn.addEventListener('click', function () {
+      const sc = scope();
+      if (sc === 'pick') {
+        const ids = picker.selected();
+        if (!ids.length) { UI().toast('Zaznacz co najmniej jedną lekcję', { type: 'warn' }); return; }
+        modal.close();
+        const res = S().ops.deleteLessons(ids);
+        finish('Usunięto ' + lessonsAccus(res.removed), who + ' · ' + series.rhythmLabel);
+        return;
+      }
+      modal.close();
+      const res = S().ops.deleteSeries(id, sc);
+      finish(sc === 'one' ? 'Zajęcia usunięte' : U.lessonsLabel(res.removed) + ' ' + U.plural(res.removed, 'usunięta', 'usunięte', 'usuniętych'),
+        sc === 'one' ? when : (res.kept ? res.kept + ' ' + U.plural(res.kept, 'zamknięta została', 'zamknięte zostały', 'zamkniętych zostało') + ' w historii' : 'Seria zakończona'));
+    });
+    return modal;
   };
 
   /* ============================================================
@@ -1392,12 +1540,26 @@ window.TF = window.TF || {};
     const l = S().repo('lessons').byId(lessonId);
     if (!l) return;
     const pol = S().settings().cancellationPolicy || {};
+    const hrs = pol.hours || 24;
     const suggested = S().ops.cancellationChargeable(l);
     const mins = C().minutesUntil(l);
+    const series = S().ops.seriesInfo(l.id);
+    const picker = series ? seriesPicker({
+      lessons: series.all, current: l, rangeLabel: 'Odwołaj zajęcia',
+      eligible: (x) => x.status === 'planned'
+    }) : null;
 
     const body =
       '<form id="cancForm">' +
-        '<div class="field"><label>Kto odwołuje?</label>' +
+        (series
+          ? '<div class="field"><label>Które zajęcia odwołać?</label>' +
+              '<div class="segmented" id="scopeSeg" style="width:100%">' +
+                '<button type="button" class="is-active" data-scope="one" style="flex:1">Tylko ta lekcja</button>' +
+                '<button type="button" data-scope="pick" style="flex:1">🔁 Wybrane z serii</button>' +
+              '</div><input type="hidden" name="scope" value="one">' +
+              '<div id="cancPick" class="mt-3" hidden>' + picker.html + '</div></div>'
+          : '') +
+        '<div class="field' + (series ? ' mt-4' : '') + '"><label>Kto odwołuje?</label>' +
           '<div class="segmented" id="whoSeg" style="width:100%">' +
             '<button type="button" class="is-active" data-who="cancelled_student" style="flex:1">Uczeń</button>' +
             '<button type="button" data-who="cancelled_tutor" style="flex:1">Ja</button>' +
@@ -1408,7 +1570,7 @@ window.TF = window.TF || {};
 
         '<div class="mt-4" id="chargeWrap"><label class="check"><input type="checkbox" name="chargeable"' + (suggested ? ' checked' : '') + '>' +
           '<span class="check__box">' + icon('check', 12) + '</span>' +
-          '<span class="small">Naliczyć opłatę ' + U.money(l.price) + '</span></label></div>' +
+          '<span class="small" id="chargeLabel">Naliczyć opłatę ' + U.money(l.price) + '</span></label></div>' +
 
         '<div class="field mt-4" id="newDateWrap" hidden><label>Nowy termin</label>' +
           '<div class="row gap-2"><input class="input" type="date" name="newDate" value="' + U.addDays(l.date, 7) + '">' +
@@ -1418,8 +1580,9 @@ window.TF = window.TF || {};
       '</form>';
 
     const modal = UI().modal({
-      title: 'Odwołaj zajęcia', size: 'narrow',
-      subtitle: S().studentName(l.studentId) + ' · ' + U.fmtDate(l.date, 'dow') + ', ' + U.fmtTime(l.start),
+      title: 'Odwołaj zajęcia', size: series ? undefined : 'narrow',
+      subtitle: S().studentName(l.studentId) + ' · ' + U.fmtDate(l.date, 'dow') + ', ' + U.fmtTime(l.start) +
+        (series ? ' · lekcja cykliczna, ' + series.rhythmLabel : ''),
       body: body,
       footer: '<div class="grow"></div><button class="btn" data-modal-close>Wróć</button>' +
         '<button class="btn btn--danger" data-save>Potwierdź</button>'
@@ -1429,10 +1592,26 @@ window.TF = window.TF || {};
     const seg = modal.el.querySelector('#whoSeg');
     const policyBox = modal.el.querySelector('#policyBox');
     const chargeWrap = modal.el.querySelector('#chargeWrap');
+    const chargeLabel = modal.el.querySelector('#chargeLabel');
     const newDateWrap = modal.el.querySelector('#newDateWrap');
+    const reschedBtn = seg.querySelector('[data-who="rescheduled"]');
+    const pickWrap = modal.el.querySelector('#cancPick');
+    const saveBtn = modal.el.querySelector('[data-save]');
+    let chargeTouched = false;
+
+    const pickMode = () => !!series && form.elements.scope.value === 'pick';
+    function setWho(w) {
+      form.elements.who.value = w;
+      Array.prototype.forEach.call(seg.children, (x) => x.classList.toggle('is-active', x.getAttribute('data-who') === w));
+    }
+    function setCharge(v) { if (!chargeTouched) form.elements.chargeable.checked = v; }
 
     function renderPolicy() {
+      const multi = pickMode();
+      reschedBtn.hidden = multi;                     // przełożenie — tylko pojedynczej lekcji
+      if (multi && form.elements.who.value === 'rescheduled') setWho('cancelled_student');
       const who = form.elements.who.value;
+      saveBtn.textContent = 'Potwierdź';
       if (who === 'rescheduled') {
         policyBox.innerHTML = '<div class="insight insight--info"><span class="insight__ico">🔄</span><div class="insight__body">' +
           '<strong>Przełożenie</strong><p>Lekcja nie zostanie naliczona — utworzymy nowy termin.</p></div></div>';
@@ -1440,13 +1619,41 @@ window.TF = window.TF || {};
         return;
       }
       newDateWrap.hidden = true; chargeWrap.hidden = false;
+
+      if (multi) {
+        const ls = picker.selected().map((id) => S().repo('lessons').byId(id)).filter(Boolean);
+        saveBtn.textContent = 'Odwołaj zaznaczone (' + ls.length + ')';
+        saveBtn.disabled = !ls.length;
+        if (who === 'cancelled_tutor') {
+          policyBox.innerHTML = '<div class="insight insight--info"><span class="insight__ico">i</span><div class="insight__body">' +
+            '<strong>Odwołanie z Twojej strony</strong><p>Bez opłaty.</p></div></div>';
+          chargeWrap.hidden = true;
+          return;
+        }
+        const late = ls.filter((x) => S().ops.cancellationChargeable(x));
+        if (late.length) {
+          policyBox.innerHTML = '<div class="insight insight--warn"><span class="insight__ico">!</span><div class="insight__body">' +
+            '<strong>' + (late.length === ls.length ? (late.length === 1 ? 'Ta lekcja jest odwołana' : 'Wszystkie są odwołane') : late.length + ' z ' + ls.length + ' ' + U.plural(ls.length, 'lekcji', 'lekcji', 'lekcji') + ' odwołanych') +
+            ' później niż ' + hrs + ' h przed zajęciami</strong>' +
+            '<p>Zgodnie z Twoją zasadą ' + (late.length === 1 ? 'jest płatna' : 'są płatne') + (late.length < ls.length ? '; pozostałe — bez opłaty' : '') + '.</p></div></div>';
+          chargeLabel.textContent = 'Naliczyć opłatę za ' + late.length + ' ' + U.plural(late.length, 'lekcję odwołaną', 'lekcje odwołane', 'lekcji odwołanych') + ' za późno (' + U.money(U.sum(late, (x) => Number(x.price) || 0)) + ')';
+          setCharge(true);
+        } else {
+          policyBox.innerHTML = '<div class="insight insight--ok"><span class="insight__ico">✓</span><div class="insight__body">' +
+            '<strong>Odwołanie w terminie</strong><p>Powyżej ' + hrs + ' h przed zajęciami — bez opłaty.</p></div></div>';
+          chargeWrap.hidden = true;
+        }
+        return;
+      }
+
+      saveBtn.disabled = false;
+      chargeLabel.textContent = 'Naliczyć opłatę ' + U.money(l.price);
       if (who === 'cancelled_tutor') {
         policyBox.innerHTML = '<div class="insight insight--info"><span class="insight__ico">i</span><div class="insight__body">' +
           '<strong>Odwołanie z Twojej strony</strong><p>Domyślnie bez opłaty.</p></div></div>';
-        form.elements.chargeable.checked = false;
+        setCharge(false);
         return;
       }
-      const hrs = pol.hours || 24;
       if (suggested) {
         policyBox.innerHTML = '<div class="insight insight--warn"><span class="insight__ico">!</span><div class="insight__body">' +
           '<strong>Zajęcia odwołane z wyprzedzeniem krótszym niż ' + hrs + ' h</strong>' +
@@ -1455,20 +1662,45 @@ window.TF = window.TF || {};
         policyBox.innerHTML = '<div class="insight insight--ok"><span class="insight__ico">✓</span><div class="insight__body">' +
           '<strong>Odwołanie w terminie</strong><p>Powyżej ' + hrs + ' h przed zajęciami — bez opłaty.</p></div></div>';
       }
-      form.elements.chargeable.checked = suggested;
+      setCharge(suggested);
     }
     seg.addEventListener('click', function (e) {
       const b = e.target.closest('[data-who]');
       if (!b) return;
-      Array.prototype.forEach.call(seg.children, (x) => x.classList.remove('is-active'));
-      b.classList.add('is-active');
-      form.elements.who.value = b.getAttribute('data-who');
+      setWho(b.getAttribute('data-who'));
+      chargeTouched = false;
       renderPolicy();
     });
+    form.elements.chargeable.addEventListener('change', function () { chargeTouched = true; });
+    if (series) {
+      const scopeSeg = modal.el.querySelector('#scopeSeg');
+      scopeSeg.addEventListener('click', function (e) {
+        const b = e.target.closest('[data-scope]');
+        if (!b) return;
+        form.elements.scope.value = b.getAttribute('data-scope');
+        Array.prototype.forEach.call(scopeSeg.children, (x) => x.classList.toggle('is-active', x === b));
+        pickWrap.hidden = !pickMode();
+        if (pickMode()) picker.scrollToCurrent();
+        chargeTouched = false;
+        renderPolicy();
+      });
+      picker.mount(pickWrap, function () { if (pickMode()) renderPolicy(); });
+    }
     renderPolicy();
 
-    modal.el.querySelector('[data-save]').addEventListener('click', function () {
+    saveBtn.addEventListener('click', function () {
       const v = read(form);
+      if (pickMode()) {
+        const ids = picker.selected();
+        if (!ids.length) { UI().toast('Zaznacz co najmniej jedną lekcję', { type: 'warn' }); return; }
+        const res = S().ops.cancelLessons(ids, v.who, {
+          charge: v.who === 'cancelled_student' && v.chargeable ? 'policy' : false,
+          reason: v.reason
+        });
+        afterSave(modal, 'Odwołano ' + lessonsAccus(res.cancelled),
+          res.charged ? 'Opłata za ' + lessonsAccus(res.charged) + ' (' + U.money(res.value) + ')' : 'Bez opłaty');
+        return;
+      }
       if (v.who === 'rescheduled') {
         S().ops.setStatus(l.id, 'rescheduled', { note: v.reason ? 'Przełożona: ' + v.reason : l.note });
         S().ops.addLesson({
