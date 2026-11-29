@@ -44,6 +44,8 @@
           (s.phone ? '<a class="row gap-1" href="tel:' + U.esc(s.phone) + '">' + icon('phone', 14) + U.esc(s.phone) + '</a>' : '') +
           (s.email ? '<a class="row gap-1" href="mailto:' + U.esc(s.email) + '">' + icon('mail', 14) + U.esc(s.email) + '</a>' : '') +
           (s.location ? '<span class="row gap-1">' + icon(s.mode === 'online' ? 'video' : 'mapPin', 14) + U.esc(s.location) + '</span>' : '') +
+          (U.safeUrl(s.meetUrl) ? '<a class="row gap-1" href="' + U.esc(U.safeUrl(s.meetUrl)) + '" target="_blank" rel="noopener noreferrer">🎥 ' +
+            U.esc(U.meetLabel(U.safeUrl(s.meetUrl))) + '</a>' : '') +
         '</div>' +
       '</div>' +
       '<div class="profile-hero__stats">' +

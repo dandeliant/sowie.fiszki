@@ -250,6 +250,24 @@ window.TF = window.TF || {};
   function initials(first, last) {
     return ((first || '?').charAt(0) + (last || '').charAt(0)).toUpperCase();
   }
+  /** Link do lekcji online: tylko https (bez javascript:, data: itp.); „meet.google.com/abc” → https://… ; zły → '' */
+  function safeUrl(s) {
+    let u = String(s || '').trim();
+    if (!u) return '';
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(u) && /^[\w-]+(\.[\w-]+)+(\/|$)/.test(u)) u = 'https://' + u;
+    if (!/^https:\/\/[^\s"'<>`]+$/i.test(u)) return '';
+    try { const x = new URL(u); return x.protocol === 'https:' && x.hostname ? x.href : ''; } catch (e) { return ''; }
+  }
+  /** Nazwa usługi po adresie — do podpisu przycisku */
+  function meetLabel(u) {
+    if (/meet\.google\./i.test(u)) return 'Google Meet';
+    if (/zoom\.(us|com)/i.test(u)) return 'Zoom';
+    if (/teams\.(microsoft|live)\./i.test(u)) return 'Teams';
+    if (/skype\./i.test(u)) return 'Skype';
+    if (/discord\./i.test(u)) return 'Discord';
+    return 'link';
+  }
+
   function slug(s) {
     return String(s).toLowerCase()
       .replace(/ą/g, 'a').replace(/ć/g, 'c').replace(/ę/g, 'e').replace(/ł/g, 'l')
@@ -332,7 +350,7 @@ window.TF = window.TF || {};
     monthKey, yearKey, monthName, monthNameShort, monthLabel, lastMonths, rangeDays, isSameMonth,
     toMin, toTime, addMin, durLabel, hoursLabel,
     money, moneyShort, curSymbol, num, pctLabel, fmtDate, fmtTime, dayLabel, relTime, ago,
-    plural, lessonsLabel, lessonsAcc, studentsLabel,
+    plural, lessonsLabel, lessonsAcc, studentsLabel, safeUrl, meetLabel,
     esc, initials, slug, norm, matches, cap, pad,
     gradientFor, debounce, download, copy, rng, pick,
     DOW_SHORT, DOW_LONG, MONTHS, MONTHS_SHORT, MONTHS_GEN

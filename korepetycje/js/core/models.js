@@ -157,6 +157,14 @@ window.TF = window.TF || {};
       onboarded: false,
       demoData: false,
       calendarView: 'week',
+      defaultMeetUrl: '',
+      bizMode: '',                // '' | 'unregistered' (działalność nierejestrowana) | 'jdg' — ekran „Ewidencja przychodów”
+      jdgFrom: '',                // data założenia firmy (limit nierejestrowanej liczony tylko przed nią)
+      unregLimits: {},            // { rok: limit zł/kwartał } — nadpisuje wbudowane kwoty         // stały link (np. pokój Zoom), gdy uczeń nie ma własnego
+      voivodeship: '',            // województwo — terminy ferii zimowych (core/holidays.js)
+      holidaysOff: true,          // święta państwowe = dni wolne (bez wolnych terminów i rezerwacji)
+      showSchoolBreaks: true,     // przerwy szkolne (ferie, przerwa świąteczna…) w kalendarzu
+      dismissedWarn: [],          // ostrzeżenia „masz lekcje w święto / ferie” zamknięte przyciskiem
       version: 1
     };
   }
@@ -184,6 +192,7 @@ window.TF = window.TF || {};
       preferredTime: p.preferredTime || '',
       mode: p.mode || st.defaultMode || 'onsite',   // onsite | online
       location: p.location || '',
+      meetUrl: p.meetUrl || '',     // link do lekcji online (Meet / Zoom / Teams) — przycisk „🎥 Dołącz”
       group: !!p.group,
       status: p.status || 'active',                  // active | paused | ended
       defaultDuration: p.defaultDuration || st.defaultDuration || 60,

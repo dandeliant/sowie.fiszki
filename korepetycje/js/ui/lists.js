@@ -31,8 +31,12 @@ window.TF = window.TF || {};
 
     let actions = '';
     if (opts.actions !== false) {
+      const meet = l.status === 'planned' && l.date === U.today() ? c.meetUrl(l) : '';
+      if (meet) {
+        actions += '<a class="btn btn--xs btn--brand" href="' + U.esc(meet) + '" target="_blank" rel="noopener noreferrer" data-tip="Dołącz — ' + U.esc(U.meetLabel(meet)) + '">🎥 Dołącz</a>';
+      }
       if (l.status === 'planned') {
-        actions =
+        actions +=
           '<button class="icon-btn icon-btn--sm" data-tip="Oznacz jako odbytą" data-action="lessonDone" data-id="' + l.id + '">' + icon('check', 15) + '</button>' +
           '<button class="icon-btn icon-btn--sm" data-tip="Notatka po lekcji" data-action="lessonSummary" data-id="' + l.id + '">' + icon('note', 15) + '</button>' +
           '<button class="icon-btn icon-btn--sm" data-tip="Odwołaj" data-action="lessonCancel" data-id="' + l.id + '">' + icon('ban', 15) + '</button>';
@@ -175,13 +179,17 @@ window.TF = window.TF || {};
       (x.text ? '<p>' + U.esc(x.text) + '</p>' : '') + '</div>' +
       (x.route ? '<button class="btn btn--xs insight__cta" data-action="go" data-route="' + x.route + '">' +
         U.esc(x.actionLabel || 'Zobacz') + '</button>' : '') +
+      (x.actions && x.actions.length ? '<div class="insight__ctas">' + x.actions.map(function (a) {
+        const data = Object.keys(a.data || {}).map(function (k) { return ' data-' + k + '="' + U.esc(String(a.data[k])) + '"'; }).join('');
+        return '<button class="btn btn--xs' + (a.ghost ? '' : ' btn--soft') + '" data-action="' + U.esc(a.act) + '"' + data + '>' + U.esc(a.label) + '</button>';
+      }).join('') + '</div>' : '') +
       '</div>';
   };
 
   L.reminder = function (r) {
     return L.insight({
       tone: r.tone, icon: r.icon, title: r.title, text: r.text,
-      route: r.action && r.action.route, actionLabel: r.action && r.action.label
+      route: r.action && r.action.route, actionLabel: r.action && r.action.label, actions: r.actions
     });
   };
 

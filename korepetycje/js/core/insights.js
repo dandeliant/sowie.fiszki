@@ -33,10 +33,25 @@ window.TF = window.TF || {};
           title: mins < 1 ? 'Lekcja zaczyna się teraz' : 'Za ' + U.relTime(mins) + ' masz lekcję z ' + s.studentName(next.studentId),
           text: U.fmtTime(next.start) + '–' + U.fmtTime(c.lessonEndTime(next)) + ' · ' + (next.topic || next.subject || 'Zajęcia'),
           action: { label: 'Zobacz', route: '#/today' },
+          actions: c.meetUrl(next) ? [{ label: '🎥 Dołącz', act: 'openMeet', data: { url: c.meetUrl(next) } }] : undefined,
           priority: 1
         });
       }
     }
+
+    /* 1b. Lekcje w święta i przerwy szkolne — „Masz 2 lekcje w Wigilię — odwołać?” */
+    c.periodWarnings(45).forEach((w) => {
+      out.push({
+        id: 'period-' + w.key, tone: w.holiday ? 'warn' : 'info', icon: w.icon,
+        title: w.title,
+        text: w.holiday ? 'Święto państwowe — dzień wolny od pracy.' : w.name + (w.kind === 'ferie' ? ' — jeśli pracujesz w ferie, kliknij „Pracuję wtedy”.' : '.'),
+        actions: [
+          { label: 'Odwołaj…', act: 'cancelPeriod', data: { from: w.from, to: w.to, reason: w.holiday ? w.name : w.name.replace(/ \(.*\)$/, '') } },
+          { label: w.holiday ? 'Odbędą się' : 'Pracuję wtedy', act: 'dismissWarn', data: { key: w.key }, ghost: true }
+        ],
+        priority: w.holiday ? 1 : 2
+      });
+    });
 
     /* 2. Lekcje z przeszłości bez statusu */
     const stale = s.repo('lessons').where((l) => l.status === 'planned' && c.isPast(l));
@@ -293,7 +308,7 @@ window.TF = window.TF || {};
   I.attention = function (limit) {
     const rem = I.reminders().filter((r) => r.tone !== 'ok');
     const ins = I.insights().filter((x) => x.tone === 'warn' || x.tone === 'bad' || x.tone === 'brand');
-    const merged = rem.map((r) => ({ tone: r.tone, icon: r.icon, title: r.title, text: r.text, route: r.action && r.action.route }))
+    const merged = rem.map((r) => ({ tone: r.tone, icon: r.icon, title: r.title, text: r.text, route: r.action && r.action.route, actions: r.actions }))
       .concat(ins.map((x) => ({ tone: x.tone, icon: x.icon, title: x.title, text: x.text, route: x.route })));
     return merged.slice(0, limit || 5);
   };

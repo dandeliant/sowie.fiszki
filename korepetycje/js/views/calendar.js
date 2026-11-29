@@ -79,6 +79,7 @@
       '<span><i class="dot-status st-free" style="opacity:.5"></i> wolne okno — kliknij, aby dodać</span>' +
       '<span>🔁 lekcja cykliczna</span>' +
       '<span><i class="dot-status st-block"></i> niedostępność (zajęte)</span>' +
+      '<span>🎄 święto · ⛷️ ferie / przerwa w szkołach</span>' +
       '</div>';
   }
 
@@ -155,8 +156,13 @@
     let head = '<div class="cal-head" style="--cols:' + days.length + '"><div class="cal-head__cell"></div>';
     days.forEach((d) => {
       const off = !C().isWorkDay(d);
-      head += '<div class="cal-head__cell ' + (d === t ? 'is-today' : '') + ' ' + (off ? 'is-off' : '') + '" data-day-head="' + d + '" role="button" tabindex="0" title="Opcje dnia: odwołaj zajęcia, niedostępność">' +
-        '<small>' + U.DOW_SHORT[U.dow(d)] + '</small><strong>' + U.parse(d).getDate() + '</strong></div>';
+      const mk = C().dayMarks(d);
+      head += '<div class="cal-head__cell ' + (d === t ? 'is-today' : '') + ' ' + (off ? 'is-off' : '') + (mk.holiday ? ' is-holiday' : '') + (mk.breaks.length ? ' is-break' : '') +
+        '" data-day-head="' + d + '" role="button" tabindex="0" title="' + U.esc((mk.holiday ? mk.holiday.name + ' — ' : '') + mk.breaks.map((b) => b.name + ' — ').join('') + 'opcje dnia: odwołaj zajęcia, niedostępność') + '">' +
+        '<small>' + U.DOW_SHORT[U.dow(d)] + '</small><strong>' + U.parse(d).getDate() + '</strong>' +
+        (mk.holiday ? '<span class="cal-mark cal-mark--hol">' + mk.holiday.icon + ' ' + U.esc(mk.holiday.name) + '</span>'
+          : mk.breaks.length ? '<span class="cal-mark">' + mk.breaks[0].icon + ' ' + U.esc(mk.breaks[0].kind === 'ferie' ? 'Ferie' : mk.breaks[0].kind === 'summer' ? 'Wakacje' : 'Przerwa szk.') + '</span>' : '') +
+        '</div>';
     });
     head += '</div>';
 
@@ -168,7 +174,7 @@
 
     let cols = '';
     days.forEach((d) => {
-      const wh = C().workHoursFor(U.dow(d));
+      const wh = C().workHoursOn(d);
       const off = !wh;
       let slots = '';
       for (let i = 0; i < hours * 2; i++) {
@@ -238,6 +244,12 @@
       const shown = ls.slice(0, 3);
       html += '<div class="cal-month__day ' + (out ? 'is-out' : '') + ' ' + (d === t ? 'is-today' : '') + '" data-action="calDay" data-date="' + d + '">' +
         '<span class="cal-month__num">' + U.parse(d).getDate() + '</span>' +
+        (function () {
+          const mk = C().dayMarks(d);
+          if (mk.holiday) return '<span class="cal-month__mark cal-month__mark--hol" title="' + U.esc(mk.holiday.name) + '">' + mk.holiday.icon + ' ' + U.esc(mk.holiday.name) + '</span>';
+          if (mk.breaks.length) return '<span class="cal-month__mark" title="' + U.esc(mk.breaks[0].name) + '">' + mk.breaks[0].icon + '</span>';
+          return '';
+        })() +
         (rev ? '<span class="cal-month__sum">' + U.moneyShort(rev) + '</span>' : '') +
         '<div class="cal-month__list">' +
           C().blocksOn(d).slice(0, 2).map((o) => '<div class="cal-month__blk" data-action="editBlock" data-id="' + o.block.id + '" data-date="' + d + '" title="' +
@@ -321,7 +333,15 @@
           '<span>' + icon('calendar', 14) + ' Zajęć: <b>' + S().lessonsBetween(from, to).length + '</b></span>' +
         '</div>';
 
-      return toolbar() +
+      const warns = mode() === 'agenda' ? [] : C().periodWarnings(400).filter((w) => w.from <= to && w.to >= from);
+      const warnBox = warns.length ? '<div class="col gap-2 mb-4">' + warns.map((w) => L().insight({
+        tone: w.holiday ? 'warn' : 'info', icon: w.icon, title: w.title,
+        actions: [
+          { label: 'Odwołaj…', act: 'cancelPeriod', data: { from: w.from, to: w.to, reason: w.holiday ? w.name : w.name.replace(/ \(.*\)$/, '') } },
+          { label: w.holiday ? 'Odbędą się' : 'Pracuję wtedy', act: 'dismissWarn', data: { key: w.key }, ghost: true }
+        ]
+      })).join('') + '</div>' : '';
+      return toolbar() + warnBox +
         '<div class="grid grid-2-1">' +
           '<div>' + main + legend() + stats + '</div>' +
           '<div class="col gap-4">' + freeSlotsCard() + upcomingCard() + '</div>' +

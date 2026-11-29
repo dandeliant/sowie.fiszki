@@ -335,6 +335,15 @@ window.TF = window.TF || {};
     const series = S().ops.seriesInfo(l.id);
     if (series) items.push({ label: '🔁 ' + series.rhythmLabel + (series.endLabel ? ' · ' + series.endLabel : ''), header: true });
 
+    const meet = c.meetUrl(l);
+    if (meet && l.status === 'planned') {
+      items.push({ label: '🎥 Dołącz (' + U.meetLabel(meet) + ')', icon: 'video', onClick: () => { window.open(meet, '_blank', 'noopener,noreferrer'); } });
+      items.push({ label: 'Kopiuj link do lekcji', icon: 'copy', onClick: () => {
+        const done = () => UI().toast('Skopiowano link', { type: 'ok', desc: meet });
+        if (navigator.clipboard) navigator.clipboard.writeText(meet).then(done, () => UI().toast('Nie udało się skopiować', { type: 'warn', desc: meet }));
+        else UI().toast('Link do lekcji', { type: 'info', desc: meet });
+      } });
+    }
     if (l.status === 'planned') {
       items.push({ label: 'Zakończ lekcję (z notatką)', icon: 'play', onClick: () => F().lessonSummary(l.id) });
       items.push({ label: 'Oznacz jako odbytą', icon: 'check', onClick: () => { S().ops.setStatus(l.id, 'done'); UI().toast('Lekcja oznaczona jako odbyta', { type: 'ok' }); R().refresh(); } });
@@ -419,7 +428,50 @@ window.TF = window.TF || {};
       studentId: el.getAttribute('data-student') || undefined
     }));
     ui.action('addBlock', (el) => F().block({ date: el.getAttribute('data-date') || undefined }));
-    ui.action('cancelPeriod', (el) => F().cancelPeriod({ from: el.getAttribute('data-date') || undefined }));
+    ui.action('cancelPeriod', (el) => F().cancelPeriod({
+      from: el.getAttribute('data-from') || el.getAttribute('data-date') || undefined,
+      to: el.getAttribute('data-to') || undefined,
+      reason: el.getAttribute('data-reason') || undefined
+    }));
+    /* --- ewidencja przychodów --- */
+    const IV = () => window.TF.Views.income;
+    ui.action('incYear', (el) => { IV().setYear(Number(el.getAttribute('data-year'))); R().refresh(); });
+    ui.action('incQ', (el) => { IV().setQ(Number(el.getAttribute('data-q'))); R().refresh(); });
+    ui.action('incMode', (el) => { S().setSetting({ bizMode: el.getAttribute('data-mode') || '' }); R().refresh(); });
+    ui.action('incJdgSave', () => {
+      const v = (document.getElementById('incJdg') || {}).value || '';
+      S().setSetting({ jdgFrom: v });
+      UI().toast(v ? 'Zapisano datę założenia firmy' : 'Usunięto datę założenia firmy', { type: 'ok', desc: v ? U.fmtDate(v, 'long') : '' });
+      R().refresh();
+    });
+    ui.action('incLimSave', (el) => {
+      const y = el.getAttribute('data-year');
+      const v = Number((document.getElementById('incLim') || {}).value) || 0;
+      const lim = Object.assign({}, S().settings().unregLimits || {});
+      if (v > 0) lim[y] = v; else delete lim[y];
+      S().setSetting({ unregLimits: lim });
+      UI().toast('Zapisano limit na ' + y, { type: 'ok', desc: v > 0 ? U.money(v) + ' / kwartał' : 'Przywrócono kwotę wbudowaną' });
+      R().refresh();
+    });
+    ui.action('incCsv', (el) => IV().exportCsv(IV().year(), Number(el.getAttribute('data-q')) || null));
+    ui.action('incPrint', (el) => IV().printSheet(IV().year(), Number(el.getAttribute('data-q')) || null));
+    ui.action('openMeet', (el) => { const u = U.safeUrl(el.getAttribute('data-url')); if (u) window.open(u, '_blank', 'noopener,noreferrer'); });
+    ui.action('dismissWarn', (el) => {
+      const k = el.getAttribute('data-key');
+      const list = (S().settings().dismissedWarn || []).filter((x) => x !== k);
+      list.push(k);
+      S().setSetting({ dismissedWarn: list.slice(-60) });
+      UI().toast('Ostrzeżenie schowane', { type: 'ok', desc: 'Przywrócisz je w Ustawieniach → Święta i ferie.' });
+      R().refresh();
+    });
+    ui.action('saveHolidays', () => {
+      const f = document.getElementById('holForm');
+      if (!f) return;
+      S().setSetting({ voivodeship: f.elements.voivodeship.value, holidaysOff: f.elements.holidaysOff.checked, showSchoolBreaks: f.elements.showSchoolBreaks.checked });
+      UI().toast('Zapisano', { type: 'ok', desc: f.elements.voivodeship.value ? 'Ferie: ' + f.elements.voivodeship.value : 'Bez ferii — wybierz województwo' });
+      R().refresh();
+    });
+    ui.action('resetWarns', () => { S().setSetting({ dismissedWarn: [] }); UI().toast('Ostrzeżenia przywrócone', { type: 'ok' }); R().refresh(); });
     ui.action('editBlock', (el) => F().block({ id: el.getAttribute('data-id'), date: el.getAttribute('data-date') || undefined }));
     ui.action('addStudent', () => F().student());
     ui.action('editStudent', (el) => F().student(el.getAttribute('data-id')));
@@ -592,8 +644,10 @@ window.TF = window.TF || {};
         currency: v.currency, defaultPrice: Number(v.defaultPrice) || 80,
         defaultDuration: Number(v.defaultDuration) || 60, defaultMode: v.defaultMode,
         dateFormat: v.dateFormat, timeFormat: v.timeFormat,
-        monthlyGoal: Number(v.monthlyGoal) || 0, remindLessonMin: Number(v.remindLessonMin) || 30
+        monthlyGoal: Number(v.monthlyGoal) || 0, remindLessonMin: Number(v.remindLessonMin) || 30,
+        defaultMeetUrl: U.safeUrl(v.defaultMeetUrl)
       });
+      if ((v.defaultMeetUrl || '').trim() && !U.safeUrl(v.defaultMeetUrl)) ui.toast('Nieprawidłowy stały link', { type: 'warn', desc: 'Wklej pełny adres zaczynający się od https://' });
       ui.toast('Ustawienia zapisane', { type: 'ok' });
       R().refresh();
     });

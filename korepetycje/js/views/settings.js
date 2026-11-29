@@ -59,6 +59,9 @@
           st.monthlyGoal + '"><span>' + U.curSymbol() + '</span></div>', 'Używany na Dashboardzie i w prognozach') +
         field('Przypomnienie przed lekcją', '<div class="input-suffix"><input class="input" type="number" name="remindLessonMin" min="5" max="180" step="5" value="' +
           st.remindLessonMin + '"><span>min</span></div>') +
+        '<div class="field span2"><label>🎥 Twój stały link do lekcji online (np. pokój Zoom)</label>' +
+          '<input class="input" type="text" name="defaultMeetUrl" inputmode="url" autocomplete="off" spellcheck="false" value="' + U.esc(st.defaultMeetUrl || '') + '" placeholder="https://zoom.us/j/1234567890">' +
+          '<span class="hint">Używany przy lekcjach online, gdy uczeń nie ma własnego linku.</span></div>' +
       '</form>' +
       '<button class="btn btn--brand mt-4" data-action="saveDefaults">Zapisz ustawienia</button>');
   }
@@ -85,6 +88,36 @@
         'Kalendarz zaznaczy godziny pracy, a statystyki policzą wykorzystanie grafiku.</div></div>' +
       '<button class="btn btn--brand mt-4" data-action="saveWorkHours">Zapisz grafik</button>',
       { subtitle: 'Wpływa na kalendarz, wolne terminy i wykorzystanie czasu' });
+  }
+
+  /* ---------- Święta i ferie (core/holidays.js) ---------- */
+  function holidaysCard(st) {
+    const H = window.TF.Holidays;
+    const t = U.today();
+    const next = H.publicHolidays(Number(t.slice(0, 4))).concat(H.publicHolidays(Number(t.slice(0, 4)) + 1))
+      .filter((h) => h.date >= t).slice(0, 4);
+    const breaks = H.schoolBreaks(st.voivodeship).filter((b) => b.to >= t);
+    const dismissed = (st.dismissedWarn || []).length;
+    return UI.card('Święta i ferie',
+      '<form id="holForm">' +
+        field('Województwo (terminy ferii zimowych)',
+          '<select class="select" name="voivodeship"><option value="">— wybierz —</option>' +
+            H.VOIVODESHIPS.map((w) => '<option value="' + w + '"' + (st.voivodeship === w ? ' selected' : '') + '>' + w + '</option>').join('') + '</select>') +
+        '<div class="mt-3"><label class="switch"><input type="checkbox" name="holidaysOff"' + (st.holidaysOff !== false ? ' checked' : '') + '>' +
+          '<span class="switch__track"></span><span>Święta państwowe to dni wolne (bez wolnych terminów)</span></label></div>' +
+        '<div class="mt-3"><label class="switch"><input type="checkbox" name="showSchoolBreaks"' + (st.showSchoolBreaks !== false ? ' checked' : '') + '>' +
+          '<span class="switch__track"></span><span>Pokazuj ferie i przerwy w szkołach w kalendarzu</span></label></div>' +
+      '</form>' +
+      '<div class="small mt-4"><b>Najbliższe święta:</b> ' + next.map((h) => h.icon + ' ' + U.esc(h.name) + ' — ' + U.fmtDate(h.date, 'medium')).join(' · ') + '</div>' +
+      (breaks.length ? '<div class="small mt-2"><b>Przerwy w szkołach:</b> ' + breaks.map((b) => b.icon + ' ' + U.esc(b.name) + ' — ' +
+          U.fmtDate(b.from, 'medium') + ' – ' + U.fmtDate(b.to, 'medium')).join(' · ') + '</div>' : '') +
+      (!st.voivodeship ? '<p class="tiny dim mt-2">Wybierz województwo, żeby kalendarz pokazywał Twoje ferie zimowe.</p>' : '') +
+      (!H.hasSchoolData(U.addDays(t, 300)) ? '<p class="tiny dim mt-2">Terminy ferii są na rok szkolny ' + Object.keys(H.SCHOOL_YEARS).join(', ') +
+        ' (kalendarz MEN) — kolejny rok dopiszemy, gdy MEN go ogłosi.</p>' : '') +
+      '<p class="tiny dim mt-2">Gdy w święto albo przerwę szkolną masz zaplanowane lekcje, zobaczysz ostrzeżenie z przyciskiem „Odwołaj…”.</p>' +
+      '<div class="row gap-2 wrap mt-4"><button class="btn btn--brand" data-action="saveHolidays">Zapisz</button>' +
+        (dismissed ? '<button class="btn" data-action="resetWarns">Przywróć schowane ostrzeżenia (' + dismissed + ')</button>' : '') + '</div>',
+      { subtitle: 'Dni wolne liczone automatycznie, ferie wg województwa' });
   }
 
   /* ---------- Godziny niedostępności (kolekcja blocks) ---------- */
@@ -318,7 +351,7 @@
     render: function () {
       const st = S().settings();
       return '<div class="grid grid-2">' +
-        '<div class="col gap-4">' + profileCard(st) + workHoursCard(st) + blocksCard() + policyCard(st) + '</div>' +
+        '<div class="col gap-4">' + profileCard(st) + workHoursCard(st) + holidaysCard(st) + blocksCard() + policyCard(st) + '</div>' +
         '<div class="col gap-4">' + defaultsCard(st) + appearanceCard(st) + appCard() + transferCard() + dataCard(st) + integrationsCard() + '</div>' +
         '</div>';
     },

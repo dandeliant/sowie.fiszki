@@ -338,6 +338,7 @@ window.TF = window.TF || {};
     boot: boot,
     saveNow: () => push(false),
     status: () => ({ version: version, dirty: dirty, saving: saving }),
-    canUse: canUse
+    canUse: canUse,
+    isAdmin: () => !!(profile && profile.is_admin)   // 💼 Studio (rachunki) — tylko administrator
   };
 })();

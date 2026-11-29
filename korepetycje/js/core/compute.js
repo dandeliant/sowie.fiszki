@@ -221,11 +221,24 @@ window.TF = window.TF || {};
     const byDay = (st.workHoursByDay || {})[dowIdx];
     return byDay || st.workHours || { start: '14:00', end: '20:00' };
   };
-  C.isWorkDay = function (dateIso) { return !!C.workHoursFor(U.dow(dateIso)); };
+  /** Godziny pracy w konkretnym dniu: jak w grafiku, ale święto państwowe = dzień wolny (ustawienie holidaysOff) */
+  C.workHoursOn = function (dateIso) {
+    const st = S().settings();
+    if (st.holidaysOff !== false && window.TF.Holidays && window.TF.Holidays.holiday(dateIso)) return null;
+    return C.workHoursFor(U.dow(dateIso));
+  };
+  C.isWorkDay = function (dateIso) { return !!C.workHoursOn(dateIso); };
+
+  /** Link do lekcji online: link ucznia albo Twój stały link (tylko lekcje online, tylko https) */
+  C.meetUrl = function (l) {
+    if (!l || l.mode !== 'online') return '';
+    const s = S().student(l.studentId);
+    return U.safeUrl((s && s.meetUrl) || S().settings().defaultMeetUrl || '');
+  };
 
   /** Dostępne minuty pracy w dniu */
   C.capacityMinutes = function (dateIso) {
-    const wh = C.workHoursFor(U.dow(dateIso));
+    const wh = C.workHoursOn(dateIso);
     if (!wh) return 0;
     return Math.max(0, U.toMin(wh.end) - U.toMin(wh.start));
   };
@@ -300,7 +313,7 @@ window.TF = window.TF || {};
   }
   /** Minuty niedostępności w godzinach pracy dnia — bez czasu, w którym i tak jest lekcja (nie liczymy podwójnie) */
   C.blockedMinutesOn = function (dateIso) {
-    const wh = C.workHoursFor(U.dow(dateIso));
+    const wh = C.workHoursOn(dateIso);
     if (!wh) return 0;
     const ws = U.toMin(wh.start), we = U.toMin(wh.end);
     const bl = mergeIv(C.blocksOn(dateIso).map((o) => [Math.max(o.start, ws), Math.min(o.end, we)]));
@@ -330,7 +343,7 @@ window.TF = window.TF || {};
     const out = [];
     const nowD = U.today(), nowM = U.nowMin();
     U.rangeDays(from, to).forEach((d) => {
-      const wh = C.workHoursFor(U.dow(d));
+      const wh = C.workHoursOn(d);
       if (!wh) return;
       const busy = lessonIv(d).concat(C.blocksOn(d).map((o) => [o.start, o.end]));   // lekcje + niedostępność
       let t = U.toMin(wh.start);
@@ -344,6 +357,54 @@ window.TF = window.TF || {};
       }
     });
     return out;
+  };
+
+  /* ---------- Święta i przerwy szkolne z zaplanowanymi lekcjami (ostrzeżenia) ---------- */
+  const IN_BREAK = { xmas: 'W przerwie świątecznej w szkołach', ferie: 'W ferie zimowe', spring: 'W wiosennej przerwie świątecznej', summer: 'W wakacje' };
+  /**
+   * Okresy (święta państwowe i przerwy szkolne), które zaczynają się w ciągu `ahead` dni albo trwają,
+   * i mają zaplanowane lekcje: [{ key, kind, from, to, name, icon, title, n, holiday }].
+   * Pomija zamknięte przyciskiem (settings.dismissedWarn).
+   */
+  C.periodWarnings = function (ahead) {
+    const H = window.TF.Holidays;
+    if (!H) return [];
+    const st = S().settings();
+    const t = U.today(), lim = U.addDays(t, ahead || 45);
+    const dismissed = st.dismissedWarn || [];
+    const planned = (from, to) => S().lessonsBetween(from < t ? t : from, to).filter((l) => l.status === 'planned' && !C.isPast(l));
+    const out = [];
+    [Number(t.slice(0, 4)), Number(t.slice(0, 4)) + 1].forEach((y) => {
+      H.publicHolidays(y).forEach((h) => {
+        if (h.date < t || h.date > lim) return;
+        const key = 'hol-' + h.date;
+        if (dismissed.indexOf(key) !== -1) return;
+        const ls = planned(h.date, h.date);
+        if (!ls.length) return;
+        const acc = h.name === 'Wigilia' ? 'Wigilię' : h.name;
+        out.push({ key: key, kind: 'holiday', holiday: true, from: h.date, to: h.date, name: h.name, icon: h.icon, n: ls.length,
+          title: 'Masz ' + ls.length + ' ' + U.plural(ls.length, 'lekcję', 'lekcje', 'lekcji') + ' w ' + acc + ' (' + U.fmtDate(h.date, 'dow') + ') — odwołać?' });
+      });
+    });
+    if (st.showSchoolBreaks !== false) {
+      H.schoolBreaks(st.voivodeship).forEach((b) => {
+        if (b.to < t || b.from > lim) return;
+        if (dismissed.indexOf(b.key) !== -1) return;
+        const ls = planned(b.from, b.to);
+        if (!ls.length) return;
+        out.push({ key: b.key, kind: b.kind, holiday: false, from: b.from < t ? t : b.from, to: b.to, name: b.name, icon: b.icon, n: ls.length,
+          title: IN_BREAK[b.kind] + ' (' + U.fmtDate(b.from, 'medium') + ' – ' + U.fmtDate(b.to, 'medium') + ') masz ' +
+            ls.length + ' ' + U.plural(ls.length, 'lekcję', 'lekcje', 'lekcji') + ' — odwołać?' });
+      });
+    }
+    return out.sort((a, b) => (a.from < b.from ? -1 : 1));
+  };
+  /** Święto i przerwy szkolne w dniu — do kalendarza */
+  C.dayMarks = function (dateIso) {
+    const H = window.TF.Holidays;
+    if (!H) return { holiday: null, breaks: [] };
+    const st = S().settings();
+    return { holiday: H.holiday(dateIso), breaks: st.showSchoolBreaks === false ? [] : H.breaksOn(dateIso, st.voivodeship) };
   };
 
   /** Ile wolnych godzin tygodniowo (średnio, w typowym tygodniu pracy) */

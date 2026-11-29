@@ -33,6 +33,7 @@ window.TF.Views = window.TF.Views || {};
       title: 'Finanse', items: [
         { id: 'finance', label: 'Finanse', icon: 'wallet', route: '#/finance' },
         { id: 'payments', label: 'Płatności', icon: 'card', route: '#/payments', badge: 'unpaid' },
+        { id: 'income', label: 'Ewidencja przychodów', icon: 'file', route: '#/income' },
         { id: 'expenses', label: 'Wydatki', icon: 'receipt', route: '#/expenses' },
         { id: 'forecast', label: 'Prognozy', icon: 'trending', route: '#/forecast' }
       ]

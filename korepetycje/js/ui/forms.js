@@ -987,6 +987,9 @@ window.TF = window.TF || {};
           field('Preferowana godzina', '<input class="input" type="time" name="preferredTime" value="' + U.esc(s.preferredTime) + '" step="300">') +
           '<div class="field span2"><label>Adres lub platforma online</label>' +
             '<input class="input" name="location" value="' + U.esc(s.location) + '" placeholder="np. ul. Kwiatowa 5 / Google Meet"></div>' +
+          '<div class="field span2"><label>🎥 Link do lekcji online (Meet, Zoom, Teams)</label>' +
+            '<input class="input" type="text" name="meetUrl" inputmode="url" autocomplete="off" spellcheck="false" value="' + U.esc(s.meetUrl || '') + '" placeholder="https://meet.google.com/abc-defg-hij">' +
+            '<span class="hint">Przy lekcjach online pojawi się przycisk „🎥 Dołącz”. Puste — użyjemy Twojego stałego linku z Ustawień.</span></div>' +
           '<div class="field span2"><label class="switch"><input type="checkbox" name="group"' + (s.group ? ' checked' : '') + '>' +
             '<span class="switch__track"></span><span>Zajęcia grupowe</span></label></div>' +
         '</div>' +
@@ -1068,8 +1071,13 @@ window.TF = window.TF || {};
         parentContact: v.parentContact, grade: v.grade, school: v.school, level: v.level,
         subject: v.subject, startDate: v.startDate, mode: v.mode, status: v.status,
         preferredDay: v.preferredDay === '' ? null : Number(v.preferredDay),
-        preferredTime: v.preferredTime, location: v.location, group: !!v.group, rates: rates
+        preferredTime: v.preferredTime, location: v.location, group: !!v.group, rates: rates,
+        meetUrl: U.safeUrl(v.meetUrl)
       };
+      if ((v.meetUrl || '').trim() && !payload.meetUrl) {
+        UI().toast('Nieprawidłowy link do lekcji', { type: 'warn', desc: 'Wklej pełny adres zaczynający się od https://' });
+        return;
+      }
       if (payload.status === 'ended' && !s.endDate) payload.endDate = U.today();
       if (payload.status !== 'ended') payload.endDate = null;
 

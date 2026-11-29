@@ -157,7 +157,9 @@
           '<span class="stat-row__value small">' + U.esc(tasks[0].title) + '</span></div>' : '') +
       '</div>' +
       '<div class="row gap-2 mt-4">' +
-        '<button class="btn btn--brand btn--sm grow" data-action="lessonSummary" data-id="' + l.id + '">' + icon('play', 14) + ' Rozpocznij</button>' +
+        (c.meetUrl(l) ? '<a class="btn btn--brand btn--sm grow" href="' + U.esc(c.meetUrl(l)) + '" target="_blank" rel="noopener noreferrer" ' +
+          'title="Otwórz ' + U.esc(U.meetLabel(c.meetUrl(l))) + ' w nowej karcie">🎥 Dołącz</a>' : '') +
+        '<button class="btn ' + (c.meetUrl(l) ? '' : 'btn--brand ') + 'btn--sm grow" data-action="lessonSummary" data-id="' + l.id + '">' + icon('play', 14) + ' Rozpocznij</button>' +
         '<button class="btn btn--sm" data-action="go" data-route="#/students/' + l.studentId + '">Profil</button>' +
         '<button class="icon-btn" data-action="lessonMenu" data-id="' + l.id + '">' + icon('more', 16) + '</button>' +
       '</div>';
