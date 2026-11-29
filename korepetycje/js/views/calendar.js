@@ -191,7 +191,7 @@
     });
 
     return '<div class="cal" style="--slot-h:' + SLOT_H + 'px">' +
-      '<div style="overflow-x:auto"><div style="min-width:' + (days.length > 3 ? 720 : 320) + 'px">' +
+      '<div class="cal-scroll"><div style="min-width:' + (days.length > 3 ? 720 : 320) + 'px">' +
         head +
         '<div class="cal-body" style="--cols:' + days.length + '">' + gutter + cols + '</div>' +
       '</div></div></div>';
@@ -358,11 +358,17 @@
         window.TF.Router.refresh();
       });
 
-      /* przewiń do godzin pracy */
-      const body = host.querySelector('.cal-body');
-      if (body && mode() !== 'month' && mode() !== 'agenda') {
-        const scroller = host.querySelector('.cal > div');
-        if (scroller) scroller.scrollLeft = 0;
+      /* siatka przewija się w swoim oknie — po odświeżeniu (np. przeniesieniu lekcji)
+         wraca w to samo miejsce, w tym samym widoku (dzień / tydzień) */
+      const scroller = host.querySelector('.cal-scroll');
+      if (scroller) {
+        const key = mode();
+        const keep = state.scroll && state.scroll.key === key;
+        scroller.scrollTop = keep ? state.scroll.top : 0;
+        scroller.scrollLeft = keep ? state.scroll.left : 0;
+        scroller.addEventListener('scroll', function () {
+          state.scroll = { key: key, top: scroller.scrollTop, left: scroller.scrollLeft };
+        }, { passive: true });
       }
     },
     setMode: function (m) { state.mode = m; S().setSetting({ calendarView: m }); },
