@@ -63,6 +63,7 @@
         '<button class="' + (mode() === m[0] ? 'is-active' : '') + '" data-action="calMode" data-mode="' + m[0] + '">' + m[1] + '</button>').join('') + '</div>' +
       '<button class="btn btn--sm" data-action="go" data-route="#/print?week=' + U.startOfWeek(anchor()) + '" data-tip="Wydrukuj szablon tygodnia">' +
         icon('printer', 15) + '</button>' +
+      '<button class="btn btn--sm" data-action="cancelPeriod" data-date="' + (mode() === 'day' ? anchor() : '') + '" data-tip="Odwołaj wszystkie zajęcia w dniu albo okresie (święta, ferie)">🗓️ Odwołaj dzień / okres</button>' +
       '<button class="btn btn--sm" data-action="addBlock" data-date="' + (mode() === 'day' ? anchor() : '') + '" data-tip="Praca w innej szkole, zajęty czas, odpoczynek — na czerwono">⛔ Niedostępność</button>' +
       '<button class="btn btn--brand btn--sm" data-action="addLesson"><span class="plus">+</span> Dodaj zajęcia</button>' +
       '</div>';
@@ -140,7 +141,7 @@
 
   function eventClass(l) {
     return {
-      done: 'cal-event--done', cancelled_student: 'cal-event--cancelled', cancelled_tutor: 'cal-event--cancelled',
+      done: 'cal-event--done', cancelled_student: 'cal-event--cancelled', cancelled_tutor: 'cal-event--cancelled', cancelled_other: 'cal-event--cancelled',
       rescheduled: 'cal-event--moved', no_show: 'cal-event--noshow'
     }[l.status] || '';
   }
@@ -154,7 +155,7 @@
     let head = '<div class="cal-head" style="--cols:' + days.length + '"><div class="cal-head__cell"></div>';
     days.forEach((d) => {
       const off = !C().isWorkDay(d);
-      head += '<div class="cal-head__cell ' + (d === t ? 'is-today' : '') + ' ' + (off ? 'is-off' : '') + '">' +
+      head += '<div class="cal-head__cell ' + (d === t ? 'is-today' : '') + ' ' + (off ? 'is-off' : '') + '" data-day-head="' + d + '" role="button" tabindex="0" title="Opcje dnia: odwołaj zajęcia, niedostępność">' +
         '<small>' + U.DOW_SHORT[U.dow(d)] + '</small><strong>' + U.parse(d).getDate() + '</strong></div>';
     });
     head += '</div>';
@@ -329,6 +330,20 @@
     mount: function (host) {
       /* klik w wolne okno → nowy termin */
       host.addEventListener('click', function (e) {
+        const hd = e.target.closest('[data-day-head]');
+        if (hd) {
+          const d = hd.getAttribute('data-day-head');
+          const n = S().lessonsOn(d).filter((l) => l.status === 'planned').length;
+          UI.menu(hd, [
+            { label: U.cap(U.fmtDate(d, 'dow')), header: true },
+            { label: n ? 'Odwołaj wszystkie zajęcia tego dnia (' + n + ')' : 'Odwołaj zajęcia tego dnia', icon: 'ban', danger: true,
+              onClick: function () { F().cancelPeriod({ from: d, to: d }); } },
+            { label: 'Dodaj niedostępność', icon: 'clock', onClick: function () { F().block({ date: d, start: '08:00', end: '15:00', repeat: 'once' }); } },
+            { label: 'Dodaj zajęcia', icon: 'plus', onClick: function () { F().lesson({ date: d }); } },
+            { label: 'Pokaż dzień', icon: 'calendar', onClick: function () { state.anchor = d; state.mode = 'day'; window.TF.Router.refresh(); } }
+          ]);
+          return;
+        }
         const slot = e.target.closest('.cal-slot');
         if (!slot) return;
         const date = slot.getAttribute('data-date'), start = slot.getAttribute('data-time');

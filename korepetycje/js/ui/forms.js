@@ -726,7 +726,7 @@ window.TF = window.TF || {};
      ============================================================ */
   function lessonTag(l) {
     if (l.status === 'done') return 'odbyta';
-    if (l.status === 'cancelled_student' || l.status === 'cancelled_tutor') return 'odwołana';
+    if (C().isCancelled(l)) return 'odwołana';
     if (l.status === 'rescheduled') return 'przełożona';
     if (l.status === 'no_show') return 'nieobecność';
     if (l.paymentStatus === 'paid' || l.paymentId) return 'opłacona';
@@ -1563,6 +1563,7 @@ window.TF = window.TF || {};
           '<div class="segmented" id="whoSeg" style="width:100%">' +
             '<button type="button" class="is-active" data-who="cancelled_student" style="flex:1">Uczeń</button>' +
             '<button type="button" data-who="cancelled_tutor" style="flex:1">Ja</button>' +
+            '<button type="button" data-who="cancelled_other" style="flex:1" title="Święto, ferie, siła wyższa — bez opłaty, nie liczy się do statystyk odwołań">Inny powód</button>' +
             '<button type="button" data-who="rescheduled" style="flex:1">Przekładam</button>' +
           '</div><input type="hidden" name="who" value="cancelled_student"></div>' +
 
@@ -1630,6 +1631,12 @@ window.TF = window.TF || {};
           chargeWrap.hidden = true;
           return;
         }
+        if (who === 'cancelled_other') {
+          policyBox.innerHTML = '<div class="insight insight--info"><span class="insight__ico">🗓️</span><div class="insight__body">' +
+            '<strong>Przyczyna niezależna (np. święto, ferie)</strong><p>Bez opłaty — nie liczy się do statystyk odwołań.</p></div></div>';
+          chargeWrap.hidden = true;
+          return;
+        }
         const late = ls.filter((x) => S().ops.cancellationChargeable(x));
         if (late.length) {
           policyBox.innerHTML = '<div class="insight insight--warn"><span class="insight__ico">!</span><div class="insight__body">' +
@@ -1652,6 +1659,15 @@ window.TF = window.TF || {};
         policyBox.innerHTML = '<div class="insight insight--info"><span class="insight__ico">i</span><div class="insight__body">' +
           '<strong>Odwołanie z Twojej strony</strong><p>Domyślnie bez opłaty.</p></div></div>';
         setCharge(false);
+        return;
+      }
+      if (who === 'cancelled_other') {
+        policyBox.innerHTML = '<div class="insight insight--info"><span class="insight__ico">🗓️</span><div class="insight__body">' +
+          '<strong>Przyczyna niezależna (np. święto, ferie)</strong><p>Bez opłaty — nie liczy się do statystyk odwołań. ' +
+          'Cały dzień albo kilka dni odwołasz w kalendarzu: „🗓️ Odwołaj dzień / okres”.</p></div></div>';
+        chargeTouched = false;
+        setCharge(false);
+        chargeWrap.hidden = true;
         return;
       }
       if (suggested) {
@@ -2031,6 +2047,173 @@ window.TF = window.TF || {};
       S().repo('blocks').remove(id);
       done('Niedostępność usunięta');
     });
+  };
+
+  /* ============================================================
+     ODWOŁANIE DNIA / OKRESU — święta, ferie, dzień wolny (przyczyny niezależne)
+     draft: { from, to, reason }
+     ============================================================ */
+  const PERIOD_REASONS = ['Święto', 'Ferie', 'Wakacje', 'Dzień wolny w szkole', 'Choroba', 'Wyjazd'];
+  F.cancelPeriod = function (draft) {
+    draft = draft || {};
+    const from0 = draft.from || U.today();
+    const to0 = draft.to && draft.to >= from0 ? draft.to : from0;
+    const body =
+      '<form id="perForm" class="form-grid">' +
+        field('Od dnia', '<input class="input" type="date" name="from" value="' + from0 + '" required>') +
+        field('Do dnia', '<input class="input" type="date" name="to" value="' + to0 + '" required>') +
+        '<div class="field span2"><label>Powód</label>' +
+          '<div class="chips mb-2" id="perReasons">' + PERIOD_REASONS.map((r) =>
+            '<button type="button" class="chip" data-reason="' + U.esc(r) + '">' + U.esc(r) + '</button>').join('') + '</div>' +
+          '<input class="input" name="reason" maxlength="80" placeholder="np. Boże Narodzenie" value="' + U.esc(draft.reason || '') + '"></div>' +
+        '<div class="field span2"><label class="switch"><input type="checkbox" name="asBlock" checked>' +
+          '<span class="switch__track"></span><span>Zaznacz te dni jako niedostępne (⛔ w kalendarzu, bez wolnych terminów)</span></label></div>' +
+        '<div class="span2" id="perList"></div>' +
+      '</form>';
+    const modal = UI().modal({
+      key: 'cancel-period',
+      title: 'Odwołaj zajęcia w dniu / okresie',
+      subtitle: 'Np. święta, ferie, dzień wolny — z przyczyn niezależnych od Ciebie, bez opłaty',
+      size: 'wide',
+      body: body,
+      footer: '<div class="grow"></div><button class="btn" data-modal-close>Anuluj</button>' +
+        '<button class="btn btn--danger" data-per-go>Odwołaj zajęcia</button>',
+      noAutofocus: true
+    });
+    const form = modal.el.querySelector('#perForm');
+    const listEl = modal.el.querySelector('#perList');
+    const goBtn = modal.el.querySelector('[data-per-go]');
+    const off = {};   // lekcje odznaczone przez użytkownika (odbędą się)
+
+    function range() {
+      const f = form.elements.from.value;
+      let t = form.elements.to.value || f;
+      if (t < f) t = f;
+      return [f, t];
+    }
+    function periodText() {
+      const r = range();
+      return r[0] === r[1] ? U.fmtDate(r[0], 'dow') : U.fmtDate(r[0], 'medium') + ' – ' + U.fmtDate(r[1], 'medium');
+    }
+    function selected() {
+      return Array.prototype.slice.call(listEl.querySelectorAll('.per-list input:checked')).map((b) => b.value);
+    }
+    function updateSum() {
+      const ids = selected();
+      const ls = ids.map((id) => S().repo('lessons').byId(id)).filter(Boolean);
+      const asBlock = form.elements.asBlock.checked;
+      const sumEl = listEl.querySelector('#perSum');
+      if (sumEl) {
+        const value = U.sum(ls, (x) => Number(x.price) || 0);
+        const studs = U.uniq(ls.map((x) => x.studentId)).length;
+        const paid = ls.filter((x) => x.paymentStatus === 'paid' || x.paymentStatus === 'package' || x.paymentId || x.packageId).length;
+        sumEl.innerHTML = ls.length
+          ? 'Odwołamy <b>' + lessonsAccus(ls.length) + '</b> · ' + U.studentsLabel(studs) + (value ? ' · −' + U.money(value) + ' w prognozie' : '') +
+            ' · bez opłaty' +
+            (paid ? '<br><span style="color:var(--warn-500)">' + paid + ' ' + U.plural(paid, 'lekcja jest opłacona', 'lekcje są opłacone', 'lekcji jest opłaconych') +
+              ' z góry — rozlicz ' + U.plural(paid, 'ją', 'je', 'je') + ' z uczniem (zwrot albo przeniesienie).</span>' : '')
+          : '<span class="dim">Nic nie zaznaczono — zajęcia się odbędą.</span>';
+      }
+      goBtn.textContent = ls.length ? 'Odwołaj zajęcia (' + ls.length + ')' : (asBlock ? 'Zaznacz dni jako niedostępne' : 'Odwołaj zajęcia');
+      goBtn.disabled = !ls.length && !asBlock;
+    }
+    function render() {
+      const r = range();
+      if (!r[0]) { listEl.innerHTML = ''; goBtn.disabled = true; return; }
+      if (U.diffDays(r[0], r[1]) > 366) {
+        listEl.innerHTML = '<div class="insight insight--warn"><span class="insight__ico">!</span><div class="insight__body">Wybierz okres krótszy niż rok.</div></div>';
+        goBtn.disabled = true;
+        return;
+      }
+      const all = S().lessonsBetween(r[0], r[1]);
+      const ls = all.filter((x) => x.status === 'planned');
+      const other = all.length - ls.length;
+      if (!ls.length) {
+        listEl.innerHTML = '<div class="insight insight--info"><span class="insight__ico">i</span><div class="insight__body">' +
+          '<strong>' + U.esc(U.cap(periodText())) + ': brak zaplanowanych zajęć</strong>' +
+          '<p>' + (other ? 'Pozostałe ' + U.lessonsLabel(other) + ' są już odbyte albo odwołane. ' : '') +
+          'Możesz tylko zaznaczyć te dni jako niedostępne.</p></div></div>';
+        updateSum();
+        return;
+      }
+      const byDay = U.groupBy(ls, (x) => x.date);
+      listEl.innerHTML =
+        '<div class="row wrap gap-2 mb-2"><span class="small"><b>Zajęcia w tym okresie</b> — odznacz te, które się odbędą</span>' +
+          '<div class="grow"></div><button type="button" class="btn btn--xs" data-per-all>Zaznacz wszystkie</button></div>' +
+        '<div class="sp-list per-list">' + Object.keys(byDay).sort().map((d) =>
+          '<div class="per-day">' + U.esc(U.cap(U.fmtDate(d, 'dow'))) + '</div>' +
+          byDay[d].map((x) => {
+            const tag = lessonTag(x);
+            return '<label class="check sp-row"><input type="checkbox" value="' + x.id + '"' + (off[x.id] ? '' : ' checked') + '>' +
+              '<span class="check__box">' + icon('check', 12) + '</span>' +
+              '<span class="sp-row__time">' + U.esc(U.fmtTime(x.start)) + '</span>' +
+              '<span class="sp-row__date">' + U.esc(S().studentName(x.studentId)) + (S().ops.isRecurring(x) ? ' <i class="rec-ico" title="Lekcja cykliczna">🔁</i>' : '') + '</span>' +
+              (tag ? '<span class="sp-row__tag">' + tag + '</span>' : '') +
+              '<span class="sp-row__time">' + U.money(x.price) + '</span></label>';
+          }).join('')).join('') + '</div>' +
+        '<div class="sp-sum small" id="perSum"></div>' +
+        (other ? '<p class="tiny dim mt-2">Odbyte i już odwołane zajęcia z tego okresu (' + other + ') zostają bez zmian.</p>' : '');
+      updateSum();
+    }
+
+    form.addEventListener('change', function (e) {
+      if (e.target.name === 'from' && form.elements.to.value < e.target.value) form.elements.to.value = e.target.value;
+      if (e.target.name === 'to' && e.target.value < form.elements.from.value) form.elements.from.value = e.target.value;
+      if (e.target.name === 'from' || e.target.name === 'to') { render(); return; }
+      if (e.target.closest && e.target.closest('.per-list')) {
+        if (e.target.checked) delete off[e.target.value]; else off[e.target.value] = true;
+      }
+      updateSum();
+    });
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+    modal.el.querySelector('#perReasons').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-reason]');
+      if (!b) return;
+      form.elements.reason.value = b.getAttribute('data-reason');
+      Array.prototype.forEach.call(this.children, (x) => x.classList.toggle('is-active', x === b));
+    });
+    listEl.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-per-all]')) return;
+      Object.keys(off).forEach((k) => { delete off[k]; });
+      listEl.querySelectorAll('.per-list input').forEach((b) => { b.checked = true; });
+      updateSum();
+    });
+
+    goBtn.addEventListener('click', function () {
+      const r = range();
+      if (!r[0]) return;
+      const ids = selected();
+      const reason = (form.elements.reason.value || '').trim();
+      const asBlock = form.elements.asBlock.checked;
+      if (!ids.length && !asBlock) return;
+      const res = ids.length
+        ? S().ops.cancelLessons(ids, 'cancelled_other', { charge: false, reason: reason || 'przyczyna niezależna' })
+        : { cancelled: 0, before: [] };
+      let blk = null;
+      if (asBlock) {
+        blk = S().repo('blocks').add(M.Block({
+          kind: 'rest', title: reason || 'Odwołane zajęcia', repeat: 'once',
+          dateFrom: r[0], dateTo: r[1], allDay: true, note: 'Odwołanie zajęć w okresie'
+        }));
+      }
+      const label = periodText();
+      modal.close();
+      UI().toast(res.cancelled ? 'Odwołano ' + lessonsAccus(res.cancelled) : 'Dni zaznaczone jako niedostępne', {
+        type: 'ok',
+        desc: U.cap(label) + (reason ? ' · ' + reason : '') + (blk && res.cancelled ? ' · ⛔ dni niedostępne' : ''),
+        actionLabel: 'Cofnij',
+        onAction: function () {
+          S().ops.restoreLessons(res.before);
+          if (blk) S().repo('blocks').remove(blk.id);
+          UI().toast('Cofnięto odwołanie', { type: 'ok', desc: U.cap(label) });
+          window.TF.Router.refresh();
+        }
+      });
+      window.TF.Router.refresh();
+    });
+
+    render();
+    return modal;
   };
 
   F.quickAdd = function (anchorEl) {

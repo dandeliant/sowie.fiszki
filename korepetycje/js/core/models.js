@@ -19,6 +19,7 @@ window.TF = window.TF || {};
     no_show:            { label: 'Uczeń nie przyszedł',    short: 'Nieobecność', cls: 'bad',   dot: 'st-noshow',   icon: '❌' },
     cancelled_student:  { label: 'Odwołana przez ucznia',  short: 'Odwołana',    cls: 'bad',   dot: 'st-cancelled',icon: '🚫' },
     cancelled_tutor:    { label: 'Odwołana przeze mnie',   short: 'Odwołana',    cls: 'bad',   dot: 'st-cancelled',icon: '🚫' },
+    cancelled_other:    { label: 'Odwołana — przyczyna niezależna (np. święto)', short: 'Odwołana', cls: 'bad', dot: 'st-cancelled', icon: '🗓️' },
     rescheduled:        { label: 'Przełożona',             short: 'Przełożona',  cls: 'warn',  dot: 'st-moved',    icon: '🔄' }
   };
 

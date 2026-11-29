@@ -25,14 +25,16 @@ window.TF = window.TF || {};
     if (!l) return false;
     if (l.paymentStatus === 'free') return false;
     if (l.status === 'done') return true;
-    if (l.status === 'no_show' || l.status === 'cancelled_student' || l.status === 'cancelled_tutor') return !!l.chargeable;
+    if (l.status === 'no_show' || C.isCancelled(l)) return !!l.chargeable;
     return false;
   };
   /** Lekcja zaplanowana (jeszcze nie rozliczona). */
   C.isPlanned = function (l) { return l && l.status === 'planned'; };
   /** Lekcja faktycznie się odbyła — liczy się do godzin i frekwencji. */
   C.isHeld = function (l) { return l && l.status === 'done'; };
-  C.isCancelled = function (l) { return l && (l.status === 'cancelled_student' || l.status === 'cancelled_tutor'); };
+  C.isCancelled = function (l) { return !!l && (l.status === 'cancelled_student' || l.status === 'cancelled_tutor' || l.status === 'cancelled_other'); };
+  /** Odwołana z przyczyn niezależnych (święto, ferie, siła wyższa) — nie liczy się do statystyk odwołań */
+  C.isCancelledOther = function (l) { return !!l && l.status === 'cancelled_other'; };
 
   C.lessonValue = function (l) { return C.isBillable(l) ? (Number(l.price) || 0) : 0; };
   C.lessonEnd = function (l) { return U.toMin(l.start) + (l.duration || 60); };
@@ -159,7 +161,7 @@ window.TF = window.TF || {};
      ============================================================ */
   C.todayLessons = function () { return S().lessonsOn(U.today()); };
   C.todayRevenuePotential = function () {
-    return U.sum(C.todayLessons().filter((l) => l.status !== 'cancelled_student' && l.status !== 'cancelled_tutor' && l.status !== 'rescheduled'),
+    return U.sum(C.todayLessons().filter((l) => !C.isCancelled(l) && l.status !== 'rescheduled'),
       (l) => Number(l.price) || 0);
   };
   C.todayEarned = function () { return C.revenue(C.todayLessons()); };
@@ -205,7 +207,7 @@ window.TF = window.TF || {};
   };
 
   C.cancellationRate = function (lessons) {
-    const arr = (lessons || S().repo('lessons').all()).filter((l) => l.status !== 'planned');
+    const arr = (lessons || S().repo('lessons').all()).filter((l) => l.status !== 'planned' && !C.isCancelledOther(l));
     if (!arr.length) return 0;
     return U.pct(arr.filter((l) => C.isCancelled(l) || l.status === 'no_show').length, arr.length);
   };
@@ -622,7 +624,7 @@ window.TF = window.TF || {};
   C.cancellationsByDow = function () {
     const out = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ dow: d, label: U.DOW_SHORT[d], cancelled: 0, total: 0 }));
     S().repo('lessons').all().forEach((l) => {
-      if (l.status === 'planned') return;
+      if (l.status === 'planned' || C.isCancelledOther(l)) return;   // święta itp. nie są „odwołaniami”
       const d = U.dow(l.date);
       out[d].total++;
       if (C.isCancelled(l) || l.status === 'no_show') out[d].cancelled++;

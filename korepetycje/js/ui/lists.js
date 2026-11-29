@@ -26,7 +26,7 @@ window.TF = window.TF || {};
     const past = c.isPast(l) && l.status === 'planned';
     const barColor = {
       planned: 'var(--info-500)', done: 'var(--ok-500)', no_show: '#a855f7',
-      cancelled_student: 'var(--bad-500)', cancelled_tutor: 'var(--bad-500)', rescheduled: 'var(--warn-500)'
+      cancelled_student: 'var(--bad-500)', cancelled_tutor: 'var(--bad-500)', cancelled_other: 'var(--bad-500)', rescheduled: 'var(--warn-500)'
     }[l.status] || 'var(--info-500)';
 
     let actions = '';

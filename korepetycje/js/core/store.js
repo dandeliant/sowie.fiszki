@@ -198,7 +198,7 @@ window.TF = window.TF || {};
   ops.findConflicts = function (draft, ignoreId) {
     return Store.repo('lessons').where((l) => {
       if (l.id === ignoreId) return false;
-      if (l.status === 'cancelled_student' || l.status === 'cancelled_tutor' || l.status === 'rescheduled') return false;
+      if (l.status === 'cancelled_student' || l.status === 'cancelled_tutor' || l.status === 'cancelled_other' || l.status === 'rescheduled') return false;
       return overlap(draft, l);
     });
   };
@@ -862,24 +862,37 @@ window.TF = window.TF || {};
    */
   ops.cancelLessons = function (ids, status, opts) {
     opts = opts || {};
-    const st = status === 'cancelled_tutor' ? 'cancelled_tutor' : 'cancelled_student';
+    const st = status === 'cancelled_tutor' || status === 'cancelled_other' ? status : 'cancelled_student';
     let cancelled = 0, charged = 0, value = 0;
-    const done = [];
+    const done = [], before = {};
     (ids || []).forEach(function (id) {
       const l = Store.repo('lessons').byId(id);
       if (!l || l.status !== 'planned') return;
+      before[l.id] = { id: l.id, status: l.status, chargeable: l.chargeable, paymentStatus: l.paymentStatus, note: l.note };
       const ch = opts.charge === 'policy' ? ops.cancellationChargeable(l) : !!opts.charge;
       const patch = { status: st, chargeable: ch };
       if (!ch) patch.paymentStatus = 'free';
       else if (l.paymentStatus === 'free') patch.paymentStatus = 'unpaid';
-      if (opts.reason) patch.note = 'Odwołane: ' + opts.reason;
+      if (opts.reason) patch.note = (l.note ? l.note + ' · ' : '') + 'Odwołane: ' + opts.reason;
       Store.repo('lessons').update(id, patch, true);
       done.push(l);
       cancelled++;
       if (ch) { charged++; value += Number(l.price) || 0; }
     });
     if (cancelled) Store.commit('lessons', 'cancel-many', done);
-    return { cancelled: cancelled, charged: charged, value: value };
+    return { cancelled: cancelled, charged: charged, value: value, before: done.map(function (l) { return before[l.id]; }) };
+  };
+
+  /** Cofa zbiorcze odwołanie: przywraca zapisane pola lekcji (wynik cancelLessons().before) */
+  ops.restoreLessons = function (snapshot) {
+    let n = 0;
+    (snapshot || []).forEach(function (s) {
+      if (!s || !Store.repo('lessons').byId(s.id)) return;
+      Store.repo('lessons').update(s.id, { status: s.status, chargeable: s.chargeable, paymentStatus: s.paymentStatus, note: s.note }, true);
+      n++;
+    });
+    if (n) Store.commit('lessons', 'restore-many', snapshot);
+    return n;
   };
 
   ops.updateLesson = function (id, patch) {
@@ -911,7 +924,7 @@ window.TF = window.TF || {};
       if (l.paymentStatus === 'free') patch.paymentStatus = 'free';
       patch.chargeable = true;
     }
-    if (status === 'cancelled_student' || status === 'cancelled_tutor') {
+    if (status === 'cancelled_student' || status === 'cancelled_tutor' || status === 'cancelled_other') {
       if (extra && extra.chargeable !== undefined) patch.chargeable = !!extra.chargeable;
       else patch.chargeable = status === 'cancelled_student' ? ops.cancellationChargeable(l) : false;
       if (!patch.chargeable) patch.paymentStatus = 'free';
