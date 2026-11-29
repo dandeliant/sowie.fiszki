@@ -80,6 +80,14 @@ window.TF = window.TF || {};
 
   const DURATIONS = [30, 45, 60, 90, 120];
 
+  /* Godziny niedostępności (praca w innej szkole, zajęte, odpoczynek) — w kalendarzu na czerwono,
+     w statystykach liczą się jako czas zajęty (nie są wolnymi oknami) */
+  const BLOCK_KIND = {
+    school: { label: 'Praca w innej szkole', icon: '🏫', short: 'Szkoła' },
+    busy:   { label: 'Zajęte',               icon: '⛔', short: 'Zajęte' },
+    rest:   { label: 'Odpoczynek / wolne',   icon: '🌿', short: 'Wolne' }
+  };
+
   /* ---------------- Cennik: stawki wyliczane ze stawki za 60 min ----------------
      Wynik zaokrąglamy w górę do pełnych 5 zł (U.roundPrice) — 80 zł/60 min
      daje 50 / 65 / 80 / 120 / 150 zł. */
@@ -342,6 +350,31 @@ window.TF = window.TF || {};
     };
   }
 
+  /**
+   * Niedostępność: repeat 'once' — od dateFrom do dateTo (jeden dzień albo kilka, np. urlop);
+   * 'weekly' — w wybrane dni tygodnia (days, 0 = poniedziałek) od dateFrom do dateTo (puste = bez końca).
+   * allDay — cały dzień, inaczej start–end. skip — pojedyncze dni wyjęte z powtarzania.
+   */
+  function Block(p) {
+    p = p || {};
+    const weekly = p.repeat === 'weekly';
+    return {
+      id: p.id || U.uid('blk'),
+      kind: BLOCK_KIND[p.kind] ? p.kind : 'busy',
+      title: (p.title || '').trim(),
+      repeat: weekly ? 'weekly' : 'once',
+      dateFrom: p.dateFrom || U.today(),
+      dateTo: p.dateTo || (weekly ? '' : (p.dateFrom || U.today())),
+      days: weekly ? (Array.isArray(p.days) ? p.days.slice().sort() : []) : [],
+      allDay: !!p.allDay,
+      start: p.allDay ? '00:00' : (p.start || '08:00'),
+      end: p.allDay ? '24:00' : (p.end || '15:00'),
+      note: p.note || '',
+      skip: Array.isArray(p.skip) ? p.skip.slice() : [],
+      createdAt: p.createdAt || new Date().toISOString()
+    };
+  }
+
   function Homework(p) {
     p = p || {};
     return {
@@ -357,9 +390,9 @@ window.TF = window.TF || {};
 
   window.TF.Models = {
     LESSON_STATUS, PAYMENT_STATUS, PAYMENT_METHOD, STUDENT_STATUS,
-    MATERIAL_TYPE, EXPENSE_CATEGORY, PRIORITY, HOMEWORK_STATUS, DURATIONS,
+    MATERIAL_TYPE, EXPENSE_CATEGORY, PRIORITY, HOMEWORK_STATUS, DURATIONS, BLOCK_KIND,
     RATE_FACTORS, autoRate, autoRates, isLegacyAutoRate, RECUR_FREQ, RECUR_PRESETS,
     defaultSettings,
-    Student, Lesson, Series, Payment, Package, Expense, Task, Note, Material, Goal, Homework
+    Student, Lesson, Series, Payment, Package, Expense, Task, Note, Material, Goal, Homework, Block
   };
 })();

@@ -234,10 +234,92 @@ window.TF = window.TF || {};
   C.bookedMinutes = function (from, to) {
     return U.sum(S().lessonsBetween(from, to).filter((l) => !C.isCancelled(l) && l.status !== 'rescheduled'), (l) => l.duration);
   };
+
+  /* ---------- Godziny niedostępności (kolekcja blocks, M.Block) ---------- */
+  /** Przedziały [od, do] w minutach: sortuje i łączy nachodzące na siebie */
+  function mergeIv(iv) {
+    const a = iv.filter((v) => v[1] > v[0]).map((v) => [v[0], v[1]]).sort((x, y) => x[0] - y[0]);
+    const out = [];
+    a.forEach((v) => {
+      const last = out[out.length - 1];
+      if (last && v[0] <= last[1]) last[1] = Math.max(last[1], v[1]);
+      else out.push(v);
+    });
+    return out;
+  }
+  /** iv minus cut (oba po mergeIv) */
+  function subtractIv(iv, cut) {
+    let out = iv.map((v) => [v[0], v[1]]);
+    cut.forEach((c) => {
+      const next = [];
+      out.forEach((v) => {
+        if (c[1] <= v[0] || c[0] >= v[1]) { next.push(v); return; }
+        if (c[0] > v[0]) next.push([v[0], c[0]]);
+        if (c[1] < v[1]) next.push([c[1], v[1]]);
+      });
+      out = next;
+    });
+    return out;
+  }
+  const ivLen = (iv) => U.sum(iv, (v) => v[1] - v[0]);
+  C.mergeIntervals = mergeIv;
+
+  /** Czy niedostępność obowiązuje w danym dniu */
+  C.blockOccurs = function (b, dateIso) {
+    if (!b || !dateIso) return false;
+    if ((b.skip || []).indexOf(dateIso) !== -1) return false;
+    if (b.dateFrom && dateIso < b.dateFrom) return false;
+    if (b.repeat === 'weekly') {
+      if (b.dateTo && dateIso > b.dateTo) return false;
+      return (b.days || []).indexOf(U.dow(dateIso)) !== -1;
+    }
+    return dateIso <= (b.dateTo || b.dateFrom);
+  };
+  /** Niedostępności w dniu: [{ block, start, end }] (minuty od północy) */
+  C.blocksOn = function (dateIso) {
+    const all = (S().state.blocks || []);
+    if (!all.length) return [];
+    return all.filter((b) => C.blockOccurs(b, dateIso)).map((b) => ({
+      block: b,
+      start: b.allDay ? 0 : U.toMin(b.start),
+      end: b.allDay ? 24 * 60 : U.toMin(b.end)
+    })).filter((o) => o.end > o.start).sort((x, y) => x.start - y.start);
+  };
+  /** Niedostępności nachodzące na termin { date, start, duration } */
+  C.blocksOverlapping = function (draft) {
+    if (!draft || !draft.date || !draft.start) return [];
+    const s = U.toMin(draft.start), e = s + (Number(draft.duration) || 60);
+    return C.blocksOn(draft.date).filter((o) => s < o.end && o.start < e);
+  };
+  /** Zajęte lekcje dnia jako przedziały (bez odwołanych i przełożonych) */
+  function lessonIv(dateIso) {
+    return S().lessonsOn(dateIso).filter((l) => !C.isCancelled(l) && l.status !== 'rescheduled')
+      .map((l) => [U.toMin(l.start), C.lessonEnd(l)]);
+  }
+  /** Minuty niedostępności w godzinach pracy dnia — bez czasu, w którym i tak jest lekcja (nie liczymy podwójnie) */
+  C.blockedMinutesOn = function (dateIso) {
+    const wh = C.workHoursFor(U.dow(dateIso));
+    if (!wh) return 0;
+    const ws = U.toMin(wh.start), we = U.toMin(wh.end);
+    const bl = mergeIv(C.blocksOn(dateIso).map((o) => [Math.max(o.start, ws), Math.min(o.end, we)]));
+    if (!bl.length) return 0;
+    return ivLen(subtractIv(bl, mergeIv(lessonIv(dateIso))));
+  };
+  C.blockedMinutes = function (from, to) {
+    if (!(S().state.blocks || []).length) return 0;
+    return U.sum(U.rangeDays(from, to), (d) => C.blockedMinutesOn(d));
+  };
+  /** Wszystkie godziny niedostępności w okresie (także poza godzinami pracy) — do podpisów */
+  C.blockedHoursAll = function (from, to) {
+    if (!(S().state.blocks || []).length) return 0;
+    return U.sum(U.rangeDays(from, to), (d) => ivLen(mergeIv(C.blocksOn(d).map((o) => [o.start, o.end])))) / 60;
+  };
+
+  /** Wykorzystanie grafiku: lekcje + niedostępność (czas zajęty) / godziny pracy */
   C.utilization = function (from, to) {
     const cap = C.capacityBetween(from, to);
     if (!cap) return 0;
-    return U.clamp(U.pct(C.bookedMinutes(from, to), cap), 0, 100);
+    return U.clamp(U.pct(C.bookedMinutes(from, to) + C.blockedMinutes(from, to), cap), 0, 100);
   };
 
   /** Wolne okna w zadanym zakresie dat */
@@ -248,8 +330,7 @@ window.TF = window.TF || {};
     U.rangeDays(from, to).forEach((d) => {
       const wh = C.workHoursFor(U.dow(d));
       if (!wh) return;
-      const busy = S().lessonsOn(d).filter((l) => !C.isCancelled(l) && l.status !== 'rescheduled')
-        .map((l) => [U.toMin(l.start), C.lessonEnd(l)]);
+      const busy = lessonIv(d).concat(C.blocksOn(d).map((o) => [o.start, o.end]));   // lekcje + niedostępność
       let t = U.toMin(wh.start);
       const end = U.toMin(wh.end);
       while (t + step <= end) {
@@ -268,7 +349,7 @@ window.TF = window.TF || {};
     const from = U.startOfWeek(U.today());
     const to = U.addDays(from, 6);
     const cap = C.capacityBetween(from, to);
-    const booked = C.bookedMinutes(from, to);
+    const booked = C.bookedMinutes(from, to) + C.blockedMinutes(from, to);   // niedostępność to czas zajęty
     return Math.max(0, (cap - booked) / 60);
   };
 

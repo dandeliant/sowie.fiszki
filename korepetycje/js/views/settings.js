@@ -87,6 +87,38 @@
       { subtitle: 'Wpływa na kalendarz, wolne terminy i wykorzystanie czasu' });
   }
 
+  /* ---------- Godziny niedostępności (kolekcja blocks) ---------- */
+  function blocksCard() {
+    const F = window.TF.Forms;
+    const t = U.today();
+    const all = U.sortBy(S().repo('blocks').all(), (b) => (b.repeat === 'weekly' ? '0' : '1') + b.dateFrom + b.start);
+    const ended = (b) => (b.repeat === 'weekly' ? (b.dateTo && b.dateTo < t) : (b.dateTo || b.dateFrom) < t);
+    const active = all.filter((b) => !ended(b));
+    const past = all.filter(ended);
+    const row = (b, dim) =>
+      '<div class="stat-row' + (dim ? ' is-dim' : '') + '"><span class="stat-row__label">' +
+        '<span class="blk-swatch blk-swatch--' + U.esc(b.kind) + '"></span>' +
+        '<span><b>' + U.esc(F.blockTitle(b)) + '</b><br><span class="tiny dim">' + U.esc(F.blockLabel(b)) + '</span></span></span>' +
+        '<button class="btn btn--xs" data-action="editBlock" data-id="' + b.id + '">Zmień</button></div>';
+    const from = U.startOfWeek(t), to = U.addDays(from, 6);
+    const h = C().blockedMinutes(from, to) / 60;
+    const body =
+      (active.length
+        ? active.map((b) => row(b, false)).join('')
+        : '<p class="muted small">Zaznacz godziny, w których nie możesz prowadzić korepetycji — np. pracę w innej szkole, ' +
+          'stałe zajęcia albo czas na odpoczynek. W kalendarzu będą na czerwono.</p>') +
+      (past.length
+        ? '<details class="mt-3"><summary class="small dim">Zakończone (' + past.length + ')</summary>' +
+            past.slice(-10).reverse().map((b) => row(b, true)).join('') + '</details>'
+        : '') +
+      '<div class="insight insight--info mt-4"><span class="insight__ico">⛔</span>' +
+        '<div class="insight__body small">Niedostępność nie pojawia się w wolnych terminach, a w wykorzystaniu grafiku liczy się jako czas zajęty.' +
+        (h > 0 ? ' W tym tygodniu w godzinach pracy: <b>' + U.num(h, 1) + ' h</b>.' : '') + '</div></div>' +
+      '<button class="btn btn--brand mt-4" data-action="addBlock">⛔ Dodaj niedostępność</button>';
+    return UI.card('Godziny niedostępności', body,
+      { subtitle: 'Praca w innej szkole, zajęty czas, odpoczynek' });
+  }
+
   function policyCard(st) {
     const pol = st.cancellationPolicy || {};
     return UI.card('Zasady odwoływania zajęć',
@@ -115,7 +147,7 @@
   const COLLECTION_LABELS = {
     students: 'Uczniowie', lessons: 'Zajęcia', payments: 'Płatności', packages: 'Pakiety',
     expenses: 'Wydatki', tasks: 'Zadania', notes: 'Notatki', materials: 'Materiały',
-    goals: 'Cele', homework: 'Prace domowe', series: 'Serie lekcji cyklicznych'
+    goals: 'Cele', homework: 'Prace domowe', series: 'Serie lekcji cyklicznych', blocks: 'Godziny niedostępności'
   };
 
   /* formy odmiany: [1, 2–4, 5+] */
@@ -130,7 +162,8 @@
     materials: ['materiał', 'materiały', 'materiałów'],
     goals: ['cel', 'cele', 'celów'],
     homework: ['praca domowa', 'prace domowe', 'prac domowych'],
-    series: ['seria lekcji cyklicznych', 'serie lekcji cyklicznych', 'serii lekcji cyklicznych']
+    series: ['seria lekcji cyklicznych', 'serie lekcji cyklicznych', 'serii lekcji cyklicznych'],
+    blocks: ['niedostępność', 'niedostępności', 'niedostępności']
   };
   function countPhrase(key, n) {
     const f = COLLECTION_PLURALS[key];
@@ -285,7 +318,7 @@
     render: function () {
       const st = S().settings();
       return '<div class="grid grid-2">' +
-        '<div class="col gap-4">' + profileCard(st) + workHoursCard(st) + policyCard(st) + '</div>' +
+        '<div class="col gap-4">' + profileCard(st) + workHoursCard(st) + blocksCard() + policyCard(st) + '</div>' +
         '<div class="col gap-4">' + defaultsCard(st) + appearanceCard(st) + appCard() + transferCard() + dataCard(st) + integrationsCard() + '</div>' +
         '</div>';
     },

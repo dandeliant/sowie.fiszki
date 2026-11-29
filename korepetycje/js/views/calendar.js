@@ -10,6 +10,7 @@
   const C = () => window.TF.Compute;
   const UI = window.TF.UI;
   const L = () => window.TF.Lists;
+  const F = () => window.TF.Forms;
   const icon = window.TF.icon;
 
   const state = { mode: null, anchor: null };
@@ -62,6 +63,7 @@
         '<button class="' + (mode() === m[0] ? 'is-active' : '') + '" data-action="calMode" data-mode="' + m[0] + '">' + m[1] + '</button>').join('') + '</div>' +
       '<button class="btn btn--sm" data-action="go" data-route="#/print?week=' + U.startOfWeek(anchor()) + '" data-tip="Wydrukuj szablon tygodnia">' +
         icon('printer', 15) + '</button>' +
+      '<button class="btn btn--sm" data-action="addBlock" data-date="' + (mode() === 'day' ? anchor() : '') + '" data-tip="Praca w innej szkole, zajęty czas, odpoczynek — na czerwono">⛔ Niedostępność</button>' +
       '<button class="btn btn--brand btn--sm" data-action="addLesson"><span class="plus">+</span> Dodaj zajęcia</button>' +
       '</div>';
   }
@@ -75,6 +77,7 @@
       '<span><i class="dot-status st-noshow"></i> nieobecność</span>' +
       '<span><i class="dot-status st-free" style="opacity:.5"></i> wolne okno — kliknij, aby dodać</span>' +
       '<span>🔁 lekcja cykliczna</span>' +
+      '<span><i class="dot-status st-block"></i> niedostępność (zajęte)</span>' +
       '</div>';
   }
 
@@ -93,6 +96,11 @@
         min = Math.min(min, U.toMin(l.start));
         max = Math.max(max, C().lessonEnd(l));
       });
+      C().blocksOn(d).forEach((o) => {
+        if (o.block.allDay) return;
+        min = Math.min(min, o.start);
+        max = Math.max(max, o.end);
+      });
     });
     if (min > max) { min = 14 * 60; max = 20 * 60; }
     min = Math.floor(min / 60) * 60;
@@ -102,28 +110,29 @@
   }
 
   /* ---------------- układ nakładających się lekcji ---------------- */
-  function layout(lessons) {
-    const sorted = U.sortBy(lessons, (l) => U.toMin(l.start));
+  /** Pasy dla nachodzących na siebie elementów: items [{ s, e, … }] (minuty) → te same obiekty z lane i total.
+      Niedostępność (blk) przy tej samej godzinie idzie pierwsza — stoi z lewej, lekcje obok. */
+  function layout(items) {
+    const sorted = items.slice().sort((a, b) => (a.s - b.s) || ((b.blk ? 1 : 0) - (a.blk ? 1 : 0)));
     const out = [];
     let cluster = [], clusterEnd = -1;
     function flush() {
       if (!cluster.length) return;
       const lanes = [];
-      cluster.forEach((l) => {
-        let idx = lanes.findIndex((end) => end <= U.toMin(l.start));
-        if (idx === -1) { lanes.push(C().lessonEnd(l)); idx = lanes.length - 1; }
-        else lanes[idx] = C().lessonEnd(l);
-        out.push({ lesson: l, lane: idx });
+      cluster.forEach((it) => {
+        let idx = lanes.findIndex((end) => end <= it.s);
+        if (idx === -1) { lanes.push(it.e); idx = lanes.length - 1; }
+        else lanes[idx] = it.e;
+        it.lane = idx;
+        out.push(it);
       });
-      const total = lanes.length;
-      out.slice(out.length - cluster.length).forEach((o) => { o.total = total; });
+      cluster.forEach((it) => { it.total = lanes.length; });
       cluster = []; clusterEnd = -1;
     }
-    sorted.forEach((l) => {
-      const s = U.toMin(l.start), e = C().lessonEnd(l);
-      if (cluster.length && s >= clusterEnd) flush();
-      cluster.push(l);
-      clusterEnd = Math.max(clusterEnd, e);
+    sorted.forEach((it) => {
+      if (cluster.length && it.s >= clusterEnd) flush();
+      cluster.push(it);
+      clusterEnd = Math.max(clusterEnd, it.e);
     });
     flush();
     return out;
@@ -166,14 +175,28 @@
         const outside = wh ? (m < U.toMin(wh.start) || m >= U.toMin(wh.end)) : true;
         slots += '<div class="cal-slot ' + (outside ? 'is-outside' : '') + '" data-date="' + d + '" data-time="' + U.toTime(m) + '"></div>';
       }
-      const laid = layout(S().lessonsOn(d));
-      let evs = '';
+      const items = S().lessonsOn(d).map((l) => ({ lesson: l, s: U.toMin(l.start), e: C().lessonEnd(l) }))
+        .concat(C().blocksOn(d).map((o) => ({ blk: o, s: Math.max(o.start, minM), e: Math.min(o.end, maxM) }))
+          .filter((x) => x.e > x.s));
+      const laid = layout(items);
+      let evs = '', blks = '';
       laid.forEach((o) => {
+        const total = o.total || 1;
+        const w = 100 / total;
+        if (o.blk) {
+          const b = o.blk.block;
+          const top = ((o.s - minM) / 60) * SLOT_H;
+          const h = Math.max(16, ((o.e - o.s) / 60) * SLOT_H - 2);
+          blks += '<div class="cal-block cal-block--' + U.esc(b.kind) + (h < 34 ? ' cal-block--tiny' : '') + '" ' +
+            'style="top:' + top + 'px;height:' + h + 'px;left:calc(' + (o.lane * w) + '% + 2px);width:calc(' + w + '% - 4px)">' +
+            '<button type="button" class="cal-block__tag" data-action="editBlock" data-id="' + b.id + '" data-date="' + d + '" ' +
+              'title="' + U.esc(F().blockTitle(b) + ' · ' + F().blockTime(b) + ' — kliknij, aby zmienić') + '">' +
+              '<b>' + U.esc(F().blockTitle(b)) + '</b><span>' + U.esc(F().blockTime(b)) + '</span></button></div>';
+          return;
+        }
         const l = o.lesson;
         const top = ((U.toMin(l.start) - minM) / 60) * SLOT_H;
         const h = Math.max(20, (l.duration / 60) * SLOT_H - 3);
-        const total = o.total || 1;
-        const w = 100 / total;
         evs += '<div class="cal-event ' + eventClass(l) + (h < 34 ? ' cal-event--tiny' : '') + '" draggable="true" ' +
           'data-id="' + l.id + '" data-action="lessonMenu" ' +
           'style="top:' + top + 'px;height:' + h + 'px;left:calc(' + (o.lane * w) + '% + 3px);width:calc(' + w + '% - 6px)">' +
@@ -187,7 +210,7 @@
         const n = U.nowMin();
         if (n >= minM && n <= maxM) nowLine = '<div class="cal-now" style="top:' + (((n - minM) / 60) * SLOT_H) + 'px"></div>';
       }
-      cols += '<div class="cal-col ' + (off ? 'is-off' : '') + ' ' + (d === t ? 'is-today' : '') + '">' + slots + evs + nowLine + '</div>';
+      cols += '<div class="cal-col ' + (off ? 'is-off' : '') + ' ' + (d === t ? 'is-today' : '') + '">' + slots + blks + evs + nowLine + '</div>';
     });
 
     return '<div class="cal" style="--slot-h:' + SLOT_H + 'px">' +
@@ -216,6 +239,10 @@
         '<span class="cal-month__num">' + U.parse(d).getDate() + '</span>' +
         (rev ? '<span class="cal-month__sum">' + U.moneyShort(rev) + '</span>' : '') +
         '<div class="cal-month__list">' +
+          C().blocksOn(d).slice(0, 2).map((o) => '<div class="cal-month__blk" data-action="editBlock" data-id="' + o.block.id + '" data-date="' + d + '" title="' +
+            U.esc(F().blockTitle(o.block) + ' · ' + F().blockTime(o.block)) + '">' +
+            '<b>' + U.esc(o.block.allDay ? 'cały dzień' : U.fmtTime(U.toTime(o.start))) + '</b> <span>' +
+            U.esc(F().blockTitle(o.block)) + '</span></div>').join('') +
           shown.map((l) => '<div class="cal-month__ev" data-action="lessonMenu" data-id="' + l.id + '">' +
             '<i class="dot-status ' + (window.TF.Models.LESSON_STATUS[l.status] || {}).dot + '"></i>' +
             '<b>' + U.fmtTime(l.start) + '</b>' + (S().ops.isRecurring(l) ? '<i class="rec-ico" title="Lekcja cykliczna">🔁</i>' : '') +
@@ -287,7 +314,8 @@
 
       const stats = mode() === 'agenda' ? '' :
         '<div class="row gap-4 wrap mt-4 small dim">' +
-          '<span>' + icon('clock', 14) + ' Wykorzystanie: <b>' + U.pctLabel(C().utilization(from, to), 0) + '</b></span>' +
+          '<span>' + icon('clock', 14) + ' Wykorzystanie: <b>' + U.pctLabel(C().utilization(from, to), 0) + '</b>' +
+            (C().blockedMinutes(from, to) ? ' <span class="tiny">(w tym niedostępność ' + U.num(C().blockedMinutes(from, to) / 60, 1) + ' h)</span>' : '') + '</span>' +
           '<span>' + icon('wallet', 14) + ' Wartość okresu: <b>' + U.money(U.sum(S().lessonsBetween(from, to).filter((l) => !C().isCancelled(l)), (l) => l.price)) + '</b></span>' +
           '<span>' + icon('calendar', 14) + ' Zajęć: <b>' + S().lessonsBetween(from, to).length + '</b></span>' +
         '</div>';
@@ -302,8 +330,27 @@
       /* klik w wolne okno → nowy termin */
       host.addEventListener('click', function (e) {
         const slot = e.target.closest('.cal-slot');
-        if (!slot || slot.classList.contains('is-outside')) return;
-        window.TF.Forms.lesson({ date: slot.getAttribute('data-date'), start: slot.getAttribute('data-time') });
+        if (!slot) return;
+        const date = slot.getAttribute('data-date'), start = slot.getAttribute('data-time');
+        const blocked = C().blocksOverlapping({ date: date, start: start, duration: 30 });
+        if (blocked.length) {
+          const b = blocked[0].block;
+          UI.choice({
+            title: F().blockTitle(b), subtitle: U.fmtDate(date, 'dow') + ' · ' + F().blockTime(b),
+            text: 'Ten czas jest oznaczony jako niedostępny.',
+            options: [
+              { value: 'edit', label: 'Zmień albo usuń niedostępność', desc: F().blockLabel(b) },
+              { value: 'lesson', label: 'Dodaj zajęcia mimo to', desc: U.fmtTime(start) + ', ' + U.fmtDate(date, 'medium') }
+            ],
+            confirmLabel: 'Dalej'
+          }).then(function (v) {
+            if (v === 'edit') F().block({ id: b.id, date: date });
+            if (v === 'lesson') F().lesson({ date: date, start: start });
+          });
+          return;
+        }
+        if (slot.classList.contains('is-outside')) return;
+        F().lesson({ date: date, start: start });
       });
 
       /* przeciąganie lekcji */
@@ -348,10 +395,12 @@
           return;
         }
         const old = { date: l.date, start: l.start };
+        const inBlock = C().blocksOverlapping({ date: date, start: start, duration: l.duration });
         S().ops.moveLesson(l.id, date, start);
-        UI.toast('Lekcja przeniesiona', {
-          type: 'ok',
-          desc: S().studentName(l.studentId) + ' → ' + U.fmtDate(date, 'dow') + ', ' + U.fmtTime(start),
+        UI.toast(inBlock.length ? 'Lekcja przeniesiona — w czasie niedostępności' : 'Lekcja przeniesiona', {
+          type: inBlock.length ? 'warn' : 'ok',
+          desc: S().studentName(l.studentId) + ' → ' + U.fmtDate(date, 'dow') + ', ' + U.fmtTime(start) +
+            (inBlock.length ? ' · ' + F().blockTitle(inBlock[0].block) : ''),
           actionLabel: 'Cofnij',
           onAction: function () { S().ops.moveLesson(l.id, old.date, old.start); window.TF.Router.refresh(); }
         });

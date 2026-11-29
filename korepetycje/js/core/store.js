@@ -18,7 +18,8 @@ window.TF = window.TF || {};
   const COLLECTIONS = [
     'students', 'lessons', 'payments', 'packages',
     'expenses', 'tasks', 'notes', 'materials', 'goals', 'homework',
-    'series'   // reguły lekcji cyklicznych (starsze zapisy jej nie mają — migrate() da pustą listę)
+    'series',  // reguły lekcji cyklicznych (starsze zapisy jej nie mają — migrate() da pustą listę)
+    'blocks'   // godziny niedostępności (M.Block) — j.w.
   ];
 
   const Store = {

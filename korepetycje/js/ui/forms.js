@@ -281,7 +281,8 @@ window.TF = window.TF || {};
       body: body,
       footer:
         (editing ? '<button class="btn btn--danger-soft" data-del-lesson>' + icon('trash', 15) + ' Usuń</button>' +
-          '<button class="btn" data-copy-lesson title="Nowe zajęcia z tymi samymi danymi">📄 Kopiuj</button>' : '') +
+          '<button class="btn" data-copy-lesson title="Nowe zajęcia z tymi samymi danymi">📄 Kopiuj</button>'
+          : '<button class="btn" data-as-block title="Zaznacz ten czas jako niedostępny (np. praca w innej szkole, odpoczynek)">⛔ Niedostępność</button>') +
         '<div class="grow"></div>' +
         '<button class="btn" data-modal-close>Anuluj</button>' +
         '<button class="btn btn--brand" data-save-lesson>' + (editing ? 'Zapisz zmiany' : 'Dodaj zajęcia') + '</button>',
@@ -289,6 +290,14 @@ window.TF = window.TF || {};
     });
 
     const form = modal.el.querySelector('#lessonForm');
+    const asBlock = modal.el.querySelector('[data-as-block]');
+    if (asBlock) asBlock.addEventListener('click', function () {
+      const st0 = form.elements.start.value || d.start;
+      const pre = form.elements.durationPreset.value;
+      const dur0 = Number(pre === 'custom' ? form.elements.duration.value : pre) || 60;
+      modal.close();
+      F.block({ date: form.elements.date.value || d.date, start: st0, end: U.addMin(st0, dur0) });
+    });
     const durSeg = modal.el.querySelector('#durSeg');
     const durCustom = modal.el.querySelector('#durCustomWrap');
     const conflictBox = modal.el.querySelector('#conflictBox');
@@ -390,6 +399,13 @@ window.TF = window.TF || {};
         conflictBox.innerHTML = inWork ? '' :
           '<div class="insight insight--warn"><span class="insight__ico">!</span><div class="insight__body">' +
           '<strong>To poza Twoimi godzinami pracy</strong><p>Możesz dodać zajęcia, ale nie wliczą się do wykorzystania grafiku.</p></div></div>';
+      }
+      const blocked = C().blocksOverlapping(drafted);
+      if (blocked.length) {
+        conflictBox.innerHTML += '<div class="insight insight--bad mt-2"><span class="insight__ico">⛔</span><div class="insight__body">' +
+          '<strong>W tym czasie masz niedostępność</strong><p>' +
+          blocked.map((o) => U.esc(F.blockTitle(o.block)) + ' · ' + U.esc(F.blockTime(o.block))).join('<br>') +
+          '</p><p class="small dim">Możesz dodać zajęcia mimo to.</p></div></div>';
       }
       conflictBox.innerHTML += seriesPreview(drafted);
       if (sid) {
@@ -1512,9 +1528,283 @@ window.TF = window.TF || {};
   /* ============================================================
      SZYBKIE DODAWANIE
      ============================================================ */
+  /* ============================================================
+     NIEDOSTĘPNOŚĆ — praca w innej szkole, zajęte, odpoczynek
+     draft: { id[, date] } edycja (date = kliknięty dzień — do „usuń tylko ten dzień”) |
+            { date, start, end, kind, repeat } nowa
+     ============================================================ */
+  F.blockTitle = function (b) {
+    const k = M.BLOCK_KIND[b.kind] || M.BLOCK_KIND.busy;
+    return k.icon + ' ' + (b.title || k.label);
+  };
+  F.blockTime = function (b) {
+    if (b.allDay) return 'cały dzień';
+    return U.fmtTime(b.start) + '–' + (b.end === '24:00' ? '24:00' : U.fmtTime(b.end));
+  };
+  /** „co tydzień: pon, śr · 8:00–14:00 · do 30 cze 2027” / „Środa, 3 grudnia · 8:00–14:00” */
+  F.blockLabel = function (b) {
+    let when;
+    if (b.repeat === 'weekly') {
+      when = 'co tydzień: ' + (b.days || []).slice().sort().map((i) => U.DOW_SHORT[i].toLowerCase()).join(', ');
+      if (b.dateFrom && b.dateFrom > U.today()) when += ' · od ' + U.fmtDate(b.dateFrom, 'medium');
+      if (b.dateTo) when += ' · do ' + U.fmtDate(b.dateTo, 'medium');
+    } else {
+      when = b.dateTo && b.dateTo !== b.dateFrom
+        ? U.fmtDate(b.dateFrom, 'medium') + ' – ' + U.fmtDate(b.dateTo, 'medium')
+        : U.fmtDate(b.dateFrom, 'dow');
+    }
+    return when + ' · ' + F.blockTime(b);
+  };
+
+  F.block = function (draft) {
+    draft = draft || {};
+    const editing = !!draft.id;
+    const b = editing ? S().repo('blocks').byId(draft.id) : null;
+    if (editing && !b) {
+      UI().toast('Tej niedostępności już nie ma', { type: 'warn', desc: 'Mogła zostać usunięta na innym urządzeniu.' });
+      return null;
+    }
+    const date0 = draft.date || U.today();
+    const d = editing ? b : M.Block({
+      kind: draft.kind || 'school',
+      repeat: draft.repeat || (draft.start ? 'once' : 'weekly'),
+      dateFrom: date0,
+      dateTo: draft.start ? date0 : '',
+      days: [U.dow(date0)],
+      start: draft.start || '08:00',
+      end: draft.end || (draft.start ? U.addMin(draft.start, 60) : '15:00')
+    });
+    const days = (d.repeat === 'weekly' ? d.days : [U.dow(d.dateFrom)]).slice();
+    const kinds = Object.keys(M.BLOCK_KIND);
+    const PH = { school: 'np. SP nr 12', busy: 'np. wizyta u lekarza, zebranie', rest: 'np. czas dla siebie, urlop' };
+
+    const body =
+      '<form id="blockForm" class="form-grid">' +
+        '<div class="field span2"><label>Rodzaj</label>' +
+          '<div class="segmented block-kinds" id="blkKind">' + kinds.map((k) =>
+            '<button type="button" data-kind="' + k + '"' + (d.kind === k ? ' class="is-active"' : '') + '>' +
+              M.BLOCK_KIND[k].icon + ' ' + U.esc(M.BLOCK_KIND[k].label) + '</button>').join('') + '</div>' +
+          '<input type="hidden" name="kind" value="' + d.kind + '"></div>' +
+        '<div class="field span2"><label>Nazwa (opcjonalnie)</label>' +
+          '<input class="input" name="title" maxlength="80" value="' + U.esc(d.title) + '" placeholder="' + U.esc(PH[d.kind]) + '"></div>' +
+
+        '<div class="field span2"><label>Kiedy</label>' +
+          '<div class="segmented" id="blkRepeat">' +
+            '<button type="button" data-repeat="once"' + (d.repeat === 'once' ? ' class="is-active"' : '') + '>Jednorazowo</button>' +
+            '<button type="button" data-repeat="weekly"' + (d.repeat === 'weekly' ? ' class="is-active"' : '') + '>🔁 Co tydzień</button>' +
+          '</div><input type="hidden" name="repeat" value="' + d.repeat + '"></div>' +
+
+        '<div class="field span2" id="blkDaysWrap"' + (d.repeat === 'weekly' ? '' : ' hidden') + '><label>Dni tygodnia</label>' +
+          '<div class="day-toggles" id="blkDays">' + U.DOW_SHORT.map((n, i) => {
+            const on = days.indexOf(i) !== -1;
+            return '<button type="button" class="day-toggle' + (on ? ' is-on' : '') + '" data-bday="' + i + '" aria-pressed="' + on + '">' + n + '</button>';
+          }).join('') + '</div></div>' +
+
+        field('Od dnia', '<input class="input" type="date" name="dateFrom" value="' + d.dateFrom + '" required>') +
+        '<div class="field"><label id="blkToLabel">' + (d.repeat === 'weekly' ? 'Do dnia (puste = bez końca)' : 'Do dnia') + '</label>' +
+          '<input class="input" type="date" name="dateTo" value="' + (d.dateTo || '') + '">' +
+          '<button type="button" class="btn btn--xs mt-2" id="blkSchoolYear"' + (d.repeat === 'weekly' ? '' : ' hidden') + '>do końca roku szkolnego</button></div>' +
+
+        '<div class="field span2"><label class="switch"><input type="checkbox" name="allDay"' + (d.allDay ? ' checked' : '') + '>' +
+          '<span class="switch__track"></span><span>Cały dzień</span></label></div>' +
+        '<div class="field" data-blk-time' + (d.allDay ? ' hidden' : '') + '><label>Od godziny</label>' +
+          '<input class="input" type="time" name="start" step="300" value="' + (d.allDay ? '08:00' : d.start) + '"></div>' +
+        '<div class="field" data-blk-time' + (d.allDay ? ' hidden' : '') + '><label>Do godziny</label>' +
+          '<input class="input" type="time" name="end" step="300" value="' + (d.allDay || d.end === '24:00' ? '23:59' : d.end) + '"></div>' +
+
+        '<div class="field span2"><label>Notatka (opcjonalnie)</label>' +
+          '<input class="input" name="note" maxlength="200" value="' + U.esc(d.note || '') + '"></div>' +
+        '<div class="span2" id="blkInfo"></div>' +
+      '</form>';
+
+    const modal = UI().modal({
+      key: 'block-form',
+      title: editing ? 'Edytuj niedostępność' : 'Dodaj niedostępność',
+      subtitle: 'Praca w innej szkole, zajęty czas albo odpoczynek — w kalendarzu na czerwono',
+      size: 'wide',
+      body: body,
+      footer: (editing ? '<button class="btn btn--danger-soft" data-del-block>' + icon('trash', 15) + ' Usuń</button>' : '') +
+        '<div class="grow"></div><button class="btn" data-modal-close>Anuluj</button>' +
+        '<button class="btn btn--brand" data-save-block>' + (editing ? 'Zapisz zmiany' : 'Dodaj niedostępność') + '</button>',
+      footerSplit: editing
+    });
+
+    const form = modal.el.querySelector('#blockForm');
+    const info = modal.el.querySelector('#blkInfo');
+    const daysWrap = modal.el.querySelector('#blkDaysWrap');
+
+    function values() {
+      const v = read(form);
+      const weekly = v.repeat === 'weekly';
+      return {
+        kind: v.kind, title: (v.title || '').trim(), repeat: v.repeat,
+        dateFrom: v.dateFrom, dateTo: weekly ? (v.dateTo || '') : (v.dateTo || v.dateFrom),
+        days: weekly ? days.slice().sort() : [],
+        allDay: !!v.allDay,
+        start: v.allDay ? '00:00' : v.start,
+        end: v.allDay ? '24:00' : (v.end === '23:59' ? '24:00' : v.end),
+        note: (v.note || '').trim()
+      };
+    }
+    function problem(v) {
+      if (!v.dateFrom) return 'Wybierz datę.';
+      if (v.repeat === 'weekly' && !v.days.length) return 'Wybierz co najmniej jeden dzień tygodnia.';
+      if (v.dateTo && v.dateTo < v.dateFrom) return 'Data „do” jest wcześniejsza niż „od”.';
+      if (!v.allDay && (!v.start || !v.end || U.toMin(v.end) <= U.toMin(v.start))) return 'Godzina końca musi być późniejsza niż początku.';
+      return '';
+    }
+    /** Podsumowanie + lekcje, które wypadają w tym czasie (do 8 tygodni naprzód) */
+    function refresh() {
+      const v = values();
+      const err = problem(v);
+      if (err) {
+        info.innerHTML = '<div class="insight insight--warn"><span class="insight__ico">!</span><div class="insight__body">' + U.esc(err) + '</div></div>';
+        return;
+      }
+      const probe = M.Block(Object.assign({}, v, { skip: editing ? (b.skip || []) : [] }));
+      const from = v.dateFrom > U.today() ? v.dateFrom : U.today();
+      let to = v.repeat === 'weekly' ? U.addDays(from, 55) : (v.dateTo || v.dateFrom);
+      if (v.repeat === 'weekly' && v.dateTo && v.dateTo < to) to = v.dateTo;
+      if (v.repeat === 'once' && U.diffDays(from, to) > 120) to = U.addDays(from, 120);
+      const s0 = v.allDay ? 0 : U.toMin(v.start), e0 = v.allDay ? 1440 : U.toMin(v.end);
+      const hits = [];
+      if (to >= from) U.rangeDays(from, to).forEach((dt) => {
+        if (!C().blockOccurs(probe, dt)) return;
+        S().lessonsOn(dt).forEach((l) => {
+          if (C().isCancelled(l) || l.status === 'rescheduled') return;
+          const ls = U.toMin(l.start), le = C().lessonEnd(l);
+          if (ls < e0 && s0 < le) hits.push(l);
+        });
+      });
+      let html = '<div class="insight insight--info"><span class="insight__ico">⛔</span><div class="insight__body">' +
+        '<strong>' + U.esc(F.blockTitle(probe)) + ' · ' + U.esc(F.blockLabel(probe)) + '</strong>' +
+        '<p>W kalendarzu na czerwono. Te godziny nie pojawią się w wolnych terminach, a w wykorzystaniu grafiku liczą się jako zajęte.</p></div></div>';
+      if (hits.length) {
+        html += '<div class="insight insight--warn mt-2"><span class="insight__ico">!</span><div class="insight__body">' +
+          '<strong>' + hits.length + ' ' + U.plural(hits.length, 'lekcja wypada', 'lekcje wypadają', 'lekcji wypada') + ' w tym czasie</strong><p>' +
+          hits.slice(0, 4).map((l) => U.fmtDate(l.date, 'short') + ' ' + U.fmtTime(l.start) + ' · ' + U.esc(S().studentName(l.studentId))).join('<br>') +
+          (hits.length > 4 ? '<br>…' : '') + '</p><p class="small dim">Zostaną w kalendarzu — przenieś je, jeśli trzeba.</p></div></div>';
+      }
+      info.innerHTML = html;
+    }
+
+    modal.el.querySelector('#blkKind').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-kind]');
+      if (!btn) return;
+      form.elements.kind.value = btn.getAttribute('data-kind');
+      Array.prototype.forEach.call(this.children, (x) => x.classList.toggle('is-active', x === btn));
+      form.elements.title.placeholder = PH[form.elements.kind.value] || '';
+      refresh();
+    });
+    modal.el.querySelector('#blkRepeat').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-repeat]');
+      if (!btn) return;
+      const r = btn.getAttribute('data-repeat');
+      form.elements.repeat.value = r;
+      Array.prototype.forEach.call(this.children, (x) => x.classList.toggle('is-active', x === btn));
+      daysWrap.hidden = r !== 'weekly';
+      modal.el.querySelector('#blkSchoolYear').hidden = r !== 'weekly';
+      modal.el.querySelector('#blkToLabel').textContent = r === 'weekly' ? 'Do dnia (puste = bez końca)' : 'Do dnia';
+      if (r === 'weekly') {
+        if (!days.length) {
+          const dw = U.dow(form.elements.dateFrom.value || U.today());
+          days.push(dw);
+          const t = daysWrap.querySelector('[data-bday="' + dw + '"]');
+          if (t) { t.classList.add('is-on'); t.setAttribute('aria-pressed', 'true'); }
+        }
+        if (form.elements.dateTo.value === form.elements.dateFrom.value) form.elements.dateTo.value = '';
+      } else if (!form.elements.dateTo.value) {
+        form.elements.dateTo.value = form.elements.dateFrom.value;
+      }
+      refresh();
+    });
+    daysWrap.addEventListener('click', function (e) {
+      const t = e.target.closest('[data-bday]');
+      if (!t) return;
+      const v = Number(t.getAttribute('data-bday'));
+      const i = days.indexOf(v);
+      if (i === -1) days.push(v); else days.splice(i, 1);
+      t.classList.toggle('is-on', i === -1);
+      t.setAttribute('aria-pressed', String(i === -1));
+      refresh();
+    });
+    modal.el.querySelector('#blkSchoolYear').addEventListener('click', function () {
+      form.elements.dateTo.value = suggestUntil(form.elements.dateFrom.value || U.today());
+      refresh();
+    });
+    form.addEventListener('change', function (e) {
+      if (e.target.name === 'allDay') {
+        modal.el.querySelectorAll('[data-blk-time]').forEach((x) => { x.hidden = e.target.checked; });
+      }
+      if (e.target.name === 'dateFrom' && form.elements.repeat.value === 'once' &&
+          (!form.elements.dateTo.value || form.elements.dateTo.value < e.target.value)) {
+        form.elements.dateTo.value = e.target.value;
+      }
+      refresh();
+    });
+    form.addEventListener('input', function (e) { if (e.target.name === 'start' || e.target.name === 'end') refresh(); });
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+
+    modal.el.querySelector('[data-save-block]').addEventListener('click', function () {
+      const v = values();
+      const err = problem(v);
+      if (err) { refresh(); UI().toast(err, { type: 'warn' }); return; }
+      if (editing) {
+        const upd = M.Block(Object.assign({}, b, v, { id: b.id, createdAt: b.createdAt, skip: b.skip || [] }));
+        S().repo('blocks').update(b.id, upd);
+        afterSave(modal, 'Niedostępność zapisana', F.blockTitle(upd) + ' · ' + F.blockLabel(upd));
+      } else {
+        const nb = S().repo('blocks').add(M.Block(v));
+        afterSave(modal, 'Dodano niedostępność', F.blockTitle(nb) + ' · ' + F.blockLabel(nb));
+      }
+    });
+    const del = modal.el.querySelector('[data-del-block]');
+    if (del) del.addEventListener('click', function () { F.deleteBlock(b.id, draft.date, modal); });
+
+    refresh();
+    return modal;
+  };
+
+  /** Usuwanie: przy powtarzaniu co tydzień — „tylko ten dzień” albo całość */
+  F.deleteBlock = function (id, date, modal) {
+    const b = S().repo('blocks').byId(id);
+    if (!b) return;
+    const oneDay = b.repeat === 'weekly' && date && C().blockOccurs(b, date);
+    const done = function (msg) {
+      if (modal) modal.close();
+      UI().toast(msg, { type: 'ok', desc: F.blockTitle(b) });
+      window.TF.Router.refresh();
+    };
+    if (oneDay) {
+      UI().choice({
+        title: 'Usunąć niedostępność?', subtitle: F.blockTitle(b),
+        options: [
+          { value: 'day', label: 'Tylko ' + U.fmtDate(date, 'dow'), desc: 'W pozostałe tygodnie zostaje.' },
+          { value: 'all', label: 'Całą niedostępność', desc: F.blockLabel(b) }
+        ],
+        confirmLabel: 'Usuń', danger: true
+      }).then(function (v) {
+        if (v === 'day') {
+          S().repo('blocks').update(id, { skip: (b.skip || []).concat([date]) });
+          done('Usunięto niedostępność w tym dniu');
+        } else if (v === 'all') {
+          S().repo('blocks').remove(id);
+          done('Niedostępność usunięta');
+        }
+      });
+      return;
+    }
+    UI().confirm({ title: 'Usunąć niedostępność?', text: F.blockTitle(b) + '\n' + F.blockLabel(b) }).then(function (ok) {
+      if (!ok) return;
+      S().repo('blocks').remove(id);
+      done('Niedostępność usunięta');
+    });
+  };
+
   F.quickAdd = function (anchorEl) {
     const items = [
       { label: 'Dodaj lekcję', icon: 'calendar', onClick: function () { F.lesson({}); } },
+      { label: 'Dodaj niedostępność', icon: 'clock', onClick: function () { F.block({}); } },
       { label: 'Dodaj ucznia', icon: 'users', onClick: function () { F.student(); } },
       { label: 'Dodaj płatność', icon: 'wallet', onClick: function () { F.payment(); } },
       { sep: true },

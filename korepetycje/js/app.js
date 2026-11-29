@@ -418,6 +418,8 @@ window.TF = window.TF || {};
       start: el.getAttribute('data-start') || undefined,
       studentId: el.getAttribute('data-student') || undefined
     }));
+    ui.action('addBlock', (el) => F().block({ date: el.getAttribute('data-date') || undefined }));
+    ui.action('editBlock', (el) => F().block({ id: el.getAttribute('data-id'), date: el.getAttribute('data-date') || undefined }));
     ui.action('addStudent', () => F().student());
     ui.action('editStudent', (el) => F().student(el.getAttribute('data-id')));
     ui.action('copyStudent', (el) => F().copyStudent(el.getAttribute('data-id')));
