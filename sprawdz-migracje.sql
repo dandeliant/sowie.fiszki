@@ -162,6 +162,7 @@ with c(nr, plik, ok) as (values
   ('102', 'student-open-modes.sql',               pg_temp.col('profiles', 'open_modes') and pg_temp.fn('set_students_open_modes')),
   ('103', 'user-backgrounds.sql',                 pg_temp.tab('public.user_backgrounds') and pg_temp.col('profiles', 'bg_active') and pg_temp.fn('set_my_background')),
   ('104', 'tutoring-data.sql',                    pg_temp.tab('public.tutoring_data') and pg_temp.fn('tutoring_save')),
+  ('105', 'actomind-data.sql',                    pg_temp.tab('public.actomind_items') and pg_temp.tab('public.actomind_access') and pg_temp.fn('actomind_push')),
   ('x2', 'add-live-games.sql',                    pg_temp.fn('create_live_game')),
   ('x3', 'add-live-time-limit-and-score-rpc.sql', pg_temp.fn('update_live_player_score')),
   ('x4', 'fix-live-join-token.sql + fix-live-join-ambiguous.sql', pg_temp.fn('join_live_game')),

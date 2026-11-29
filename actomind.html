@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pl" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ActoMind – naucz się roli na pamięć · Sowie Fiszki</title>
+  <meta name="description" content="ActoMind w Sowich Fiszkach – trener pamięci do nauki roli: czytanie, słuchanie, ćwiczenia, próba z wirtualnym partnerem i plan do premiery. Premium, pierwszy miesiąc za darmo.">
+  <meta name="robots" content="noindex">
+  <!-- 🎭 ActoMind (osobny projekt Desktop/ActoMind) w Sowich Fiszkach — dane na koncie (actomind/actomind-cloud.js, migracja #105).
+       Osobna PWA: własny manifest (id /actomind) i Service Worker /actomind-sw.js (zakres /actomind).
+       Po każdej zmianie plików ActoMind: node actomind/tools/gen-sw-manifest.mjs -->
+  <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f1e9" media="(prefers-color-scheme: light)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ActoMind">
+  <link rel="manifest" href="actomind/manifest.webmanifest">
+  <link rel="icon" href="actomind/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="actomind/icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="actomind/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="actomind/css/app.css">
+  <style>
+    /* 🦉 Sowie Fiszki: bramka dostępu, stan zapisu na koncie, darmowy miesiąc, instalacja, powrót */
+    .am-cloud { display: flex; align-items: center; gap: 6px; flex: none; }
+    .am-pill { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 3px 10px; border-radius: 99px;
+      font: inherit; font-size: .78rem; font-weight: 600; line-height: 1.2; white-space: nowrap; text-decoration: none;
+      color: var(--text-2); background: var(--surface-2); border: 1px solid var(--line); cursor: pointer; }
+    .am-pill[hidden] { display: none; }
+    .am-pill:hover { border-color: var(--gold); }
+    .am-sync { cursor: default; }
+    .am-sync:hover { border-color: var(--line); }
+    .am-sync[data-kind="ok"] { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
+    .am-sync[data-kind="pending"], .am-sync[data-kind="saving"] { color: var(--info); background: var(--info-soft); border-color: transparent; }
+    .am-sync[data-kind="offline"], .am-sync[data-kind="login"], .am-sync[data-kind="partial"], .am-sync[data-kind="blocked"] { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
+    .am-sync[data-kind="error"], .am-sync[data-kind="migration"], .am-sync[data-kind="account"] { color: var(--bad); background: var(--bad-soft); border-color: transparent; }
+    .am-trial { color: var(--gold); background: var(--gold-soft); border-color: color-mix(in srgb, var(--gold) 40%, var(--line)); }
+    .am-short { display: none; }
+    @media (max-width: 760px) {
+      .am-pill { padding: 3px 8px; }
+      .am-pill .am-txt { display: none; }
+      .am-trial .am-short { display: inline; }
+    }
+    @media (max-width: 420px) { .app-header .brand-name { display: none; } .am-cloud { gap: 4px; } }
+    body.am-gated .am-cloud, body.am-gated .header-actions, body.am-gated .bottom-nav { display: none !important; }
+    .am-gate { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+      padding: 20px 16px; background: var(--bg-grad); overflow-y: auto; }
+    .am-gate[hidden] { display: none; }
+    .am-gate__box { max-width: 470px; width: 100%; margin: auto; text-align: center; padding: 28px 22px 22px; }
+    .am-gate__logo svg { width: 64px; height: 64px; }
+    .am-gate__title { font-size: 1.6rem; margin: 6px 0 14px; }
+    .am-gate__title b { color: var(--gold); font-weight: 600; }
+    .am-gate__body { color: var(--text-2); text-align: left; line-height: 1.55; }
+    .am-gate__body b { color: var(--text); }
+    .am-gate__note { text-align: center; color: var(--gold); font-weight: 600; margin-top: 4px; }
+    .am-gate__btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+    .am-boot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 55vh; color: var(--muted); }
+    .am-boot svg { width: 64px; height: 64px; animation: amPulse 1.4s ease-in-out infinite; }
+    @keyframes amPulse { 50% { opacity: .45; transform: scale(.94); } }
+    @media (prefers-reduced-motion: reduce) { .am-boot svg { animation: none; } }
+    @media print { .am-cloud, .am-gate { display: none !important; } }
+  </style>
+  <script>
+    // motyw i język przed pierwszym malowaniem (klucz urządzenia, aktualizowany przy zapisie ustawień)
+    try {
+      var s = JSON.parse(localStorage.getItem('actomind.theme') || '{}');
+      var th = s.theme || 'dark';
+      if (th === 'auto') th = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', th);
+      document.documentElement.lang = s.lang || 'pl';
+    } catch (e) {}
+    // instalacja (📲) — zdarzenie może przyjść, zanim wczyta się aplikacja
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.__actomindInstall = e;
+      window.dispatchEvent(new Event('am-installable'));
+    });
+  </script>
+</head>
+<body>
+  <a class="sr-only" href="#view">Przejdź do treści</a>
+  <header class="app-header">
+    <a class="brand" href="#/" aria-label="ActoMind – start">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="bm" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#e2c27f"/><stop offset="1" stop-color="#a8384a"/></linearGradient></defs>
+        <circle cx="32" cy="32" r="30" fill="none" stroke="url(#bm)" stroke-width="3"/>
+        <path d="M18 22c9 3 19 3 28 0v12c0 8-6 14-14 14s-14-6-14-14z" fill="url(#bm)" opacity=".92"/>
+        <path d="M24.5 30h.1M39.5 30h.1" stroke="#09090b" stroke-width="4" stroke-linecap="round"/>
+        <path d="M25 37c4 4 10 4 14 0" stroke="#09090b" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-name">Acto<b>Mind</b></span>
+    </a>
+    <div class="header-title" id="header-title"></div>
+    <div class="am-cloud" id="amCloud">
+      <span class="am-pill am-sync" id="amSync" role="status" aria-live="polite" hidden></span>
+      <a class="am-pill am-trial" id="amTrial" href="#/settings" hidden></a>
+      <button class="am-pill am-install" id="amInstall" type="button" title="Zainstaluj ActoMind jako osobną aplikację" hidden><span class="am-ico" aria-hidden="true">📲</span><span class="am-txt">Zainstaluj</span></button>
+      <a class="am-pill am-back" id="amBack" href="app.html" title="Wróć do Sowich Fiszek" aria-label="Wróć do Sowich Fiszek"><span class="am-ico" aria-hidden="true">🦉</span><span class="am-txt">Sowie Fiszki</span></a>
+    </div>
+    <div class="header-actions" id="header-actions"></div>
+  </header>
+  <main id="view" tabindex="-1">
+    <div class="am-boot" id="amBoot" role="status">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="30" fill="none" stroke="url(#bm)" stroke-width="3"/>
+        <path d="M18 22c9 3 19 3 28 0v12c0 8-6 14-14 14s-14-6-14-14z" fill="url(#bm)" opacity=".92"/>
+      </svg>
+      <span>Wczytuję ActoMind…</span>
+    </div>
+    <noscript><p style="padding:2rem">ActoMind wymaga włączonej obsługi JavaScript.</p></noscript>
+  </main>
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Nawigacja"></nav>
+
+  <!-- ============ BRAMKA (logowanie / darmowy miesiąc / Premium) — actomind-cloud.js ============ -->
+  <div class="am-gate" id="amGate" hidden>
+    <div class="am-gate__box card" role="dialog" aria-modal="true" aria-labelledby="amGateTitle">
+      <div class="am-gate__logo">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="30" fill="none" stroke="url(#bm)" stroke-width="3"/>
+          <path d="M18 22c9 3 19 3 28 0v12c0 8-6 14-14 14s-14-6-14-14z" fill="url(#bm)" opacity=".92"/>
+          <path d="M24.5 30h.1M39.5 30h.1" stroke="#09090b" stroke-width="4" stroke-linecap="round"/>
+          <path d="M25 37c4 4 10 4 14 0" stroke="#09090b" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h1 class="am-gate__title" id="amGateTitle">🎭 Acto<b>Mind</b></h1>
+      <div class="am-gate__body"></div>
+      <div class="am-gate__btns"></div>
+    </div>
+  </div>
+
+  <!-- konto Sowie Fiszki: klient Supabase (sesja wspólna z aplikacją) + zapis danych na koncie -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="actomind/actomind-cloud.js"></script>
+  <script>
+    // aplikacja ActoMind (moduły ES) startuje dopiero po bramce i pobraniu danych z konta
+    if (window.AMCloud) AMCloud.boot(function () { return import(new URL('actomind/js/app.js', document.baseURI).href); });
+  </script>
+  <script src="consent.js"></script>
+</body>
+</html>
