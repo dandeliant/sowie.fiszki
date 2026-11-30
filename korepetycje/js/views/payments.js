@@ -77,6 +77,7 @@
 
   function paymentsTable() {
     const pays = U.sortBy(S().repo('payments').all(), (p) => p.date, 'desc');
+    const admin = !!(window.TF.Cloud && window.TF.Cloud.isAdmin && window.TF.Cloud.isAdmin());
     if (!pays.length) {
       return UI.card('Historia płatności', UI.empty({
         icon: 'wallet', title: 'Brak zarejestrowanych płatności',
@@ -96,7 +97,12 @@
           '<td class="small nowrap">' + m.icon + ' ' + U.esc(m.label) + '</td>' +
           '<td class="small dim truncate" style="max-width:220px">' + U.esc(p.note || (p.lessonIds.length ? U.lessonsLabel(p.lessonIds.length) : '—')) + '</td>' +
           '<td class="num bold">' + U.money(p.amount) + '</td>' +
-          '<td class="actions-cell"><button class="icon-btn icon-btn--sm" data-action="deletePayment" data-id="' + p.id + '" data-tip-left data-tip="Usuń">' + icon('trash', 14) + '</button></td>' +
+          '<td class="actions-cell">' +
+            // 💼 Studio (tylko administrator): rachunek do tej wpłaty — kontrakt studio.html#/receipts/new?kpPayment=<id>
+            (admin && p.status !== 'pending' && Number(p.amount) > 0
+              ? '<a class="icon-btn icon-btn--sm" href="studio.html#/receipts/new?kpPayment=' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener" ' +
+                'data-tip-left data-tip="Wystaw rachunek w Studio">🧾</a>' : '') +
+            '<button class="icon-btn icon-btn--sm" data-action="deletePayment" data-id="' + p.id + '" data-tip-left data-tip="Usuń">' + icon('trash', 14) + '</button></td>' +
           '</tr>';
       }).join('') + '</tbody></table></div>',
       { noPad: true, subtitle: pays.length + ' wpłat · ' + U.money(U.sum(pays, (p) => p.amount)) + ' łącznie' });
