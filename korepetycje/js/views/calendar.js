@@ -80,6 +80,7 @@
       '<span>🔁 lekcja cykliczna</span>' +
       '<span><i class="dot-status st-block"></i> niedostępność (zajęte)</span>' +
       '<span>🎄 święto · ⛷️ ferie / przerwa w szkołach</span>' +
+      (window.TF.Booking && window.TF.Booking.state.available ? '<span>📩 propozycja od rodzica (rezerwacja przez link)</span>' : '') +
       '</div>';
   }
 
@@ -103,6 +104,7 @@
         min = Math.min(min, o.start);
         max = Math.max(max, o.end);
       });
+      bookingOn(d).forEach((x) => { min = Math.min(min, x.startMin); max = Math.max(max, x.startMin + x.duration); });
     });
     if (min > max) { min = 14 * 60; max = 20 * 60; }
     min = Math.floor(min / 60) * 60;
@@ -139,6 +141,9 @@
     flush();
     return out;
   }
+
+  /** 📩 propozycje rodziców (rezerwacja przez link) w danym dniu */
+  function bookingOn(d) { return window.TF.Booking && window.TF.Booking.state.available ? window.TF.Booking.pendingOn(d) : []; }
 
   function eventClass(l) {
     return {
@@ -184,12 +189,24 @@
       }
       const items = S().lessonsOn(d).map((l) => ({ lesson: l, s: U.toMin(l.start), e: C().lessonEnd(l) }))
         .concat(C().blocksOn(d).map((o) => ({ blk: o, s: Math.max(o.start, minM), e: Math.min(o.end, maxM) }))
-          .filter((x) => x.e > x.s));
+          .filter((x) => x.e > x.s))
+        .concat(bookingOn(d).map((x) => ({ prop: x, s: x.startMin, e: x.startMin + x.duration })));
       const laid = layout(items);
       let evs = '', blks = '';
       laid.forEach((o) => {
         const total = o.total || 1;
         const w = 100 / total;
+        if (o.prop) {
+          const x = o.prop;
+          const top = ((o.s - minM) / 60) * SLOT_H;
+          const h = Math.max(20, ((o.e - o.s) / 60) * SLOT_H - 3);
+          evs += '<div class="cal-prop' + (h < 34 ? ' cal-prop--tiny' : '') + '" data-action="bookingOpen" data-id="' + x.id + '" ' +
+            'title="Propozycja od rodzica — kliknij, aby przyjąć albo odrzucić" ' +
+            'style="top:' + top + 'px;height:' + h + 'px;left:calc(' + (o.lane * w) + '% + 3px);width:calc(' + w + '% - 6px)">' +
+            '<strong>📩 ' + U.fmtTime(x.start) + ' ' + U.esc(String(x.name).split(' ')[0]) + '</strong>' +
+            '<span>propozycja' + (x.weekly ? ' · co tydzień' : '') + '</span></div>';
+          return;
+        }
         if (o.blk) {
           const b = o.blk.block;
           const top = ((o.s - minM) / 60) * SLOT_H;
@@ -252,6 +269,8 @@
         })() +
         (rev ? '<span class="cal-month__sum">' + U.moneyShort(rev) + '</span>' : '') +
         '<div class="cal-month__list">' +
+          bookingOn(d).slice(0, 2).map((x) => '<div class="cal-month__prop" data-action="bookingOpen" data-id="' + x.id + '" title="Propozycja od rodzica">📩 <b>' +
+            U.fmtTime(x.start) + '</b> ' + U.esc(String(x.name).split(' ')[0]) + '</div>').join('') +
           C().blocksOn(d).slice(0, 2).map((o) => '<div class="cal-month__blk" data-action="editBlock" data-id="' + o.block.id + '" data-date="' + d + '" title="' +
             U.esc(F().blockTitle(o.block) + ' · ' + F().blockTime(o.block)) + '">' +
             '<b>' + U.esc(o.block.allDay ? 'cały dzień' : U.fmtTime(U.toTime(o.start))) + '</b> <span>' +
@@ -304,7 +323,8 @@
         icon('plus', 13) + '<b>' + U.fmtTime(s.start) + '</b></button>').join('') + '</div></div>').join('');
     return UI.card('Wolne terminy w tym tygodniu', body, {
       subtitle: slots.length + ' ' + U.plural(slots.length, 'okno', 'okna', 'okien') + ' po ' + (st.defaultDuration || 60) + ' min',
-      action: '<button class="btn btn--xs" data-action="copyFreeSlots">' + icon('copy', 13) + ' Kopiuj</button>'
+      action: '<div class="row gap-1"><button class="btn btn--xs" data-action="copyFreeSlots">' + icon('copy', 13) + ' Kopiuj</button>' +
+        (window.TF.Booking && window.TF.Booking.state.available ? '<button class="btn btn--xs" data-action="bookingCopy" data-tip="Link, pod którym rodzic sam wybierze godzinę">🔗 Link</button>' : '') + '</div>'
     });
   }
 

@@ -53,6 +53,19 @@ window.TF = window.TF || {};
       });
     });
 
+    /* 1c. Propozycje terminów od rodziców (rezerwacja przez link) */
+    if (window.TF.Booking && window.TF.Booking.state.available) {
+      window.TF.Booking.pending().forEach((x) => {
+        out.push({
+          id: 'bk-' + x.id, tone: 'brand', icon: '📩',
+          title: 'Propozycja terminu: ' + x.name + ' — ' + U.fmtDate(x.date, 'dow') + ', ' + U.fmtTime(x.start) + (x.weekly ? ' (co tydzień)' : ''),
+          text: x.contact + (x.note ? ' · „' + x.note.slice(0, 80) + (x.note.length > 80 ? '…' : '') + '”' : ''),
+          actions: [{ label: 'Zobacz', act: 'bookingOpen', data: { id: x.id } }],
+          priority: 1
+        });
+      });
+    }
+
     /* 2. Lekcje z przeszłości bez statusu */
     const stale = s.repo('lessons').where((l) => l.status === 'planned' && c.isPast(l));
     if (stale.length) {

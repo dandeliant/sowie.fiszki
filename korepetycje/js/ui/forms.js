@@ -216,6 +216,9 @@ window.TF = window.TF || {};
     const initialRule = series ? series.rule : null;
     const ruleAnchor = series ? series.anchor : d.date;
     const ui = ruleToUi(initialRule, ruleAnchor);
+    if (!editing && draft.repeatPreset === 'weekly') {   // np. propozycja „co tydzień o tej porze” z rezerwacji
+      ui.preset = 'weekly'; ui.end = 'until'; ui.until = suggestUntil(d.date);
+    }
     const seriesBox = series
       ? '<div class="field span2 scope-box">' +
           '<label>🔁 Lekcja cykliczna: ' + U.esc(series.rhythmLabel) + (series.endLabel ? ' · ' + U.esc(series.endLabel) : '') + '</label>' +
@@ -271,6 +274,7 @@ window.TF = window.TF || {};
 
     const modal = UI().modal({
       key: 'lesson-form',
+      onClose: function () { if (!lessonSaved && draft.onCancel) draft.onCancel(); },
       title: editing ? 'Edytuj zajęcia' : (copy ? 'Kopiuj zajęcia' : 'Dodaj zajęcia'),
       subtitle: editing
         ? U.fmtDate(d.date, 'dow') + (series ? ' · lekcja cykliczna, ' + series.rhythmLabel : '')
@@ -291,6 +295,7 @@ window.TF = window.TF || {};
 
     const form = modal.el.querySelector('#lessonForm');
     const asBlock = modal.el.querySelector('[data-as-block]');
+    if (draft.onSaved && asBlock) asBlock.hidden = true;
     if (asBlock) asBlock.addEventListener('click', function () {
       const st0 = form.elements.start.value || d.start;
       const pre = form.elements.durationPreset.value;
@@ -308,6 +313,7 @@ window.TF = window.TF || {};
     const repEndSeg = modal.el.querySelector('#repEndSeg');
     const repHint = modal.el.querySelector('#repHint');
     let priceTouched = editing || (copy && d.price !== null);
+    let lessonSaved = false;
     const chosenDays = ui.days.slice();
 
     function currentDuration() {
@@ -666,8 +672,10 @@ window.TF = window.TF || {};
 
       const data = formData(v);
       if (!rule) {
-        S().ops.addLesson(data);
+        const added = S().ops.addLesson(data);
+        lessonSaved = true;
         afterSave(modal, copy ? 'Kopia zajęć dodana' : 'Zajęcia dodane', U.fmtDate(v.date, 'dow') + ', ' + U.fmtTime(v.start));
+        if (draft.onSaved) draft.onSaved(added && added.id, data);
         return;
       }
       const res = S().ops.createSeries(data, rule);
@@ -678,8 +686,10 @@ window.TF = window.TF || {};
         });
         return;   // okno zostaje otwarte, żeby dało się poprawić
       }
+      lessonSaved = true;
       afterSave(modal, U.lessonsLabel(res.created.length) + ' ' + U.plural(res.created.length, 'dodana', 'dodane', 'dodanych'),
         seriesDoneDesc(res, rule, v.date));
+      if (draft.onSaved) draft.onSaved(res.created[0] && res.created[0].id, data);
     });
 
     const delBtn = modal.el.querySelector('[data-del-lesson]');
@@ -2221,6 +2231,110 @@ window.TF = window.TF || {};
     });
 
     render();
+    return modal;
+  };
+
+/* ============================================================
+     📩 PROPOZYCJA TERMINU OD RODZICA (rezerwacja przez link, core/booking.js)
+     ============================================================ */
+  function contactLinks(c) {
+    const v = String(c || '').trim();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return '<a class="btn btn--sm" href="mailto:' + U.esc(v) + '">' + icon('mail', 14) + ' Napisz e-mail</a>';
+    const tel = v.replace(/[^\d+]/g, '');
+    if (tel.length >= 9 && tel.length <= 15) {
+      return '<a class="btn btn--sm" href="tel:' + U.esc(tel) + '">' + icon('phone', 14) + ' Zadzwoń</a>' +
+        '<a class="btn btn--sm" href="sms:' + U.esc(tel) + '">💬 SMS</a>';
+    }
+    return '';
+  }
+
+  F.bookingRequest = function (id) {
+    const B = window.TF.Booking;
+    const x = B && B.request(id);
+    if (!x) { UI().toast('Tej propozycji już nie ma', { type: 'warn' }); return null; }
+    const match = B.matchStudent(x);
+    const end = U.toTime(x.startMin + x.duration);
+    const when = U.fmtDate(x.date, 'dow') + ', ' + U.fmtTime(x.start) + '–' + U.fmtTime(end);
+    const clash = S().ops.findConflicts({ date: x.date, start: x.start, duration: x.duration });
+    const blocked = C().blocksOverlapping({ date: x.date, start: x.start, duration: x.duration });
+    const pending = x.status === 'pending';
+    const stLabel = { pending: 'czeka na decyzję', accepted: 'przyjęta', rejected: 'odrzucona', cancelled: 'anulowana' }[x.status] || x.status;
+    const body =
+      '<div class="col gap-3">' +
+        '<div class="insight insight--' + (pending ? 'brand' : 'info') + '"><span class="insight__ico">📩</span><div class="insight__body">' +
+          '<strong>' + U.esc(when) + (x.weekly ? ' · 🔁 co tydzień o tej porze' : ' · jednorazowo') + '</strong>' +
+          '<p>Lekcja ' + x.duration + ' min · status: ' + stLabel + '</p></div></div>' +
+        '<div class="dl">' +
+          '<dt>Uczeń</dt><dd><b>' + U.esc(x.name) + '</b>' + (x.level ? ' · ' + U.esc(x.level) : '') + '</dd>' +
+          '<dt>Kontakt</dt><dd>' + U.esc(x.contact) + '</dd>' +
+          (x.note ? '<dt>Wiadomość</dt><dd style="white-space:pre-line">' + U.esc(x.note) + '</dd>' : '') +
+          '<dt>Wysłano</dt><dd>' + (x.createdAt ? U.esc(U.fmtDate(String(x.createdAt).slice(0, 10), 'medium')) : '—') + '</dd>' +
+        '</div>' +
+        '<div class="row gap-2 wrap">' + contactLinks(x.contact) + '</div>' +
+        (clash.length ? '<div class="insight insight--bad"><span class="insight__ico">!</span><div class="insight__body"><strong>Ta godzina jest już zajęta</strong><p>' +
+          clash.map((l) => U.fmtTime(l.start) + ' · ' + U.esc(S().studentName(l.studentId))).join('<br>') + '</p></div></div>' : '') +
+        (blocked.length ? '<div class="insight insight--warn"><span class="insight__ico">⛔</span><div class="insight__body">W tym czasie masz niedostępność: ' +
+          U.esc(F.blockTitle(blocked[0].block)) + '</div></div>' : '') +
+        (pending ? '<div class="field"><label>Uczeń w Korepetycjach</label><select class="select" id="bkStudent">' +
+          '<option value="__new">➕ Nowy uczeń: ' + U.esc(x.name) + '</option>' +
+          studentOptions(match ? match.id : '', {}) + '</select>' +
+          '<span class="hint">' + (match ? 'Znaleźliśmy ucznia o tym imieniu i nazwisku.' : 'Dodamy nowego ucznia z danymi z prośby (możesz je potem poprawić).') + '</span></div>' : '') +
+      '</div>';
+    const modal = UI().modal({
+      key: 'booking-' + x.id,
+      title: pending ? 'Propozycja terminu od rodzica' : 'Prośba o termin',
+      subtitle: x.name + ' · ' + when,
+      body: body,
+      footer: (pending
+        ? '<button class="btn btn--danger-soft" data-bk-reject>Odrzuć</button><div class="grow"></div>' +
+          '<button class="btn" data-modal-close>Później</button>' +
+          '<button class="btn btn--brand" data-bk-accept>✅ Akceptuj i dodaj zajęcia</button>'
+        : '<button class="btn btn--danger-soft" data-bk-delete>' + icon('trash', 15) + ' Usuń z listy</button><div class="grow"></div><button class="btn" data-modal-close>Zamknij</button>'),
+      footerSplit: true
+    });
+    const sel = modal.el.querySelector('#bkStudent');
+    if (sel && match) sel.value = match.id;
+
+    const acc = modal.el.querySelector('[data-bk-accept]');
+    if (acc) acc.addEventListener('click', function () {
+      let sid = sel.value, created = null;
+      if (sid === '__new') { created = S().ops.addStudent(B.studentDraft(x)); sid = created.id; }
+      modal.close();
+      F.lesson({
+        studentId: sid, date: x.date, start: x.start, duration: x.duration,
+        mode: (S().student(sid) || {}).mode,
+        note: 'Z rezerwacji przez link' + (x.note ? ': ' + x.note : ''),
+        repeatPreset: x.weekly ? 'weekly' : undefined,
+        onSaved: function (lessonId) {
+          B.setStatus(x.id, 'accepted', lessonId).then(function () {
+            UI().toast('Propozycja przyjęta', { type: 'ok', desc: x.name + ' · ' + when });
+            window.TF.Router.refresh();
+          }, function () { UI().toast('Nie udało się oznaczyć propozycji', { type: 'warn', desc: 'Zajęcia są dodane — oznacz propozycję ponownie później.' }); });
+        },
+        onCancel: function () {
+          // nowy uczeń bez żadnych zajęć — nie zostawiamy „sierot”
+          if (created && !S().lessonsOf(created.id).length) S().repo('students').remove(created.id);
+          UI().toast('Propozycja czeka dalej', { type: 'info', desc: 'Nie dodano zajęć.' });
+        }
+      });
+    });
+    const rej = modal.el.querySelector('[data-bk-reject]');
+    if (rej) rej.addEventListener('click', function () {
+      UI().confirm({ title: 'Odrzucić propozycję?', text: x.name + ' — ' + when + '\nTermin znów będzie wolny na stronie rezerwacji. Daj znać rodzicowi (telefon / e-mail).',
+        confirmLabel: 'Odrzuć' }).then(function (ok) {
+        if (!ok) return;
+        B.setStatus(x.id, 'rejected').then(function () {
+          modal.close();
+          UI().toast('Propozycja odrzucona', { type: 'ok', desc: x.name });
+          window.TF.Router.refresh();
+        }, function (e) { UI().toast('Nie udało się', { type: 'bad', desc: (e && e.message) || '' }); });
+      });
+    });
+    const del = modal.el.querySelector('[data-bk-delete]');
+    if (del) del.addEventListener('click', function () {
+      B.remove(x.id).then(function () { modal.close(); UI().toast('Usunięto z listy', { type: 'ok' }); window.TF.Router.refresh(); },
+        function (e) { UI().toast('Nie udało się', { type: 'bad', desc: (e && e.message) || '' }); });
+    });
     return modal;
   };
 

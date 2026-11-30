@@ -278,6 +278,7 @@ window.TF = window.TF || {};
   }
   const ivLen = (iv) => U.sum(iv, (v) => v[1] - v[0]);
   C.mergeIntervals = mergeIv;
+  C.subtractIntervals = subtractIv;
 
   /** Czy niedostępność obowiązuje w danym dniu */
   C.blockOccurs = function (b, dateIso) {

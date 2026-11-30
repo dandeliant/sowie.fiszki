@@ -339,6 +339,10 @@ window.TF = window.TF || {};
     saveNow: () => push(false),
     status: () => ({ version: version, dirty: dirty, saving: saving }),
     canUse: canUse,
-    isAdmin: () => !!(profile && profile.is_admin)   // 💼 Studio (rachunki) — tylko administrator
+    isAdmin: () => !!(profile && profile.is_admin),  // 💼 Studio (rachunki) — tylko administrator
+    uid: () => (user && user.id) || null,
+    // 📅 rezerwacja przez link (js/core/booking.js, migracja #106)
+    rpc: (fn, args) => (sb ? sb.rpc(fn, args) : Promise.resolve({ data: null, error: new Error('offline') })),
+    from: (t) => sb.from(t)
   };
 })();

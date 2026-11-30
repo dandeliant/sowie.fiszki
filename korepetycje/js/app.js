@@ -455,6 +455,38 @@ window.TF = window.TF || {};
     });
     ui.action('incCsv', (el) => IV().exportCsv(IV().year(), Number(el.getAttribute('data-q')) || null));
     ui.action('incPrint', (el) => IV().printSheet(IV().year(), Number(el.getAttribute('data-q')) || null));
+    /* --- 📅 rezerwacja przez link --- */
+    const BK = () => window.TF.Booking;
+    ui.action('bookingOpen', (el) => F().bookingRequest(el.getAttribute('data-id')));
+    ui.action('bookingSave', () => {
+      const f = document.getElementById('bkForm');
+      if (!f || !BK()) return;
+      const v = F().read(f);
+      const durations = [30, 45, 60, 90].filter((d) => v['dur' + d]);
+      if (!durations.length) { UI().toast('Wybierz co najmniej jeden czas zajęć', { type: 'warn' }); return; }
+      BK().saveSettings({ enabled: !!v.enabled, title: (v.title || '').trim(), intro: (v.intro || '').trim(), durations: durations,
+        weeks: Number(v.weeks) || 4, minNotice: Number(v.minNotice) || 0, allowWeekly: !!v.allowWeekly });
+      BK().publish(true).then(function (ok) {
+        UI().toast(ok ? (v.enabled ? 'Opublikowano wolne terminy' : 'Rezerwacja wyłączona') : 'Nie udało się opublikować', {
+          type: ok ? 'ok' : 'bad', desc: ok ? (v.enabled ? 'Skopiuj link i wyślij rodzicom.' : 'Link przestał działać.') : (BK().state.error || 'Sprawdź internet.') });
+        R().refresh();
+      });
+    });
+    ui.action('bookingCopy', () => {
+      const link = BK() && BK().settings().enabled ? BK().link() : '';
+      if (!link) { UI().toast('Najpierw włącz rezerwację', { type: 'info', desc: 'Ustawienia → 📅 Rezerwacja przez link' }); R().go('#/settings'); return; }
+      const done = () => UI().toast('Skopiowano link do rezerwacji', { type: 'ok', desc: link });
+      if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, () => UI().toast('Link do rezerwacji', { type: 'info', desc: link }));
+      else UI().toast('Link do rezerwacji', { type: 'info', desc: link });
+    });
+    ui.action('bookingNewToken', () => {
+      UI().confirm({ title: 'Utworzyć nowy link?', text: 'Stary link przestanie działać — osoby, które go mają, nie wyślą już prośby.', confirmLabel: 'Nowy link', danger: false })
+        .then(function (ok) {
+          if (!ok) return;
+          BK().newToken().then(function () { UI().toast('Nowy link gotowy', { type: 'ok', desc: BK().link() }); R().refresh(); },
+            function (e) { UI().toast('Nie udało się', { type: 'bad', desc: (e && e.message) || '' }); });
+        });
+    });
     ui.action('openMeet', (el) => { const u = U.safeUrl(el.getAttribute('data-url')); if (u) window.open(u, '_blank', 'noopener,noreferrer'); });
     ui.action('dismissWarn', (el) => {
       const k = el.getAttribute('data-key');
