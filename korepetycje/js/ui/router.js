@@ -23,6 +23,7 @@ window.TF.Views = window.TF.Views || {};
       title: 'Praca', items: [
         { id: 'students', label: 'Uczniowie', icon: 'users', route: '#/students', badge: 'students' },
         { id: 'lessons', label: 'Zajęcia', icon: 'clock', route: '#/lessons' },
+        { id: 'booking', label: 'Rezerwacje', icon: 'calendar', route: '#/booking', badge: 'booking' },
         { id: 'print', label: 'Wydruki', icon: 'printer', route: '#/print' },
         { id: 'materials', label: 'Materiały', icon: 'book', route: '#/materials' },
         { id: 'tasks', label: 'Zadania', icon: 'checkSquare', route: '#/tasks', badge: 'tasks' },
@@ -86,6 +87,11 @@ window.TF.Views = window.TF.Views || {};
       }
       if (kind === 'tasks') {
         const n = S.repo('tasks').where((t) => !t.done).length;
+        return n ? { text: n, cls: 'nav__pill--brand' } : null;
+      }
+      if (kind === 'booking') {
+        const B = window.TF.Booking;
+        const n = B && B.state.available ? B.pending().length : 0;
         return n ? { text: n, cls: 'nav__pill--brand' } : null;
       }
       if (kind === 'reminders') {

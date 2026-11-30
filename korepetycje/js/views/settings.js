@@ -120,55 +120,15 @@
       { subtitle: 'Dni wolne liczone automatycznie, ferie wg województwa' });
   }
 
-  /* ---------- 📅 Rezerwacja przez link (core/booking.js, migracja #106) ---------- */
+  /* ---------- 📅 Rezerwacja przez link — skrót do ekranu „Rezerwacje” (views/booking.js) ---------- */
   function bookingCard() {
     const B = window.TF.Booking;
     if (!B) return '';
-    if (!B.state.checked) return UI.card('📅 Rezerwacja przez link', '<p class="dim small">Sprawdzam…</p>');
-    if (!B.state.available) {
-      return UI.card('📅 Rezerwacja przez link',
-        '<p class="muted small">Wyślij rodzicom link — sami wybiorą wolną godzinę z Twojego kalendarza, a Ty zaakceptujesz propozycję.</p>' +
-        '<div class="insight insight--warn mt-3"><span class="insight__ico">!</span><div class="insight__body small">Rezerwacja jest teraz niedostępna — ' +
-        'sprawdź połączenie z internetem. (Administrator: wymaga migracji #106 w Supabase.)</div></div>');
-    }
-    const st = B.settings();
-    const link = B.link();
-    const p = B.payload();
-    const DUR = [30, 45, 60, 90];
-    const reqs = B.state.requests.slice(0, 8);
+    const n = B.state.available ? B.pending().length : 0;
     return UI.card('📅 Rezerwacja przez link',
-      '<p class="muted small">Rodzic otwiera link, widzi Twoje <b>wolne godziny</b> (bez lekcji i danych innych uczniów), wybiera termin — jednorazowo albo „co tydzień” — ' +
-        'a propozycja pojawia się w Twoim kalendarzu. Ty ją akceptujesz i poprawiasz.</p>' +
-      '<form id="bkForm" class="form-grid mt-4">' +
-        '<div class="field span2"><label class="switch"><input type="checkbox" name="enabled"' + (st.enabled ? ' checked' : '') + '>' +
-          '<span class="switch__track"></span><span>Rezerwacja włączona</span></label></div>' +
-        '<div class="field span2"><label>Nagłówek strony</label><input class="input" name="title" maxlength="120" value="' + U.esc(st.title) + '" placeholder="np. Korepetycje z angielskiego — Anna Kowalska"></div>' +
-        '<div class="field span2"><label>Kilka słów dla rodzica (opcjonalnie)</label><textarea class="textarea" name="intro" maxlength="600" placeholder="np. Zajęcia u mnie albo online. Po wysłaniu prośby oddzwonię, żeby potwierdzić termin.">' + U.esc(st.intro) + '</textarea></div>' +
-        '<div class="field span2"><label>Czas zajęć do wyboru</label><div class="row gap-3 wrap">' + DUR.map((d) =>
-          '<label class="check"><input type="checkbox" name="dur' + d + '"' + ((st.durations || []).indexOf(d) !== -1 ? ' checked' : '') + '><span class="check__box">' + window.TF.icon('check', 12) + '</span><span>' + d + ' min</span></label>').join('') + '</div></div>' +
-        '<div class="field"><label>Na ile tygodni do przodu</label><select class="select" name="weeks">' + [1, 2, 3, 4, 6, 8].map((n) =>
-          '<option value="' + n + '"' + (Number(st.weeks) === n ? ' selected' : '') + '>' + n + ' ' + U.plural(n, 'tydzień', 'tygodnie', 'tygodni') + '</option>').join('') + '</select></div>' +
-        '<div class="field"><label>Najwcześniej (wyprzedzenie)</label><select class="select" name="minNotice">' + [[0, 'od razu'], [2, '2 godziny'], [12, '12 godzin'], [24, '1 dzień'], [48, '2 dni'], [72, '3 dni']].map((o) =>
-          '<option value="' + o[0] + '"' + (Number(st.minNotice) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>' +
-        '<div class="field span2"><label class="switch"><input type="checkbox" name="allowWeekly"' + (st.allowWeekly !== false ? ' checked' : '') + '>' +
-          '<span class="switch__track"></span><span>Rodzic może poprosić o stały termin „co tydzień”</span></label></div>' +
-      '</form>' +
-      '<p class="tiny dim mt-2">Wolne godziny = godziny pracy − lekcje − niedostępność − święta. Teraz: ' + p.slots.length + ' ' + U.plural(p.slots.length, 'dzień', 'dni', 'dni') +
-        ' z wolnymi oknami. Aktualizują się same po każdej zmianie w kalendarzu.</p>' +
-      '<div class="row gap-2 wrap mt-3"><button class="btn btn--brand" data-action="bookingSave">Zapisz i opublikuj</button></div>' +
-      (link && st.enabled
-        ? '<div class="field mt-4"><label>Link dla rodziców</label><div class="row gap-2 wrap"><input class="input bk-link" readonly value="' + U.esc(link) + '" id="bkLink">' +
-            '<button class="btn btn--sm" data-action="bookingCopy">' + window.TF.icon('copy', 14) + ' Kopiuj</button>' +
-            '<a class="btn btn--sm" href="' + U.esc(link) + '" target="_blank" rel="noopener">Otwórz</a>' +
-            '<button class="btn btn--sm" data-action="bookingNewToken" title="Stary link przestanie działać">Nowy link</button></div>' +
-            '<span class="hint">Wyślij go SMS-em, e-mailem albo w komunikatorze. „Nowy link” unieważnia poprzedni.</span></div>'
-        : '') +
-      (reqs.length ? '<div class="mt-4"><div class="label mb-2">Ostatnie prośby</div>' + reqs.map((x) =>
-          '<div class="stat-row' + (x.status === 'pending' ? '' : ' is-dim') + '"><span class="stat-row__label"><span>📩 <b>' + U.esc(x.name) + '</b><br><span class="tiny dim">' +
-            U.esc(U.fmtDate(x.date, 'dow') + ', ' + U.fmtTime(x.start) + (x.weekly ? ' · co tydzień' : '') + ' · ' +
-              ({ pending: 'czeka', accepted: 'przyjęta', rejected: 'odrzucona', cancelled: 'anulowana' }[x.status] || x.status)) + '</span></span></span>' +
-            '<button class="btn btn--xs" data-action="bookingOpen" data-id="' + x.id + '">Zobacz</button></div>').join('') + '</div>' : ''),
-      { subtitle: 'Rodzic sam wybiera wolną godzinę, Ty akceptujesz' });
+      '<p class="muted small">Link dla rodziców — sami wybierają wolną godzinę z Twojego kalendarza, a Ty akceptujesz propozycję. ' +
+      'Ustawienia, link i prośby są na osobnym ekranie.</p>' +
+      '<button class="btn btn--brand mt-3" data-action="go" data-route="#/booking">📅 Otwórz Rezerwacje' + (n ? ' (' + n + ' ' + U.plural(n, 'nowa prośba', 'nowe prośby', 'nowych próśb') + ')' : '') + '</button>');
   }
 
   /* ---------- Godziny niedostępności (kolekcja blocks) ---------- */

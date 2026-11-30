@@ -80,6 +80,9 @@
     border-style: dashed;
   }
   body.is-admin .info.admin-only { display: block; }
+  /* Kafelki Premium (np. 📅 Rezerwacja zajęć) — nauczyciel z Premium albo admin; domyślnie ukryte */
+  .tile.premium { display: none; }
+  body.is-premium .tile.premium, body.is-admin .tile.premium { display: block; }
   body.is-admin .tile.admin::after {
     content: '🛡️ admin';
     display: block;
@@ -261,6 +264,16 @@
       <div class="name">Korepetycje</div>
       <div class="desc">Twoi uczniowie, kalendarz zajęć, płatności, zarobki i prognozy · zapis na koncie · ⭐ Premium</div>
     </a>
+    <a href="korepetycje.html#/booking" class="tile premium" style="background:linear-gradient(135deg,rgba(168,85,247,.2),rgba(99,102,241,.10));border-color:rgba(168,85,247,.55)">
+      <div class="ico">📅</div>
+      <div class="name">Rezerwacja zajęć</div>
+      <div class="desc">Link dla rodziców — sami wybierają wolną godzinę z Twojego kalendarza, Ty akceptujesz · ⭐ Premium</div>
+    </a>
+    <a href="studio.html" class="tile admin" style="background:linear-gradient(135deg,rgba(99,102,241,.16),rgba(6,214,160,.12));border-color:rgba(99,102,241,.45)">
+      <div class="ico">💼</div>
+      <div class="name">Studio — moja działalność</div>
+      <div class="desc">Przychody · koszty · rachunki · limity · podatki i ZUS</div>
+    </a>
     <a href="actomind.html" class="tile" style="background:linear-gradient(135deg,rgba(212,175,106,.2),rgba(173,58,77,.12));border-color:rgba(212,175,106,.55)">
       <div class="ico">🎭</div>
       <div class="name">ActoMind</div>
@@ -341,12 +354,17 @@
     if (!session || !session.user) return;
     const { data } = await supabase
       .from('profiles')
-      .select('is_admin')
+      .select('is_admin,is_teacher,plan,plan_expires_at')
       .eq('id', session.user.id)
       .maybeSingle();
     if (data && data.is_admin === true) {
       document.body.classList.add('is-admin');
     }
+    // Premium nauczyciela (jak hasPremium w korepetycje/korepetycje-cloud.js; ⚠️ data promocji = PROMO_END)
+    const PROMO_END = Date.parse('2027-02-01T00:00:00');
+    const premium = !!data && (data.is_admin === true || Date.now() < PROMO_END || data.plan === 'teacher' ||
+      (data.plan === 'premium' && (!data.plan_expires_at || new Date(data.plan_expires_at).getTime() > Date.now())));
+    if (data && (data.is_admin === true || data.is_teacher === true) && premium) document.body.classList.add('is-premium');
   } catch (e) {
     console.warn('[teacher.html] gateAdminTiles:', e && e.message || e);
   }

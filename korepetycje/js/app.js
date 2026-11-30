@@ -458,6 +458,7 @@ window.TF = window.TF || {};
     /* --- 📅 rezerwacja przez link --- */
     const BK = () => window.TF.Booking;
     ui.action('bookingOpen', (el) => F().bookingRequest(el.getAttribute('data-id')));
+    ui.action('bookingFilter', (el) => { window.TF.Views.booking.setFilter(el.getAttribute('data-f')); R().refresh(); });
     ui.action('bookingSave', () => {
       const f = document.getElementById('bkForm');
       if (!f || !BK()) return;
@@ -474,7 +475,7 @@ window.TF = window.TF || {};
     });
     ui.action('bookingCopy', () => {
       const link = BK() && BK().settings().enabled ? BK().link() : '';
-      if (!link) { UI().toast('Najpierw włącz rezerwację', { type: 'info', desc: 'Ustawienia → 📅 Rezerwacja przez link' }); R().go('#/settings'); return; }
+      if (!link) { UI().toast('Najpierw włącz rezerwację', { type: 'info', desc: 'Rezerwacje → „Rezerwacja włączona”' }); R().go('#/booking'); return; }
       const done = () => UI().toast('Skopiowano link do rezerwacji', { type: 'ok', desc: link });
       if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, () => UI().toast('Link do rezerwacji', { type: 'info', desc: link }));
       else UI().toast('Link do rezerwacji', { type: 'info', desc: link });
