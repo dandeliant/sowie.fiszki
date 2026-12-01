@@ -1893,7 +1893,7 @@ function updateTrafficCones(dt) {
   const v = P.car, focus = v ? v.pos : P.pos;
   // komunikat przy wjeździe na plac
   driftZoneT -= dt;
-  if (v && driftZoneT <= 0 && Math.abs(focus.x) < 100 && focus.z > HALF + 4 && focus.z < HALF + 76) { driftZoneT = 150; toast('🏁 Parking driftowy: slalom i kółka wokół pachołków (Spacja = ręczny).', 'good', 4200); }
+  if (v && driftZoneT <= 0 && Math.abs(focus.x) < 100 && focus.z > HALF + 4 && focus.z < HALF + 76) { driftZoneT = 150; toast(driftOn() ? '🏁 Parking driftowy: slalom i kółka wokół pachołków (Spacja = ręczny).' : '🏁 Parking driftowy: slalom wokół pachołków. Poślizgi i ręczny do driftu — „Tryb Drift” w sklepie (B) za $400.', 'good', 4200); }
   const nearArea = Math.abs(focus.x) < 160 && focus.z > HALF - 60 && focus.z < HALF + 160;
   for (let i = 0; i < TCONES.length; i++) {
     const c = TCONES[i];
@@ -3072,6 +3072,8 @@ const VSPEC = {
   szwed:     { acc: 12, max: 48, rev: 9, brake: 30, steer: 0.57, off: 1.35, rad: 1.0, exit: 2.3, grip: 25 },
   okularnik: { acc: 16, max: 62, rev: 10, brake: 34, steer: 0.6, off: 1.35, rad: 1.05, exit: 2.4, grip: 30 },
   majestat:  { acc: 18, max: 69, rev: 10, brake: 34, steer: 0.52, off: 1.6, rad: 1.1, exit: 2.5, grip: 30 },
+  // czołg: gąsienice (obrót w miejscu, steer = rad/s), ciężki — rozpycha zaparkowane auta
+  tank:     { acc: 5, max: 16.7, rev: 6, brake: 16, steer: 1.1, off: 1.55, rad: 1.75, exit: 3.1, tank: true },
   plane:    { acc: 9, max: 70, rev: 0, brake: 10, steer: 0.5, off: 2.2, rad: 1.5, exit: 5.6, fly: true },
   moto:     { acc: 24, max: 48, rev: 3, brake: 38, steer: 1.0, off: 0.55, rad: 0.55, exit: 1.4, ride: 'moto', seatY: 0.92, seatZ: -0.2 },
   scooter:  { acc: 8, max: 12.5, rev: 2, brake: 22, steer: 1.25, off: 0.35, rad: 0.45, exit: 1.2, ride: 'scooter', seatY: 0.2, seatZ: -0.1 },
@@ -3149,7 +3151,7 @@ const TYPE_SHAPE = { sedan: 'sedan', taxi: 'sedan', police: 'sedan', hatch: 'hat
 const CLASSICS = ['maluch', 'kredens', 'poldek', 'pasek', 'szwed', 'okularnik', 'majestat'];
 // Nazwy pojazdów na liczniku (auta z ruchu ulicznego też — po przejęciu).
 const VEH_NAMES = { sedan: 'Sedan Comfort', taxi: 'Taksówka', police: 'Radiowóz', hatch: 'Hatchback City', suv: 'SUV Explorer', van: 'Van Cargo',
-  sport: 'Sport GT', supercar: 'Supercar Fulmine', lux: 'Limuzyna Executive E', moto: 'Raptor 600', scooter: 'Volt K-Pro', kscooter: 'Pixel Rider', plane: 'Sky Hopper',
+  sport: 'Sport GT', supercar: 'Supercar Fulmine', lux: 'Limuzyna Executive E', moto: 'Raptor 600', scooter: 'Volt K-Pro', kscooter: 'Pixel Rider', plane: 'Sky Hopper', tank: 'Czołg Niedźwiedź',
   maluch: 'Maluch', kredens: 'Kredens', poldek: 'Poldek', pasek: 'Pasek Kombi', szwed: 'Szwedzki Czołg', okularnik: 'Okularnik', majestat: 'Majestat' };
 // Wymiary kół auta (osobne koła — obracają się i skręcają).
 function carDims(type) {
@@ -3157,7 +3159,7 @@ function carDims(type) {
   const wr = S.wr || (type === 'suv' || type === 'van' ? 0.42 : 0.37), tw = S.tw || 0.28;
   return { wr, tw, wz: S.wz || S.len / 2 - (type === 'supercar' ? 0.75 : 0.85), wx: S.w / 2 - (S.tw ? Math.max(0.08, tw * 0.45) : 0.12), len: S.len, w: S.w };
 }
-const isCar4 = t => !['plane', 'moto', 'scooter', 'kscooter'].includes(t);
+const isCar4 = t => !['plane', 'moto', 'scooter', 'kscooter', 'tank'].includes(t);
 const BOX = (w, h, d) => geo(`bx${w}_${h}_${d}`, () => new THREE.BoxGeometry(w, h, d));
 const CYLX = (r, w, seg = 16) => geo(`cx${r}_${w}_${seg}`, () => new THREE.CylinderGeometry(r, r, w, seg).rotateZ(Math.PI / 2));
 const CYLZ = (r, d, seg = 16) => geo(`cz${r}_${d}_${seg}`, () => new THREE.CylinderGeometry(r, r, d, seg).rotateX(Math.PI / 2));
@@ -3528,6 +3530,116 @@ function planeGeometry(color) {
   P2(new THREE.SphereGeometry(0.22, 10, 8), 0, 1.5, 4.25, 0xd9dde3, 1, 1, 1.3);                           // kołpak śmigła
   return mergeColored(parts);
 }
+// ---------------------------------------------------------------- czołg (sklep „Czołg Niedźwiedź”)
+// Kadłub i wieża z części (mergeColored, kolor wg ustawień), gąsienice osobno — bieżnik przesuwa się z teksturą
+// (lewa i prawa osobno: przy skręcie z różną prędkością), wieża obraca się za kamerą. Przód = +Z, lewo = +X.
+const TANK_LEN = 7.0, TANK_TX = 1.36, TANK_TW = 0.62, TANK_TREP = 3.6;
+function tankHullGeometry(color) {
+  const parts = [], C = c => new THREE.Color(c), dark = C(color).multiplyScalar(0.62).getHex();
+  const P2 = (gm, x, y, z, c, sx = 1, sy = 1, sz = 1) => parts.push({ g: gm, m: partMatrix(x, y, z, 0, sx, sy, sz), c: C(c) });
+  P2(BOX(2.12, 0.66, 6.1), 0, 0.68, 0, dark);                                                                     // dolny kadłub między gąsienicami
+  P2(profileGeo([[-3.3, 1.0], [2.95, 1.0], [3.5, 1.18], [2.45, 1.5], [-3.15, 1.56], [-3.36, 1.3]], 3.36, 0.04), 0, 0, 0, color);   // górny kadłub z pochyłym przodem
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 6; i++) P2(CYLX(0.37, TANK_TW + 0.08, 18), s * TANK_TX, 0.42, -2.25 + i * 0.9, 0x34392a);   // koła jezdne
+    for (let i = 0; i < 6; i++) P2(CYLX(0.15, TANK_TW + 0.12, 12), s * TANK_TX, 0.42, -2.25 + i * 0.9, 0x6a6f5c);  // piasty
+    P2(CYLX(0.4, TANK_TW + 0.06, 18), s * TANK_TX, 0.62, -3.05, 0x2b2f22);                                       // koło napędowe (tył)
+    P2(CYLX(0.34, TANK_TW + 0.06, 18), s * TANK_TX, 0.62, 3.1, 0x2b2f22);                                        // koło napinające (przód)
+    P2(BOX(0.34, 0.16, 0.12), s * 1.1, 1.3, 3.2, 0xf4f1d0);                                                     // reflektory
+    P2(BOX(0.42, 0.24, 0.16), s * 1.1, 1.3, 3.13, 0x2b2f22);
+    P2(BOX(0.18, 0.22, 0.3), s * 0.7, 0.9, 3.42, 0x2b2f22);                                                      // haki holownicze
+    P2(BOX(0.6, 0.26, 1.2), s * 1.15, 1.7, -1.9, dark);                                                          // skrzynie na pokładzie
+  }
+  P2(BOX(2.2, 0.08, 1.1), 0, 1.6, -2.55, 0x23261c);                                                              // kratka silnika
+  for (let i = 0; i < 5; i++) P2(BOX(2.1, 0.03, 0.06), 0, 1.65, -2.95 + i * 0.2, 0x111111);
+  P2(BOX(0.8, 0.12, 0.5), 0.75, 1.52, 2.3, 0x23261c);                                                            // właz kierowcy
+  return mergeColored(parts);
+}
+function tankTurretGeometry(color) {
+  const parts = [], C = c => new THREE.Color(c), dark = C(color).multiplyScalar(0.62).getHex();
+  const P2 = (gm, x, y, z, c, sx = 1, sy = 1, sz = 1) => parts.push({ g: gm, m: partMatrix(x, y, z, 0, sx, sy, sz), c: C(c) });
+  P2(new THREE.CylinderGeometry(1.22, 1.22, 0.14, 24), 0, 0.07, 0, dark);                                        // pierścień wieży
+  P2(profileGeo([[-1.9, 0.1], [1.25, 0.1], [1.78, 0.36], [1.42, 0.74], [-1.55, 0.8], [-1.95, 0.5]], 2.5, 0.05), 0, 0, 0, color);   // wieża
+  P2(BOX(0.82, 0.62, 0.42), 0, 0.42, 1.78, dark);                                                                // jarzmo działa
+  P2(CYLZ(0.11, 4.3, 14), 0, 0.42, 3.95, color);                                                                 // lufa
+  P2(CYLZ(0.17, 0.6, 14), 0, 0.42, 3.4, dark);                                                                   // przedmuchiwacz
+  P2(CYLZ(0.14, 0.28, 14), 0, 0.42, 6.0, dark);                                                                  // wylot lufy
+  P2(new THREE.CylinderGeometry(0.36, 0.4, 0.26, 16), -0.55, 0.93, -0.35, dark);                                 // wieżyczka dowódcy
+  P2(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 16), -0.55, 1.08, -0.35, 0x23261c);                              // właz
+  P2(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 16), 0.6, 0.83, -0.6, 0x23261c);
+  P2(BOX(0.24, 0.2, 0.36), 0.62, 0.92, 0.55, 0x23261c);                                                          // celownik
+  P2(BOX(0.18, 0.12, 0.05), 0.62, 0.92, 0.74, 0x3d6b8f);
+  P2(new THREE.CylinderGeometry(0.018, 0.025, 2.0, 6), -1.0, 1.75, -1.4, 0x111111);                             // antena
+  P2(BOX(2.3, 0.4, 0.55), 0, 0.5, -2.15, dark);                                                                  // kosz z tyłu wieży
+  for (const s of [-1, 1]) P2(BOX(0.16, 0.3, 0.7), s * 1.34, 0.45, 0.5, dark);                                   // wyrzutnie granatów dymnych
+  return mergeColored(parts);
+}
+const tankTrackTex = (() => {
+  const c = makeCanvas(32, 16), g = c.getContext('2d');
+  g.fillStyle = '#1c1d19'; g.fillRect(0, 0, 32, 16);
+  g.fillStyle = '#4a4c44'; g.fillRect(2, 0, 9, 16);
+  g.fillStyle = '#2c2e28'; g.fillRect(13, 0, 3, 16);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(TANK_TREP, 1);
+  return t;
+})();
+function makeTankMesh(color) {
+  const g = new THREE.Group(); g.rotation.order = 'YXZ';
+  const hull = new THREE.Mesh(geo(`tank_${color}`, () => tankHullGeometry(color)), vcMat); hull.castShadow = true; g.add(hull);
+  // gąsienica: „stadion” z profilu (dolny i górny bieg + łuki na kołach), bieżnik z tekstury
+  const trackGeo = geo('tank_track', () => {
+    const sh = new THREE.Shape(), r = 0.5, z0 = -3.0, z1 = 3.0;
+    sh.moveTo(z0, 0.06); sh.lineTo(z1, 0.06); sh.absarc(z1, 0.06 + r, r, -Math.PI / 2, Math.PI / 2, false);
+    sh.lineTo(z0, 0.06 + 2 * r); sh.absarc(z0, 0.06 + r, r, Math.PI / 2, Math.PI * 1.5, false);
+    const gm = new THREE.ExtrudeGeometry(sh, { depth: TANK_TW, bevelEnabled: false, curveSegments: 10 });
+    gm.translate(0, 0, -TANK_TW / 2); gm.rotateY(-Math.PI / 2); return gm;
+  });
+  const tex = [], tracks = [];
+  for (const s of [1, -1]) {
+    const t = tankTrackTex.clone(); t.needsUpdate = true; tex.push(t);
+    const m = new THREE.Mesh(trackGeo, new StdMat({ map: t, roughness: 0.9 }));
+    m.position.x = s * TANK_TX; m.castShadow = true; g.add(m); tracks.push(m);
+  }
+  const turret = new THREE.Group(); turret.position.set(0, 1.55, -0.35); g.add(turret);
+  const tm = new THREE.Mesh(geo(`tankT_${color}`, () => tankTurretGeometry(color)), vcMat); tm.castShadow = true; turret.add(tm);
+  g.userData.tank = { hull, turret, turretMesh: tm, tex, tracks };
+  return { g, wheels: [], len: TANK_LEN };
+}
+// Jazda czołgiem: gąsienice — obrót w miejscu (A / D), przy prędkości wolniejszy; szybko hamuje bez gazu.
+let tankHintShown = false, tankSmokeAcc = 0;
+function driveTank(v, dt, sp, up, down, left, right, hb, icy) {
+  const brk = sp.brake * (icy ? 0.55 : 1);
+  if (up) v.speed += (v.speed < -0.3 ? brk : sp.acc * (icy ? 0.75 : 1) * (1 - v.speed / sp.max)) * dt;
+  else if (down) v.speed -= (v.speed > 0.3 ? brk : sp.acc * 0.8 * (1 + v.speed / sp.rev)) * dt;
+  else { v.speed *= 1 - Math.min(1, 1.4 * dt); if (Math.abs(v.speed) < 0.12) v.speed = 0; }
+  if (hb) { const d = brk * dt; v.speed = Math.abs(v.speed) <= d ? 0 : v.speed - Math.sign(v.speed) * d; }
+  const steerIn = (left ? 1 : 0) - (right ? 1 : 0);
+  v.steer = lerp(v.steer || 0, steerIn, Math.min(1, dt * 5));
+  const rate = sp.steer * (1 - 0.45 * Math.min(1, Math.abs(v.speed) / sp.max)) * (v.speed < -0.5 ? -1 : 1);   // wstecz — jak auto
+  v.yawV = v.steer * rate;
+  v.heading += v.yawV * dt;
+  v.pos.x += Math.sin(v.heading) * v.speed * dt; v.pos.z += Math.cos(v.heading) * v.speed * dt;
+  v.mdir = v.heading; v.slip = 0; v.drift = 0;
+  poseTank(v, dt, true);
+  // spaliny przy ruszaniu, kurz spod gąsienic poza jezdnią
+  const f = carFwd(v), sx = f.z, sz = -f.x, spd = Math.abs(v.speed);
+  tankSmokeAcc += dt * (up && spd < 7 ? 14 : spd > 3 && offRoad(v.pos.x, v.pos.z) ? Math.min(24, spd * 1.6) : 0);
+  while (tankSmokeAcc > 1) {
+    tankSmokeAcc--;
+    if (up && spd < 7) puff(v.pos.x - f.x * 3.2 + sx * 0.7, v.pos.y + 1.2, v.pos.z - f.z * 3.2 + sz * 0.7, -f.x * 2, -f.z * 2, false, 0x55585a, 0.7);
+    else { const s = Math.random() < 0.5 ? 1 : -1; puff(v.pos.x - f.x * 3 + sx * TANK_TX * s, v.pos.y, v.pos.z - f.z * 3 + sz * TANK_TX * s, -f.x * spd * 0.3, -f.z * spd * 0.3, false, icy ? 0xffffff : 0xb9a37c, 1.4); }
+  }
+}
+// Bieżnik gąsienic (lewa szybciej / wolniej w skręcie) i wieża — za kamerą, gdy czołgiem jedzie gracz.
+function poseTank(v, dt, aim) {
+  const T = v.mesh.userData.tank; if (!T) return;
+  const yw = v.yawV || 0;
+  T.tex[0].offset.x -= (v.speed - yw * TANK_TX) * dt * TANK_TREP;   // lewa (+X)
+  T.tex[1].offset.x -= (v.speed + yw * TANK_TX) * dt * TANK_TREP;   // prawa
+  if (aim) {
+    const want = angDiff(v.heading, camYaw + Math.PI), cur = T.turret.rotation.y;
+    T.turret.rotation.y = cur + clamp(angDiff(cur, want), -1.3 * dt, 1.3 * dt);
+  }
+}
 function vehGeo(type, color, split) {
   if (type === 'plane') return geo(`plane_${color}`, () => planeGeometry(color));
   return type === 'moto' ? geo(`moto_${color}`, () => motoGeometry(color))
@@ -3537,6 +3649,11 @@ function vehGeo(type, color, split) {
 function recolorVehicle(v, hex) {
   if (v.type === 'kscooter') { v.mesh.userData.tint = hex; tintObj(v.mesh, hex); return; }
   if (v.type === 'plane') { v.mesh.children[0].geometry = vehGeo('plane', hex); return; }
+  if (v.type === 'tank' && v.mesh.userData.tank) {
+    const T = v.mesh.userData.tank;
+    T.hull.geometry = geo(`tank_${hex}`, () => tankHullGeometry(hex)); T.turretMesh.geometry = geo(`tankT_${hex}`, () => tankTurretGeometry(hex));
+    return;
+  }
   if (v.mesh.userData.vis && window.GCCars) {
     GCCars.setPaint(v.mesh.userData.vis, v.type, hex); v.mesh.userData.color = hex;
     if (v.mesh.userData.far) v.mesh.userData.far.geometry = vehGeo(v.type, hex);
@@ -3598,6 +3715,7 @@ function makeCarMesh0(type, color, split) {
   }
   if (split && isCar4(type)) return makeSplitCar(type, color);
   if (type === 'kscooter') return makeKScooterMesh(color);
+  if (type === 'tank') return makeTankMesh(color);
   if (type === 'plane') {
     const grp = new THREE.Group(); grp.rotation.order = 'YXZ';
     const body = new THREE.Mesh(vehGeo('plane', color), vcMat); body.castShadow = true; grp.add(body);
@@ -3863,8 +3981,9 @@ const SHOP = [
   { id: 'hair_red', cat: 'hair', name: 'Rude', desc: '', price: 150, hair: 0xb5501f, hairStyle: 'short' },
   { id: 'hair_bald', cat: 'hair', name: 'Łysy', desc: '', price: 0, hair: 0x2b1d14, hairStyle: 'bald' },
   { id: 'nitro', cat: 'extra', name: 'Nitro', desc: 'W pojeździe przytrzymaj Shift (na telefonie NITRO) — przyspieszenie do 300 km/h i płomienie z wydechu. Ładunek ~6 s, sam się odnawia.', price: 3000, perk: true },
-  { id: 'hero', cat: 'extra', name: 'Superbohater 🦸', desc: 'Latasz jak superbohater z wyciągniętą prawą ręką — do 300 km/h, a policja Cię nie zauważa. Na piechotę klawisz L (na telefonie LOT): W — lot przed siebie, Spacja — w górę, Shift — w dół, L — lądowanie.', price: 20000, perk: true },
+  { id: 'hero', cat: 'extra', name: 'Superbohater', desc: 'Latasz jak superbohater z wyciągniętą prawą ręką — do 300 km/h, a policja Cię nie zauważa. Na piechotę klawisz L (na telefonie LOT): W — lot przed siebie, Spacja — w górę, Shift — w dół, L — lądowanie.', price: 20000, perk: true },
   { id: 'invis', cat: 'extra', name: 'Niewidzialność', desc: 'Policja Cię nie widzi — żadnych pościgów ani mandatów. Włączasz i wyłączasz klawiszem I (lub w Ustawieniach).', price: 10000, perk: true },
+  { id: 'drift', cat: 'extra', name: 'Tryb Drift', desc: 'Auta lekko uciekają tyłem w zakrętach, a Spacja to ręczny do driftu (ślady opon, dym, punkty DRIFT). Włączasz i wyłączasz klawiszem K (lub w Ustawieniach). Bez tego trybu auta jadą pewnie, bez poślizgów.', price: 400, perk: true },
   { id: 'wheelie', cat: 'extra', name: 'Willibary (jazda na jednym kole)', desc: 'Na hulajnodze i motorze przytrzymaj Q (na telefonie WHEELIE) — przednie koło w górę! Co 3 s na jednym kole +$5.', price: 1200, perk: true },
   { id: 'gem_sell', cat: 'extra', name: 'Wymiana diamentów', desc: 'Diamenty znajdziesz w domach (🚪) i opuszczonych budynkach (🏚️). Każdy wymienisz tutaj na $500.', price: 0, gemSell: true },
   { id: 'fuel', cat: 'extra', name: 'Pełny bak', desc: 'Tankowanie do pełna. Paliwo ubywa podczas jazdy (z nitro 4× szybciej).', price: 500, consumable: true },
@@ -3875,6 +3994,7 @@ const SHOP = [
   { id: 'veh_moto', cat: 'vehicle', name: 'Motor sportowy Raptor 600', desc: 'Zielona strzała, do ~170 km/h', price: 2200, vtype: 'moto', color: 0x63c132 },
   { id: 'veh_lux', cat: 'vehicle', name: 'Limuzyna Executive E', desc: 'Elegancki sedan klasy biznes — komfort, cisza i moc (do ~150 km/h)', price: 2800, vtype: 'lux', color: 0x1d2027 },
   { id: 'veh_plane', cat: 'vehicle', name: 'Samolot Sky Hopper', desc: 'Lataj nad miastem — bez korków i policji! W/S gaz, A/D skręt, Spacja w górę, Shift/X w dół. Wysiadasz po wylądowaniu.', price: 10000, vtype: 'plane', color: 0xf2f2f2 },
+  { id: 'veh_tank', cat: 'vehicle', name: 'Czołg Niedźwiedź', desc: 'Ciężki czołg na gąsienicach: A / D — obrót w miejscu, wieża obraca się za kamerą (mysz). Rozpycha zaparkowane auta, do ~60 km/h, pali dużo paliwa.', price: 7500, vtype: 'tank', color: 0x4b5320 },
   { id: 'veh_super', cat: 'vehicle', name: 'Supercar Fulmine', desc: 'Najszybsze auto w mieście', price: 4000, vtype: 'supercar', color: 0xe8410b },
   // klasyki z polskich ulic — wymiary 1:1, każdy prowadzi się inaczej (Spacja / Shift = ręczny, drift)
   { id: 'veh_maluch', cat: 'vehicle', name: 'Maluch', desc: 'Mały klasyk z PRL: okrągłe lampy, silnik z tyłu, do ~110 km/h. Zwinny w ciasnych uliczkach', price: 600, vtype: 'maluch', color: 0xc0392b },
@@ -3958,6 +4078,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyV' && !e.repeat) { if (indoor) toast('Najpierw wyjdź z domu.'); else summonVehicle(); return; }
   if (e.code === 'KeyU' && !e.repeat) { toggleUrbex(); return; }
   if (e.code === 'KeyI' && !e.repeat) { toggleInvis(); return; }
+  if (e.code === 'KeyK' && !e.repeat) { toggleDrift(); return; }
   if (e.code === 'KeyL' && !e.repeat) { toggleHero(); return; }
   if (P.fly && (e.code === 'KeyF' || e.code === 'KeyV') && !e.repeat) { toast('🦸 Najpierw wyląduj (L).'); return; }
   if (e.code === 'KeyT' && !e.repeat) { if (nearPet && !P.car && !nearMission) petAnimal(nearPet); else if (nearNPC && !P.car) openTalk(nearNPC); return; }
@@ -4095,7 +4216,7 @@ function updateTouchUI() {
   const talkAvail = !nearMission && !fishAvail && !petAvail && !doorAvail && !!nearNPC && !P.car;
   const misAvail = (!!nearMission && !P.car && isUnlocked(nearMission)) || talkAvail || fishAvail || petAvail || doorAvail;
   const scoot = !!P.car && isScooterType(P.car.type), wh = !!P.car && isTwoWheel(P.car.type) && hasWheelie();
-  const st = `${show}|${carAvail}|${misAvail}|${!!P.car}|${talkAvail}|${fishAvail}|${petAvail}|${doorAvail}|${!!indoor}|${hasNitro()}|${scoot}|${wh}|${!!(P.car && P.car.spec.fly)}|${!!P.fly}|${hasHero()}`;
+  const st = `${show}|${carAvail}|${misAvail}|${!!P.car}|${talkAvail}|${fishAvail}|${petAvail}|${doorAvail}|${!!indoor}|${hasNitro()}|${driftOn()}|${scoot}|${wh}|${!!(P.car && P.car.spec.fly)}|${!!P.fly}|${hasHero()}`;
   if (st === touchState) return;
   touchState = st;
   touchUI.hidden = !show;
@@ -4109,8 +4230,8 @@ function updateTouchUI() {
   $('t-fly').classList.toggle('off', !hasHero() || !!P.car || !!indoor);
   $('t-fly').textContent = P.fly ? 'LĄDUJ' : 'LOT';
   const fly = !!(P.car && P.car.spec.fly) || !!P.fly;
-  $('t-jump').textContent = fly ? 'W GÓRĘ' : P.car ? (isCar4(P.car.type) ? 'RĘCZNY' : 'HAMULEC') : 'SKOK';
-  $('t-sprint').classList.toggle('off', !!P.car && !fly && !hasNitro());
+  $('t-jump').textContent = fly ? 'W GÓRĘ' : P.car ? (isCar4(P.car.type) && driftOn() ? 'RĘCZNY' : 'HAMULEC') : 'SKOK';
+  $('t-sprint').classList.toggle('off', !!P.car && !fly && (!!P.car.spec.tank || (!hasNitro() && !(driftOn() && isCar4(P.car.type)))));
   $('t-sprint').textContent = fly ? 'W DÓŁ' : P.car ? (hasNitro() || !isCar4(P.car.type) ? 'NITRO' : 'SPRZĘGŁO') : 'BIEG';
 }
 
@@ -4298,12 +4419,13 @@ function updateCar(v, dt) {
   const wantUp = !ui && key('KeyW', 'ArrowUp'), down = !ui && key('KeyS', 'ArrowDown');
   const left = !ui && key('KeyA', 'ArrowLeft'), right = !ui && key('KeyD', 'ArrowRight');
   const sp = v.spec || VSPEC.car, four = isCar4(v.type), phys = four && v.body;
-  // ręczny: Spacja. Shift w aucie: nitro (gdy kupione), inaczej kopnięcie sprzęgła (fizyka) / ręczny (dawny model)
+  // ręczny: Spacja (bez trybu Drift = zwykły hamulec). Shift w aucie: nitro (gdy kupione), inaczej kopnięcie sprzęgła (tylko tryb Drift)
   const shift = !ui && key('ShiftLeft', 'ShiftRight');
   const hb = !ui && (key('Space') || (four && !phys && !hasNitro() && shift));
   const up = fuelAndNitro(v, dt, wantUp) && wantUp;      // bez paliwa — brak gazu
   const icy0 = season() === 'winter';
   if (phys) { driveBody(v, dt, up, down, left, right, hb, shift && !hasNitro(), icy0); return finishCar(v, dt, sp, four, hb, down, up, icy0, v.pos.x - v.vdx, v.pos.z - v.vdz); }
+  if (sp.tank) { const ox = v.pos.x, oz = v.pos.z; driveTank(v, dt, sp, up, down, left, right, hb, icy0); return finishCar(v, dt, sp, false, hb, down, up, icy0, ox, oz); }
   const sm = isScooterType(v.type) ? SCOOTER_MODES[wardrobe.smode] || SCOOTER_MODES.S : null;
   const vmax = sm ? sm.kmh / 3.6 : sp.max, vacc = sm ? sm.acc : sp.acc;
   const icy = season() === 'winter', brk = sp.brake * (icy ? 0.42 : 1);
@@ -4348,7 +4470,7 @@ function finishCar(v, dt, sp, four, hb, down, up, icy, vox, voz) {
         const dx = p.x - qx, dz = p.z - qz, d = Math.hypot(dx, dz);
         if (d < hit && d > 1e-4) {
           const k = (hit - d) / d;
-          if (o.kind === 'parked') { p.x += dx * k * 0.5; p.z += dz * k * 0.5; o.pos.x -= dx * k * 0.5; o.pos.z -= dz * k * 0.5; o.mesh.position.copy(o.pos); }
+          if (o.kind === 'parked') { const h = sp.tank ? 0.1 : 0.5; p.x += dx * k * h; p.z += dz * k * h; o.pos.x -= dx * k * (1 - h); o.pos.z -= dz * k * (1 - h); o.mesh.position.copy(o.pos); }
           else { p.x += dx * k; p.z += dz * k; }
         }
       }
@@ -4398,7 +4520,7 @@ function finishCar(v, dt, sp, four, hb, down, up, icy, vox, voz) {
   if (sp.ride) posePlayerRider(v);
   if (four) carFx(v, dt, hb, down, icy, up);
   if (four && window.GCCars && v.mesh.userData.vis) GCCars.setPlayerLights(v.mesh.userData.vis, smooth(0.35, 0.85, nightK), (down && v.speed > 0.5) || hb);
-  Sound.engine(true, v.body ? v.body.rpm / 140 : v.speed * (sp.ride === 'scooter' ? 0.4 : 1), up && sp.ride !== 'scooter');
+  Sound.engine(true, v.body ? v.body.rpm / 140 : sp.tank ? 4 + Math.abs(v.speed) * 0.9 : v.speed * (sp.ride === 'scooter' ? 0.4 : 1), up && sp.ride !== 'scooter');
 }
 // Nawierzchnia pod osią: jezdnia 1,0 · chodnik / trawnik w kwartale 0,9 · trawa za miastem 0,65 (+ opór) · zimą lód ×0,38.
 const _surf = { mu: 1, drag: 0 };
@@ -4408,15 +4530,42 @@ function surfAt(x, z, icy) {
     if (onBlock(x, z)) { mu = 0.9; drag = 0.01; }
     else if ((Math.abs(x) > HALF || Math.abs(z) > HALF) && !onPad(x, z)) { mu = 0.65; drag = 0.05; }
   }
-  _surf.mu = icy ? mu * 0.38 : mu; _surf.drag = drag;
+  // zima: w trybie Drift ślisko jak dawniej (×0,38), bez niego tylko trochę gorsza przyczepność (×0,75) — da się normalnie ruszyć i hamować
+  _surf.mu = icy ? mu * (driftOn() ? 0.38 : 0.75) : mu; _surf.drag = drag;
   return _surf;
 }
 // Jazda autem z fizyką z cars.js (VehicleBody): wynik → pozycja, kierunek, prędkość wzdłuż / w bok, przechyły.
+// Bez trybu Drift (domyślnie): auto trzyma się drogi — jedzie tam, gdzie skierowane są koła (model „rowerowy”:
+// tylna oś bez znoszenia, obrót z kąta skrętu), w zakręcie najwyżej lekko „ucieka przodem” zamiast tyłem;
+// ręczny tylko hamuje. Tryb Drift (sklep, $400): prawdziwe opony z poślizgiem, ale łagodnie — kąt znoszenia
+// ograniczony, auto samo wraca do prostej jazdy.
+const GRIP_ACC = 10.5, DRIFT_MAX_B = 24 * Math.PI / 180;
 function driveBody(v, dt, up, down, left, right, hb, kick, icy) {
-  const b = v.body;
+  const b = v.body, drift = driftOn(), brakeHB = hb && !drift;
   b.x = v.pos.x; b.z = v.pos.z;
   b.extraF = nitroActive ? b.m * NITRO_ACC * Math.max(0, 1 - b.u / NITRO_MAX) : 0;
-  b.step(dt, { thr: up ? 1 : 0, brk: down ? 1 : 0, steer: (left ? 1 : 0) - (right ? 1 : 0), hand: hb, kick }, (x, z) => surfAt(x, z, icy));
+  b.step(dt, { thr: up && !brakeHB ? 1 : 0, brk: down ? 1 : 0, steer: (left ? 1 : 0) - (right ? 1 : 0), hand: drift && hb, kick: drift && kick }, (x, z) => surfAt(x, z, icy));
+  {
+    const fx = Math.sin(b.h), fz = Math.cos(b.h);
+    let u = b.vx * fx + b.vz * fz, vy = b.vx * fz - b.vz * fx;
+    if (!drift) {
+      if (brakeHB) u = Math.abs(u) <= 9 * dt ? 0 : u - Math.sign(u) * (icy ? 4 : 9) * dt;   // ręczny = hamulec, bez poślizgu
+      // obrót z kąta skrętu kół, w zakręcie przeciążenie boczne najwyżej GRIP_ACC (zimą mniej — auto szerzej skręca)
+      let wT = u * Math.tan(b.delta) / b.L;
+      const lim = (icy ? GRIP_ACC * 0.75 : GRIP_ACC) / Math.max(2, Math.abs(u));
+      wT = clamp(wT, -lim, lim);
+      b.w = lerp(b.w, wT, Math.min(1, dt * 14));
+      vy = b.b * b.w;                       // tylna oś toczy się bez znoszenia
+      b.slipR = b.spinning ? b.slipR : 0;
+      b.slipF = b.brk > 0.9 && u > 6 ? b.slipF : 0;
+    } else {
+      // Drift: kąt znoszenia najwyżej ~24°, poślizg sam łagodnie wygasa (bez bączków)
+      const lat = vy - b.b * b.w, capL = Math.abs(u) * Math.tan(DRIFT_MAX_B);
+      if (Math.abs(lat) > capL) vy = b.b * b.w + Math.sign(lat) * capL;
+      vy = lerp(vy, b.b * b.w, Math.min(1, dt * (hb ? 0.6 : 1.6)));
+    }
+    b.vx = fx * u + fz * vy; b.vz = fz * u - fx * vy;
+  }
   v.vdx = b.x - v.pos.x; v.vdz = b.z - v.pos.z;
   v.pos.x = b.x; v.pos.z = b.z; v.heading = b.h; v.mdir = b.h;
   const fx = Math.sin(b.h), fz = Math.cos(b.h);
@@ -4483,7 +4632,7 @@ function updateSmoke(dt) {
 // Ślady, dym i pisk dla auta gracza: tylne koła w poślizgu / na ręcznym, przednie przy ostrym hamowaniu.
 function carFx(v, dt, hb, braking, icy, up) {
   if (!v.wheels.length) { Sound.skid(0); return; }
-  driftScore.update(v, dt);
+  if (driftOn()) driftScore.update(v, dt);
   const f = carFwd(v), sx = f.z, sz = -f.x, d = carDims(v.type), spd = Math.abs(v.speed) + Math.abs(v.slip || 0);
   const bb = v.body, intF = bb ? clamp((bb.slipF - 2.4) / 5, 0, 1) : 0;
   const rearOn = bb ? clamp((bb.slipR - 2.0) / 4, 0, 1) > 0.02 : spd > 3 && (v.drift > 0.12 || (hb && Math.abs(v.speed) > 2.5));
@@ -4679,7 +4828,9 @@ function stopCarFx(v) {
 // Gdy siła w zakręcie przekracza przyczepność — auto się ślizga (drift); ręczny (Spacja/Shift) blokuje tył:
 // przyczepność spada, tył ucieka, auto obraca się mocniej. Kontra (skręt w przeciwną stronę) prostuje auto.
 function driveFour(v, dt, sp, hb, icy, up, maxSteer, sp0, braking) {
-  const L0 = v.speed, S0 = v.slip || 0, G0 = (sp.grip || 28) * (icy ? 0.38 : 1);
+  // bez trybu Drift: ręczny nie zrywa przyczepności, a prędkość w bok znika (auto trzyma się drogi)
+  const grip = !driftOn(); if (grip) hb = false;
+  const L0 = v.speed, S0 = grip ? 0 : v.slip || 0, G0 = grip ? GRIP_ACC * (icy ? 0.75 : 1) : (sp.grip || 28) * (icy ? 0.38 : 1);
   const sliding = Math.abs(S0) > 1.6;
   // docelowa prędkość obrotu (jak dotąd) — z ręcznym i przy gazie w poślizgu auto skręca mocniej
   let yawT = v.steer * maxSteer * L0 / 3.0 * (hb ? 1.4 : sliding && up ? 1.15 : 1);
@@ -4700,7 +4851,7 @@ function driveFour(v, dt, sp, hb, icy, up, maxSteer, sp0, braking) {
   let L = L0 * c + S0 * s, S = -L0 * s + S0 * c;
   // opony: z ręcznym tył traci przyczepność; w poślizgu z gazem — mniej przyczepności (tarcie ślizgowe)
   const G = G0 * (hb ? 0.26 : sliding && up ? 0.75 : sliding ? 0.88 : 1);
-  const cut = Math.min(Math.abs(S), G * dt);
+  const cut = grip ? Math.abs(S) : Math.min(Math.abs(S), G * dt);
   S -= Math.sign(S) * cut;
   L -= Math.sign(L) * Math.min(Math.abs(L), Math.abs(S) * 0.35 * dt);   // tarcie boczne hamuje
   v.speed = L; v.slip = Math.abs(S) < 0.02 ? 0 : S;
@@ -4800,7 +4951,8 @@ function toggleCar() {
   Sound.door();
   $('speedo').hidden = false;
   $('speed-car').textContent = VEH_NAMES[best.type] || '';
-  if (isCar4(best.type) && !carHintShown) { carHintShown = true; toast(`🚗 ${VEH_NAMES[best.type] || 'Auto'} — <kbd>Spacja</kbd> = ręczny (drift)${hasNitro() ? '' : ', <kbd>Shift</kbd> = kopnięcie sprzęgła'}, <kbd>S</kbd> = hamulec / wsteczny, <kbd>F</kbd> = wysiądź.`, 'good', 5000); }
+  if (best.spec && best.spec.tank && !tankHintShown) { tankHintShown = true; toast('🪖 Czołg Niedźwiedź — <kbd>W</kbd> / <kbd>S</kbd> jazda, <kbd>A</kbd> / <kbd>D</kbd> obrót (także w miejscu), mysz obraca wieżę, <kbd>Spacja</kbd> = hamulec, <kbd>F</kbd> = wysiądź.', 'good', 6000); }
+  if (isCar4(best.type) && !carHintShown) { carHintShown = true; toast(driftOn() ? `🚗 ${VEH_NAMES[best.type] || 'Auto'} · 🏁 Drift — <kbd>Spacja</kbd> = ręczny${hasNitro() ? '' : ', <kbd>Shift</kbd> = kopnięcie sprzęgła'}, <kbd>S</kbd> = hamulec / wsteczny, <kbd>K</kbd> = wyłącz drift, <kbd>F</kbd> = wysiądź.` : `🚗 ${VEH_NAMES[best.type] || 'Auto'} — <kbd>W</kbd> gaz, <kbd>S</kbd> hamulec / wsteczny, <kbd>Spacja</kbd> = hamulec ręczny, <kbd>F</kbd> = wysiądź.`, 'good', 5000); }
 }
 let carHintShown = false;
 
@@ -4859,6 +5011,9 @@ function updatePlane(v, dt) {
 // Kupowana raz w sklepie ($10 000), włączana / wyłączana klawiszem I lub w Ustawieniach. Policja nie widzi gracza
 // (brak pościgów, trwający pościg się kończy); postać gracza staje się półprzezroczysta.
 const hasInvis = () => !!wardrobe.owned.invis;
+// Tryb Drift (sklep, $400): łagodne poślizgi i ręczny do driftu; bez niego auta trzymają się drogi.
+const hasDrift = () => !!wardrobe.owned.drift;
+const driftOn = () => hasDrift() && !wardrobe.driftOff;
 const invisibleOn = () => hasInvis() && !wardrobe.invisOff;
 const ghostMat = personMat.clone(); ghostMat.transparent = true; ghostMat.opacity = 0.38; ghostMat.depthWrite = false;
 function applyGhost() {
@@ -4893,6 +5048,14 @@ function toggleInvis(force) {
   wardrobe.invisOff = force != null ? !force : !wardrobe.invisOff; persistWardrobe();
   applyGhost();
   toast(invisibleOn() ? '👻 Niewidzialność włączona — policja Cię nie widzi.' : '👻 Niewidzialność wyłączona.', invisibleOn() ? 'good' : '', 3000);
+  if (ui === 'shop') renderShop();
+}
+
+function toggleDrift(force) {
+  if (!hasDrift()) { toast('🏁 Tryb Drift kupisz w sklepie (B → 🔥) za $400. Bez niego auta jadą pewnie, bez poślizgów.'); return; }
+  wardrobe.driftOff = force != null ? !force : !wardrobe.driftOff; persistWardrobe();
+  if (P.car) { stopCarFx(P.car); if (P.car.body) P.car.body.w = 0; }
+  toast(driftOn() ? '🏁 Tryb Drift włączony — <kbd>Spacja</kbd> = ręczny, auto delikatnie ucieka tyłem w zakrętach.' : '🚗 Tryb Drift wyłączony — auto trzyma się drogi, Spacja = hamulec.', driftOn() ? 'good' : '', 3400);
   if (ui === 'shop') renderShop();
 }
 
@@ -5005,7 +5168,7 @@ const NITRO_MAX = 300 / 3.6, NITRO_ACC = 55, NITRO_SEC = 6, NITRO_RECHARGE = 15;
 const FUEL_RANGE_M = 6000, FUEL_PRICE = 500;
 let nitroCharge = 1, nitroActive = false, fuelSaveT = 0, fuelWarned = false, fuelEmptyWarned = false;
 const hasNitro = () => !!wardrobe.owned.nitro;
-const fuelMult = v => (v.type === 'kscooter' || v.type === 'scooter' ? 0.35 : v.type === 'moto' ? 0.7 : 1);
+const fuelMult = v => (v.type === 'kscooter' || v.type === 'scooter' ? 0.35 : v.type === 'moto' ? 0.7 : v.type === 'tank' ? 2 : 1);
 function buyFuel() {
   if (wardrobe.fuel >= 0.995) return;
   if (save.money < FUEL_PRICE) { Sound.wrong(); toast(`Tankowanie kosztuje ${fmtMoney(FUEL_PRICE)} — zrób misję albo porozmawiaj z mieszkańcami.`, 'bad'); return; }
@@ -5017,7 +5180,7 @@ function buyFuel() {
 }
 // Wołane w updateCar przed fizyką: zwraca, czy gaz działa, i czy nitro jest aktywne.
 function fuelAndNitro(v, dt, up) {
-  const wantNitro = hasNitro() && !ui && up && key('ShiftLeft', 'ShiftRight') && wardrobe.fuel > 0;
+  const wantNitro = hasNitro() && !(v.spec && v.spec.tank) && !ui && up && key('ShiftLeft', 'ShiftRight') && wardrobe.fuel > 0;
   nitroActive = wantNitro && nitroCharge > 0;
   if (nitroActive) nitroCharge = Math.max(0, nitroCharge - dt / NITRO_SEC);
   else if (!wantNitro) nitroCharge = Math.min(1, nitroCharge + dt / NITRO_RECHARGE);
@@ -5371,7 +5534,7 @@ function updateCamera(dt) {
     const toward = -(Math.sin(P.facing) * -Math.sin(camYaw) + Math.cos(P.facing) * -Math.cos(camYaw));
     if (toward < 0.4) camYaw += angDiff(camYaw, P.facing + Math.PI) * Math.min(1, dt * 1.6);
   }
-  const want = v ? (v.spec && v.spec.fly ? 17 + Math.abs(v.speed) * 0.08 : 10.5 + Math.abs(v.speed) * 0.06) : P.fly ? 8 + P.speed * 0.09 : 6.5;
+  const want = v ? (v.spec && v.spec.fly ? 17 + Math.abs(v.speed) * 0.08 : (v.spec && v.spec.tank ? 13.5 : 10.5) + Math.abs(v.speed) * 0.06) : P.fly ? 8 + P.speed * 0.09 : 6.5;
   camDist = lerp(camDist, want, Math.min(1, dt * 3));
   const cp = Math.cos(camPitch), dx = Math.sin(camYaw) * cp, dy = Math.sin(camPitch), dz = Math.cos(camYaw) * cp;
   let d = camDist;
@@ -7712,8 +7875,8 @@ function renderShop() {
   $('shop-perk').hidden = !hasCashGlasses();
 }
 function shopIcon(it) {
-  if (it.cat === 'extra') return it.id === 'nitro' ? '🔥' : it.id === 'wheelie' ? '🤸' : it.id === 'gem_sell' ? '💎' : it.id === 'invis' ? '👻' : '⛽';
-  if (it.cat === 'vehicle') return { scooter: '🛴', kscooter: '🛴', moto: '🏍️', hatch: '🚗', suv: '🚙', supercar: '🏎️', lux: '🚘', plane: '✈️', pasek: '🚙', szwed: '🚙', majestat: '🚘', okularnik: '🚘' }[it.vtype] || '🚗';
+  if (it.cat === 'extra') return it.id === 'nitro' ? '🔥' : it.id === 'wheelie' ? '🤸' : it.id === 'gem_sell' ? '💎' : it.id === 'invis' ? '👻' : it.id === 'drift' ? '🏁' : it.id === 'hero' ? '🦸' : '⛽';
+  if (it.cat === 'vehicle') return { scooter: '🛴', kscooter: '🛴', moto: '🏍️', hatch: '🚗', suv: '🚙', supercar: '🏎️', lux: '🚘', plane: '✈️', tank: '🪖', pasek: '🚙', szwed: '🚙', majestat: '🚘', okularnik: '🚘' }[it.vtype] || '🚗';
   if (it.cat === 'glasses') return it.glasses === 'cash' ? '<span class="pixglass">▀█▀▀ ▀█▀▀</span>' : it.glasses === 'sun' ? '🕶️' : '🙂';
   if (it.cat === 'hat') return { none: '💇', cap: '🧢', beanie: '🧶', fedora: '🎩', crown: '👑' }[it.hat];
   if (it.cat === 'hair') return `<span class="swatch" style="background:#${it.hair.toString(16).padStart(6, '0')}"></span>`;
@@ -7725,8 +7888,9 @@ function buyItem(id) {
   save.money -= it.price; persist();
   wardrobe.owned[id] = 1; persistWardrobe();
   if (id === 'invis') { wardrobe.invisOff = false; persistWardrobe(); applyGhost(); }
+  if (id === 'drift') { wardrobe.driftOff = false; persistWardrobe(); }
   Sound.passed();
-  toast(`Kupiono: ${it.name}${it.id === 'nitro' ? ' — w pojeździe przytrzymaj Shift (NITRO)!' : it.id === 'wheelie' ? ' — na hulajnodze lub motorze przytrzymaj Q (WHEELIE)!' : it.id === 'invis' ? ' — policja Cię nie widzi (I = włącz / wyłącz).' : it.perk ? ' — od teraz misje dają podwójne pieniądze!' : ''}`, 'good', 4200);
+  toast(`Kupiono: ${it.name}${it.id === 'nitro' ? ' — w pojeździe przytrzymaj Shift (NITRO)!' : it.id === 'wheelie' ? ' — na hulajnodze lub motorze przytrzymaj Q (WHEELIE)!' : it.id === 'invis' ? ' — policja Cię nie widzi (I = włącz / wyłącz).' : it.id === 'drift' ? ' — Spacja = ręczny do driftu (K = włącz / wyłącz).' : it.id === 'hero' ? ' — na piechotę naciśnij L (na telefonie LOT), żeby polecieć!' : it.perk ? ' — od teraz misje dają podwójne pieniądze!' : ''}`, 'good', 4200);
   equipItem(id);
 }
 function equipItem(id) {
@@ -7748,10 +7912,10 @@ function summonVehicle(quiet) {
   if (summoned && summoned !== P.car) { scene.remove(summoned.mesh); const k = vehicles.indexOf(summoned); if (k >= 0) vehicles.splice(k, 1); }
   const fx = Math.sin(P.facing), fz = Math.cos(P.facing);
   let best = null;
-  const dd = it.vtype === 'plane' ? 3.2 : 1;
+  const dd = it.vtype === 'plane' ? 3.2 : it.vtype === 'tank' ? 1.5 : 1;
   for (const [ox, oz] of [[fz * 2.6 * dd, -fx * 2.6 * dd], [-fz * 2.6 * dd, fx * 2.6 * dd], [fx * 3 * dd, fz * 3 * dd], [-fx * 3 * dd, -fz * 3 * dd]]) {
     const p = { x: P.pos.x + ox, z: P.pos.z + oz };
-    const rr0 = it.vtype === 'plane' ? 4.5 : isTwoWheel(it.vtype) ? 0.6 : 1.3;
+    const rr0 = it.vtype === 'plane' ? 4.5 : it.vtype === 'tank' ? 2.2 : isTwoWheel(it.vtype) ? 0.6 : 1.3;
     if (!pushOut(p, rr0, nearCols) && !waterHit(p.x, p.z, rr0)) { best = p; break; }
   }
   if (!best) best = { x: P.pos.x + fz * 2.6, z: P.pos.z - fx * 2.6 };
@@ -7797,12 +7961,14 @@ function renderSettings() {
     ${rows}
     <div class="shop-item set-wide"><div class="si-nm">🛴 Tryb hulajnogi</div><div class="si-ds">Eco — spokojnie i oszczędnie, S — sport, R — wyścig. W grze zmienisz go klawiszem <kbd>G</kbd> (na telefonie TRYB).</div><div class="set-modes">${modes}</div></div>
     ${hasInvis() ? `<div class="shop-item set-wide"><div class="si-nm">👻 Niewidzialność</div><div class="si-ds">Gdy jest włączona, policja Cię nie widzi. Klawisz <kbd>I</kbd>.</div><div class="set-modes"><button class="xbtn ${invisibleOn() ? 'on' : ''}" data-invis="1">${invisibleOn() ? '✓ Włączona — wyłącz' : 'Włącz niewidzialność'}</button></div></div>` : ''}
+    <div class="shop-item set-wide"><div class="si-nm">🏁 Tryb Drift</div><div class="si-ds">${hasDrift() ? 'Włączony: auta lekko uciekają tyłem w zakrętach, Spacja = ręczny do driftu. Wyłączony: auta trzymają się drogi, Spacja = hamulec. Klawisz <kbd>K</kbd>.' : 'Kupisz w sklepie (🔥) za $400. Bez niego auta jadą pewnie, bez poślizgów.'}</div>${hasDrift() ? `<div class="set-modes"><button class="xbtn ${driftOn() ? 'on' : ''}" data-drift="1">${driftOn() ? '✓ Włączony — wyłącz' : 'Włącz tryb Drift'}</button></div>` : ''}</div>
     <div class="shop-item set-wide"><div class="si-nm">🔦 Tryb urbex</div><div class="si-ds">Zwiedzanie opuszczonych budynków: latarka i GPS do najbliższej ruiny. Zaliczone: ${Object.keys(save.urbex || {}).length}/${ruins.length}. Klawisz <kbd>U</kbd>.</div><div class="set-modes"><button class="xbtn ${urbexMode ? 'on' : ''}" data-urbex="1">${urbexMode ? '✓ Włączony — wyłącz' : 'Włącz tryb urbex'}</button></div></div>
     <div class="shop-item set-wide"><div class="si-nm">${se.ico} Pora roku: ${se.name}</div><div class="si-ds">Pory roku zmieniają się co 3 dni gry (36 minut). Następna za ok. ${left} min.</div></div>`;
   $('shop-grid').querySelectorAll('[data-vc]').forEach(b => b.onclick = () => setVehColor(b.dataset.vc, +b.dataset.c));
   $('shop-grid').querySelectorAll('[data-sm]').forEach(b => b.onclick = () => setScooterMode(b.dataset.sm));
   $('shop-grid').querySelectorAll('[data-urbex]').forEach(b => b.onclick = () => toggleUrbex());
   $('shop-grid').querySelectorAll('[data-invis]').forEach(b => b.onclick = () => toggleInvis());
+  $('shop-grid').querySelectorAll('[data-drift]').forEach(b => b.onclick = () => toggleDrift());
   $('shop-perk').hidden = !hasCashGlasses();
 }
 
