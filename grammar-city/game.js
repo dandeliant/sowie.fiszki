@@ -4539,16 +4539,21 @@ function surfAt(x, z, icy) {
 // tylna oś bez znoszenia, obrót z kąta skrętu), w zakręcie najwyżej lekko „ucieka przodem” zamiast tyłem;
 // ręczny tylko hamuje. Tryb Drift (sklep, $400): prawdziwe opony z poślizgiem, ale łagodnie — kąt znoszenia
 // ograniczony, auto samo wraca do prostej jazdy.
-const GRIP_ACC = 10.5, DRIFT_MAX_B = 24 * Math.PI / 180;
+// GRIP_ACC — przeciążenie w zakręcie bez trybu Drift (m/s², „zręcznościowo” ok. 2,6 g: 90 km/h → promień ok. 20 m).
+const GRIP_ACC = 26, DRIFT_MAX_B = 24 * Math.PI / 180;
 function driveBody(v, dt, up, down, left, right, hb, kick, icy) {
   const b = v.body, drift = driftOn(), brakeHB = hb && !drift;
   b.x = v.pos.x; b.z = v.pos.z;
   b.extraF = nitroActive ? b.m * NITRO_ACC * Math.max(0, 1 - b.u / NITRO_MAX) : 0;
+  const s0 = Math.sin(b.h), c0 = Math.cos(b.h);
   b.step(dt, { thr: up && !brakeHB ? 1 : 0, brk: down ? 1 : 0, steer: (left ? 1 : 0) - (right ? 1 : 0), hand: drift && hb, kick: drift && kick }, (x, z) => surfAt(x, z, icy));
   {
     const fx = Math.sin(b.h), fz = Math.cos(b.h);
     let u = b.vx * fx + b.vz * fz, vy = b.vx * fz - b.vz * fx;
     if (!drift) {
+      // prędkość wzdłuż liczona względem kierunku sprzed kroku (gaz, hamulec, opory, „szorowanie” opon w zakręcie);
+      // rzut na nowy kierunek dokładał w zakręcie prędkości w każdej klatce (auto samo przyspieszało)
+      u = b.vx * s0 + b.vz * c0;
       if (brakeHB) u = Math.abs(u) <= 9 * dt ? 0 : u - Math.sign(u) * (icy ? 4 : 9) * dt;   // ręczny = hamulec, bez poślizgu
       // obrót z kąta skrętu kół, w zakręcie przeciążenie boczne najwyżej GRIP_ACC (zimą mniej — auto szerzej skręca)
       let wT = u * Math.tan(b.delta) / b.L;
