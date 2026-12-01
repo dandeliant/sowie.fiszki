@@ -331,11 +331,37 @@ window.TF = window.TF || {};
     return U.sum(U.rangeDays(from, to), (d) => ivLen(mergeIv(C.blocksOn(d).map((o) => [o.start, o.end])))) / 60;
   };
 
-  /** Wykorzystanie grafiku: lekcje + niedostępność (czas zajęty) / godziny pracy */
+  /**
+   * Minuty odwołanych i przełożonych lekcji w godzinach pracy dnia (bez czasu, w którym jest inna lekcja
+   * albo niedostępność). To nie jest czas wolny — termin należy do ucznia — więc liczy się jako zajęty.
+   */
+  C.reservedMinutesOn = function (dateIso) {
+    const wh = C.workHoursOn(dateIso);
+    if (!wh) return 0;
+    const ws = U.toMin(wh.start), we = U.toMin(wh.end);
+    const res = mergeIv(S().lessonsOn(dateIso).filter((l) => C.isCancelled(l) || l.status === 'rescheduled')
+      .map((l) => [Math.max(U.toMin(l.start), ws), Math.min(C.lessonEnd(l), we)]));
+    if (!res.length) return 0;
+    return ivLen(subtractIv(res, mergeIv(lessonIv(dateIso).concat(C.blocksOn(dateIso).map((o) => [o.start, o.end])))));
+  };
+  C.reservedMinutes = function (from, to) {
+    return U.sum(U.rangeDays(from, to), (d) => C.reservedMinutesOn(d));
+  };
+
+  /** Wykorzystanie grafiku: lekcje (także odwołane — termin nie jest wolny) + niedostępność / godziny pracy */
   C.utilization = function (from, to) {
     const cap = C.capacityBetween(from, to);
     if (!cap) return 0;
-    return U.clamp(U.pct(C.bookedMinutes(from, to) + C.blockedMinutes(from, to), cap), 0, 100);
+    return U.clamp(U.pct(C.bookedMinutes(from, to) + C.blockedMinutes(from, to) + C.reservedMinutes(from, to), cap), 0, 100);
+  };
+
+  /**
+   * Czas zajęty przy szukaniu WOLNYCH terminów: wszystkie lekcje dnia — także odwołane i przełożone
+   * (to wciąż termin ucznia, nie okno dla kogoś nowego) — oraz niedostępność. [[od, do], …] w minutach.
+   */
+  C.occupiedOn = function (dateIso) {
+    return S().lessonsOn(dateIso).map((l) => [U.toMin(l.start), C.lessonEnd(l)])
+      .concat(C.blocksOn(dateIso).map((o) => [o.start, o.end]));
   };
 
   /** Wolne okna w zadanym zakresie dat */
@@ -346,7 +372,7 @@ window.TF = window.TF || {};
     U.rangeDays(from, to).forEach((d) => {
       const wh = C.workHoursOn(d);
       if (!wh) return;
-      const busy = lessonIv(d).concat(C.blocksOn(d).map((o) => [o.start, o.end]));   // lekcje + niedostępność
+      const busy = C.occupiedOn(d);   // lekcje (także odwołane) + niedostępność
       let t = U.toMin(wh.start);
       const end = U.toMin(wh.end);
       while (t + step <= end) {
@@ -413,7 +439,8 @@ window.TF = window.TF || {};
     const from = U.startOfWeek(U.today());
     const to = U.addDays(from, 6);
     const cap = C.capacityBetween(from, to);
-    const booked = C.bookedMinutes(from, to) + C.blockedMinutes(from, to);   // niedostępność to czas zajęty
+    // niedostępność i odwołane lekcje to czas zajęty (nie do zaproponowania nowemu uczniowi)
+    const booked = C.bookedMinutes(from, to) + C.blockedMinutes(from, to) + C.reservedMinutes(from, to);
     return Math.max(0, (cap - booked) / 60);
   };
 

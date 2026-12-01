@@ -30,15 +30,12 @@ window.TF = window.TF || {};
   const hasRpc = () => !!(Cloud() && Cloud().rpc);
   const hashKey = () => 'tutorflow:booking-hash:' + ((Cloud() && Cloud().uid && Cloud().uid()) || 'local');
 
-  /** Wolne okna dnia (minuty): godziny pracy − lekcje − niedostępność; święto = brak */
+  /** Wolne okna dnia (minuty): godziny pracy − lekcje (także odwołane) − niedostępność; święto = brak */
   B.windowsOn = function (dateIso, minDur) {
     const c = C();
     const wh = c.workHoursOn(dateIso);
     if (!wh) return [];
-    const busy = S().lessonsOn(dateIso).filter((l) => !c.isCancelled(l) && l.status !== 'rescheduled')
-      .map((l) => [U.toMin(l.start), c.lessonEnd(l)])
-      .concat(c.blocksOn(dateIso).map((o) => [o.start, o.end]));
-    return c.subtractIntervals([[U.toMin(wh.start), U.toMin(wh.end)]], c.mergeIntervals(busy))
+    return c.subtractIntervals([[U.toMin(wh.start), U.toMin(wh.end)]], c.mergeIntervals(c.occupiedOn(dateIso)))
       .filter((w) => w[1] - w[0] >= (minDur || 30));
   };
 

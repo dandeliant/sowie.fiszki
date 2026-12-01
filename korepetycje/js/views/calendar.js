@@ -317,8 +317,13 @@
       return UI.card('Wolne terminy', '<p class="dim small">Brak wolnych okien w tym tygodniu — grafik pełny. 🎉</p>');
     }
     const grouped = U.groupBy(slots.slice(0, 18), (s) => s.date);
+    // „Pojutrze · czwartek, 3 grudnia” — sama „Pojutrze” bez „Jutro” nad nią myliła się ze środą
+    const dayHead = (d) => {
+      const rel = U.dayLabel(d), full = U.fmtDate(d, 'dow');
+      return rel === full ? full : rel + ' · ' + full.charAt(0).toLowerCase() + full.slice(1);
+    };
     const body = Object.keys(grouped).sort().map((d) =>
-      '<div class="mb-3"><div class="small dim mb-2">' + U.dayLabel(d, 'medium') + '</div><div class="chips">' +
+      '<div class="mb-3"><div class="small dim mb-2">' + U.esc(dayHead(d)) + '</div><div class="chips">' +
       grouped[d].map((s) => '<button class="slot-pill" data-action="addLesson" data-date="' + s.date + '" data-start="' + s.start + '">' +
         icon('plus', 13) + '<b>' + U.fmtTime(s.start) + '</b></button>').join('') + '</div></div>').join('');
     return UI.card('Wolne terminy w tym tygodniu', body, {
@@ -345,10 +350,13 @@
       else if (mode() === 'day') main = gridView([anchor()]);
       else main = gridView(U.rangeDays(from, to));
 
+      const blkH = mode() === 'agenda' ? 0 : C().blockedMinutes(from, to) / 60;
+      const resH = mode() === 'agenda' ? 0 : C().reservedMinutes(from, to) / 60;
+      const incl = [blkH ? 'niedostępność ' + U.num(blkH, 1) + ' h' : '', resH ? 'odwołane ' + U.num(resH, 1) + ' h' : ''].filter(Boolean);
       const stats = mode() === 'agenda' ? '' :
         '<div class="row gap-4 wrap mt-4 small dim">' +
           '<span>' + icon('clock', 14) + ' Wykorzystanie: <b>' + U.pctLabel(C().utilization(from, to), 0) + '</b>' +
-            (C().blockedMinutes(from, to) ? ' <span class="tiny">(w tym niedostępność ' + U.num(C().blockedMinutes(from, to) / 60, 1) + ' h)</span>' : '') + '</span>' +
+            (incl.length ? ' <span class="tiny">(w tym ' + incl.join(', ') + ')</span>' : '') + '</span>' +
           '<span>' + icon('wallet', 14) + ' Wartość okresu: <b>' + U.money(U.sum(S().lessonsBetween(from, to).filter((l) => !C().isCancelled(l)), (l) => l.price)) + '</b></span>' +
           '<span>' + icon('calendar', 14) + ' Zajęć: <b>' + S().lessonsBetween(from, to).length + '</b></span>' +
         '</div>';
