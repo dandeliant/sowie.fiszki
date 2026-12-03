@@ -6034,6 +6034,8 @@ function ignoredWordSet() {
   if (ready) _ignCache = set;   // przed wczytaniem profilu nie zapamiętuj pustej listy
   return set;
 }
+// Nauczyciel przywrócił słówka (#108), a ta karta zapisała rozdział — baza odesłała nowsze stany (db.js)
+window.addEventListener('sf-ignored-changed', () => { _ignCache = null; try { ignoredWordSet(); } catch(e) {} });
 function isWordIgnored(bId, pl) {
   if (isGuest || !bId || !pl) return false;
   return ignoredWordSet().has(bId + '|' + pl);
@@ -6319,7 +6321,7 @@ function sfAlignStates(b, u, states) {
     out[i] = { ef: 2.5, reps: 0, interval: 1, nextReview: 0, known: false, errCount: 0, lastError: false, dueIn: 0, w: w[0], e: w[1], ut: now };
     moved++;
   });
-  return { states: out, known, moved, stamp };
+  return { states: out, known, moved, stamp, src };   // src: nowy numer → numer w bazie (↩️ przywracanie przez nauczyciela, #108)
 }
 sfAlignStates.sig = (b, u) => {
   const w = _unitWordsFor(b, u);
@@ -26352,7 +26354,7 @@ const ACT_SCREEN_PL = { sLang: 'start', sSchool: 'wybór szkoły', sClass: 'wyb�
   sCubes: 'kostki', sSpeed: 'speed quiz' };
 const ACT_GAME_PL = { jump: '🏝️ Skoczek', bridge: '🌉 Most', butterfly: '🦋 Motyle' };
 const ACT_FAST_EASY = 1500;   // „Łatwe” szybciej niż 1,5 s po odwróceniu karty — pewnie bez czytania
-let _studIgnored = [], _studIgnoredWho = '';
+let _studIgnored = [], _studIgnoredWho = '', _studIgnoredUid = null;
 function _actTime(t) { const d = new Date(t); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(x => String(x).padStart(2, '0')).join(':'); }
 function _actSec(ms) { return ms == null ? '' : (ms < 10000 ? String(Math.round(ms / 100) / 10).replace('.', ',') : String(Math.round(ms / 1000))) + ' s'; }
 function _actDayPl(d) { const p = String(d || '').slice(0, 10).split('-'); return p.length === 3 ? p[2] + '.' + p[1] : String(d || ''); }
@@ -26378,7 +26380,7 @@ function _actLine(e) {
     case 'game': return '🎮 gra: <b>' + escHtml(ACT_GAME_PL[e.v] || e.v || '?') + '</b>' + (e.b && BOOKS[e.b] ? mut(' · ' + escHtml(_actBookUnit(e.b, e.u))) : '');
     case 'locked': return warn('🔒 próba wejścia (jeszcze zablokowane): ' + escHtml((typeof FOCUS_MODE_LABELS !== 'undefined' && FOCUS_MODE_LABELS[e.v]) || ACT_GAME_PL[e.v] || e.v || '?'));
     case 'ignore': return '🙈 <b>Ignoruj</b>' + word + ' ' + mut('(„znałem to słowo wcześniej” — znika z nauki)');
-    case 'unignore': return '↩️ przywrócone do nauki' + word;
+    case 'unignore': return '↩️ przywrócone do nauki' + word + (e.by === 't' ? ' ' + mut('(przywrócił nauczyciel)') : '');
     case 'reveal': return mut(escHtml(md)) + word + ' → ' + warn('🙈 „Nie wiem — pokaż odpowiedź”') + (e.v ? mut(' (wpisane: „' + escHtml(e.v) + '”)') : '');
     case 'try': return mut(escHtml(md)) + word + ' → wpisane „' + escHtml(e.v || '') + '” ' + (e.ok ? good('✓') : warn('✗')) + (e.j ? ' ' + warn('🧹 na chybił-trafił') : '');
     case 'pick': return mut(escHtml(md)) + word + ' → wybrane „' + escHtml(e.v || '') + '” ' + (e.ok ? good('✓') : warn('✗'));
@@ -26443,7 +26445,7 @@ function _actSummary(ev) {
 async function sfOpenActionLog(userId, username, day) {
   const title = '📜 Przebieg nauki — ' + escHtml(username || '');
   const close = '<div style="display:flex;justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap">'
-    + '<button class="btn-sm" onclick="_showStudentIgnored()">🙈 Słówka w „Ignoruj”</button>'
+    + '<button class="btn-sm" onclick="_showStudentIgnored(\'' + userId + '\',\'' + escHtml(username || '').replace(/'/g, '') + '\')">🙈 Słówka w „Ignoruj”</button>'
     + '<button class="btn-modal-cancel" onclick="closeGenericModal()">Zamknij</button></div>';
   if (!DB.studentActionDays) { toast('Odśwież stronę (Ctrl+Shift+R), żeby włączyć tę funkcję.', 3000); return; }
   openGenericModal(title, '<div style="color:var(--muted);font-size:.8rem;padding:10px">⏳ Ładowanie…</div>');
@@ -26493,7 +26495,22 @@ async function sfOpenActionLog(userId, username, day) {
   openGenericModal(title, html);
 }
 window.sfOpenActionLog = sfOpenActionLog;
-// 🙈 Słówka w „Ignoruj” — z unit_progress ucznia (openStudentProgress zbiera listę)
+// 🙈 Słówka w „Ignoruj” — z unit_progress ucznia (openStudentProgress zbiera listę).
+// ↩️ Nauczyciel ucznia / admin może je przywrócić do nauki (#108, RPC teacher_unignore_words):
+// przy słówku, przy rozdziale albo wszystkie naraz. k = numer stanu W BAZIE (przed 🛟 wyrównaniem),
+// sw = podpis stanu w bazie — baza pomija słówko, gdy w międzyczasie zmieniło się na tym numerze.
+// Stany wierszy unit_progress ucznia wyrównane do bieżącej listy słówek (🛟 v1.262) — liczby jak u ucznia;
+// _raw / _src — stany z bazy i numer w bazie dla każdego nowego numeru (do przywracania)
+function _studAlignRows(unitRows) {
+  (unitRows || []).forEach(r => {
+    if (!BOOKS[r.book_key] || String(r.unit_key || '').indexOf('__') === 0) return;
+    const al = sfAlignRow(r.book_key, r.unit_key, r.word_states);
+    if (al && al.moved) { r._raw = r.word_states; r._src = al.src || null; r.word_states = al.states; r.known_count = al.known; }
+    const n = (_unitWordsFor(r.book_key, r.unit_key) || []).length;
+    if (n) r.total = n;
+  });
+  return unitRows;
+}
 function _studIgnoredFrom(unitRows) {
   const out = [];
   (unitRows || []).forEach(r => {
@@ -26501,36 +26518,98 @@ function _studIgnoredFrom(unitRows) {
     let units = (book && book.units) || {};
     try { if (book && typeof getUnitsWithCustom === 'function') units = getUnitsWithCustom(r.book_key) || units; } catch(e) {}
     const words = (units[r.unit_key] && units[r.unit_key].words) || [];
-    const st = r.word_states || {};
+    const st = r.word_states || {}, raw = r._raw || st, src = r._src || null;
     Object.keys(st).forEach(i => {
       const x = st[i];
       if (!x || !x.ignored) return;
       const w = words[+i];
-      out.push({ b: r.book_key, u: r.unit_key, pl: w ? w[0] : '#' + i, en: w ? w[1] : '', at: x.ignAt || null });
+      const k = (src && src[i] != null) ? String(src[i]) : String(i), rx = raw[k];
+      out.push({ b: r.book_key, u: r.unit_key, pl: w ? w[0] : (x.w || '#' + i), en: w ? w[1] : (x.e || ''), at: x.ignAt || null,
+                 k, sw: (rx && typeof rx.w === 'string') ? rx.w : null });
     });
   });
   return out.sort((a, b) => (b.at || 0) - (a.at || 0));
 }
-function _showStudentIgnored() {
-  const list = _studIgnored || [];
+let _studIgnGroups = [], _studUnBusy = false;
+function _studCanUnignore() {
+  return !isGuest && !!_studIgnoredUid && typeof DB !== 'undefined' && typeof DB.teacherUnignoreWords === 'function'
+    && (isCurrentUserAdmin() || isCurrentUserTeacher());
+}
+async function _studLoadIgnored(uid, who) {
+  const rows = _studAlignRows(await DB.loadUserProgress(uid));
+  _studIgnored = _studIgnoredFrom(rows); _studIgnoredUid = uid; _studIgnoredWho = who || _studIgnoredWho || '';
+  const btn = document.getElementById('studIgnBtn');
+  if (btn && btn.dataset.uid === uid) btn.textContent = '🙈 Ignoruj (' + _studIgnored.length + ')';
+}
+// uid / who — z 📜 Przebiegu nauki (może być inny uczeń niż w otwartych postępach) → wczytaj jego listę
+async function _showStudentIgnored(uid, who) {
+  if (uid && uid !== _studIgnoredUid) {
+    openGenericModal('🙈 Słówka w „Ignoruj” — ' + escHtml(who || ''), '<div style="color:var(--muted);font-size:.8rem;padding:10px">⏳ Ładowanie…</div>');
+    try { await _studLoadIgnored(uid, who); }
+    catch(e) { openGenericModal('🙈 Słówka w „Ignoruj”', '<div style="color:var(--accent);font-size:.82rem">❌ ' + escHtml(e.message || String(e)) + '</div>'); return; }
+  }
+  const list = _studIgnored || [], can = _studCanUnignore();
   const title = '🙈 Słówka w „Ignoruj” — ' + escHtml(_studIgnoredWho || '');
+  const rb = (on, label, tip) => '<button type="button" class="btn-sm" style="font-size:.7rem;padding:3px 9px;flex:0 0 auto" title="' + tip + '" onclick="' + on + '"' + (_studUnBusy ? ' disabled' : '') + '>' + label + '</button>';
   let html = '<div style="font-size:.74rem;color:var(--muted);font-weight:600;line-height:1.5;margin-bottom:8px">Uczeń oznaczył je jako „znałem to słowo wcześniej”: nie pojawiają się w nauce ani w grach i liczą się jako opanowane. Data ukrycia zapisuje się od wersji v1.253.'
-    + ' Uczeń przywróci je sam jednym przyciskiem: lista słówek rozdziału → „↩️ Przywróć wszystkie do nauki” (na liście „🌍 Wszystkie” — z całego podręcznika).</div>';
+    + (can ? ' <b style="color:var(--text)">Możesz przywrócić je do nauki</b>: ↩️ przy słówku, przy rozdziale albo wszystkie naraz — uczeń zobaczy zmianę po odświeżeniu aplikacji.'
+           + ' Uczeń też może to zrobić sam: lista słówek rozdziału → „↩️ Przywróć wszystkie do nauki”.'
+           : ' Uczeń przywróci je sam jednym przyciskiem: lista słówek rozdziału → „↩️ Przywróć wszystkie do nauki” (na liście „🌍 Wszystkie” — z całego podręcznika).')
+    + '</div>';
+  _studIgnGroups = [];
   if (!list.length) html += '<div style="font-size:.82rem;color:var(--muted);font-weight:600;padding:6px 0">Brak — uczeń nie ukrył żadnego słówka. ✅</div>';
   else {
+    if (can) html += '<div style="display:flex;justify-content:center;margin-bottom:8px"><button type="button" class="btn-sm accent" onclick="_studUnignore(\'all\')"' + (_studUnBusy ? ' disabled' : '') + '>'
+      + (_studUnBusy ? '⏳ Przywracam…' : '↩️ Przywróć wszystkie do nauki (' + list.length + ')') + '</button></div>';
     const by = {};
-    list.forEach(x => { const k = x.b + '|' + x.u; (by[k] || (by[k] = [])).push(x); });
-    html += '<div style="max-height:55vh;overflow:auto">' + Object.keys(by).map(k => {
-      const [b, u] = k.split('|');
-      return '<div style="font-size:.74rem;font-weight:800;color:var(--accent);margin:10px 0 4px">' + escHtml(_actBookUnit(b, u)) + ' · ' + by[k].length + '</div>'
-        + by[k].map(x => '<div style="font-size:.78rem;padding:4px 8px;background:var(--surface2);border-radius:8px;margin-bottom:3px">'
-          + '<b>' + escHtml(x.pl) + '</b>' + (x.en ? ' — ' + escHtml(x.en) : '')
-          + (x.at ? ' <span style="color:var(--muted)">· ukryte ' + new Date(x.at).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</span>' : '') + '</div>').join('');
+    list.forEach((x, i) => { const k = x.b + '|' + x.u; if (!by[k]) { by[k] = []; _studIgnGroups.push(k); } by[k].push(i); });
+    html += '<div style="max-height:55vh;overflow:auto">' + _studIgnGroups.map((k, gi) => {
+      const [b, u] = k.split('|'), idx = by[k];
+      return '<div style="display:flex;align-items:center;gap:8px;margin:10px 0 4px">'
+          + '<div style="flex:1;font-size:.74rem;font-weight:800;color:var(--accent)">' + escHtml(_actBookUnit(b, u)) + ' · ' + idx.length + '</div>'
+          + (can && idx.length > 1 ? rb('_studUnignore(\'u\',' + gi + ')', '↩️ cały rozdział', 'Przywróć do nauki wszystkie ukryte słówka z tego rozdziału') : '') + '</div>'
+        + idx.map(i => { const x = list[i];
+          return '<div style="display:flex;align-items:center;gap:8px;font-size:.78rem;padding:4px 8px;background:var(--surface2);border-radius:8px;margin-bottom:3px">'
+            + '<div style="flex:1;min-width:0"><b>' + escHtml(x.pl) + '</b>' + (x.en ? ' — ' + escHtml(x.en) : '')
+            + (x.at ? ' <span style="color:var(--muted)">· ukryte ' + new Date(x.at).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</span>' : '') + '</div>'
+            + (can ? rb('_studUnignore(\'w\',' + i + ')', '↩️', 'Przywróć do nauki') : '') + '</div>'; }).join('');
     }).join('') + '</div>';
   }
   html += '<div style="display:flex;justify-content:center;margin-top:12px"><button class="btn-modal-cancel" onclick="closeGenericModal()">Zamknij</button></div>';
   openGenericModal(title, html);
 }
+window._showStudentIgnored = _showStudentIgnored;
+// ↩️ scope: 'all' | 'u' (n = numer grupy rozdziału) | 'w' (n = numer słówka na liście)
+window._studUnignore = async function(scope, n) {
+  if (_studUnBusy || !_studCanUnignore()) return;
+  const list = _studIgnored || [], uid = _studIgnoredUid, who = _studIgnoredWho || '';
+  let pick = [];
+  if (scope === 'all') pick = list.slice();
+  else if (scope === 'u') { const g = _studIgnGroups[n]; pick = g ? list.filter(x => x.b + '|' + x.u === g) : []; }
+  else if (scope === 'w' && list[n]) pick = [list[n]];
+  if (!pick.length) return;
+  const c = pick.length;
+  const q = c === 1 ? 'Przywrócić „' + pick[0].pl + '” do nauki uczniowi ' + who + '?'
+    : 'Przywrócić do nauki ' + c + ' ' + plural(c, 'ukryte słówko', 'ukryte słówka', 'ukrytych słówek')
+      + (scope === 'u' ? ' z rozdziału „' + _actBookUnit(pick[0].b, pick[0].u) + '”' : '') + ' uczniowi ' + who + '?';
+  if (!confirm(q + '\n\n' + (c === 1 ? 'Znowu będzie się pojawiać' : 'Znowu będą się pojawiać') + ' w trybach nauki i grach — uczeń zobaczy zmianę po odświeżeniu aplikacji.')) return;
+  const byU = {}, rows = [];
+  pick.forEach(x => {
+    const key = x.b + '|' + x.u;
+    if (!byU[key]) { byU[key] = { book: x.b, unit: x.u, items: [] }; rows.push(byU[key]); }
+    byU[key].items.push({ k: x.k, w: x.sw, pl: x.pl });
+  });
+  _studUnBusy = true; _showStudentIgnored();
+  let done = 0, err = null;
+  try { for (let i = 0; i < rows.length; i += 200) done += await DB.teacherUnignoreWords(uid, rows.slice(i, i + 200)); }
+  catch(e) { err = e; }
+  _studUnBusy = false;
+  try { await _studLoadIgnored(uid, who); } catch(e) { if (!err) err = e; }
+  _showStudentIgnored();
+  if (err) toast('❌ ' + (err.message || String(err)), 4200);
+  else toast(done ? '↩️ ' + done + ' ' + plural(done, 'słówko wraca', 'słówka wracają', 'słówek wraca') + ' do nauki ucznia ' + who + '.'
+    : 'Nic do przywrócenia — uczeń mógł już przywrócić te słówka sam.', 3200);
+};
 
 // ══════════════════════════════════════════════
 //  ✅ ZALICZ ROZDZIAŁY NA 100% (#99) — nauczyciel ucznia / admin. Uczniowie zgłaszali, że po
@@ -26688,14 +26767,8 @@ async function openStudentProgress(userId, username, returnTo) {
       DB.getDailyXpHistory ? DB.getDailyXpHistory(userId, 90).catch(() => []) : Promise.resolve([])
     ]);
     // 🛟 stany wyrównane do bieżącej listy słówek (stare przesunięcia, v1.262) — liczby jak u ucznia
-    unitRows.forEach(r => {
-      if (!BOOKS[r.book_key] || String(r.unit_key || '').indexOf('__') === 0) return;
-      const al = sfAlignRow(r.book_key, r.unit_key, r.word_states);
-      if (al && al.moved) { r.word_states = al.states; r.known_count = al.known; }
-      const n = (_unitWordsFor(r.book_key, r.unit_key) || []).length;
-      if (n) r.total = n;
-    });
-    try { _studIgnored = _studIgnoredFrom(unitRows); _studIgnoredWho = username || ''; } catch(e) { _studIgnored = []; }
+    _studAlignRows(unitRows);
+    try { _studIgnored = _studIgnoredFrom(unitRows); _studIgnoredWho = username || ''; _studIgnoredUid = userId; } catch(e) { _studIgnored = []; _studIgnoredUid = null; }
 
     // Stats summary
     const accuracy = profile.total_answers > 0
@@ -26746,7 +26819,7 @@ async function openStudentProgress(userId, username, returnTo) {
       trBox.style.cssText = 'margin:0 0 14px';
       trBox.innerHTML = '<button class="btn-sm" onclick="_showTypedReport(\'' + userId + '\',\'' + esc(username) + '\')">🔎 Szczegóły „Wpisz"</button>'
         + ' <button class="btn-sm" title="Każde kliknięcie ucznia w nauce, dzień po dniu" onclick="sfOpenActionLog(\'' + userId + '\',\'' + esc(username) + '\')">📜 Przebieg nauki</button>'
-        + ' <button class="btn-sm" title="Słówka oznaczone przez ucznia jako „znałem to słowo wcześniej”" onclick="_showStudentIgnored()">🙈 Ignoruj (' + (_studIgnored || []).length + ')</button>';
+        + ' <button class="btn-sm" id="studIgnBtn" data-uid="' + userId + '" title="Słówka oznaczone przez ucznia jako „znałem to słowo wcześniej”" onclick="_showStudentIgnored()">🙈 Ignoruj (' + (_studIgnored || []).length + ')</button>';
       // 🛡️ Tempo i korekta XP (#93) — tylko nauczyciel / admin (nie opiekun)
       if (_studProgReturnTo !== 'parent' && (isCurrentUserAdmin() || isCurrentUserTeacher()))
         trBox.innerHTML += ' <button class="btn-sm" title="Za szybkie odpowiedzi, limit XP i korekta punktów" onclick="sfOpenXpGuard(\'' + userId + '\',\'' + esc(username) + '\')">🛡️ Tempo i korekta XP</button>'

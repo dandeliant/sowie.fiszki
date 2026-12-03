@@ -441,12 +441,18 @@ const DB = (() => {
         if (typeof data.known === 'number') cur.knownCount = data.known;
         if (data.completed_at) cur.completedAt = data.completed_at;
         if (data.states && typeof data.states === 'object') {
-          // baza miała nowszy stan części słówek (inne urządzenie / karta) — do pamięci i bieżącej sesji
+          // baza miała nowszy stan części słówek (inne urządzenie / karta, nauczyciel — #108) — do pamięci i bieżącej sesji
+          let ign = false;
           Object.keys(data.states).forEach(k => {
             const s = data.states[k];
-            if (s && typeof s === 'object' && _wsTs(s) > _wsTs(wordStates[k])) wordStates[k] = s;
+            if (s && typeof s === 'object' && _wsTs(s) > _wsTs(wordStates[k])) {
+              if (!!(wordStates[k] && wordStates[k].ignored) !== !!s.ignored) ign = true;
+              wordStates[k] = s;
+            }
           });
           _alignMemo.delete(wordStates);
+          // zmieniła się lista „🙈 Ignoruj” — aplikacja przelicza ją od nowa (app.html: ignoredWordSet)
+          if (ign) { try { window.dispatchEvent(new CustomEvent('sf-ignored-changed')); } catch (e) {} }
         }
       });
   }
@@ -2752,6 +2758,16 @@ const DB = (() => {
     const { data, error } = await supabase.rpc('teacher_complete_units', { p_user: userId, p_rows: rows });
     if (error) {
       if (/PGRST202|Could not find the function/i.test(((error.code) || '') + ' ' + (error.message || ''))) throw new Error('Brak migracji #99 (teacher-complete-units.sql) w Supabase.');
+      throw new Error(error.message);
+    }
+    return Number(data) || 0;
+  }
+  // ↩️ Nauczyciel ucznia / admin przywraca słówka z „🙈 Ignoruj” (#108):
+  // rows = [{ book, unit, items: [{ k, w, pl }] }] → liczba przywróconych słówek.
+  async function teacherUnignoreWords(userId, rows) {
+    const { data, error } = await supabase.rpc('teacher_unignore_words', { p_user: userId, p_rows: rows });
+    if (error) {
+      if (/PGRST202|Could not find the function/i.test(((error.code) || '') + ' ' + (error.message || ''))) throw new Error('Brak migracji #108 (teacher-unignore-words.sql) w Supabase.');
       throw new Error(error.message);
     }
     return Number(data) || 0;
@@ -6470,6 +6486,7 @@ const DB = (() => {
     adminSetStats,           // ✏️ ustaw statystyki ucznia (#97)
     accountCall,             // 🔑 odzyskiwanie hasła e-mailem (#98, Edge Function „account”)
     teacherCompleteUnits,    // ✅ zaliczenie rozdziałów na 100% (#99)
+    teacherUnignoreWords,    // ↩️ przywrócenie słówek z „🙈 Ignoruj” ucznia (#108)
     penalizeJunkXp,          // 🧹 −5 XP za byle co (#97)
     studentActionDays,
     studentActionLog,
