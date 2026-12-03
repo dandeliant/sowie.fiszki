@@ -179,6 +179,8 @@ body.in-game #gameScreen{display:block;}
 @media (max-width:640px){ #hmPanel{padding:9px 9px 10px;gap:7px;} }
 #hmClue{display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;min-height:36px;}
 #hmClue .cl-ico{font-size:1.1rem;flex:none;}
+#hmClue.noclue .cl-ico,#hmClue .spk[hidden]{display:none;}
+#hmClue.noclue #hmClueTx{font-size:clamp(.95rem,2vw,1.15rem);color:#ffe08a;text-shadow:0 0 10px rgba(255,200,80,.45);}
 #hmClueEm{font-size:1.5rem;line-height:1;flex:none;}
 #hmClueTx{font-family:var(--hfont);font-weight:800;font-size:clamp(1.05rem,2.4vw,1.45rem);line-height:1.15;color:#fff;text-shadow:0 0 10px rgba(var(--cy),.6);min-width:0;overflow-wrap:anywhere;}
 .spk{flex:none;cursor:pointer;width:32px;height:32px;border-radius:50%;border:1px solid rgba(var(--cy),.5);background:rgba(2,10,26,.55);color:#fff;font-size:.95rem;display:inline-flex;align-items:center;justify-content:center;}
@@ -493,8 +495,9 @@ body.in-game #gameScreen{display:block;}
   <div class="htp-box sf" role="dialog" aria-modal="true" aria-labelledby="htpTitle">
     <h2 id="htpTitle">ℹ️ Jak grać w Wisielca?</h2>
     <ol>
-      <li>Wybierz <strong>podręcznik</strong> i <strong>unit</strong>, a w ustawieniach: liczbę <strong>prób</strong> (10 — łatwo, 8, 6 — trudno), liczbę <strong>słów w rundzie</strong> i <strong>kierunek</strong>. Kliknij <strong>🚀 START</strong>.</li>
+      <li>Wybierz <strong>podręcznik</strong> i <strong>unit</strong>, a w ustawieniach: liczbę <strong>prób</strong> (10 — łatwo, 8, 6 — trudno), liczbę <strong>słów w rundzie</strong>, <strong>kierunek</strong> i <strong>podpowiedź</strong>. Kliknij <strong>🚀 START</strong>.</li>
       <li>Na panelu widzisz <strong>podpowiedź 💡</strong> — polskie słowo (albo słowo w języku obcym, gdy zgadujesz po polsku) i puste kafelki: tyle, ile liter ma słowo. Spacje i znaki (np. ' -) są widoczne od razu.</li>
+      <li>Ustawienie <strong>🎲 Bez podpowiedzi</strong>: nie widzisz tłumaczenia — tylko losowe słowo z rozdziału i liczbę liter. Trudniej, więc za każde odgadnięte słowo jest <strong>+5 ⭐</strong> więcej. Znaczenie zobaczysz po odgadnięciu.</li>
       <li>Klikaj <strong>litery</strong> na ekranowej klawiaturze albo pisz je na klawiaturze komputera. Litery ze znakami (é, ü, ñ, ą…) też są na klawiaturze.</li>
       <li>Dobra litera pojawia się we wszystkich pasujących kafelkach. <strong>Zła litera gasi jedną lampkę</strong> na wieży startowej — lampki to Twoje próby.</li>
       <li>Odgadniesz całe słowo — <strong>rakieta startuje! 🚀</strong> Dostajesz <strong>+10 ⭐</strong>, a za słowo bez błędów i podpowiedzi <strong>+5</strong>. Trzy słowa z rzędu to <strong>seria 🔥</strong> i kolejne +5.</li>
@@ -516,20 +519,23 @@ body.in-game #gameScreen{display:block;}
 let score = 0;         // punkty bieżącej rundy: +10 za słowo, +5 bez błędów, +5 za serię (od 3 słów)
 let wordsSolved = 0;   // odgadnięte słowa w bieżącej rundzie (+1 za każde odgadnięte słowo)
 
-const CFG_KEY = 'fiszki_hangman_cfg';    // { tries, round, dir, sfx, voice }
-const BEST_KEY = 'fiszki_hangman_best';  // { "book|unit|dir": { score, solved, total, at } }
+const CFG_KEY = 'fiszki_hangman_cfg';    // { tries, round, dir, clue, sfx, voice }
+const BEST_KEY = 'fiszki_hangman_best';  // { "book|unit|dir" (+ "|bez" bez podpowiedzi): { score, solved, total, at } }
 const OPTS = {
   tries: { label: '🎯 Próby (lampki)', list: [[10, '10', 'łatwo'], [8, '8', 'średnio'], [6, '6', 'trudno']] },
   round: { label: '📚 Słów w rundzie', list: [[10, '10', ''], [20, '20', ''], [0, 'Wszystkie', '']] },
-  dir:   { label: '🔁 Kierunek', list: [['fx', 'PL → obcy', 'zgaduj w j. obcym'], ['pl', 'obcy → PL', 'zgaduj po polsku']] }
+  dir:   { label: '🔁 Kierunek', list: [['fx', 'PL → obcy', 'zgaduj w j. obcym'], ['pl', 'obcy → PL', 'zgaduj po polsku']] },
+  clue:  { label: '💡 Podpowiedź', list: [['on', 'Z tłumaczeniem', 'widzisz znaczenie'], ['off', '🎲 Bez podpowiedzi', 'losowe słowo · +5 ⭐']] }
 };
 const cfg = (() => {
-  const d = { tries: 10, round: 10, dir: 'fx', sfx: true, voice: true };
+  const d = { tries: 10, round: 10, dir: 'fx', clue: 'on', sfx: true, voice: true };
   try { return Object.assign(d, JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}); } catch (e) { return d; }
 })();
 if (![10, 8, 6].includes(cfg.tries)) cfg.tries = 10;
 if (![10, 20, 0].includes(cfg.round)) cfg.round = 10;
 if (!['fx', 'pl'].includes(cfg.dir)) cfg.dir = 'fx';
+if (!['on', 'off'].includes(cfg.clue)) cfg.clue = 'on';
+const noClue = () => cfg.clue === 'off';   // 🎲 bez podpowiedzi — samo losowe słowo do odgadnięcia
 function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {} }
 
 const PARAMS = new URLSearchParams(location.search);
@@ -787,16 +793,19 @@ function nextWord() {
   renderClue(); renderTiles(); buildKeys(); renderWrong(); updHud(); updTries(true); updHintBtn();
   hmLayout();
   HV.begin(cfg.tries);
-  if (cfg.dir === 'pl') setTimeout(() => say(e.fx), 350);   // podpowiedź w języku obcym — lektor ją czyta
+  if (cfg.dir === 'pl' && !noClue()) setTimeout(() => say(e.fx), 350);   // podpowiedź w języku obcym — lektor ją czyta
 }
 function renderClue() {
-  const e = cur.e, clue = cfg.dir === 'pl' ? e.fx : e.pl;
-  $('hmClueEm').textContent = e.emoji || '';
-  $('hmClueTx').textContent = clue;
+  const e = cur.e, clue = cfg.dir === 'pl' ? e.fx : e.pl, off = noClue();
+  $('hmClue').classList.toggle('noclue', off);
+  $('hmClueEm').textContent = off ? '' : (e.emoji || '');
+  $('hmClueTx').textContent = off ? '🎲 Losowe słowo — bez podpowiedzi' : clue;
+  $('hmClueSpk').hidden = off;
   const lang = cfg.dir === 'pl' ? 'pl' : bookLang;
-  $('hmDirTx').textContent = '✏️ Zgadnij słowo po ' + (LANG_NAME[lang] || 'obcemu');
+  const n = cur.chars.filter(c => c.letter).length;
+  $('hmDirTx').textContent = '✏️ Zgadnij słowo po ' + (LANG_NAME[lang] || 'obcemu') + (off ? ' · liter: ' + n : '');
 }
-$('hmClueSpk').addEventListener('click', () => { if (!cur) return; if (cfg.dir === 'pl') say(cur.e.fx); else say(cur.e.pl, 'pl-PL'); });
+$('hmClueSpk').addEventListener('click', () => { if (!cur || noClue()) return; if (cfg.dir === 'pl') say(cur.e.fx); else say(cur.e.pl, 'pl-PL'); });
 const shown = ch => { const u = ch.toUpperCase(); return [...u].length === 1 ? u : ch; };
 function renderTiles() {
   const box = $('hmWord'); box.innerHTML = '';
@@ -931,7 +940,7 @@ function solved() {
   locked = true; lockKeys(); updHintBtn();
   wordsSolved++; streak++;
   const clean = errors === 0 && hints === 0;
-  const pts = 10 + (clean ? 5 : 0) + (streak >= 3 ? 5 : 0);
+  const pts = 10 + (clean ? 5 : 0) + (streak >= 3 ? 5 : 0) + (noClue() ? 5 : 0);   // 🎲 bez podpowiedzi: +5
   score += pts;
   results.push({ e: cur.e, ok: true });
   updHud(); bump('hScore'); hudFlash('hWord', 'ok');
@@ -984,7 +993,7 @@ function endRound() {
   let best = null, isNew = false;
   try {
     const all = JSON.parse(localStorage.getItem(BEST_KEY) || '{}') || {};
-    const key = bookId + '|' + unitKey + '|' + cfg.dir;
+    const key = bookId + '|' + unitKey + '|' + cfg.dir + (noClue() ? '|bez' : '');
     best = all[key] || null;
     if (!best || score > best.score) { isNew = !!best && score > 0; all[key] = { score, solved: wordsSolved, total, at: Date.now() }; localStorage.setItem(BEST_KEY, JSON.stringify(all)); best = all[key]; }
   } catch (e) {}

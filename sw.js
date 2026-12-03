@@ -5,7 +5,7 @@
 //  cache-first dla fontow i CDN. Nowy SW czeka na zgode klienta
 //  (postMessage SKIP_WAITING) — pokaz banera "Nowa wersja dostepna".
 // ═══════════════════════════════════════════════════════
-const CACHE_NAME = 'sowie-fiszki-v1.281';
+const CACHE_NAME = 'sowie-fiszki-v1.282';
 
 const PRECACHE_ASSETS = [
   './',
@@ -70,6 +70,7 @@ const PRECACHE_ASSETS = [
   './supabase-config.js',
   './consent.js',
   './game-stats.js',
+  './trace-pad.js',   // ✍️ Po śladzie — tryb nauki w app.html (v1.282)
   './presence.js',
   './sw-update.js',
   './ai-chat.js',

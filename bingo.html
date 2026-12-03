@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎱 Bingo — Sowie Fiszki</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<script src="data.js"></script>
+<script src="game-stats.js"></script>
+<style>
+/* ═══ Bingo — kolorowa karta z pieczątkami, maszyna losująca z kulami, sowa-prowadzący (CSS + canvas), dźwięk WebAudio ═══ */
+:root{
+  --gold:255,200,90; --ok:46,229,157; --bad:255,84,104;
+  --text:#fff; --muted:rgba(236,228,250,.84);
+  --hfont:'Exo 2','Nunito',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{
+  font-family:'Nunito',system-ui,sans-serif;color:var(--text);
+  background:#100820 radial-gradient(ellipse 120% 85% at 50% -12%,#4c2a74 0%,#22123c 52%,#0c0618 100%) fixed;
+  min-height:100vh;overflow-x:hidden;position:relative;
+}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse 60% 40% at 50% 0%,rgba(255,200,240,.14),transparent 70%),
+    radial-gradient(circle at 12% 30%,rgba(120,200,255,.08),transparent 30%),radial-gradient(circle at 88% 60%,rgba(255,170,90,.07),transparent 32%);}
+
+/* ── Ramka: szkło + złote narożniki ── */
+.sf{
+  --c:var(--gold); --k:14px; --t:2px; --g1:rgba(46,28,70,.9); --g2:rgba(18,10,32,.94);
+  background:
+    linear-gradient(rgb(var(--c)) 0 0) left top/var(--k) var(--t) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) left top/var(--t) var(--k) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) right top/var(--k) var(--t) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) right top/var(--t) var(--k) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) left bottom/var(--k) var(--t) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) left bottom/var(--t) var(--k) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) right bottom/var(--k) var(--t) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) right bottom/var(--t) var(--k) no-repeat,
+    repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px),
+    linear-gradient(180deg,var(--g1),var(--g2));
+  border:1px solid rgba(var(--c),.5);border-radius:3px;
+  box-shadow:0 0 14px rgba(var(--c),.3),inset 0 0 18px rgba(var(--c),.1);
+}
+
+.back-link{
+  position:fixed;top:12px;left:12px;z-index:40;
+  display:inline-flex;align-items:center;gap:6px;padding:8px 15px;
+  background:rgba(30,16,48,.8);border:1px solid rgba(var(--gold),.55);
+  border-radius:100px;color:#fff3dc;font-weight:800;font-size:.84rem;
+  text-decoration:none;box-shadow:0 0 12px rgba(var(--gold),.22);transition:background .2s,box-shadow .2s;
+}
+.back-link:hover{background:rgba(60,34,90,.92);box-shadow:0 0 18px rgba(var(--gold),.45);}
+body.in-game .back-link{position:absolute;}
+
+/* ── „Jak grać?” ── */
+.htp-btn{
+  position:fixed;top:12px;right:12px;z-index:40;cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;padding:8px 14px;font-family:inherit;
+  background:rgba(30,16,48,.8);border:1px solid rgba(var(--gold),.55);border-radius:100px;
+  color:#fff3dc;font-weight:800;font-size:.84rem;box-shadow:0 0 12px rgba(var(--gold),.22);
+}
+.htp-btn:hover{background:rgba(60,34,90,.92);}
+body.in-game .htp-btn{position:absolute;}
+.htp-modal{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(8,4,16,.76);}
+.htp-modal.open{display:flex;}
+.htp-box{--k:18px;max-width:540px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:24px 22px 20px;}
+.htp-box h2{font-family:var(--hfont);font-size:1.35rem;color:#ffe2a0;margin-bottom:12px;text-shadow:0 0 12px rgba(var(--gold),.5);}
+.htp-box ol{padding-left:22px;display:flex;flex-direction:column;gap:8px;font-size:.92rem;line-height:1.45;color:#f3ecfb;}
+.htp-box ol strong{color:#ffd08a;}
+.htp-box .htp-close{margin-top:16px;width:100%;}
+
+/* ── Ekran wyboru ── */
+.wrap{max-width:580px;margin:0 auto;padding:72px 16px 26px;position:relative;z-index:1;}
+.title-card{--k:20px;padding:26px 24px 24px;}
+.logo{position:relative;width:200px;height:112px;margin:0 auto 10px;}
+.lg-card{position:absolute;left:18px;top:2px;width:112px;padding:4px;border-radius:12px;transform:rotate(-7deg);
+  background:linear-gradient(135deg,#ff5d8f,#ffb347,#ffe066,#5ee6a8,#5aa9ff,#b18cff);box-shadow:0 10px 22px rgba(0,0,0,.5);}
+.lg-card div{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#2a2140;border-radius:8px;overflow:hidden;border:2px solid #2a2140;}
+.lg-card i{position:relative;aspect-ratio:1;background:#fffdf7;display:flex;align-items:center;justify-content:center;font:900 .72rem/1 'Nunito',sans-serif;color:#1b3d8c;font-style:normal;}
+.lg-card i.st::after{content:"";position:absolute;inset:8%;border-radius:50%;background:rgba(232,51,107,.3);border:2.5px solid rgba(232,51,107,.85);mix-blend-mode:multiply;transform:rotate(-12deg);}
+.lg-card i.st.b::after{background:rgba(47,111,240,.28);border-color:rgba(47,111,240,.85);}
+.lg-card i.fr{background:linear-gradient(160deg,#fff1c1,#ffd98a);font-size:1.1rem;}
+.logo .ball{position:absolute;right:14px;top:30px;transform:rotate(12deg);}
+.title{
+  font-family:var(--hfont);font-size:clamp(1.7rem,4.8vw,2.4rem);font-weight:800;letter-spacing:.06em;
+  text-align:center;margin-bottom:4px;color:#ffe2a0;text-transform:uppercase;
+  text-shadow:0 0 14px rgba(var(--gold),.6),0 2px 0 rgba(0,0,0,.4);
+}
+.subtitle{text-align:center;color:var(--muted);font-size:.92rem;margin-bottom:10px;line-height:1.5;}
+label.fl{display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.12em;color:#ffd590;font-weight:800;margin:14px 0 6px;font-family:var(--hfont);}
+select{
+  width:100%;padding:12px 14px;font-size:.95rem;font-family:inherit;font-weight:700;
+  background:rgba(10,4,20,.6);border:1px solid rgba(var(--gold),.45);border-radius:6px;color:var(--text);outline:none;
+}
+select option{background:#24143a;color:#fff;}
+select:focus{border-color:rgb(var(--gold));box-shadow:0 0 0 3px rgba(var(--gold),.25);}
+select:disabled{opacity:.55;}
+.btn-start{
+  width:100%;margin-top:18px;padding:14px;font-size:1.12rem;font-weight:800;
+  font-family:var(--hfont);letter-spacing:.07em;cursor:pointer;
+  background:linear-gradient(135deg,#ffd673,#ff9a2e);border:none;border-radius:100px;
+  color:#2a1402;box-shadow:0 0 22px rgba(255,170,60,.5),inset 0 1px 0 rgba(255,255,255,.55);transition:transform .15s,box-shadow .2s;
+}
+.btn-start:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 0 30px rgba(255,170,60,.7),inset 0 1px 0 rgba(255,255,255,.55);}
+.btn-start:disabled{opacity:.5;cursor:not-allowed;}
+.btn-ghost{width:100%;margin-top:10px;cursor:pointer;font-family:inherit;font-weight:800;font-size:.86rem;padding:9px;text-align:center;
+  background:rgba(10,4,20,.45);border:1px solid rgba(var(--gold),.4);border-radius:100px;color:#fff1d6;}
+.btn-ghost:hover{background:rgba(60,34,90,.7);}
+.info{margin-top:16px;padding:12px 14px;background:rgba(10,4,20,.45);border:1px dashed rgba(var(--gold),.35);border-radius:6px;font-size:.8rem;color:var(--muted);line-height:1.5;}
+.info strong{color:#ffd08a;}
+.footer{text-align:center;font-size:.72rem;color:rgba(255,255,255,.72);font-weight:700;margin-top:10px;padding:6px;}
+.bottom-back{text-align:center;margin:20px 0 10px;}
+.bottom-back .back-link,body.in-game .bottom-back .back-link{position:static;}
+
+/* wybór ustawień */
+.opt-label{font-family:var(--hfont);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:#ffd590;font-weight:800;text-align:left;margin:12px 0 6px;}
+.opt-row{display:flex;gap:6px;}
+.opt-row button{flex:1 1 0;min-width:0;min-height:44px;cursor:pointer;font-family:inherit;color:#fff3dc;padding:7px 4px;border-radius:8px;font-weight:800;font-size:.86rem;line-height:1.2;
+  background:rgba(10,4,20,.5);border:1px solid rgba(var(--gold),.32);transition:box-shadow .2s,background .2s;}
+.opt-row button small{display:block;font-size:.66rem;font-weight:700;color:var(--muted);}
+.opt-row button:hover{background:rgba(60,34,90,.6);}
+.opt-row button.on{background:linear-gradient(180deg,rgba(255,200,90,.28),rgba(110,60,30,.45));border-color:rgb(var(--gold));box-shadow:0 0 14px rgba(var(--gold),.45),inset 0 0 12px rgba(var(--gold),.2);}
+.tgl{display:flex;align-items:center;gap:10px;margin-top:10px;cursor:pointer;font-weight:800;font-size:.88rem;color:#fff1d6;user-select:none;text-align:left;}
+.tgl input{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:100px;background:rgba(255,255,255,.18);position:relative;cursor:pointer;flex:none;transition:background .2s;border:1px solid rgba(var(--gold),.4);}
+.tgl input::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4);transition:transform .2s;}
+.tgl input:checked{background:linear-gradient(90deg,#ffb84d,#ff8a1f);}
+.tgl input:checked::after{transform:translateX(18px);}
+.tgl input:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+
+/* ═══ Ekran gry: sala bingo ═══ */
+#gameScreen{display:none;width:100%;max-width:1180px;margin:0 auto;padding:52px 12px 12px;position:relative;z-index:1;}
+body.in-game .wrap{display:none;}
+body.in-game #gameScreen{display:block;}
+#bgGame{
+  position:relative;width:100%;min-height:clamp(560px,calc(100svh - 128px),900px);border-radius:22px;padding:22px 16px 16px;
+  background:
+    radial-gradient(ellipse 70% 50% at 30% 0%,rgba(255,120,200,.18),transparent 70%),
+    radial-gradient(ellipse 60% 50% at 85% 10%,rgba(110,180,255,.16),transparent 70%),
+    linear-gradient(180deg,#2b1648,#170b2c);
+  box-shadow:0 22px 60px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.6),inset 0 0 0 2px rgba(var(--gold),.35),inset 0 0 40px rgba(0,0,0,.45);
+  user-select:none;-webkit-user-select:none;
+}
+/* światełka wokół sali (marquee) */
+.bulbs{position:absolute;left:14px;right:14px;top:7px;height:8px;pointer-events:none;
+  background:radial-gradient(circle,#ffe9a8 0 2.4px,rgba(255,200,90,0) 3.6px) 0 50%/20px 100% repeat-x;filter:drop-shadow(0 0 4px rgba(255,214,120,.9));animation:bgBulbs 1.2s steps(2) infinite;}
+.bulbs.b2{top:auto;bottom:7px;animation-delay:.6s;}
+@keyframes bgBulbs{50%{opacity:.45}}
+@media (max-width:640px){
+  #gameScreen{padding:50px 6px 8px;}
+  #bgGame{border-radius:16px;padding:18px 8px 10px;}
+  .bulbs{left:10px;right:10px;}
+}
+
+/* HUD */
+.hud{position:relative;z-index:20;display:flex;justify-content:center;gap:8px;margin-bottom:14px;pointer-events:none;}
+.hud-box{flex:0 1 160px;min-width:0;filter:drop-shadow(0 0 6px rgba(var(--gold),.45));transition:filter .25s;}
+.hud-box .bd{padding:1.5px;background:linear-gradient(135deg,rgb(var(--gold)),rgba(var(--gold),.4));clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);}
+.hud-box .in{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px 0 10px;background:linear-gradient(180deg,rgba(46,26,70,.96),rgba(16,8,30,.97));clip-path:polygon(9.4px 0,100% 0,100% calc(100% - 9.4px),calc(100% - 9.4px) 100%,0 100%,0 9.4px);}
+.hud-box svg{width:22px;height:22px;flex:none;}
+.hud-pv{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;}
+.hud-pv small{font-family:var(--hfont);font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#e8c98a;line-height:1;}
+.hud-pv b{font-family:var(--hfont);font-weight:800;font-size:1.12rem;line-height:1;color:#fff;text-shadow:0 0 8px rgba(var(--gold),.6);white-space:nowrap;font-variant-numeric:tabular-nums;}
+.hud-box.bump .in{animation:bgBump .45s ease-out;}
+@keyframes bgBump{0%{transform:scale(1)}30%{transform:scale(1.1)}100%{transform:scale(1)}}
+.hud-box.ok{filter:drop-shadow(0 0 9px rgba(var(--ok),.95));}
+.hud-box.ok .bd{background:linear-gradient(135deg,rgb(var(--ok)),rgba(var(--ok),.45));}
+.hud-box.bad{filter:drop-shadow(0 0 9px rgba(var(--bad),.9));}
+.hud-box.bad .bd{background:linear-gradient(135deg,rgb(var(--bad)),rgba(var(--bad),.45));}
+@media (max-width:640px){
+  .hud{gap:5px;margin-bottom:10px;}
+  .hud-box .in{height:40px;padding:0 7px;gap:5px;}
+  .hud-box svg{width:17px;height:17px;}
+  .hud-pv b{font-size:.98rem;}
+}
+@media (max-width:380px){ .hud-box svg{display:none;} }
+
+/* Układ: prowadzący (maszyna + sowa) | karta */
+#bgStage{position:relative;z-index:5;display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;align-items:start;}
+#bgCaller{--k:16px;padding:14px 14px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;}
+@media (max-width:780px){
+  #bgStage{grid-template-columns:1fr;gap:10px;}
+  #bgCaller{display:grid;grid-template-columns:112px minmax(0,1fr);grid-template-areas:"m h" "t t" "b b" "s s";gap:8px;padding:10px;align-items:center;}
+  #bgCaller .mwrap{grid-area:m;width:112px;height:98px;}
+  #bgCaller .machine{transform:scale(.56);}
+  #bgCaller .host{grid-area:h;}
+  #bgCaller .tbar{grid-area:t;}
+  #bgCaller .cbtns{grid-area:b;}
+  #bgCaller .hist{grid-area:s;}
+  /* komunikat o błędzie jako „pigułka” nad paskiem czasu — nie zabiera miejsca, karta mieści się na ekranie */
+  #bgCaller #bgMsg{grid-area:t;justify-self:center;align-self:center;position:relative;z-index:3;margin:-9px 0;min-height:0;max-width:100%;padding:4px 12px;
+    border-radius:100px;background:rgba(48,12,34,.96);border:1px solid rgba(255,140,160,.6);box-shadow:0 4px 12px rgba(0,0,0,.45);font-size:.78rem;line-height:1.2;pointer-events:none;}
+}
+/* niski ekran telefonu: bez historii kul (wszystkie słówka są w podsumowaniu) */
+@media (max-width:780px) and (max-height:799px){ #bgCaller .hist{display:none;} }
+
+/* Maszyna losująca: szklana kula z kulkami, podstawa, rynna, wylosowana kula */
+.mwrap{position:relative;width:200px;height:176px;}
+.machine{position:absolute;left:0;top:0;width:200px;height:176px;transform-origin:0 0;}
+.globe{position:absolute;left:6px;top:0;width:150px;height:150px;border-radius:50%;overflow:hidden;
+  background:
+    radial-gradient(circle at 34% 26%,rgba(255,255,255,.6) 0 6%,rgba(255,255,255,.14) 16%,rgba(255,255,255,0) 36%),
+    radial-gradient(circle at 50% 50%,rgba(120,180,255,.05) 58%,rgba(170,215,255,.3) 100%);
+  border:3px solid rgba(220,235,255,.55);box-shadow:inset 0 -12px 26px rgba(90,130,220,.3),0 0 26px rgba(150,200,255,.3);}
+.globe::after{content:"";position:absolute;left:18%;top:9%;width:30%;height:16%;border-radius:50%;background:rgba(255,255,255,.35);transform:rotate(-28deg);filter:blur(1px);z-index:3;}
+.orb{position:absolute;left:50%;top:50%;width:0;height:0;animation:bgSpin var(--d,3s) linear infinite;animation-delay:var(--dl,0s);}
+.orb i{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;transform:translateX(var(--r,30px));font-style:normal;
+  background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.85) 0 10%,rgba(255,255,255,0) 34%),var(--c);box-shadow:inset 0 -3px 4px rgba(0,0,0,.28),0 1px 2px rgba(0,0,0,.35);}
+.orb i::after{content:"";position:absolute;left:28%;top:28%;width:44%;height:44%;border-radius:50%;background:#fff;opacity:.9;}
+.globe.fast .orb{animation-duration:calc(var(--d,3s) * .22);}
+@keyframes bgSpin{to{transform:rotate(360deg);}}
+.stand{position:absolute;left:41px;top:144px;width:80px;height:28px;border-radius:4px;
+  background:linear-gradient(180deg,#e2b85a,#9a6c1e);clip-path:polygon(16% 0,84% 0,100% 100%,0 100%);box-shadow:0 4px 8px rgba(0,0,0,.4);}
+.chute{position:absolute;left:146px;top:104px;width:44px;height:13px;border-radius:0 7px 7px 0;transform:rotate(26deg);transform-origin:0 50%;
+  background:linear-gradient(180deg,#f0cf7c,#9a6c1e);box-shadow:0 2px 4px rgba(0,0,0,.4);}
+.ball{position:relative;width:58px;height:58px;border-radius:50%;flex:none;background-color:var(--c,#3b82f6);
+  background-image:radial-gradient(circle at 32% 26%,rgba(255,255,255,.75) 0 7%,rgba(255,255,255,0) 28%),radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 58%,rgba(0,0,0,.32) 100%);
+  box-shadow:0 6px 12px rgba(0,0,0,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.ball::before{content:"";position:absolute;left:21%;top:21%;width:58%;height:58%;border-radius:50%;background:#fffdf7;box-shadow:inset 0 -2px 3px rgba(0,0,0,.15);}
+.ball b,.ball span{position:relative;z-index:1;font-family:var(--hfont);line-height:1;color:#2a2140;}
+.ball b{font-size:.78rem;font-weight:800;color:var(--c);}
+.ball span{font-size:1rem;font-weight:800;}
+#bgBall{position:absolute;left:142px;top:118px;opacity:0;}
+#bgBall.out{animation:bgOut .6s cubic-bezier(.3,1.3,.5,1) forwards;}
+@keyframes bgOut{0%{opacity:0;transform:translate(-62px,-48px) scale(.35) rotate(-160deg)}60%{opacity:1;transform:translate(2px,0) scale(1.08) rotate(10deg)}100%{opacity:1;transform:none}}
+
+/* Sowa-prowadzący i dymek z losowanym słówkiem */
+.host{display:flex;align-items:center;gap:8px;width:100%;min-width:0;}
+.owl{font-size:2.6rem;line-height:1;flex:none;animation:bgBob 2.6s ease-in-out infinite;filter:drop-shadow(0 3px 4px rgba(0,0,0,.4));}
+@keyframes bgBob{50%{transform:translateY(-4px) rotate(-3deg);}}
+.bubble{position:relative;flex:1 1 auto;min-width:0;min-height:84px;background:#fffaf0;color:#2a2140;border-radius:16px;padding:8px 12px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;
+  box-shadow:0 4px 0 rgba(0,0,0,.22),0 8px 18px rgba(0,0,0,.38);}
+.bubble::before{content:"";position:absolute;left:-8px;top:50%;margin-top:-8px;border:8px solid transparent;border-left:0;border-right-color:#fffaf0;}
+.bubble.new{animation:bgBubble .4s cubic-bezier(.3,1.5,.5,1);}
+@keyframes bgBubble{0%{transform:scale(.85);opacity:.4}100%{transform:none;opacity:1}}
+.bubble .ce{font-size:2rem;line-height:1.1;}
+.bubble .cw{display:block;width:100%;font-weight:900;line-height:1.1;color:#7a2234;}
+.bubble .cw.fx{color:#1b3d8c;}
+.bubble .cs{font-size:.78rem;font-weight:800;color:#6b5d80;line-height:1.25;}
+.bubble .cs b{color:#1b3d8c;}
+.bubble.listen{cursor:pointer;}
+.bubble.listen .ce{animation:bgPulse 1.1s ease-in-out infinite;}
+@keyframes bgPulse{50%{transform:scale(1.15);}}
+.bubble.good{box-shadow:0 0 0 3px rgba(var(--ok),.85),0 8px 18px rgba(0,0,0,.38);}
+.bubble.lost{box-shadow:0 0 0 3px rgba(255,160,40,.85),0 8px 18px rgba(0,0,0,.38);}
+#bgMsg{min-height:1.2em;font-size:.82rem;font-weight:800;color:#ffc1c9;text-align:center;opacity:0;transition:opacity .2s;}
+#bgMsg.on{opacity:1;}
+.tbar{width:100%;height:10px;border-radius:100px;background:rgba(255,255,255,.12);overflow:hidden;border:1px solid rgba(var(--gold),.35);}
+.tbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#5ee6a8,#ffe066);border-radius:100px;}
+.tbar.low i{background:linear-gradient(90deg,#ff5468,#ff9f1c);}
+.tbar.off{opacity:.25;}
+.cbtns{display:flex;gap:8px;width:100%;}
+.cb{flex:1 1 auto;min-height:48px;border-radius:100px;border:0;cursor:pointer;font:800 1rem/1 'Exo 2',sans-serif;letter-spacing:.02em;padding:0 14px;transition:filter .15s,transform .15s;}
+.cb.none{background:linear-gradient(135deg,#ff7a8a,#e8336b);color:#fff;box-shadow:0 0 16px rgba(232,51,107,.45),inset 0 1px 0 rgba(255,255,255,.4);}
+.cb.rep{flex:0 0 auto;background:rgba(30,16,48,.85);color:#fff;border:1px solid rgba(var(--gold),.5);display:none;}
+.cb.rep.on{display:inline-flex;align-items:center;justify-content:center;}
+.cb:hover:not(:disabled){filter:brightness(1.1);}
+.cb:disabled{opacity:.45;cursor:default;}
+.cb.bad{animation:bgShake .45s ease;}
+.hist{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;min-height:26px;width:100%;}
+.hist i{position:relative;width:26px;height:26px;border-radius:50%;font:800 9.5px/26px 'Exo 2',sans-serif;text-align:center;color:#2a2140;font-style:normal;
+  background-color:var(--c);background-image:radial-gradient(circle at 50% 50%,#fffdf7 0 34%,transparent 36%);box-shadow:inset 0 -2px 3px rgba(0,0,0,.25);}
+.hist i.skip,.hist i.none{opacity:.55;}
+.hist i::after{position:absolute;right:-4px;top:-4px;width:13px;height:13px;border-radius:50%;font:900 8px/13px 'Nunito',sans-serif;color:#fff;}
+.hist i.hit::after,.hist i.none::after{content:"✓";background:#16a34a;}
+.hist i.miss::after{content:"✗";background:#e8336b;}
+
+/* ── Karta bingo ── */
+#bgCardWrap{display:flex;flex-direction:column;align-items:center;min-width:0;}
+.bcard{width:100%;max-width:min(620px,calc(100svh - 230px));min-width:min(100%,300px);padding:5px;border-radius:18px;
+  background:linear-gradient(135deg,#ff5d8f,#ffb347,#ffe066,#5ee6a8,#5aa9ff,#b18cff);box-shadow:0 16px 40px rgba(0,0,0,.55),0 0 24px rgba(255,180,220,.25);}
+.bcard-in{background:#fffaf0 var(--paper,none);background-size:128px 128px;border-radius:14px;padding:10px 10px 8px;}
+.bc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;}
+.bc-letters{display:flex;gap:4px;}
+.bc-letters b{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font:900 1rem/1 'Exo 2',sans-serif;
+  background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.6),rgba(255,255,255,0) 45%),var(--c);box-shadow:0 2px 0 rgba(0,0,0,.25),inset 0 -3px 4px rgba(0,0,0,.2);text-shadow:0 1px 0 rgba(0,0,0,.3);}
+.bc-letters b:nth-child(odd){transform:translateY(-2px) rotate(-6deg);} .bc-letters b:nth-child(even){transform:translateY(1px) rotate(5deg);}
+.bc-title{font:800 .78rem/1.1 'Exo 2',sans-serif;letter-spacing:.14em;color:#7c3aed;text-transform:uppercase;text-align:right;}
+.bc-title small{display:block;font-size:.62rem;letter-spacing:.08em;color:#9a8db0;}
+.bgrid{position:relative;display:grid;gap:2px;aspect-ratio:1/1;width:100%;background:#2a2140;border:3px solid #2a2140;border-radius:10px;overflow:hidden;}
+.bc{position:relative;min-width:0;min-height:0;border:0;padding:5px 4px;cursor:pointer;font:inherit;color:#1b3d8c;background:var(--tint,#fffdf7);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;overflow:hidden;-webkit-tap-highlight-color:transparent;outline:none;transition:background .15s,transform .15s;}
+.bc .em{display:block;line-height:1.05;flex:none;}
+.bc .tx{display:block;width:100%;font-weight:900;line-height:1.08;text-align:center;overflow-wrap:normal;word-break:normal;position:relative;z-index:1;}
+.bc .tx.brk{overflow-wrap:anywhere;}
+.bc.pl .tx{color:#7a2234;}
+@media (hover:hover){ .bc.open:hover{background:#fff3c4;} }
+.bc:focus-visible{box-shadow:inset 0 0 0 3px #7c3aed;}
+.bc:active.open{transform:scale(.96);}
+.bc.deal{opacity:0;transform:scale(.6);}
+.bc.dealt{transition:opacity .3s ease,transform .35s cubic-bezier(.3,1.5,.5,1);}
+.bc.bad{animation:bgShake .45s ease;background:#ffd6dc;}
+@keyframes bgShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px) rotate(-2deg)}45%{transform:translateX(5px) rotate(2deg)}70%{transform:translateX(-3px)}}
+.bc.marked{cursor:default;}
+.bc.free{cursor:default;background:linear-gradient(160deg,#fff1c1,#ffd98a);}
+.bc.free .tx{color:#a05a00;font-family:var(--hfont);letter-spacing:.06em;}
+.bc.missed{cursor:default;background:#e7e1d6;}
+.bc.missed .tx,.bc.missed .em{opacity:.4;}
+.bc.missed::after{content:"";position:absolute;inset:16%;pointer-events:none;
+  background:linear-gradient(45deg,transparent 46.5%,rgba(110,100,92,.5) 46.5% 53.5%,transparent 53.5%),linear-gradient(-45deg,transparent 46.5%,rgba(110,100,92,.5) 46.5% 53.5%,transparent 53.5%);}
+.bc.reveal{animation:bgReveal .46s ease-in-out 3;z-index:2;}
+@keyframes bgReveal{50%{background:#ffe066;box-shadow:inset 0 0 0 4px #ff9f1c;transform:scale(1.04);}}
+.bc.lined{animation:bgLined .6s ease-out;}
+@keyframes bgLined{40%{transform:scale(1.07);filter:brightness(1.08);}}
+/* pieczątka — kolorowy tusz */
+.stamp{position:absolute;left:50%;top:50%;width:86%;aspect-ratio:1/1;max-height:86%;color:var(--sc,#e8336b);pointer-events:none;mix-blend-mode:multiply;opacity:.85;z-index:2;
+  transform:translate(-50%,-50%) rotate(var(--sr,-10deg));}
+.stamp svg{width:100%;height:100%;display:block;}
+.stamp.anim{animation:bgStamp .42s cubic-bezier(.2,.9,.3,1.2) both;}
+@keyframes bgStamp{0%{transform:translate(-50%,-50%) scale(2.2) rotate(var(--sr,-10deg));opacity:0}55%{transform:translate(-50%,-50%) scale(.86) rotate(var(--sr,-10deg));opacity:.95}100%{transform:translate(-50%,-50%) scale(1) rotate(var(--sr,-10deg));opacity:.85}}
+.bc.marked .tx{color:#1d1530;}
+.blines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;}
+.blines line{transition:stroke-dashoffset .6s ease;}
+.bc-foot{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font:800 .78rem/1.2 'Nunito',sans-serif;color:#5b4d72;}
+.bc-foot b{color:#1d1530;}
+#bgNote{display:none;margin:0 auto 10px;max-width:620px;--k:10px;padding:7px 14px;font-weight:800;font-size:.84rem;color:#fff3cf;text-align:center;position:relative;z-index:6;}
+#bgNote.on{display:block;}
+
+/* efekty: konfetti, iskry, „+10”, BINGO! */
+#bgFx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:15;}
+.bg-float{position:absolute;z-index:16;pointer-events:none;font:800 1.25rem/1 'Exo 2',sans-serif;color:#fff2b8;text-shadow:0 0 10px rgba(var(--gold),.9),0 2px 0 rgba(0,0,0,.5);
+  transform:translate(-50%,-50%);animation:bgFloat 1.1s ease-out forwards;white-space:nowrap;}
+@keyframes bgFloat{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}20%{opacity:1;transform:translate(-50%,-60%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
+#bgPop{position:absolute;left:50%;top:44%;z-index:17;pointer-events:none;font:800 clamp(1.6rem,5vw,2.6rem)/1 'Exo 2',sans-serif;letter-spacing:.04em;
+  color:#ffe28a;text-shadow:0 0 18px rgba(255,180,60,.9),0 3px 0 rgba(80,40,0,.6);opacity:0;transform:translate(-50%,-50%);white-space:nowrap;}
+#bgPop.show{animation:bgPopA 1.2s ease-out;}
+@keyframes bgPopA{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}70%{opacity:1;transform:translate(-50%,-56%) scale(1)}100%{opacity:0;transform:translate(-50%,-70%) scale(.96)}}
+#bgBingo{position:absolute;left:50%;top:40%;z-index:18;pointer-events:none;display:flex;gap:.06em;transform:translate(-50%,-50%);opacity:0;white-space:nowrap;}
+#bgBingo span{font:800 clamp(3rem,13vw,6rem)/1 'Exo 2',sans-serif;color:var(--c);display:inline-block;
+  /* biały kontur z cieni (obrys -webkit-text-stroke rysuje kreski wewnątrz liter czcionki zmiennej) */
+  text-shadow:2.5px 0 #fff,-2.5px 0 #fff,0 2.5px #fff,0 -2.5px #fff,1.8px 1.8px #fff,-1.8px -1.8px #fff,1.8px -1.8px #fff,-1.8px 1.8px #fff,0 0 24px var(--c),0 7px 0 rgba(0,0,0,.35);}
+#bgBingo.show{animation:bgBingoA 2s ease-out forwards;}
+#bgBingo.show span{animation:bgLetter .6s cubic-bezier(.3,1.6,.5,1) both;}
+#bgBingo small{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:6px;font:800 clamp(1rem,3.6vw,1.5rem)/1 'Exo 2',sans-serif;color:#fff;text-shadow:0 0 12px rgba(255,200,90,.9);}
+@keyframes bgBingoA{0%{opacity:0}8%{opacity:1}80%{opacity:1}100%{opacity:0}}
+@keyframes bgLetter{0%{transform:translateY(-60px) scale(.3) rotate(-20deg);opacity:0}100%{transform:none;opacity:1}}
+
+/* Nakładka startu / końca gry */
+#bgOverlay{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(8,4,16,.7);overflow:auto;border-radius:inherit;}
+#bgOverlay.hide{display:none;}
+.ov-box{--k:16px;padding:20px 22px 20px;text-align:center;color:#fff;max-width:470px;width:100%;margin:auto;}
+.ov-emoji{font-size:2.5rem;line-height:1;margin-bottom:4px;}
+.ov-title{font-family:var(--hfont);font-size:1.5rem;font-weight:800;color:#ffe2a0;text-shadow:0 0 12px rgba(var(--gold),.6);margin-bottom:2px;}
+.ov-sub{font-size:.88rem;color:var(--muted);margin-bottom:8px;font-weight:700;}
+.ov-box .btn-start{margin-top:14px;}
+.owl-say{display:flex;align-items:center;gap:10px;text-align:left;margin:4px 0 12px;}
+.owl-say b{font-size:2.2rem;line-height:1;flex:none;}
+.owl-say span{position:relative;background:#fbf5e6;color:#3a2a18;font-weight:800;font-size:.9rem;padding:9px 12px;border-radius:12px;line-height:1.35;}
+.owl-say span::before{content:"";position:absolute;left:-7px;top:50%;margin-top:-7px;border:7px solid transparent;border-left:0;border-right-color:#fbf5e6;}
+.stars{display:flex;justify-content:center;gap:8px;margin:2px 0 10px;}
+.stars i{font-style:normal;font-size:2.2rem;line-height:1;filter:grayscale(1) brightness(.55);opacity:.55;transform:scale(.6);}
+.stars i.on{filter:none;opacity:1;animation:bgStar .5s cubic-bezier(.3,1.6,.5,1) forwards;}
+@keyframes bgStar{0%{transform:scale(.3) rotate(-30deg)}100%{transform:scale(1) rotate(0)}}
+.res-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px;}
+.res-grid div{background:rgba(10,4,20,.5);border:1px solid rgba(var(--gold),.25);border-radius:6px;padding:7px 4px;}
+.res-grid small{display:block;font-family:var(--hfont);font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;color:#e8c98a;font-weight:700;}
+.res-grid b{font-family:var(--hfont);font-size:1.12rem;font-weight:800;color:#fff;}
+@media (max-width:400px){ .res-grid{grid-template-columns:repeat(2,1fr);} }
+.rec{font-size:.85rem;font-weight:800;color:#ffe08a;margin:2px 0 8px;}
+.rec.new{animation:bgBump .6s ease-out 2;}
+.wl{max-height:130px;overflow:auto;display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:4px 0 2px;padding:2px;}
+.wl button{cursor:pointer;font:700 .76rem/1.2 'Nunito',sans-serif;color:#3a2a18;background:#fbf5e6;border:0;border-radius:6px;padding:5px 8px;box-shadow:0 1px 2px rgba(0,0,0,.35);}
+.wl button em{font-style:normal;color:#1b3d8c;font-weight:900;}
+.wl button.miss{background:#f3dede;}
+.wl button.nc{opacity:.6;}
+.ov-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px;}
+.ov-btns .btn-start{width:auto;margin:0;padding:11px 22px;font-size:.98rem;}
+.ov-btns .btn-ghost{width:auto;margin:0;padding:10px 18px;text-decoration:none;}
+
+/* Przyciski pod salą */
+.bg-controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin-top:12px;}
+.bg-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-decoration:none;min-height:44px;
+  padding:9px 18px;border:none;border-radius:100px;font-family:var(--hfont);font-weight:800;font-size:.92rem;letter-spacing:.02em;}
+.bg-btn.gd{background:linear-gradient(135deg,#ffd673,#ff9a2e);color:#2a1402;box-shadow:0 0 16px rgba(255,170,60,.45),inset 0 1px 0 rgba(255,255,255,.5);}
+.bg-btn.dk{background:rgba(30,16,48,.82);color:#fff1d6;border:1px solid rgba(var(--gold),.45);}
+.bg-btn.dk.off{opacity:.6;}
+.bg-btn:hover{filter:brightness(1.08);}
+.bg-unit{font-size:.8rem;font-weight:800;color:var(--muted);text-align:center;margin-top:8px;}
+#gameScreen .bottom-back{margin:14px 0 4px;}
+
+@media (prefers-reduced-motion:reduce){
+  .orb,.owl,.bulbs,.bubble.listen .ce{animation:none!important;}
+  .stamp.anim,.bc.reveal,.bc.lined,#bgBall.out{animation-duration:.01s!important;}
+}
+@media print{
+  .back-link,.htp-btn,.htp-modal{display:none!important;}
+  body{background:#fff;color:#000;}
+}
+</style>
+</head>
+<body>
+<a href="app.html" class="back-link">← Powrót do Sowie Fiszki</a>
+<button type="button" class="htp-btn" onclick="bgHelp(true)">ℹ️ Jak grać?</button>
+
+<!-- ─── EKRAN WYBORU ─── -->
+<div class="wrap" id="setupScreen">
+  <div class="title-card sf">
+    <div class="logo" aria-hidden="true">
+      <div class="lg-card"><div><i>cat</i><i class="st">dog</i><i>sun</i><i>red</i><i class="fr">🦉</i><i>pen</i><i class="st b">one</i><i>car</i><i>hat</i></div></div>
+      <div class="ball" style="--c:#3b82f6"><b>G</b><span>52</span></div>
+    </div>
+    <h1 class="title">Bingo</h1>
+    <div class="subtitle">Sowa losuje słówka, a Ty stemplujesz je na swojej karcie.<br>Ułóż linię i zawołaj <strong>BINGO!</strong></div>
+
+    <label class="fl" for="bookSel">📚 Podręcznik</label>
+    <select id="bookSel" onchange="onBookChange()">
+      <option value="">— Wybierz —</option>
+    </select>
+
+    <label class="fl" for="unitSel">📑 Rozdział</label>
+    <select id="unitSel" disabled>
+      <option value="">— Najpierw wybierz podręcznik —</option>
+    </select>
+
+    <div data-opts></div>
+
+    <button class="btn-start" id="startBtn" onclick="startFromSetup()" disabled>🎱 GRAMY W BINGO!</button>
+
+    <div class="info">
+      💡 Sowa wyciąga kulę i pokazuje (albo mówi) słówko. Znajdź na karcie jego <strong>tłumaczenie</strong> i kliknij — dostaniesz pieczątkę. Nie ma go na karcie? Kliknij <strong>❌ Nie mam</strong>. Cały rząd, kolumna albo przekątna to <strong>BINGO!</strong>
+    </div>
+  </div>
+  <div class="bottom-back" style="text-align:center;margin:20px 0 10px"><a href="app.html" class="back-link">← Wróć do Sowie Fiszki</a></div>
+  <div class="footer">© 2026 Sowie Fiszki</div>
+</div>
+
+<!-- ─── EKRAN GRY ─── -->
+<div id="gameScreen">
+  <div id="bgGame">
+    <i class="bulbs" aria-hidden="true"></i><i class="bulbs b2" aria-hidden="true"></i>
+    <div class="hud">
+      <div class="hud-box" id="hScore" aria-label="Wynik"><div class="bd"><div class="in">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gStar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset="1" stop-color="#ffb300"/></linearGradient></defs><path d="M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7L12 17.8l-6.2 3.3 1.2-7L1.9 9.2l7-1z" fill="url(#gStar)" stroke="#fff6c8" stroke-width=".8"/></svg>
+        <div class="hud-pv"><small>Wynik</small><b id="bgScore">0</b></div>
+      </div></div></div>
+      <div class="hud-box" id="hBingo" aria-label="Bingo"><div class="bd"><div class="in">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#8b5cf6"/><circle cx="12" cy="12" r="5.6" fill="#fffdf7"/><text x="12" y="15.2" text-anchor="middle" font-size="8" font-weight="800" font-family="Exo 2,sans-serif" fill="#8b5cf6">B</text></svg>
+        <div class="hud-pv"><small>Bingo</small><b id="bgBingoN">0</b></div>
+      </div></div></div>
+      <div class="hud-box" id="hErr" aria-label="Błędy"><div class="bd"><div class="in">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#ff8a9a" stroke-width="2"/><path d="M8.3 8.3l7.4 7.4M15.7 8.3l-7.4 7.4" stroke="#ffd0d6" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <div class="hud-pv"><small>Błędy</small><b id="bgErr">0</b></div>
+      </div></div></div>
+      <div class="hud-box" id="hTime" aria-label="Czas"><div class="bd"><div class="in">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.2" fill="none" stroke="#ffd98a" stroke-width="2"/><path d="M12 8.6V13l3 2M10 2.8h4" stroke="#fff3cf" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        <div class="hud-pv"><small>Czas</small><b id="bgTime">0:00</b></div>
+      </div></div></div>
+    </div>
+    <div id="bgNote" class="sf" aria-live="polite"></div>
+    <div id="bgStage">
+      <div id="bgCaller" class="sf">
+        <div class="mwrap" aria-hidden="true">
+          <div class="machine">
+            <div class="globe" id="bgGlobe"></div>
+            <div class="chute"></div>
+            <div class="stand"></div>
+            <div class="ball" id="bgBall"><b>B</b><span>1</span></div>
+          </div>
+        </div>
+        <div class="host">
+          <div class="owl" aria-hidden="true">🦉</div>
+          <div class="bubble" id="bgBubble" aria-live="polite"><span class="cs">Gotowi? Zaraz losuję!</span></div>
+        </div>
+        <div class="tbar off" id="bgTbar" aria-hidden="true"><i id="bgTbarIn"></i></div>
+        <div class="cbtns">
+          <button type="button" class="cb rep" id="bgRep" title="Powtórz słówko (klawisz R)">🔁 Powtórz</button>
+          <button type="button" class="cb none" id="bgNone" title="Tego słówka nie ma na mojej karcie (klawisz N)" disabled>❌ Nie mam</button>
+        </div>
+        <div id="bgMsg" aria-live="assertive"></div>
+        <div class="hist" id="bgHist" aria-label="Wylosowane kule"></div>
+      </div>
+      <div id="bgCardWrap">
+        <div class="bcard">
+          <div class="bcard-in">
+            <div class="bc-head">
+              <div class="bc-letters" aria-hidden="true"><b style="--c:#ef4444">B</b><b style="--c:#f59e0b">I</b><b style="--c:#10b981">N</b><b style="--c:#3b82f6">G</b><b style="--c:#8b5cf6">O</b></div>
+              <div class="bc-title">Sowie Bingo<small id="bgCardNo">karta nr 1</small></div>
+            </div>
+            <div class="bgrid" id="bgGrid" role="grid" aria-label="Karta bingo"></div>
+            <div class="bc-foot"><span>✅ Trafione: <b id="bgHits">0 / 0</b></span><span>🎱 Kula: <b id="bgCallN">0 / 0</b></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <canvas id="bgFx" aria-hidden="true"></canvas>
+    <div id="bgPop" aria-hidden="true"></div>
+    <div id="bgBingo" aria-hidden="true"></div>
+    <div id="bgOverlay" class="hide"></div>
+  </div>
+  <div class="bg-unit" id="bgUnit"></div>
+  <div class="bg-controls">
+    <button type="button" class="bg-btn gd" onclick="newGame()">🔄 Nowa karta</button>
+    <button type="button" class="bg-btn dk" onclick="showStart(true)">⚙️ Ustawienia</button>
+    <button type="button" class="bg-btn dk" id="sfxBtn" onclick="toggleSfx()">🔊 Dźwięki</button>
+    <button type="button" class="bg-btn dk" id="voiceBtn" onclick="toggleVoice()">🗣️ Lektor</button>
+  </div>
+  <div class="bottom-back" style="text-align:center;margin:20px 0 10px"><a href="app.html" class="back-link">← Wróć do Sowie Fiszki</a></div>
+</div>
+
+<!-- ─── JAK GRAĆ? ─── -->
+<div class="htp-modal" id="htpModal" onclick="if(event.target===this)bgHelp(false)">
+  <div class="htp-box sf" role="dialog" aria-modal="true" aria-labelledby="htpTitle">
+    <h2 id="htpTitle">ℹ️ Jak grać w Bingo?</h2>
+    <ol>
+      <li>Wybierz <strong>podręcznik</strong> i <strong>rozdział</strong>, a w ustawieniach: <strong>planszę</strong> (3×3, 4×4 albo 5×5 — w 5×5 środek może być <strong>🦉 WOLNE</strong>), <strong>kierunek</strong>, sposób losowania i <strong>czas na słówko</strong>. Kliknij <strong>Gramy w Bingo!</strong></li>
+      <li>Dostajesz <strong>kartę</strong> ze słówkami. Sowa kręci maszyną i wyciąga <strong>kulę</strong>. W trybie <strong>👀 Czytam</strong> pokazuje słówko w dymku, a w trybie <strong>👂 Słucham</strong> tylko je <strong>mówi</strong> (przycisk <strong>🔁 Powtórz</strong> albo klawisz R — jeszcze raz).</li>
+      <li>Znajdź na karcie <strong>tłumaczenie</strong> tego słówka i <strong>kliknij</strong> pole (albo go dotknij) — dostaniesz kolorową <strong>pieczątkę</strong> i punkty ⭐. Złe pole? Pole się trzęsie, a licznik <strong>błędów</strong> rośnie — szukaj dalej!</li>
+      <li>Sowa losuje też słówka, których <strong>nie ma</strong> na Twojej karcie. Wtedy kliknij <strong>❌ Nie mam</strong> (klawisz N). Ale uwaga — jeśli słówko jednak jest na karcie, to błąd!</li>
+      <li>Pasek pod dymkiem to <strong>czas na słówko</strong>. Gdy się skończy, słówko <strong>przepada</strong> — pole mignie, żeby pokazać, gdzie było, i nie da się go już zaznaczyć. Możesz wybrać też grę <strong>bez limitu</strong>.</li>
+      <li>Cały <strong>rząd</strong>, <strong>kolumna</strong> albo <strong>przekątna</strong> z pieczątkami to <strong>BINGO! 🎉</strong> Potem możesz grać dalej — aż do <strong>pełnej karty</strong>. Za szybkie odpowiedzi i serię 🔥 dostajesz więcej punktów.</li>
+      <li>Na koniec zobaczysz czas, błędy, liczbę bingo i <strong>gwiazdki</strong> ⭐ (3 gwiazdki — pełna karta i najwyżej 1 błąd). Lektor czyta każde słówko po odpowiedzi.</li>
+    </ol>
+    <button type="button" class="btn-start htp-close" onclick="bgHelp(false)">OK, gramy!</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════════════
+//  BINGO — sowa losuje słówka (pokazuje albo mówi), uczeń stempluje tłumaczenia na swojej karcie.
+//  (Dotąd tylko karta pracy „Bingo” dla klasy.)  Statystyki: game-stats.js czyta globalne zmienne score i correctCount.
+// ═══════════════════════════════════════════════════════════════
+let score = 0;          // punkty: +10 za pole (+ premia za szybkość i serię 🔥), +5 za trafne „Nie mam”, +30 za każde BINGO, +50 za pełną kartę
+let correctCount = 0;   // poprawne odpowiedzi w bieżącej grze: zaznaczone pola + trafne „Nie mam”
+
+const CFG_KEY = 'fiszki_bingo_cfg';    // { size, free, dir, call, limit, sfx, voice }
+const BEST_KEY = 'fiszki_bingo_best';  // { "book|unit|size|dir|call": { score, bingos, errors, at } }
+const LETTERS = ['B', 'I', 'N', 'G', 'O'];
+const BALL_COL = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6'];
+const TINTS = ['#fff5f5', '#fff8ec', '#f0fcf6', '#f1f6ff', '#f7f2ff'];
+const INKS = ['#e8336b', '#2f6ff0', '#119c5a', '#ea7a00', '#8b45f0'];
+const OPTS = {
+  size:  { label: '🔢 Plansza', list: [[3, '3×3', '9 pól'], [4, '4×4', '16 pól'], [5, '5×5', '25 pól']] },
+  dir:   { label: '🔁 Kierunek', list: [['fx', 'PL → obcy', 'na karcie: obcy'], ['pl', 'obcy → PL', 'na karcie: polski']] },
+  call:  { label: '🦉 Sowa losuje', list: [['read', '👀 Czytam', 'widzę słówko'], ['listen', '👂 Słucham', 'tylko lektor']] },
+  limit: { label: '⏱️ Czas na słówko', list: [[6, '6 s', 'szybko'], [10, '10 s', 'średnio'], [15, '15 s', 'spokojnie'], [0, '∞', 'bez limitu']] }
+};
+const cfg = (() => {
+  const d = { size: 4, free: true, dir: 'fx', call: 'read', limit: 10, sfx: true, voice: true };
+  try { return Object.assign(d, JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}); } catch (e) { return d; }
+})();
+if (![3, 4, 5].includes(cfg.size)) cfg.size = 4;
+if (!['fx', 'pl'].includes(cfg.dir)) cfg.dir = 'fx';
+if (!['read', 'listen'].includes(cfg.call)) cfg.call = 'read';
+if (![6, 10, 15, 0].includes(cfg.limit)) cfg.limit = 10;
+cfg.free = cfg.free !== false;
+function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {} }
+
+const PARAMS = new URLSearchParams(location.search);
+let bookId = '', unitKey = '', bookLang = 'en', unitLabel = '';
+let pool = [];                 // słówka rozdziału (surowe z data.js)
+let entries = [];              // słówka gry: { pl, fx, emoji } — najpierw te z karty, potem „podpuchy” spoza karty
+let G = { size: 4, free: true, dir: 'fx', call: 'read', limit: 10 };   // ustawienia bieżącej gry
+let size = 4, cells = [];      // cells[i] = { i, e: indeks słówka (−1 = wolne), state: open|marked|missed|free, el }
+let calls = [], callPos = 0, cur = null;   // cur = { ei, cell (−1 = nie ma na karcie), num, t0 }
+let lines = [], doneLines = new Set(), bingoCount = 0, askedContinue = false, histList = [];
+let errors = 0, streak = 0, bestStreak = 0, hits = 0, missedCount = 0, decoyOk = 0, boardWords = 0;
+let playing = false, accepting = false, ended = false, gameSeq = 0, cardNo = 1;
+let tAcc = 0, tStart = 0, tOn = false, tInt = null, tPaused = false;
+const ct = { limit: 0, used: 0, t0: 0, on: false, raf: 0, lastSec: -1 };
+
+// ═══ Pomocnicze ═══
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function shuffle(arr) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const normKey = s => String(s || '').toLowerCase().replace(/[\s.,!?…'"’‘;:()\[\]\/\-–—]+/g, ' ').trim();
+const fmtTime = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const plural = (x, one, few, many) => x === 1 ? one : ((x % 10 >= 2 && x % 10 <= 4 && (x % 100 < 10 || x % 100 >= 20)) ? few : many);
+const langTag = () => (bookLang || 'en').toUpperCase().slice(0, 2);
+
+// Słówka: data.js (BOOKS) + własne słówka ucznia dopisane w app.html (localStorage fiszki_custom_<book>_<unit>).
+// Ignorowane słówka usuwa wcześniej game-stats.js.
+function loadWords(bId, uKey) {
+  const b = BOOKS[bId]; if (!b || !b.units) return [];
+  const keys = (uKey === 'all' || uKey === '__all__') ? Object.keys(b.units) : (b.units[uKey] ? [uKey] : []);
+  const out = [];
+  keys.forEach(k => {
+    (b.units[k].words || []).forEach(w => { if (w && w[0] && w[1]) out.push(w); });
+    try {
+      const cw = JSON.parse(localStorage.getItem('fiszki_custom_' + bId + '_' + k) || '[]');
+      if (Array.isArray(cw)) cw.forEach(w => { if (Array.isArray(w) && w[0] && w[1]) out.push(w); });
+    } catch (e) {}
+  });
+  return out;
+}
+// Emoji słówka: 3. element w data.js (gdy to nie zdanie) albo emoji ustawione przez admina (localStorage fiszki_emoji_<book>)
+let emojiStore = null;
+function wordEmoji(w) {
+  if (w[2] && typeof w[2] === 'string' && !/\p{L}/u.test(w[2])) return w[2];
+  if (!emojiStore) { try { emojiStore = JSON.parse(localStorage.getItem('fiszki_emoji_' + bookId) || '{}') || {}; } catch (e) { emojiStore = {}; } }
+  return emojiStore[w[0]] || '';
+}
+
+// ═══ Dźwięki (WebAudio) ═══
+let AC = null, noiseBuf = null;
+function ac() {
+  if (!cfg.sfx) return null;
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (AC.state === 'suspended') AC.resume().catch(() => {});
+  return AC;
+}
+function tone(f, at, dur, type, gain, f2) {
+  const a = ac(); if (!a) return;
+  const t = a.currentTime + (at || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain || 0.08, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(a) {
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 0.5, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  return noiseBuf;
+}
+function knock(at, dur, f, gain, q) {
+  const a = ac(); if (!a) return;
+  const t = a.currentTime + (at || 0), s = a.createBufferSource(), bp = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noise(a); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q || 3;
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(bp); bp.connect(g); g.connect(a.destination); s.start(t, Math.random() * 0.3); s.stop(t + dur + 0.02);
+}
+const SFX = {
+  rumble() { for (let i = 0; i < 11; i++) knock(i * 0.065 + Math.random() * 0.03, 0.03, 1600 + Math.random() * 1800, 0.32, 5); tone(90, 0, 0.7, 'triangle', 0.03, 70); },
+  pop()    { tone(520, 0, 0.12, 'sine', 0.09, 1040); knock(0.02, 0.03, 2600, 0.4, 4); },
+  stamp()  { tone(150, 0, 0.14, 'sine', 0.16, 70); knock(0, 0.05, 900, 0.7, 1.4); knock(0.01, 0.025, 3200, 0.35, 4); tone(1318.5, 0.07, 0.28, 'triangle', 0.04); },
+  good()   { tone(784, 0, 0.14, 'triangle', 0.06); tone(1046.5, 0.1, 0.22, 'triangle', 0.06); },
+  streak(n){ const k = Math.min(5, n) * 2; [0, 4, 7, 12].forEach((s, i) => tone(523.25 * Math.pow(2, (s + k) / 12), i * 0.06, 0.24, 'triangle', 0.045)); },
+  wrong()  { tone(330, 0, 0.16, 'sine', 0.09, 290); tone(247, 0.13, 0.22, 'sine', 0.09, 210); },
+  miss()   { tone(523, 0, 0.32, 'triangle', 0.07, 262); },
+  soft()   { tone(440, 0, 0.18, 'sine', 0.05, 392); },
+  tick()   { tone(1250, 0, 0.04, 'square', 0.02); },
+  bingo()  { [0, 4, 7, 12].forEach((s, i) => { tone(523.25 * Math.pow(2, s / 12), i * 0.11, 0.3, 'square', 0.035); tone(523.25 * Math.pow(2, s / 12), i * 0.11, 0.34, 'triangle', 0.06); });
+             [0, 4, 7, 12].forEach(s => tone(523.25 * Math.pow(2, s / 12), 0.5, 0.9, 'triangle', 0.045)); },
+  full()   { [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tone(392 * Math.pow(2, s / 12), i * 0.09, 0.45, 'triangle', 0.065)); [0, 4, 7].forEach(s => tone(784 * Math.pow(2, s / 12), 0.7, 1, 'sine', 0.045)); },
+  start()  { tone(523.25, 0, 0.12, 'triangle', 0.06); tone(783.99, 0.1, 0.18, 'triangle', 0.06); }
+};
+
+// ═══ Lektor (Web Speech) — w języku podręcznika; kolejka: nowa wypowiedź czeka na koniec poprzedniej ═══
+const TTS_LANG = { en: 'en-GB', fr: 'fr-FR', de: 'de-DE', ru: 'ru-RU', es: 'es-ES', it: 'it-IT', pl: 'pl-PL' };
+const EN_VOICES = {   // jak w app.html (localStorage fiszki_voice_pref)
+  'uk-female-google': ['Google UK English Female'], 'uk-male': ['Google UK English Male', 'Microsoft George', 'Microsoft Ryan'],
+  'us-female': ['Google US English', 'Microsoft Zira', 'Microsoft Jenny', 'Microsoft Aria'], 'us-male': ['Microsoft David', 'Microsoft Guy', 'Microsoft Eric']
+};
+const RATES = { slow: 0.7, normal: 0.85, fast: 1.0 };
+function voicePref() { try { const p = JSON.parse(localStorage.getItem('fiszki_voice_pref') || 'null'); if (p && p.voice) return p; } catch (e) {} return { voice: 'uk-female-google', rate: 'normal' }; }
+function pickVoice(lang) {
+  let vs = []; try { vs = speechSynthesis.getVoices() || []; } catch (e) {}
+  if (lang.startsWith('en')) {
+    const want = EN_VOICES[voicePref().voice] || EN_VOICES['uk-female-google'];
+    for (const m of want) { const v = vs.find(x => x.name && x.name.includes(m)); if (v) return v; }
+  }
+  if (lang.startsWith('fr')) { const g = vs.find(v => v.lang === 'fr-FR' && /google/i.test(v.name)); if (g) return g; }
+  return vs.find(v => v.lang === lang) || vs.find(v => v.lang && v.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase())) || null;
+}
+const ttsQ = []; let ttsBusy = false;
+function say(text, lang, force) {
+  if ((!cfg.voice && !force) || !text || !('speechSynthesis' in window)) return;
+  ttsQ.push({ text: String(text).replace(/\s*\+\s*-?\s*/g, ' ').replace(/\s{2,}/g, ' ').trim(), lang: lang || TTS_LANG[bookLang] || 'en-GB' });
+  while (ttsQ.length > 2) ttsQ.shift();      // nie zbieraj zaległości — zostają 2 ostatnie
+  if (!ttsBusy) ttsNext();
+}
+// od razu (losowanie w trybie „Słucham” i 🔁 Powtórz): przerwij poprzednie słówko
+function sayNow(text) {
+  ttsQ.length = 0;
+  try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {}
+  say(text, null, true);
+}
+function ttsNext() {
+  const it = ttsQ.shift();
+  if (!it) { ttsBusy = false; return; }
+  ttsBusy = true;
+  let done = false, guard = 0;
+  const end = () => { if (done) return; done = true; clearTimeout(guard); setTimeout(ttsNext, 120); };
+  try {
+    const u = new SpeechSynthesisUtterance(it.text);
+    u.lang = it.lang; const v = pickVoice(it.lang); if (v) u.voice = v;
+    u.rate = it.lang.startsWith('en') ? (RATES[voicePref().rate] || 0.85) : 0.88;
+    u.onend = end; u.onerror = end;
+    guard = setTimeout(end, 2500 + it.text.length * 140);   // gdy przeglądarka nie zgłosi końca
+    speechSynthesis.speak(u);
+  } catch (e) { end(); }
+}
+try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch (e) {}
+
+// ═══ Tekstura papieru karty ═══
+function makeTextures() {
+  try {
+    const P = 128, c = document.createElement('canvas'); c.width = c.height = P;
+    const g = c.getContext('2d'), im = g.createImageData(P, P), d = im.data;
+    for (let i = 0; i < P * P; i++) { const n = (Math.random() - 0.5) * 12; d[i * 4] = 255 + n * 0.3; d[i * 4 + 1] = 250 + n * 0.5; d[i * 4 + 2] = 238 + n * 0.7; d[i * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0);
+    document.documentElement.style.setProperty('--paper', 'url(' + c.toDataURL('image/jpeg', 0.88) + ')');
+  } catch (e) {}
+}
+// kulki w szklanej kuli (orbity o różnych promieniach i prędkościach)
+function buildGlobe() {
+  const gl = $('bgGlobe'); let h = '';
+  for (let i = 0; i < 11; i++) {
+    const r = 14 + (i * 37 % 46), d = (2.2 + (i * 53 % 25) / 10).toFixed(2), dl = (-(i * 0.71) % 3).toFixed(2), c = BALL_COL[i % 5];
+    // transform = stałe położenie kul, gdy animacje są wyłączone (ograniczenie ruchu w systemie)
+    h += '<span class="orb" style="--d:' + d + 's;--dl:' + dl + 's;transform:rotate(' + (i * 137 % 360) + 'deg);' + (i % 2 ? 'animation-direction:reverse;' : '') + '"><i style="--r:' + r + 'px;--c:' + c + '"></i></span>';
+  }
+  gl.innerHTML = h;
+}
+
+// ═══ Ekran wyboru i ustawienia ═══
+function bgHelp(on) {
+  const m = $('htpModal'); if (!m) return;
+  const was = m.classList.contains('open');
+  m.classList.toggle('open', !!on);
+  if (on && !was) { pauseAll(); const b = m.querySelector('.htp-close'); if (b) b.focus(); }
+  if (!on && was) resumeAll();
+}
+function renderOpts() {
+  document.querySelectorAll('[data-opts]').forEach(box => {
+    box.innerHTML = '';
+    Object.keys(OPTS).forEach(k => {
+      const O = OPTS[k];
+      const lab = document.createElement('div'); lab.className = 'opt-label'; lab.textContent = O.label;
+      const row = document.createElement('div'); row.className = 'opt-row';
+      O.list.forEach(([v, t, s]) => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.className = cfg[k] === v ? 'on' : ''; b.setAttribute('aria-pressed', cfg[k] === v ? 'true' : 'false');
+        const tt = k === 'dir' ? t.replace('obcy', langTag()) : t;
+        const ss = k === 'dir' ? s.replace('obcy', langTag()) : s;
+        b.innerHTML = esc(tt) + (ss ? '<small>' + esc(ss) + '</small>' : '');
+        b.addEventListener('click', () => { cfg[k] = v; saveCfg(); renderOpts(); });
+        row.appendChild(b);
+      });
+      box.appendChild(lab); box.appendChild(row);
+      if (k === 'size' && cfg.size === 5) {
+        const t = document.createElement('label'); t.className = 'tgl';
+        t.innerHTML = '<input type="checkbox"' + (cfg.free ? ' checked' : '') + '> <span>🦉 Środek karty — pole WOLNE</span>';
+        t.querySelector('input').addEventListener('change', e => { cfg.free = e.target.checked; saveCfg(); });
+        box.appendChild(t);
+      }
+    });
+  });
+}
+function onBookChange() {
+  const bId = $('bookSel').value, us = $('unitSel'), sb = $('startBtn');
+  us.innerHTML = '';
+  if (!bId || !BOOKS[bId]) { us.innerHTML = '<option value="">— Najpierw wybierz podręcznik —</option>'; us.disabled = true; sb.disabled = true; return; }
+  bookLang = BOOKS[bId].language || 'en'; renderOpts();
+  const all = document.createElement('option'); all.value = 'all'; all.textContent = '🌍 Wszystkie słowa z podręcznika'; us.appendChild(all);
+  Object.entries(BOOKS[bId].units || {}).forEach(([k, u]) => { const o = document.createElement('option'); o.value = k; o.textContent = (u.icon || '📖') + ' ' + (u.name || k); us.appendChild(o); });
+  us.disabled = false; us.selectedIndex = Object.keys(BOOKS[bId].units || {}).length ? 1 : 0; sb.disabled = false;
+}
+function startFromSetup() {
+  const bId = $('bookSel').value, uKey = $('unitSel').value;
+  if (!bId || !BOOKS[bId] || !uKey) { alert('Wybierz podręcznik i rozdział.'); return; }
+  if (enterGame(bId, uKey)) newGame();
+}
+function enterGame(bId, uKey) {
+  bookId = bId; unitKey = (uKey === '__all__') ? 'all' : uKey;
+  const b = BOOKS[bId];
+  bookLang = b.language || 'en'; emojiStore = null;
+  pool = loadWords(bId, unitKey);
+  const u = unitKey === 'all' ? null : b.units[unitKey];
+  unitLabel = (b.shortName || b.name || bId) + ' · ' + (u ? (u.icon ? u.icon + ' ' : '') + (u.name || unitKey) : '🌍 cały podręcznik');
+  $('bgUnit').textContent = '📖 ' + unitLabel;
+  document.title = '🎱 Bingo — ' + (u ? u.name : (b.name || bId)) + ' — Sowie Fiszki';
+  document.querySelectorAll('a.back-link').forEach(a => { a.href = backUrl(); });
+  document.body.classList.add('in-game');
+  window.scrollTo(0, 0);
+  layoutFx();
+  if (pool.length < 4) { showMsg('😕', 'Za mało słówek', 'W tym rozdziale są mniej niż 4 słówka — wybierz inny rozdział.'); return false; }
+  return true;
+}
+function toSetup() {
+  gameSeq++; playing = false; accepting = false; ended = true;
+  callTimerStop(); timerReset();
+  $('bgOverlay').classList.add('hide');
+  document.body.classList.remove('in-game');
+  renderOpts();
+  window.scrollTo(0, 0);
+}
+function backUrl() {
+  if (!bookId) return 'app.html';
+  return 'app.html#/book/' + encodeURIComponent(bookId) + '/' + encodeURIComponent(unitKey || 'all');
+}
+
+// ═══ Nakładki ═══
+function isBlocked() { return !$('bgOverlay').classList.contains('hide') || $('htpModal').classList.contains('open') || document.hidden; }
+function overlay(html) {
+  const o = $('bgOverlay'); o.innerHTML = html; o.classList.remove('hide');
+  pauseAll();
+  const f = o.querySelector('.btn-start'); if (f) setTimeout(() => { try { f.focus({ preventScroll: true }); } catch (e) {} }, 60);
+}
+function hideOverlay() { $('bgOverlay').classList.add('hide'); resumeAll(); }
+function showMsg(emo, title, desc) {
+  overlay('<div class="ov-box sf"><div class="ov-emoji">' + emo + '</div><div class="ov-title">' + esc(title) + '</div><div class="ov-sub">' + esc(desc) + '</div>'
+    + '<div class="ov-btns"><button type="button" class="btn-start" onclick="toSetup()">📚 Inne słówka</button>'
+    + '<a class="btn-ghost" href="' + esc(backUrl()) + '">← Wróć do nauki</a></div></div>');
+}
+function showStart(fromBtn) {
+  const inGame = playing && !ended;
+  overlay('<div class="ov-box sf">'
+    + '<div class="ov-emoji">🎱</div><div class="ov-title">Bingo</div>'
+    + '<div class="ov-sub">📖 ' + esc(unitLabel) + '</div>'
+    + '<div data-opts></div>'
+    + '<button type="button" class="btn-start" onclick="newGame()">▶ ' + (inGame ? 'Nowa karta' : 'Start') + '</button>'
+    + (fromBtn && inGame ? '<button type="button" class="btn-ghost" onclick="hideOverlay()">✕ Wróć do gry</button>' : '')
+    + '<button type="button" class="btn-ghost" onclick="toSetup()">📚 Inne słówka (zmień rozdział)</button>'
+    + '</div>');
+  renderOpts();
+}
+
+// ═══ Nowa gra: karta, „podpuchy”, kolejność losowania ═══
+// Bez dwuznaczności: każde polskie i każde obce słówko tylko raz; krótsze słówka najpierw (na kartę).
+function buildEntries() {
+  const seenPl = new Set(), seenFx = new Set(), short = [], long = [];
+  shuffle(pool).forEach(w => {
+    const a = normKey(w[0]), b = normKey(w[1]);
+    if (!a || !b || seenPl.has(a) || seenFx.has(b) || seenPl.has(b) || seenFx.has(a)) return;
+    seenPl.add(a); seenFx.add(b);
+    const e = { pl: String(w[0]).trim(), fx: String(w[1]).trim(), emoji: wordEmoji(w) };
+    ((e.pl.length <= 24 && e.fx.length <= 24) ? short : long).push(e);
+  });
+  return short.concat(long);
+}
+function buildLines(s) {
+  const L = [];
+  for (let r = 0; r < s; r++) { const a = []; for (let c = 0; c < s; c++) a.push(r * s + c); L.push(a); }
+  for (let c = 0; c < s; c++) { const a = []; for (let r = 0; r < s; r++) a.push(r * s + c); L.push(a); }
+  const d1 = [], d2 = []; for (let i = 0; i < s; i++) { d1.push(i * s + i); d2.push(i * s + (s - 1 - i)); }
+  L.push(d1, d2);
+  return L;
+}
+function newGame() {
+  if (!bookId) return;
+  const seq = ++gameSeq;
+  playing = false; accepting = false; ended = false;
+  $('bgOverlay').classList.add('hide');
+  callTimerStop(); timerReset();
+  G = { size: cfg.size, free: cfg.free, dir: cfg.dir, call: cfg.call, limit: cfg.limit };
+  let note = '';
+  if (G.call === 'listen' && !('speechSynthesis' in window)) { G.call = 'read'; note = 'Ta przeglądarka nie ma lektora — gramy w trybie 👀 Czytam.'; }
+  const ent = buildEntries();
+  const need = (s, f) => s * s - (f ? 1 : 0);
+  let s = G.size, free = s === 5 && G.free;
+  while (s > 2 && ent.length < need(s, free)) { s--; free = (s === 5 && G.free) || (s === 3 && ent.length === 8); }
+  if (ent.length < need(s, free)) { showMsg('😕', 'Za mało słówek', 'W tym rozdziale jest za mało różnych słówek do gry w bingo — wybierz inny rozdział.'); return; }
+  if (s < G.size) note = (note ? note + ' ' : '') + 'W tym rozdziale jest za mało słówek na kartę ' + G.size + '×' + G.size + ' — gramy na karcie ' + s + '×' + s + '.';
+  size = s;
+  const nb = need(s, free);
+  const board = ent.slice(0, nb), rest = shuffle(ent.slice(nb));
+  const nDecoy = Math.min(rest.length, Math.max(2, Math.round(nb * 0.4)));
+  entries = board.concat(rest.slice(0, nDecoy));
+  boardWords = nb;
+  const center = free ? Math.floor(s * s / 2) : -1, order = shuffle(board.map((_, i) => i));
+  cells = []; let q = 0;
+  for (let i = 0; i < s * s; i++) cells.push(i === center ? { i, e: -1, state: 'free', el: null } : { i, e: order[q++], state: 'open', el: null });
+  const nums = shuffle(Array.from({ length: 75 }, (_, i) => i + 1));
+  calls = shuffle(entries.map((_, ei) => ei)).map((ei, k) => ({ ei, cell: ei < nb ? cells.findIndex(c => c.e === ei) : -1, num: nums[k % 75], t0: 0 }));
+  lines = buildLines(s); doneLines = new Set(); bingoCount = 0; askedContinue = false; histList = [];
+  score = 0; correctCount = 0; errors = 0; streak = 0; bestStreak = 0; hits = 0; missedCount = 0; decoyOk = 0; callPos = 0; cur = null;
+  cardNo = 1 + Math.floor(Math.random() * 98);
+  $('bgCardNo').textContent = 'karta nr ' + cardNo;
+  showNote(note);
+  renderCard(); renderHist(); updHud(); setButtons();
+  $('bgBall').classList.remove('out'); $('bgBall').style.opacity = '0';
+  setBubble('idle'); setTbar(1, false);
+  if (window.scrollY > 40 && window.innerWidth <= 780) window.scrollTo({ top: 0, behavior: 'smooth' });
+  layoutFx();
+  // pola „wskakują” na kartę jedno po drugim
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, step = reduce ? 0 : Math.min(45, 700 / cells.length);
+  cells.forEach((c, i) => setTimeout(() => { if (seq === gameSeq && c.el) { c.el.classList.add('dealt'); c.el.classList.remove('deal'); } }, 80 + i * step));
+  setTimeout(() => {
+    if (seq !== gameSeq) return;
+    cells.forEach(c => c.el && c.el.classList.remove('dealt'));
+    playing = true; SFX.start();
+    if (isBlocked()) tPaused = true; else timerStart();
+    nextCall();
+  }, 380 + cells.length * step + 300);
+}
+function showNote(txt) {
+  const el = $('bgNote'); clearTimeout(el._t);
+  if (!txt) { el.classList.remove('on'); return; }
+  el.textContent = 'ℹ️ ' + txt; el.classList.add('on');
+  el._t = setTimeout(() => el.classList.remove('on'), 7000);
+}
+function cellWord(e) { return G.dir === 'fx' ? { text: e.fx, emoji: '', cls: 'fx' } : { text: e.pl, emoji: e.emoji, cls: 'pl' }; }
+const STAMP_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="currentColor" opacity=".26"/><circle cx="50" cy="50" r="43" fill="none" stroke="currentColor" stroke-width="5.5"/>'
+  + '<circle cx="50" cy="50" r="34.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 4.2"/>'
+  + '<path d="M50 24l6.6 13.4 14.8 2.2-10.7 10.4 2.5 14.7L50 57.8l-13.2 6.9 2.5-14.7-10.7-10.4 14.8-2.2z" fill="currentColor" opacity=".32"/></svg>';
+function renderCard() {
+  const grid = $('bgGrid');
+  grid.style.gridTemplateColumns = 'repeat(' + size + ',minmax(0,1fr))';
+  grid.style.gridTemplateRows = 'repeat(' + size + ',minmax(0,1fr))';
+  let h = '';
+  cells.forEach(c => {
+    const col = c.i % size, tint = TINTS[size === 5 ? col : (col + c.i) % 5];
+    if (c.state === 'free') {
+      h += '<button type="button" class="bc free deal" data-i="' + c.i + '" aria-label="Pole wolne" style="--tint:' + tint + '"><span class="em">🦉</span><span class="tx">WOLNE</span>'
+        + '<span class="stamp" style="--sc:#d99a00;--sr:-8deg">' + STAMP_SVG + '</span></button>';
+    } else {
+      const w = cellWord(entries[c.e]);
+      h += '<button type="button" class="bc open deal ' + w.cls + '" data-i="' + c.i + '" style="--tint:' + tint + '" aria-label="' + esc(w.text) + '">'
+        + (w.emoji ? '<span class="em">' + esc(w.emoji) + '</span>' : '') + '<span class="tx">' + esc(w.text) + '</span></button>';
+    }
+  });
+  grid.innerHTML = h + '<svg class="blines" id="bgLines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="gLine" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100">'
+    + '<stop offset="0" stop-color="#ff5d8f"/><stop offset=".5" stop-color="#ffb347"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs></svg>';
+  grid.querySelectorAll('.bc').forEach(el => { cells[+el.dataset.i].el = el; });
+  fitCells();
+}
+// słówko w polu jak największe, ale bez wychodzenia poza pole (łamanie w środku wyrazu dopiero na końcu)
+function fitCell(c) {
+  const el = c.el; if (!el) return;
+  const tx = el.querySelector('.tx'), em = el.querySelector('.em');
+  const W = el.clientWidth, H = el.clientHeight; if (!W || !H || !tx) return;
+  const cs = getComputedStyle(el), availH = H - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  if (em) em.style.fontSize = Math.max(12, Math.min(W * 0.34, 44)).toFixed(1) + 'px';
+  const emH = em ? em.offsetHeight + 1 : 0;
+  const fits = fs => { tx.style.fontSize = fs.toFixed(1) + 'px'; return tx.scrollWidth <= tx.clientWidth + 1 && tx.offsetHeight + emH <= availH + 1; };
+  const max = Math.max(10, Math.min(c.state === 'free' ? 15 : 26, W * (em ? 0.19 : 0.22)));
+  tx.classList.remove('brk');
+  if (fits(max)) return;
+  let lo = 8, hi = max;
+  if (!fits(lo)) { tx.classList.add('brk'); lo = 6.5; if (!fits(lo)) return; }
+  for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  fits(lo);
+}
+function fitCells() { cells.forEach(fitCell); }
+
+// ═══ Losowanie ═══
+function letterOf(num) { return Math.min(4, Math.floor((num - 1) / 15)); }
+function nextCall() {
+  if (!playing || ended) return;
+  if (!cells.some(c => c.state === 'open') || callPos >= calls.length) { finish(); return; }
+  cur = calls[callPos++]; accepting = false; setButtons();
+  updHud();
+  const seq = gameSeq;
+  setBubble('wait');
+  $('bgGlobe').classList.add('fast'); SFX.rumble();
+  const b = $('bgBall'); b.classList.remove('out'); b.style.opacity = '0';
+  setTimeout(() => {
+    if (seq !== gameSeq || !playing) return;
+    $('bgGlobe').classList.remove('fast');
+    const li = letterOf(cur.num);
+    b.style.setProperty('--c', BALL_COL[li]);
+    b.innerHTML = '<b>' + LETTERS[li] + '</b><span>' + cur.num + '</span>';
+    b.style.opacity = ''; void b.offsetWidth; b.classList.add('out');
+    SFX.pop();
+    setTimeout(() => { if (seq === gameSeq && playing) presentCall(); }, 420);
+  }, 850);
+}
+function presentCall() {
+  const e = entries[cur.ei];
+  if (G.call === 'listen') { setBubble('listen'); sayNow(e.fx); }
+  else setBubble('read', e);
+  accepting = true; cur.t0 = performance.now(); setButtons();
+  callTimerStart(G.limit ? G.limit + (G.call === 'listen' ? 2 : 0) : 0);
+  if (isBlocked()) callTimerPause();
+}
+function repeatCall() {
+  if (!cur || !accepting || G.call !== 'listen') return;
+  sayNow(entries[cur.ei].fx);
+}
+function onCell(i) {
+  const c = cells[i]; if (!c || !playing || ended) return;
+  if (c.state !== 'open') return;
+  if (!accepting || !cur) { nudge(c.el); return; }
+  if (cur.cell === i) hit(c);
+  else wrongCell(c);
+}
+function nudge(el) { if (!el) return; el.classList.remove('bad'); void el.offsetWidth; el.style.animation = 'bgShake .3s ease'; setTimeout(() => { el.style.animation = ''; }, 320); }
+function speedBonus() {
+  const used = performance.now() - (cur.t0 || performance.now());
+  if (G.limit) return Math.round(5 * clamp(1 - used / (G.limit * 1000), 0, 1));
+  return used < 3000 ? 5 : (used < 6000 ? 2 : 0);
+}
+function streakBonus() { return streak >= 3 ? Math.min(10, 2 * (streak - 2)) : 0; }
+function hit(c) {
+  accepting = false; setButtons();
+  const bonus0 = speedBonus();
+  callTimerStop();
+  c.state = 'marked';
+  c.el.classList.remove('open'); c.el.classList.add('marked');
+  c.el.setAttribute('aria-label', c.el.getAttribute('aria-label') + ' — zaznaczone');
+  const st = document.createElement('span');
+  st.className = 'stamp anim';
+  st.style.setProperty('--sc', INKS[Math.floor(Math.random() * INKS.length)]);
+  st.style.setProperty('--sr', (Math.round(Math.random() * 40) - 20) + 'deg');
+  st.innerHTML = STAMP_SVG; c.el.appendChild(st);
+  hits++; correctCount++; streak++; bestStreak = Math.max(bestStreak, streak);
+  $('bgMsg').classList.remove('on');
+  const pts = 10 + bonus0 + streakBonus();
+  score += pts;
+  SFX.stamp();
+  const r = relRect(c.el);
+  inkBurst(r.x + r.w / 2, r.y + r.h / 2, getComputedStyle(st).getPropertyValue('--sc').trim() || '#e8336b');
+  floatText(r.x + r.w / 2, r.y + r.h * 0.2, '+' + pts);
+  const e = entries[cur.ei];
+  histPush(cur, 'hit');
+  setBubble('ok', e);
+  say(e.fx);
+  const newly = checkLines();
+  hudFlash('hScore', 'ok'); bump('hScore');
+  updHud();
+  const seq = gameSeq;
+  const full = cells.every(x => x.state === 'marked' || x.state === 'free');
+  if (newly.length) celebrate(newly, full);
+  else if (streak >= 3) { pop('🔥 Seria ×' + streak + '!'); SFX.streak(streak); }
+  if (full) {
+    score += 50; updHud();
+    setTimeout(() => { if (seq !== gameSeq) return; pop('🏆 PEŁNA KARTA!'); SFX.full(); confetti(180); }, newly.length ? 1700 : 300);
+    setTimeout(() => { if (seq === gameSeq) finish(); }, newly.length ? 3000 : 1600);
+    return;
+  }
+  if (newly.length && !askedContinue) { askedContinue = true; setTimeout(() => { if (seq === gameSeq) askContinue(); }, 2100); return; }
+  setTimeout(() => { if (seq === gameSeq) nextCall(); }, newly.length ? 2100 : 1250);
+}
+function wrongCell(c) {
+  errors++; streak = 0;
+  c.el.classList.remove('bad'); void c.el.offsetWidth; c.el.classList.add('bad');
+  clearTimeout(c.el._bt); c.el._bt = setTimeout(() => c.el.classList.remove('bad'), 600);
+  SFX.wrong(); hudFlash('hErr', 'bad'); updHud();
+  msg('✖ To nie to pole — szukaj dalej!');
+}
+function onNone() {
+  if (!playing || ended || !accepting || !cur) return;
+  const e = entries[cur.ei];
+  if (cur.cell < 0) {
+    accepting = false; setButtons();
+    const bonus0 = Math.min(3, speedBonus());
+    callTimerStop();
+    decoyOk++; correctCount++; streak++; bestStreak = Math.max(bestStreak, streak);
+    $('bgMsg').classList.remove('on');
+    const pts = 5 + bonus0 + streakBonus();
+    score += pts;
+    SFX.good();
+    const r = relRect($('bgNone'));
+    floatText(r.x + r.w / 2, r.y, '+' + pts);
+    histPush(cur, 'none');
+    setBubble('noneOk', e);
+    say(e.fx);
+    if (streak >= 3) pop('🔥 Seria ×' + streak + '!');
+    hudFlash('hScore', 'ok'); updHud();
+    const seq = gameSeq;
+    setTimeout(() => { if (seq === gameSeq) nextCall(); }, 1350);
+  } else {
+    errors++; streak = 0;
+    const b = $('bgNone'); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad');
+    SFX.wrong(); hudFlash('hErr', 'bad'); updHud();
+    msg('🙈 To słówko jest na Twojej karcie!');
+  }
+}
+function onTimeout() {
+  if (!playing || ended || !accepting || !cur) return;
+  accepting = false; setButtons();
+  const e = entries[cur.ei], seq = gameSeq;
+  if (cur.cell >= 0) {
+    const c = cells[cur.cell];
+    c.state = 'missed';
+    c.el.classList.remove('open'); c.el.classList.add('reveal');
+    c.el.setAttribute('aria-label', c.el.getAttribute('aria-label') + ' — przepadło');
+    setTimeout(() => { if (c.el) { c.el.classList.remove('reveal'); c.el.classList.add('missed'); } }, 1400);
+    missedCount++; streak = 0;
+    SFX.miss(); histPush(cur, 'miss');
+    setBubble('lost', e);
+  } else {
+    SFX.soft(); histPush(cur, 'skip');
+    setBubble('lostNone', e);
+  }
+  say(e.fx);
+  updHud();
+  setTimeout(() => { if (seq === gameSeq) nextCall(); }, cur.cell >= 0 ? 2100 : 1500);
+}
+function checkLines() {
+  const newly = [];
+  lines.forEach((ln, li) => {
+    if (doneLines.has(li)) return;
+    if (ln.every(i => cells[i].state === 'marked' || cells[i].state === 'free')) { doneLines.add(li); newly.push(li); }
+  });
+  return newly;
+}
+function drawLine(li) {
+  const ln = lines[li], svg = $('bgLines'); if (!svg) return;
+  const a = ln[0], b = ln[ln.length - 1], u = 100 / size;
+  const ax = (a % size + 0.5) * u, ay = (Math.floor(a / size) + 0.5) * u, bx = (b % size + 0.5) * u, by = (Math.floor(b / size) + 0.5) * u;
+  const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1, ex = dx / len * u * 0.32, ey = dy / len * u * 0.32;
+  const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  l.setAttribute('x1', (ax - ex).toFixed(2)); l.setAttribute('y1', (ay - ey).toFixed(2));
+  l.setAttribute('x2', (bx + ex).toFixed(2)); l.setAttribute('y2', (by + ey).toFixed(2));
+  l.setAttribute('stroke', 'url(#gLine)'); l.setAttribute('stroke-width', (u * 0.16).toFixed(2)); l.setAttribute('stroke-linecap', 'round');
+  l.setAttribute('opacity', '.72'); l.setAttribute('pathLength', '1'); l.setAttribute('stroke-dasharray', '1'); l.setAttribute('stroke-dashoffset', '1');
+  svg.appendChild(l);
+  void l.getBoundingClientRect();
+  requestAnimationFrame(() => l.setAttribute('stroke-dashoffset', '0'));
+  ln.forEach((i, k) => { const el = cells[i].el; if (!el) return; setTimeout(() => { el.classList.remove('lined'); void el.offsetWidth; el.classList.add('lined'); }, k * 70); });
+}
+function celebrate(newly, full) {
+  bingoCount += newly.length;
+  score += 30 * newly.length;
+  newly.forEach((li, k) => setTimeout(() => drawLine(li), k * 250));
+  const bg = $('bgBingo');
+  bg.innerHTML = LETTERS.map((L, i) => '<span style="--c:' + BALL_COL[i] + ';animation-delay:' + (i * 0.07) + 's">' + L + '</span>').join('')
+    + '<span style="--c:#ff5d8f;animation-delay:.38s">!</span>'
+    + (newly.length > 1 ? '<small>' + (newly.length === 2 ? 'Podwójne bingo!' : 'Potrójne bingo!') + '</small>' : (bingoCount > 1 && !full ? '<small>' + bingoCount + '. linia!</small>' : ''));
+  bg.classList.remove('show'); void bg.offsetWidth; bg.classList.add('show');
+  SFX.bingo(); confetti(120);
+  hudFlash('hBingo', 'ok'); bump('hBingo');
+  updHud();
+}
+function askContinue() {
+  const canFull = !cells.some(c => c.state === 'missed');
+  overlay('<div class="ov-box sf"><div class="ov-emoji">🎉</div><div class="ov-title">BINGO!</div>'
+    + '<div class="owl-say"><b>🦉</b><span>Brawo! ' + (bingoCount > 1 ? 'Masz już ' + bingoCount + ' ' + plural(bingoCount, 'linię', 'linie', 'linii') + '!' : 'Masz pierwszą linię!') + ' '
+    + (canFull ? 'Grasz dalej — aż do pełnej karty?' : 'Grasz dalej po kolejne linie?') + '</span></div>'
+    + '<div class="ov-btns"><button type="button" class="btn-start" onclick="continueGame()">▶ Gram dalej!</button>'
+    + '<button type="button" class="btn-ghost" onclick="stopGame()">🏁 Kończę grę</button></div></div>');
+}
+function continueGame() { hideOverlay(); const seq = gameSeq; setTimeout(() => { if (seq === gameSeq) nextCall(); }, 350); }
+function stopGame() { $('bgOverlay').classList.add('hide'); finish(true); }
+function finish(now) {
+  if (ended) return;
+  ended = true; playing = false; accepting = false; setButtons();
+  callTimerStop(); timerStop(); updHud(); setTbar(0, false);
+  setBubble('end');
+  const seq = gameSeq;
+  setTimeout(() => { if (seq === gameSeq) showResult(); }, now ? 0 : 900);
+}
+function showResult() {
+  const sec = timerVal(), full = cells.every(c => c.state === 'marked' || c.state === 'free');
+  const stars = (full && errors <= 1) ? 3 : ((bingoCount >= 1 && errors <= 3) ? 2 : 1);
+  let best = null, isNew = false;
+  try {
+    const all = JSON.parse(localStorage.getItem(BEST_KEY) || '{}') || {};
+    const key = bookId + '|' + unitKey + '|' + size + '|' + G.dir + '|' + G.call;
+    best = all[key] || null;
+    if (!best || score > best.score) {
+      isNew = !!best; all[key] = { score, bingos: bingoCount, errors, at: Date.now() };
+      localStorage.setItem(BEST_KEY, JSON.stringify(all));
+      if (!best) best = all[key];
+    }
+  } catch (e) {}
+  const owl = full ? (errors <= 1 ? 'Pełna karta i prawie bez błędów — mistrzowsko!' : 'Pełna karta! Brawo! Następnym razem spróbuj z mniejszą liczbą błędów.')
+    : bingoCount ? 'Brawo! ' + (bingoCount === 1 ? 'Masz BINGO!' : 'Masz aż ' + bingoCount + ' ' + plural(bingoCount, 'linię', 'linie', 'linii') + '!') + (missedCount ? ' Uważaj na czas — ' + missedCount + ' ' + plural(missedCount, 'słówko przepadło', 'słówka przepadły', 'słówek przepadło') + '.' : '')
+    : 'Tym razem bez bingo. Spróbuj jeszcze raz — może z dłuższym czasem na słówko?';
+  const list = cells.filter(c => c.e >= 0).map(c => {
+    const e = entries[c.e], cls = c.state === 'marked' ? '' : (c.state === 'missed' ? 'miss' : 'nc');
+    return '<button type="button" class="' + cls + '" data-say="' + esc(e.fx) + '" title="Posłuchaj">' + (c.state === 'marked' ? '✅ ' : (c.state === 'missed' ? '⏰ ' : ''))
+      + (e.emoji ? esc(e.emoji) + ' ' : '') + esc(e.pl) + ' — <em>' + esc(e.fx) + '</em> 🔊</button>';
+  }).join('');
+  overlay('<div class="ov-box sf">'
+    + '<div class="ov-emoji">' + (full ? '🏆' : (bingoCount ? '🎉' : '🎱')) + '</div>'
+    + '<div class="ov-title">' + (full ? 'Pełna karta!' : (bingoCount ? 'Koniec gry — BINGO!' : 'Koniec gry')) + '</div>'
+    + '<div class="owl-say"><b>🦉</b><span>' + esc(owl) + '</span></div>'
+    + '<div class="stars" aria-label="Gwiazdki: ' + stars + ' z 3"><i class="' + (stars >= 1 ? 'on' : '') + '">⭐</i><i class="' + (stars >= 2 ? 'on' : '') + '" style="animation-delay:.18s">⭐</i><i class="' + (stars >= 3 ? 'on' : '') + '" style="animation-delay:.36s">⭐</i></div>'
+    + '<div class="res-grid"><div><small>Czas</small><b>' + fmtTime(sec) + '</b></div><div><small>Błędy</small><b>' + errors + '</b></div>'
+    + '<div><small>Bingo</small><b>' + bingoCount + '</b></div><div><small>Wynik</small><b>' + score + '</b></div></div>'
+    + '<div class="rec">✅ Pola z pieczątką: ' + hits + ' / ' + boardWords + (decoyOk ? ' · 👍 Dobre „Nie mam”: ' + decoyOk : '') + (bestStreak >= 3 ? ' · 🔥 Seria: ' + bestStreak : '') + '</div>'
+    + (best ? '<div class="rec' + (isNew ? ' new' : '') + '">' + (isNew ? '🏅 Nowy rekord! ' : '🏅 Rekord: ') + best.score + ' pkt</div>' : '')
+    + '<div class="wl">' + list + '</div>'
+    + '<div class="ov-btns"><button type="button" class="btn-start" onclick="newGame()">🔄 Zagraj jeszcze raz</button>'
+    + '<button type="button" class="btn-ghost" onclick="toSetup()">📚 Inne słówka</button>'
+    + '<button type="button" class="btn-ghost" onclick="showStart()">⚙️ Ustawienia</button>'
+    + '<a class="btn-ghost" href="' + esc(backUrl()) + '">← Wróć do nauki</a></div>'
+    + '</div>');
+}
+
+// ═══ Dymek sowy, przyciski, historia kul, HUD ═══
+function setBubble(kind, e) {
+  const b = $('bgBubble');
+  b.className = 'bubble';
+  let h = '';
+  const pair = e ? (e.emoji ? esc(e.emoji) + ' ' : '') + esc(e.pl) + ' = <b>' + esc(e.fx) + '</b>' : '';
+  if (kind === 'idle') h = '<span class="cs">Gotowi? Zaraz losuję pierwszą kulę!</span>';
+  else if (kind === 'wait') h = '<span class="ce">🎱</span><span class="cs">Losuję…</span>';
+  else if (kind === 'read') {
+    const isPl = G.dir === 'fx';
+    h = (isPl && e.emoji ? '<span class="ce">' + esc(e.emoji) + '</span>' : '') + '<span class="cw ' + (isPl ? 'pl' : 'fx') + '">' + esc(isPl ? e.pl : e.fx) + '</span>';
+    b.classList.add('new');
+  }
+  else if (kind === 'listen') { h = '<span class="ce">🔊</span><span class="cs">Posłuchaj i znajdź na karcie!</span>'; b.classList.add('listen', 'new'); }
+  else if (kind === 'ok') { h = '<span class="cs">✅ Brawo!</span><span class="cs">' + pair + '</span>'; b.classList.add('good'); }
+  else if (kind === 'noneOk') { h = '<span class="cs">👍 Dobrze — tego słówka nie ma na karcie.</span><span class="cs">' + pair + '</span>'; b.classList.add('good'); }
+  else if (kind === 'lost') { h = '<span class="cs">⏰ Przepadło! Pole mruga — tu było:</span><span class="cs">' + pair + '</span>'; b.classList.add('lost'); }
+  else if (kind === 'lostNone') { h = '<span class="cs">⏰ Tego słówka nie było na karcie.</span><span class="cs">' + pair + '</span>'; b.classList.add('lost'); }
+  else if (kind === 'end') h = '<span class="ce">🏁</span><span class="cs">Koniec losowania!</span>';
+  b.innerHTML = h;
+  const cw = b.querySelector('.cw'); if (cw) fitBubble(b, cw);
+}
+function fitBubble(b, cw) {
+  const ce = b.querySelector('.ce'), maxH = 78 - (ce ? ce.offsetHeight : 0);
+  const fits = fs => { cw.style.fontSize = fs.toFixed(1) + 'px'; return cw.scrollWidth <= cw.clientWidth + 1 && cw.offsetHeight <= maxH; };
+  if (fits(30)) return;
+  let lo = 11, hi = 30;
+  for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  fits(lo);
+}
+$('bgBubble').addEventListener('click', repeatCall);
+function setButtons() {
+  $('bgNone').disabled = !(playing && accepting && !ended);
+  const rep = $('bgRep');
+  rep.classList.toggle('on', G.call === 'listen');
+  rep.disabled = !(playing && accepting && G.call === 'listen');
+}
+let msgT = 0;
+function msg(txt) { const m = $('bgMsg'); m.textContent = txt; m.classList.add('on'); clearTimeout(msgT); msgT = setTimeout(() => m.classList.remove('on'), 1800); }
+function histPush(c, st) { histList.push({ num: c.num, st, e: entries[c.ei] }); renderHist(); }
+function renderHist() {
+  const max = window.innerWidth < 780 ? 9 : 12;
+  $('bgHist').innerHTML = histList.slice(-max).map(h => '<i class="' + h.st + '" style="--c:' + BALL_COL[letterOf(h.num)] + '" title="' + esc(h.e.pl + ' — ' + h.e.fx) + '">' + h.num + '</i>').join('');
+}
+function updHud() {
+  $('bgScore').textContent = score;
+  $('bgBingoN').textContent = bingoCount;
+  $('bgErr').textContent = errors;
+  $('bgHits').textContent = hits + ' / ' + boardWords;
+  $('bgCallN').textContent = callPos + ' / ' + calls.length;
+  $('bgTime').textContent = fmtTime(timerVal());
+}
+function bump(id) { const el = $(id); if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+function hudFlash(id, cls) {
+  const el = $(id); if (!el) return;
+  el.classList.remove('ok', 'bad'); void el.offsetWidth; el.classList.add(cls);
+  clearTimeout(el._hf); el._hf = setTimeout(() => el.classList.remove(cls), 800);
+}
+
+// ═══ Czas: zegar gry i pasek czasu na słówko (stoją, gdy okno zasłania kartę albo karta jest w tle) ═══
+function timerVal() { return (tAcc + (tOn ? Date.now() - tStart : 0)) / 1000; }
+function timerStart() { if (tOn) return; tOn = true; tStart = Date.now(); clearInterval(tInt); tInt = setInterval(() => { $('bgTime').textContent = fmtTime(timerVal()); }, 500); }
+function timerStop() { if (tOn) { tAcc += Date.now() - tStart; tOn = false; } clearInterval(tInt); }
+function timerReset() { tOn = false; tAcc = 0; tPaused = false; clearInterval(tInt); $('bgTime').textContent = '0:00'; }
+function setTbar(frac, low) { const t = $('bgTbar'); $('bgTbarIn').style.width = (clamp(frac, 0, 1) * 100).toFixed(1) + '%'; t.classList.toggle('low', !!low); }
+function callTimerStart(sec) {
+  callTimerStop();
+  ct.limit = sec * 1000; ct.used = 0; ct.lastSec = -1;
+  $('bgTbar').classList.toggle('off', !sec);
+  setTbar(1, false);
+  if (sec) callTimerResume();
+}
+function callTimerResume() { if (ct.on || !ct.limit) return; ct.on = true; ct.t0 = performance.now(); ct.raf = requestAnimationFrame(callLoop); }
+function callTimerPause() { if (!ct.on) return; ct.used += performance.now() - ct.t0; ct.on = false; cancelAnimationFrame(ct.raf); }
+function callTimerStop() { ct.on = false; cancelAnimationFrame(ct.raf); ct.limit = 0; }
+function callLoop() {
+  if (!ct.on) return;
+  const used = ct.used + performance.now() - ct.t0, left = ct.limit - used, frac = left / ct.limit;
+  setTbar(frac, frac < 0.3);
+  if (left <= 3000 && left > 0) { const s = Math.ceil(left / 1000); if (s !== ct.lastSec) { ct.lastSec = s; SFX.tick(); } }
+  if (left <= 0) { ct.on = false; setTbar(0, true); onTimeout(); return; }
+  ct.raf = requestAnimationFrame(callLoop);
+}
+function pauseAll() { if (tOn) { timerStop(); tPaused = true; } callTimerPause(); }
+function resumeAll() {
+  if (!playing || ended || isBlocked()) return;
+  if (tPaused) { tPaused = false; timerStart(); }
+  if (accepting) callTimerResume();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseAll(); else resumeAll(); });
+
+// ═══ Efekty: tusz przy pieczątce, konfetti przy BINGO (canvas nad salą) ═══
+const fx = { el: null, g: null, w: 0, h: 0, pr: 1, parts: [], raf: 0 };
+function layoutFx() {
+  fx.el = $('bgFx'); if (!fx.el) return;
+  const r = fx.el.getBoundingClientRect();
+  fx.pr = Math.min(window.devicePixelRatio || 1, 1.5);
+  fx.w = r.width; fx.h = r.height;
+  fx.el.width = Math.max(1, Math.round(r.width * fx.pr)); fx.el.height = Math.max(1, Math.round(r.height * fx.pr));
+  fx.g = fx.el.getContext('2d');
+}
+function relRect(el) {
+  const a = el.getBoundingClientRect(), b = $('bgGame').getBoundingClientRect();
+  return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height };
+}
+function inkBurst(cx, cy, col) {
+  if (Math.abs(fx.w - $('bgGame').clientWidth) > 2 || Math.abs(fx.h - $('bgGame').clientHeight) > 2) layoutFx();
+  for (let i = 0; i < 18; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 150;
+    fx.parts.push({ k: i % 3 ? 'drop' : 'star', x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0, max: 0.45 + Math.random() * 0.4,
+      s: 2 + Math.random() * 3, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 8, c: i % 3 ? col : ['#fff4c2', '#ffd56b'][i % 2] });
+  }
+  runFx();
+}
+function confetti(cnt) {
+  if (Math.abs(fx.w - $('bgGame').clientWidth) > 2 || Math.abs(fx.h - $('bgGame').clientHeight) > 2) layoutFx();
+  const cols = ['#ff5d73', '#ffd166', '#06d6a0', '#4dabf7', '#b197fc', '#ff922b'];
+  for (let i = 0; i < (cnt || 130); i++) {
+    fx.parts.push({ k: 'conf', x: Math.random() * fx.w, y: -20 - Math.random() * fx.h * 0.4, vx: (Math.random() - 0.5) * 60, vy: 90 + Math.random() * 120,
+      life: 0, max: 3 + Math.random() * 1.5, s: 5 + Math.random() * 5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 10, c: cols[i % cols.length], sw: Math.random() * 6 });
+  }
+  runFx();
+}
+function runFx() {
+  if (fx.raf || !fx.g) return;
+  let last = performance.now();
+  const step = now => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const g = fx.g; g.setTransform(fx.pr, 0, 0, fx.pr, 0, 0); g.clearRect(0, 0, fx.w, fx.h);
+    fx.parts = fx.parts.filter(p => (p.life += dt) < p.max);
+    for (const p of fx.parts) {
+      const t = p.life / p.max;
+      if (p.k === 'conf') { p.vy = Math.min(p.vy + 40 * dt, 170); p.x += (p.vx + Math.sin(p.life * 3 + p.sw) * 40) * dt; p.y += p.vy * dt; }
+      else { p.vx *= 1 - 2.4 * dt; p.vy = p.vy * (1 - 2.4 * dt) + 240 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+      p.rot += p.vr * dt;
+      g.globalAlpha = p.k === 'conf' ? Math.min(1, (1 - t) * 3) : 1 - t * t;
+      g.fillStyle = p.c;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
+      if (p.k === 'conf') g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2 * (0.4 + Math.abs(Math.sin(p.life * 6 + p.sw))));
+      else if (p.k === 'star') star(g, p.s * 1.6);
+      else { g.beginPath(); g.arc(0, 0, p.s * (1 - t * 0.5), 0, 6.283); g.fill(); }
+      g.restore();
+    }
+    g.globalAlpha = 1;
+    if (fx.parts.length && !document.hidden) fx.raf = requestAnimationFrame(step);
+    else { fx.raf = 0; g.clearRect(0, 0, fx.w, fx.h); if (document.hidden) fx.parts = []; }
+  };
+  fx.raf = requestAnimationFrame(step);
+}
+function star(g, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.fill(); }
+function floatText(x, y, txt) {
+  const el = document.createElement('div');
+  el.className = 'bg-float'; el.textContent = txt;
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  $('bgGame').appendChild(el); setTimeout(() => el.remove(), 1200);
+}
+function pop(txt) { const p = $('bgPop'); p.textContent = txt; p.classList.remove('show'); void p.offsetWidth; p.classList.add('show'); }
+
+// ═══ Przełączniki dźwięku i lektora ═══
+function syncToggles() {
+  const s = $('sfxBtn'), v = $('voiceBtn');
+  s.textContent = cfg.sfx ? '🔊 Dźwięki' : '🔇 Dźwięki'; s.classList.toggle('off', !cfg.sfx); s.setAttribute('aria-pressed', cfg.sfx ? 'true' : 'false');
+  v.textContent = cfg.voice ? '🗣️ Lektor' : '🤐 Lektor'; v.classList.toggle('off', !cfg.voice); v.setAttribute('aria-pressed', cfg.voice ? 'true' : 'false');
+  v.title = 'Lektor czyta słówko po odpowiedzi (w trybie 👂 Słucham losowane słówko jest czytane zawsze)';
+}
+function toggleSfx() { cfg.sfx = !cfg.sfx; saveCfg(); syncToggles(); if (cfg.sfx) SFX.good(); }
+function toggleVoice() { cfg.voice = !cfg.voice; saveCfg(); syncToggles(); if (!cfg.voice) { ttsQ.length = 0; try { speechSynthesis.cancel(); } catch (e) {} } }
+
+// ═══ Zdarzenia: pola karty, przyciski, klawiatura (strzałki po polach, Enter/spacja zaznacza, N = Nie mam, R = powtórz) ═══
+$('bgGrid').addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.bc'); if (!b) return;
+  ac(); onCell(+b.dataset.i);
+});
+$('bgNone').addEventListener('click', () => { ac(); onNone(); });
+$('bgRep').addEventListener('click', repeatCall);
+$('bgOverlay').addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-say]');
+  if (b) say(b.getAttribute('data-say'), null, true);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { bgHelp(false); return; }
+  if (!document.body.classList.contains('in-game') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($('htpModal').classList.contains('open') || !$('bgOverlay').classList.contains('hide')) return;
+  const k = (e.key || '').toLowerCase();
+  if (k === 'n') { e.preventDefault(); onNone(); return; }
+  if (k === 'r') { e.preventDefault(); repeatCall(); return; }
+  const dir = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
+  if (!dir || !cells.length) return;
+  e.preventDefault();
+  const curI = cells.findIndex(c => c.el === document.activeElement);
+  if (curI < 0) { cells[0].el.focus(); return; }
+  const r = clamp(Math.floor(curI / size) + dir[1], 0, size - 1), c = clamp(curI % size + dir[0], 0, size - 1);
+  cells[r * size + c].el.focus();
+});
+
+// ═══ Start strony ═══
+let _rzT = null;
+window.addEventListener('resize', () => { clearTimeout(_rzT); _rzT = setTimeout(() => { layoutFx(); if (document.body.classList.contains('in-game')) { fitCells(); renderHist(); } }, 140); });
+(function init() {
+  makeTextures(); buildGlobe();
+  renderOpts(); syncToggles(); setButtons();
+  if (typeof BOOKS === 'undefined') return;
+  const bs = $('bookSel');
+  Object.values(BOOKS).filter(b => !b.adminOnly).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'pl')).forEach(b => {
+    const o = document.createElement('option'); o.value = b.id; o.textContent = (b.icon || '📖') + ' ' + b.name; bs.appendChild(o);
+  });
+  const bP = PARAMS.get('book'), uP = PARAMS.get('unit');
+  if (bP && BOOKS[bP]) {
+    const uk = (!uP || uP === '__all__') ? 'all' : uP;
+    const okUnit = uk === 'all' || (BOOKS[bP].units && BOOKS[bP].units[uk]);
+    const target = okUnit ? uk : 'all';
+    if (BOOKS[bP].adminOnly && !bs.querySelector('option[value="' + CSS.escape(bP) + '"]')) {      // podręcznik tylko dla admina — gdy przyszedł w adresie
+      const o = document.createElement('option'); o.value = bP; o.textContent = (BOOKS[bP].icon || '📖') + ' ' + BOOKS[bP].name; bs.appendChild(o);
+    }
+    bs.value = bP; onBookChange(); $('unitSel').value = target;
+    if (enterGame(bP, target)) showStart();
+  }
+})();
+</script>
+<script src="consent.js"></script>
+</body>
+</html>

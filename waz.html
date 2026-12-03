@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐍 Wąż wyrazowy — Sowie Fiszki</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<script src="data.js"></script>
+<script src="game-stats.js"></script>
+<style>
+/* ═══ Wąż wyrazowy / Spirala — słówka ukryte w ciągu liter na wężu albo na muszli ślimaka ═══ */
+:root{
+  --gold:255,200,90; --ok:46,229,157; --bad:255,84,104;
+  --text:#fff; --muted:rgba(226,245,228,.86);
+  --hfont:'Exo 2','Nunito',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{
+  font-family:'Nunito',system-ui,sans-serif;color:var(--text);
+  background:#061409 radial-gradient(ellipse 120% 85% at 50% -12%,#1f6b3f 0%,#0f3a24 52%,#05110a 100%) fixed;
+  min-height:100vh;overflow-x:hidden;position:relative;
+}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse 60% 40% at 50% 0%,rgba(170,255,170,.14),transparent 70%);}
+
+/* ── Ramka: szkło + złote narożniki ── */
+.sf{
+  --c:var(--gold); --k:14px; --t:2px; --g1:rgba(18,56,36,.9); --g2:rgba(6,24,14,.94);
+  background:
+    linear-gradient(rgb(var(--c)) 0 0) left top/var(--k) var(--t) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) left top/var(--t) var(--k) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) right top/var(--k) var(--t) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) right top/var(--t) var(--k) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) left bottom/var(--k) var(--t) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) left bottom/var(--t) var(--k) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) right bottom/var(--k) var(--t) no-repeat,
+    linear-gradient(rgb(var(--c)) 0 0) right bottom/var(--t) var(--k) no-repeat,
+    repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px),
+    linear-gradient(180deg,var(--g1),var(--g2));
+  border:1px solid rgba(var(--c),.5);border-radius:3px;
+  box-shadow:0 0 14px rgba(var(--c),.3),inset 0 0 18px rgba(var(--c),.1);
+}
+
+.back-link{
+  position:fixed;top:12px;left:12px;z-index:40;
+  display:inline-flex;align-items:center;gap:6px;padding:8px 15px;
+  background:rgba(12,40,24,.82);border:1px solid rgba(var(--gold),.55);
+  border-radius:100px;color:#fff3dc;font-weight:800;font-size:.84rem;
+  text-decoration:none;box-shadow:0 0 12px rgba(var(--gold),.22);transition:background .2s,box-shadow .2s;
+}
+.back-link:hover{background:rgba(26,72,44,.92);box-shadow:0 0 18px rgba(var(--gold),.45);}
+body.in-game .back-link{position:absolute;}
+
+/* ── „Jak grać?” ── */
+.htp-btn{
+  position:fixed;top:12px;right:12px;z-index:40;cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;padding:8px 14px;font-family:inherit;
+  background:rgba(12,40,24,.82);border:1px solid rgba(var(--gold),.55);border-radius:100px;
+  color:#fff3dc;font-weight:800;font-size:.84rem;box-shadow:0 0 12px rgba(var(--gold),.22);
+}
+.htp-btn:hover{background:rgba(26,72,44,.92);}
+body.in-game .htp-btn{position:absolute;}
+.htp-modal{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(3,12,7,.78);}
+.htp-modal.open{display:flex;}
+.htp-box{--k:18px;max-width:580px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:24px 22px 20px;}
+.htp-box h2{font-family:var(--hfont);font-size:1.35rem;color:#ffe2a0;margin-bottom:12px;text-shadow:0 0 12px rgba(var(--gold),.5);}
+.htp-box ol{padding-left:22px;display:flex;flex-direction:column;gap:8px;font-size:.92rem;line-height:1.45;color:#eefbe9;}
+.htp-box ol strong{color:#ffd08a;}
+.htp-box .htp-close{margin-top:16px;width:100%;}
+
+/* ── Ekran wyboru ── */
+.wrap{max-width:600px;margin:0 auto;padding:72px 16px 26px;position:relative;z-index:1;}
+.title-card{--k:20px;padding:22px 22px 22px;}
+.logo{display:block;width:250px;max-width:100%;height:auto;margin:0 auto 6px;overflow:visible;}
+.title{
+  font-family:var(--hfont);font-size:clamp(1.7rem,4.8vw,2.4rem);font-weight:800;letter-spacing:.06em;
+  text-align:center;margin-bottom:4px;color:#ffe2a0;text-transform:uppercase;
+  text-shadow:0 0 14px rgba(var(--gold),.6),0 2px 0 rgba(0,0,0,.4);
+}
+.subtitle{text-align:center;color:var(--muted);font-size:.92rem;margin-bottom:8px;line-height:1.5;}
+label.fl{display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.12em;color:#ffd590;font-weight:800;margin:14px 0 6px;font-family:var(--hfont);}
+select{
+  width:100%;padding:12px 14px;font-size:.95rem;font-family:inherit;font-weight:700;
+  background:rgba(4,18,10,.6);border:1px solid rgba(var(--gold),.45);border-radius:6px;color:var(--text);outline:none;
+}
+select option{background:#123a24;color:#fff;}
+select:focus{border-color:rgb(var(--gold));box-shadow:0 0 0 3px rgba(var(--gold),.25);}
+select:disabled{opacity:.55;}
+.btn-start{
+  width:100%;margin-top:18px;padding:14px;font-size:1.12rem;font-weight:800;
+  font-family:var(--hfont);letter-spacing:.07em;cursor:pointer;text-decoration:none;display:inline-block;text-align:center;
+  background:linear-gradient(135deg,#ffd673,#ff9a2e);border:none;border-radius:100px;
+  color:#2a1402;box-shadow:0 0 22px rgba(255,170,60,.5),inset 0 1px 0 rgba(255,255,255,.55);transition:transform .15s,box-shadow .2s;
+}
+.btn-start:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 0 30px rgba(255,170,60,.7),inset 0 1px 0 rgba(255,255,255,.55);}
+.btn-start:disabled{opacity:.5;cursor:not-allowed;}
+.btn-ghost{width:100%;margin-top:10px;cursor:pointer;font-family:inherit;font-weight:800;font-size:.86rem;padding:9px;text-decoration:none;display:inline-block;text-align:center;
+  background:rgba(4,18,10,.45);border:1px solid rgba(var(--gold),.4);border-radius:100px;color:#fff1d6;}
+.btn-ghost:hover{background:rgba(26,72,44,.7);}
+.info{margin-top:16px;padding:12px 14px;background:rgba(4,18,10,.45);border:1px dashed rgba(var(--gold),.35);border-radius:6px;font-size:.8rem;color:var(--muted);line-height:1.5;}
+.info strong{color:#ffd08a;}
+.footer{text-align:center;font-size:.72rem;color:rgba(255,255,255,.72);font-weight:700;margin-top:10px;padding:6px;}
+.bottom-back{text-align:center;margin:20px 0 10px;}
+.bottom-back .back-link,body.in-game .bottom-back .back-link{position:static;}
+
+/* Ustawienia: kształt, poziom, długość (przyciski) */
+.opt-label{font-family:var(--hfont);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:#ffd590;font-weight:800;text-align:left;margin:12px 0 6px;}
+.opt-row{display:grid;grid-template-columns:repeat(var(--n,3),1fr);gap:7px;}
+.opt-btn{cursor:pointer;font-family:inherit;color:#fff3dc;text-align:center;padding:8px 4px 7px;border-radius:8px;min-height:44px;min-width:0;
+  background:rgba(4,18,10,.5);border:1px solid rgba(var(--gold),.32);transition:box-shadow .2s,background .2s,transform .15s;}
+.opt-btn b{display:block;font-size:1.35rem;line-height:1.1;}
+.opt-btn span{display:block;font-family:var(--hfont);font-weight:800;font-size:.86rem;margin-top:2px;}
+.opt-btn small{display:block;font-size:.68rem;color:var(--muted);font-weight:700;line-height:1.25;margin-top:2px;}
+.opt-btn:hover{transform:translateY(-1px);background:rgba(26,72,44,.6);}
+.opt-btn.on{background:linear-gradient(180deg,rgba(255,200,90,.28),rgba(110,70,20,.42));border-color:rgb(var(--gold));box-shadow:0 0 14px rgba(var(--gold),.45),inset 0 0 12px rgba(var(--gold),.2);}
+.opt-btn:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+
+/* ═══ Ekran gry ═══ */
+#gameScreen{display:none;width:100%;max-width:1180px;margin:0 auto;padding:54px 12px 12px;position:relative;z-index:1;}
+body.in-game .wrap{display:none;}
+body.in-game #gameScreen{display:block;}
+#wzGame{--k:18px;padding:10px;position:relative;}
+@media (max-width:640px){ #gameScreen{padding:52px 6px 8px;} #wzGame{padding:7px;} }
+
+/* HUD — ścięte rogi, złoto */
+.hud{display:flex;justify-content:center;gap:8px;margin-bottom:8px;}
+.hud-box{flex:0 1 170px;min-width:0;filter:drop-shadow(0 0 6px rgba(var(--c,var(--gold)),.45));transition:filter .25s;}
+.hud-box .bd{padding:1.5px;background:linear-gradient(135deg,rgb(var(--c,var(--gold))),rgba(var(--c,var(--gold)),.4));clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);}
+.hud-box .in{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px 0 10px;background:linear-gradient(180deg,rgba(20,60,36,.96),rgba(6,24,14,.97));clip-path:polygon(9.4px 0,100% 0,100% calc(100% - 9.4px),calc(100% - 9.4px) 100%,0 100%,0 9.4px);}
+.hud-box svg{width:22px;height:22px;flex:none;}
+.hud-box .ic{font-size:1.2rem;line-height:1;flex:none;}
+.hud-pv{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;}
+.hud-pv small{font-family:var(--hfont);font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#e8c98a;line-height:1;white-space:nowrap;}
+.hud-pv b{font-family:var(--hfont);font-weight:800;font-size:1.12rem;line-height:1;color:#fff;text-shadow:0 0 8px rgba(var(--gold),.6);white-space:nowrap;font-variant-numeric:tabular-nums;}
+.hud-box.bump .in{animation:wzBump .45s ease-out;}
+@keyframes wzBump{0%{transform:scale(1)}30%{transform:scale(1.1)}100%{transform:scale(1)}}
+.hud-box.ok{filter:drop-shadow(0 0 9px rgba(var(--ok),.95));}
+.hud-box.ok .bd{background:linear-gradient(135deg,rgb(var(--ok)),rgba(var(--ok),.45));}
+.hud-box.bad{filter:drop-shadow(0 0 9px rgba(var(--bad),.9));}
+.hud-box.bad .bd{background:linear-gradient(135deg,rgb(var(--bad)),rgba(var(--bad),.45));}
+.hud-box.fire .hud-pv b{color:#ffd27a;text-shadow:0 0 10px rgba(255,120,40,.9);}
+@media (max-width:640px){
+  .hud{gap:5px;margin-bottom:6px;}
+  .hud-box .in{height:40px;padding:0 7px;gap:5px;}
+  .hud-box svg{width:17px;height:17px;}
+  .hud-box .ic{font-size:1rem;}
+  .hud-pv b{font-size:.98rem;}
+}
+@media (max-width:360px){ .hud-box svg,.hud-box .ic{display:none;} }
+
+/* Dymek nad planszą: co zaznaczasz, podpowiedzi, wynik */
+/* stała wysokość (2 linijki) — plansza nie może skakać w trakcie przeciągania */
+#wzBubble{height:46px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;
+  padding:4px 12px;margin-bottom:8px;border-radius:12px;font-weight:800;font-size:.9rem;line-height:1.25;color:#eefbe9;
+  background:rgba(4,18,10,.55);border:1px solid rgba(var(--gold),.28);transition:background .2s,border-color .2s;}
+#wzBubble .bt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;}
+#wzBubble b{color:#ffe08a;}
+#wzBubble .sl{font-family:var(--hfont);font-size:1.08rem;letter-spacing:.12em;color:#fff3a0;overflow-wrap:anywhere;}
+#wzBubble.ok{background:rgba(20,110,60,.55);border-color:rgba(var(--ok),.7);}
+#wzBubble.bad{background:rgba(120,20,40,.55);border-color:rgba(var(--bad),.75);animation:wzShakeX .35s ease;}
+#wzBubble.hint{background:rgba(120,80,10,.5);border-color:rgba(var(--gold),.8);}
+@keyframes wzShakeX{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}60%{transform:translateX(4px)}}
+@media (max-width:640px){ #wzBubble{font-size:.8rem;height:44px;padding:4px 8px;margin-bottom:6px;} #wzBubble .sl{font-size:.98rem;letter-spacing:.08em;} }
+
+/* Plansza + lista podpowiedzi */
+.wz-main{display:flex;gap:10px;align-items:stretch;}
+.wz-boardwrap{flex:1 1 auto;min-width:0;}
+#wzBoard{position:relative;border-radius:14px;overflow:hidden;padding:6px;display:flex;align-items:center;justify-content:center;
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 42%,rgba(255,250,225,.5),rgba(255,250,225,0) 70%),
+    radial-gradient(ellipse 120% 100% at 50% 50%,rgba(0,0,0,0) 58%,rgba(70,40,0,.38) 100%),
+    var(--sand,linear-gradient(#e3c992,#e3c992));
+  background-color:#e3c992;background-size:auto,auto,160px 160px;
+  box-shadow:inset 0 0 0 2px rgba(255,226,160,.4),inset 0 3px 12px rgba(0,0,0,.45);}
+body.spiral #wzBoard{
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 42%,rgba(220,255,190,.32),rgba(220,255,190,0) 70%),
+    radial-gradient(ellipse 120% 100% at 50% 50%,rgba(0,0,0,0) 58%,rgba(0,30,0,.42) 100%),
+    var(--moss,linear-gradient(#5f9440,#5f9440));
+  background-color:#5f9440;background-size:auto,auto,160px 160px;}
+#wzSvg{display:block;overflow:visible;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;flex:none;}
+.wz-side{flex:0 0 290px;min-width:0;display:flex;flex-direction:column;padding:10px;--k:12px;}
+.side-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-family:var(--hfont);font-weight:800;color:#ffe2a0;font-size:.98rem;}
+.side-head span{font-variant-numeric:tabular-nums;color:#fff;background:rgba(4,18,10,.55);border:1px solid rgba(var(--gold),.35);border-radius:100px;padding:2px 10px;font-size:.88rem;}
+#wzHint{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-bottom:8px;cursor:pointer;border:0;border-radius:12px;
+  font-family:var(--hfont);font-weight:800;font-size:.95rem;color:#2a1402;background:linear-gradient(135deg,#ffe08a,#ffb547);
+  box-shadow:0 3px 0 #a8641a,0 0 14px rgba(255,190,60,.35);transition:transform .1s,filter .2s;}
+#wzHint small{font-family:'Nunito',sans-serif;font-size:.72rem;font-weight:800;opacity:.8;}
+#wzHint:active{transform:translateY(2px);box-shadow:0 1px 0 #a8641a;}
+#wzHint:disabled{filter:grayscale(.8) brightness(.7);cursor:not-allowed;}
+#wzClues{display:flex;flex-direction:column;gap:6px;overflow:auto;padding:2px;min-height:0;flex:1 1 auto;}
+.cl{display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;font-family:inherit;min-height:46px;padding:5px 10px 5px 6px;border-radius:10px;border:0;
+  background:#fdf8ec;color:#2c2340;box-shadow:0 2px 0 rgba(0,0,0,.28),inset 0 0 0 1px rgba(120,90,30,.25);transition:background .25s,box-shadow .25s;-webkit-tap-highlight-color:transparent;}
+.cl-em{font-size:1.35rem;flex:none;width:1.65em;text-align:center;line-height:1;}
+.cl-tx{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;gap:1px;}
+.cl-pl{font-weight:900;font-size:.95rem;line-height:1.15;overflow-wrap:break-word;}
+.cl-hl{font-family:var(--hfont);font-weight:800;font-size:.8rem;letter-spacing:.12em;color:#7a5a12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cl-hl small{letter-spacing:0;color:#8a7a50;font-family:'Nunito',sans-serif;font-weight:800;margin-left:6px;}
+.cl-fx{font-weight:900;font-size:.9rem;color:#1d1630;overflow-wrap:break-word;}
+.cl-fx i{font-style:normal;font-size:.8rem;}
+.cl-ck{flex:none;font-weight:900;color:#1b6e36;font-size:1.1rem;}
+.cl.ok{background:var(--wc);box-shadow:0 2px 0 var(--wd),inset 0 0 0 2px var(--wd);}
+.cl.ok .cl-pl{opacity:.78;font-size:.85rem;}
+.cl.rev{background:#e3e8ea;box-shadow:0 2px 0 #78909c,inset 0 0 0 2px #90a4ae;}
+.cl.focus{box-shadow:0 0 0 3px #ffb300,0 0 14px rgba(255,180,0,.75);background:#fff6d2;}
+.cl.flash{animation:wzFlash .8s ease;}
+@keyframes wzFlash{0%{transform:scale(1)}30%{transform:scale(1.05)}100%{transform:scale(1)}}
+.cl:focus-visible{outline:3px solid #fff;outline-offset:1px;}
+@media (max-width:819px){
+  .wz-main{flex-direction:column;}
+  .cl{gap:5px;padding:5px 7px 5px 4px;}
+  .cl-em{width:1.35em;font-size:1.18rem;}
+  .cl-pl{font-size:.9rem;hyphens:auto;}
+  .wz-side{flex:none;}
+  #wzClues{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));overflow:visible;}
+}
+
+/* Koraliki z literami (SVG) */
+.bd{transform-box:fill-box;transform-origin:50% 50%;transition:transform .12s ease;}
+.bd .b{fill:url(#wzBeadG);stroke:#8a6a2c;stroke-width:var(--sw,1.5px);transition:fill .2s,stroke .2s;}
+.bd .t{fill:#2b2340;font-family:'Nunito',system-ui,sans-serif;font-weight:900;text-anchor:middle;pointer-events:none;}
+.bd .rg{fill:none;stroke:#ff9800;stroke-width:var(--sw2,3px);opacity:0;}
+.bd.sel{transform:scale(1.14);}
+.bd.sel .b{fill:#fff3a0;stroke:#e6a100;}
+.bd.anchor .b{fill:#d6ecff;stroke:#1e6fd9;}
+.bd.anchor{transform:scale(1.14);}
+.bd.ok .b{fill:var(--wc);stroke:var(--wd);}
+.bd.ok .t{fill:#1d1630;}
+.bd.ok{animation:wzOk .5s cubic-bezier(.3,1.6,.5,1);}
+.bd.rev .b{fill:#e3e8ea;stroke:#78909c;}
+.bd.hint .rg{opacity:1;animation:wzRing 1s ease-in-out infinite;}
+.bd.hint .b{stroke:#ff9800;}
+.bd.bad .b{animation:wzBadFill .3s steps(1) 3;}
+.bd.bad{animation:wzShake .4s ease;}
+.bd.flash{animation:wzOk .5s cubic-bezier(.3,1.6,.5,1);}
+@keyframes wzOk{0%{transform:scale(1)}40%{transform:scale(1.32)}100%{transform:scale(1)}}
+@keyframes wzRing{0%,100%{stroke-opacity:.35;stroke-width:var(--sw2,3px)}50%{stroke-opacity:1;stroke-width:calc(var(--sw2,3px) * 1.8)}}
+@keyframes wzBadFill{0%{fill:#ff5d73;stroke:#b71c1c}50%{fill:#fff;stroke:#b71c1c}}
+@keyframes wzShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}60%{transform:translateX(3px)}}
+.cap{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:.72;}
+.cap.sel{opacity:.85;}
+#wzSvg.intro .bd{animation:wzIn .38s cubic-bezier(.3,1.6,.5,1) var(--d,0ms) both;}
+#wzSvg.intro .body{animation:wzFade .45s ease both;}
+@keyframes wzIn{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes wzFade{from{opacity:0}to{opacity:1}}
+#wzSvg.wave .bd{animation:wzWave .55s ease var(--d,0ms) both;}
+@keyframes wzWave{0%{transform:none}40%{transform:translateY(-22%) scale(1.22)}100%{transform:none}}
+/* głowa: mruganie, języczek, chrupanie */
+.eye{transform-box:fill-box;transform-origin:50% 50%;animation:wzBlink 4.2s infinite;}
+@keyframes wzBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.tongue{transform-box:fill-box;transform-origin:0% 50%;animation:wzTongue 2.6s ease-in-out infinite;}
+@keyframes wzTongue{0%,55%,100%{transform:scaleX(0)}63%,75%{transform:scaleX(1)}68%{transform:scaleX(.8)}}
+.head{transform-box:fill-box;transform-origin:30% 50%;}
+.head.chomp{animation:wzChomp .26s ease 3;}
+@keyframes wzChomp{0%,100%{transform:scale(1)}50%{transform:scale(1.16,1.1)}}
+.food{transform-box:fill-box;transform-origin:50% 50%;opacity:0;transform:scale(.3);transition:opacity .3s,transform .35s cubic-bezier(.3,1.6,.5,1);pointer-events:none;}
+.food.show{opacity:1;transform:scale(1);}
+.food.eat{opacity:0;transform:translate(var(--tx,0),var(--ty,0)) scale(.1);transition:opacity .45s ease-in .05s,transform .45s ease-in;}
+
+/* „+10”, napisy */
+.wz-float{position:absolute;z-index:16;pointer-events:none;font:800 1.3rem/1 'Exo 2',sans-serif;color:#fff6c8;
+  text-shadow:0 0 10px rgba(255,160,20,.95),0 2px 0 rgba(0,0,0,.55);transform:translate(-50%,-50%);animation:wzFloat 1.2s ease-out forwards;white-space:nowrap;}
+@keyframes wzFloat{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}20%{opacity:1;transform:translate(-50%,-60%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
+#wzFx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:70;}
+
+/* Nakładka między rundami / końca gry */
+#wzOverlay{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(3,12,7,.72);overflow:auto;}
+#wzOverlay.hide{display:none;}
+.ov-box{--k:16px;padding:20px 22px 20px;text-align:center;color:#fff;max-width:480px;width:100%;margin:auto;}
+.ov-emoji{font-size:2.5rem;line-height:1;margin-bottom:4px;}
+.ov-title{font-family:var(--hfont);font-size:1.5rem;font-weight:800;color:#ffe2a0;text-shadow:0 0 12px rgba(var(--gold),.6);margin-bottom:2px;}
+.ov-sub{font-size:.88rem;color:var(--muted);margin-bottom:8px;font-weight:700;}
+.ov-box .btn-start{margin-top:14px;}
+.owl-say{display:flex;align-items:center;gap:10px;text-align:left;margin:4px 0 12px;}
+.owl-say b{font-size:2.2rem;line-height:1;flex:none;}
+.owl-say span{position:relative;background:#fdf8ec;color:#23402c;font-weight:800;font-size:.9rem;padding:9px 12px;border-radius:12px;line-height:1.35;}
+.owl-say span::before{content:"";position:absolute;left:-7px;top:50%;margin-top:-7px;border:7px solid transparent;border-left:0;border-right-color:#fdf8ec;}
+.stars{display:flex;justify-content:center;gap:8px;margin:2px 0 10px;}
+.stars i{font-style:normal;font-size:2.2rem;line-height:1;filter:grayscale(1) brightness(.55);opacity:.55;transform:scale(.6);}
+.stars i.on{filter:none;opacity:1;animation:wzStar .5s cubic-bezier(.3,1.6,.5,1) forwards;}
+@keyframes wzStar{0%{transform:scale(.3) rotate(-30deg)}100%{transform:scale(1) rotate(0)}}
+.res-grid{display:grid;grid-template-columns:repeat(var(--n,3),1fr);gap:6px;margin-bottom:8px;}
+.res-grid div{background:rgba(4,18,10,.5);border:1px solid rgba(var(--gold),.25);border-radius:6px;padding:7px 4px;}
+.res-grid small{display:block;font-family:var(--hfont);font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;color:#e8c98a;font-weight:700;}
+.res-grid b{font-family:var(--hfont);font-size:1.12rem;font-weight:800;color:#fff;}
+.rec{font-size:.85rem;font-weight:800;color:#ffe08a;margin:2px 0 8px;}
+.rec.new{animation:wzBump .6s ease-out 2;}
+.wl{max-height:130px;overflow:auto;display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:4px 0 2px;padding:2px;}
+.wl button{cursor:pointer;font:700 .76rem/1.2 'Nunito',sans-serif;color:#2c2340;background:var(--wc,#fdf8ec);border:0;border-radius:6px;padding:5px 8px;box-shadow:0 1px 2px rgba(0,0,0,.35);min-height:30px;}
+.wl button em{font-style:normal;color:#1b2a6b;font-weight:900;}
+.wl button.rev{background:#e3e8ea;}
+.ov-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px;}
+.ov-btns .btn-start{width:auto;margin:0;padding:11px 22px;font-size:.98rem;}
+.ov-btns .btn-ghost{width:auto;margin:0;padding:10px 18px;}
+
+/* Przyciski pod planszą */
+.wz-controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin-top:12px;}
+.wz-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-decoration:none;min-height:40px;
+  padding:9px 18px;border:none;border-radius:100px;font-family:var(--hfont);font-weight:800;font-size:.92rem;letter-spacing:.02em;}
+.wz-btn.gd{background:linear-gradient(135deg,#ffd673,#ff9a2e);color:#2a1402;box-shadow:0 0 16px rgba(255,170,60,.45),inset 0 1px 0 rgba(255,255,255,.5);}
+.wz-btn.dk{background:rgba(12,40,24,.85);color:#fff1d6;border:1px solid rgba(var(--gold),.45);}
+.wz-btn.dk.off{opacity:.6;}
+.wz-btn:hover{filter:brightness(1.08);}
+.wz-unit{font-size:.8rem;font-weight:800;color:var(--muted);text-align:center;margin-top:8px;}
+#gameScreen .bottom-back{margin:14px 0 4px;}
+
+@media (prefers-reduced-motion:reduce){
+  .bd,.food,.cl{transition-duration:.01s!important;}
+  .bd.ok,.bd.bad,.bd.flash,.eye,.tongue,.head.chomp,#wzSvg.intro .bd,#wzSvg.wave .bd{animation:none!important;}
+}
+@media print{
+  .back-link,.htp-btn,.htp-modal{display:none!important;}
+  body{background:#fff;color:#000;}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="gStar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset="1" stop-color="#ffb300"/></linearGradient>
+    <radialGradient id="wzBeadG" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#fdf6e3"/><stop offset="1" stop-color="#ead6a6"/></radialGradient>
+    <radialGradient id="wzHeadG" cx=".58" cy=".4" r=".72"><stop offset="0" stop-color="#a6e985"/><stop offset=".6" stop-color="#4caf50"/><stop offset="1" stop-color="#2e7d32"/></radialGradient>
+    <linearGradient id="wzTailG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#62c466"/><stop offset="1" stop-color="#2f8a3a"/></linearGradient>
+    <radialGradient id="wzSkinG" cx=".62" cy=".4" r=".8"><stop offset="0" stop-color="#eef3b4"/><stop offset=".6" stop-color="#c2cf74"/><stop offset="1" stop-color="#8e9f45"/></radialGradient>
+    <radialGradient id="wzAppleG" cx=".35" cy=".35" r=".75"><stop offset="0" stop-color="#ff9a8f"/><stop offset=".55" stop-color="#e53935"/><stop offset="1" stop-color="#9f1d1d"/></radialGradient>
+    <linearGradient id="wzLeafG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b5ea7c"/><stop offset="1" stop-color="#3f8f2f"/></linearGradient>
+    <radialGradient id="wzApexG" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fff7e2"/><stop offset="1" stop-color="#dc9c4c"/></radialGradient>
+  </defs>
+</svg>
+
+<a href="app.html" class="back-link">← Powrót do Sowie Fiszki</a>
+<button type="button" class="htp-btn" onclick="wzHelp(true)">ℹ️ Jak grać?</button>
+
+<!-- ─── EKRAN WYBORU ─── -->
+<div class="wrap" id="setupScreen">
+  <div class="title-card sf">
+    <svg class="logo" viewBox="0 0 280 104" aria-hidden="true">
+      <path id="logoSp" d="M24 70 C 58 30, 94 30, 126 58 S 194 88, 222 52" fill="none"/>
+      <use href="#logoSp" stroke="rgba(0,0,0,.28)" stroke-width="34" stroke-linecap="round" transform="translate(2 5)"/>
+      <use href="#logoSp" stroke="#14532d" stroke-width="34" stroke-linecap="round"/>
+      <use href="#logoSp" stroke="#3fa34d" stroke-width="29" stroke-linecap="round"/>
+      <use href="#logoSp" stroke="#7fcf5e" stroke-opacity=".5" stroke-width="15"/>
+      <g id="logoBeads"></g>
+      <g id="logoHead"></g>
+    </svg>
+    <h1 class="title">Wąż wyrazowy</h1>
+    <div class="subtitle">W wężu ukryły się słówka — litery stoją jedna za drugą, <strong>bez spacji</strong>.<br>Znajdź je wszystkie!</div>
+
+    <label class="fl" for="bookSel">📚 Podręcznik</label>
+    <select id="bookSel" onchange="onBookChange()">
+      <option value="">— Wybierz —</option>
+    </select>
+
+    <label class="fl" for="unitSel">📑 Rozdział</label>
+    <select id="unitSel" disabled>
+      <option value="">— Najpierw wybierz podręcznik —</option>
+    </select>
+
+    <div data-opts></div>
+
+    <button class="btn-start" id="startBtn" onclick="startFromSetup()" disabled>🐍 ZACZYNAMY</button>
+
+    <div class="info">
+      💡 Obok węża jest lista <strong>polskich słówek</strong>. Znajdź w wężu ich <strong>tłumaczenia</strong> i zaznacz je: przeciągnij palcem (albo myszką) po literach od pierwszej do ostatniej — albo kliknij pierwszą, a potem ostatnią literę. W trybie <strong>🌀 Spirala</strong> litery biegną po muszli ślimaka — od jego głowy aż do środka.
+    </div>
+  </div>
+  <div class="bottom-back"><a href="app.html" class="back-link">← Wróć do Sowie Fiszki</a></div>
+  <div class="footer">© 2026 Sowie Fiszki</div>
+</div>
+
+<!-- ─── EKRAN GRY ─── -->
+<div id="gameScreen">
+  <div id="wzGame" class="sf">
+    <div class="hud">
+      <div class="hud-box" id="hWords"><div class="bd"><div class="in">
+        <span class="ic" aria-hidden="true" id="wzShapeIc">🐍</span>
+        <div class="hud-pv"><small id="wzWordsLbl">Słówka</small><b id="wzWords">0 / 0</b></div>
+      </div></div></div>
+      <div class="hud-box" id="hTime"><div class="bd"><div class="in">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.2" fill="none" stroke="#ffd98a" stroke-width="2"/><path d="M12 8.6V13l3 2M10 2.8h4" stroke="#fff3cf" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        <div class="hud-pv"><small>Czas</small><b id="wzTime">0:00</b></div>
+      </div></div></div>
+      <div class="hud-box" id="hScore"><div class="bd"><div class="in">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7L12 17.8l-6.2 3.3 1.2-7L1.9 9.2l7-1z" fill="url(#gStar)" stroke="#fff6c8" stroke-width=".8"/></svg>
+        <div class="hud-pv"><small>Wynik</small><b id="wzScore">0</b></div>
+      </div></div></div>
+      <div class="hud-box" id="hStreak"><div class="bd"><div class="in">
+        <span class="ic" aria-hidden="true">🔥</span>
+        <div class="hud-pv"><small>Seria</small><b id="wzStreak">0</b></div>
+      </div></div></div>
+    </div>
+    <div id="wzBubble" aria-live="polite"></div>
+    <div class="wz-main">
+      <div class="wz-boardwrap">
+        <div id="wzBoard"><svg id="wzSvg" aria-label="Plansza z literami" role="img"></svg></div>
+      </div>
+      <aside class="wz-side sf" id="wzSide">
+        <div class="side-head"><b>🔍 Znajdź słówka</b><span id="wzLeft">0 / 0</span></div>
+        <button type="button" id="wzHint" onclick="useHint()">💡 Podpowiedź <small id="wzHintCost">pierwsza litera</small></button>
+        <div id="wzClues"></div>
+      </aside>
+    </div>
+  </div>
+  <div class="wz-unit" id="wzUnit"></div>
+  <div class="wz-controls">
+    <button type="button" class="wz-btn gd" onclick="newGame()">🔄 Nowa gra</button>
+    <button type="button" class="wz-btn dk" onclick="showStart(true)">⚙️ Ustawienia</button>
+    <button type="button" class="wz-btn dk" id="sfxBtn" onclick="toggleSfx()">🔊 Dźwięki</button>
+    <button type="button" class="wz-btn dk" id="voiceBtn" onclick="toggleVoice()">🗣️ Lektor</button>
+  </div>
+  <div class="bottom-back"><a href="app.html" class="back-link">← Wróć do Sowie Fiszki</a></div>
+</div>
+
+<div id="wzOverlay" class="hide"></div>
+<canvas id="wzFx" aria-hidden="true"></canvas>
+
+<!-- ─── JAK GRAĆ? ─── -->
+<div class="htp-modal" id="htpModal" onclick="if(event.target===this)wzHelp(false)">
+  <div class="htp-box sf" role="dialog" aria-modal="true" aria-labelledby="htpTitle">
+    <h2 id="htpTitle">ℹ️ Jak grać w Węża wyrazowego?</h2>
+    <ol>
+      <li>Wybierz <strong>podręcznik</strong> i <strong>rozdział</strong>, a potem <strong>kształt</strong> (🐍 wąż albo 🌀 spirala), <strong>poziom</strong> i <strong>długość gry</strong>.</li>
+      <li>W wężu ukryły się <strong>słówka w języku obcym</strong>. Litery stoją jedna za drugą, bez spacji, a między słówkami są przypadkowe litery. Czytaj od ogona do głowy węża — w spirali od głowy ślimaka aż do środka muszli.</li>
+      <li>Obok (na telefonie — pod spodem) masz listę <strong>polskich słówek</strong>. Na poziomie <strong>🐣 łatwym</strong> widzisz też pierwszą literę i liczbę liter, a na <strong>🦅 trudnym</strong> — tylko polskie słówko.</li>
+      <li>Zaznacz słówko: <strong>przeciągnij</strong> palcem albo myszką od pierwszej do ostatniej litery — albo <strong>kliknij pierwszą</strong>, a potem <strong>ostatnią</strong> literę.</li>
+      <li>Dobre słówko zmienia kolor, na liście pojawia się ✓, a lektor je czyta: <strong>+10 punktów ⭐</strong>. Za 3 słówka i więcej z rzędu dostajesz premię za <strong>serię 🔥</strong>. Złe zaznaczenie mruga na czerwono.</li>
+      <li><strong>💡 Podpowiedź</strong> pokazuje pierwszą literę słówka (kliknij słówko na liście, żeby wybrać które). Następne podpowiedzi: pierwsza i ostatnia litera, a potem odsłonięcie słówka. Za słówko z podpowiedzią dostajesz mniej punktów (+6, +4, a za odsłonięte — 0).</li>
+      <li>Po każdej rundzie wąż zjada jabłko 🍎, a ślimak listek 🍃. Na końcu zobaczysz czas, gwiazdki i wszystkie słówka — kliknij słówko, żeby je usłyszeć.</li>
+    </ol>
+    <button type="button" class="btn-start htp-close" onclick="wzHelp(false)">OK, gramy!</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════════════
+//  WĄŻ WYRAZOWY / SPIRALA — słówka w języku obcym połączone w jeden ciąg liter (bez spacji, jak na
+//  wydruku z app.html), litery w kółeczkach wzdłuż węża 🐍 albo po muszli ślimaka 🌀.
+//  Podpowiedzią są polskie słówka. Statystyki: game-stats.js czyta globalne score i correctCount.
+// ═══════════════════════════════════════════════════════════════
+let score = 0;          // punkty bieżącej gry: +10 za słówko (+6 / +4 po 💡), premie za serię 🔥 i czystą rundę; tylko rosną
+let correctCount = 0;   // słówka znalezione w bieżącej grze (bez odsłoniętych podpowiedzią)
+
+const SHAPES = {
+  snake:  { icon: '🐍', name: 'Wąż',     desc: 'kręty wąż' },
+  spiral: { icon: '🌀', name: 'Spirala', desc: 'muszla ślimaka' }
+};
+const LEVELS = {
+  easy: { icon: '🐣', name: 'Łatwy',  desc: '1. litera i liczba liter' },
+  hard: { icon: '🦅', name: 'Trudny', desc: 'samo polskie słówko' }
+};
+const LENS = {
+  r1:  { icon: '🌱', name: '1 runda',       desc: 'krótka gra' },
+  r2:  { icon: '🌿', name: '2 rundy',       desc: 'średnia gra' },
+  all: { icon: '🌳', name: 'Cały rozdział', desc: 'do 30 słówek' }
+};
+const MAX_WORDS = 30, S_MAX = 56, PTS = [10, 6, 4];
+const CFG_KEY = 'fiszki_waz_cfg';    // { shape, level, len, sfx, voice }
+const BEST_KEY = 'fiszki_waz_best';  // { "book|unit|shape|level|len": { time, stars, score, words, at } }
+const cfg = (() => {
+  const d = { shape: 'snake', level: 'easy', len: 'all', sfx: true, voice: true };
+  try { return Object.assign(d, JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}); } catch (e) { return d; }
+})();
+if (!SHAPES[cfg.shape]) cfg.shape = 'snake';
+if (!LEVELS[cfg.level]) cfg.level = 'easy';
+if (!LENS[cfg.len]) cfg.len = 'all';
+function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {} }
+
+const PARAMS = new URLSearchParams(location.search);
+let bookId = '', unitKey = '', bookLang = 'en', unitLabel = '';
+let pool = [];                 // { id, pl, fx, key, emoji }
+let shape = 'snake', level = 'easy';   // ustawienia bieżącej gry (zmiana w oknie działa od nowej gry)
+let rounds = [], rIdx = 0;     // rundy: tablice słówek
+let R = null;                  // bieżąca runda: { words: [{…, s, e, found, revealed, hint, col}], chain, geom, mistakes }
+let playing = false, busy = false, gameSeq = 0;
+let streak = 0, bestStreak = 0, mistakes = 0, hintsUsed = 0, totalWords = 0;
+let foundAll = [];             // słówka z całej gry (do listy na koniec)
+let drag = null, tapA = -1, selR = null, hintFocus = -1;
+let badSet = new Set(), badTok = 0, flashSet = new Set(), flashTok = 0;
+let beadEls = [], introT = 0;
+let tAcc = 0, tStart = 0, tOn = false, tInt = null, tPaused = false;
+// kolory znalezionych słówek: [wypełnienie, obwódka]
+const WCOL = [['#ff9a8f', '#c62828'], ['#8fb8ff', '#1e56c7'], ['#ffd95a', '#b98900'], ['#c3aef0', '#5e35b1'], ['#ffb766', '#d35400'],
+  ['#62dcc0', '#00796b'], ['#f7a2c4', '#ad1457'], ['#8fd8fb', '#0277bd'], ['#cbe86a', '#558b2f'], ['#dba4e6', '#8e24aa']];
+
+// ═══ Pomocnicze ═══
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function shuffle(arr) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const $ = id => document.getElementById(id);
+const f1 = v => String(Math.round(v * 10) / 10);
+const normKey = s => String(s || '').toLowerCase().replace(/[\s.,!?…'"’‘;:()\[\]\/\-–—]+/g, ' ').trim();
+const fmtTime = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function plN(n, one, few, many) { return n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? few : many; }
+const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const wordsTxt = n => n + ' ' + plN(n, 'słówko', 'słówka', 'słówek');
+
+// Słówka: data.js (BOOKS) + własne słówka ucznia dopisane w app.html (localStorage fiszki_custom_<book>_<unit>).
+// Ignorowane słówka usuwa wcześniej game-stats.js.
+function loadWords(bId, uKey) {
+  const b = BOOKS[bId]; if (!b || !b.units) return [];
+  const keys = (uKey === 'all' || uKey === '__all__') ? Object.keys(b.units) : (b.units[uKey] ? [uKey] : []);
+  const out = [];
+  keys.forEach(k => {
+    (b.units[k].words || []).forEach(w => { if (w && w[0] && w[1]) out.push(w); });
+    try {
+      const cw = JSON.parse(localStorage.getItem('fiszki_custom_' + bId + '_' + k) || '[]');
+      if (Array.isArray(cw)) cw.forEach(w => { if (Array.isArray(w) && w[0] && w[1]) out.push(w); });
+    } catch (e) {}
+  });
+  return out;
+}
+// Emoji słówka: 3. element w data.js (gdy to nie zdanie) albo emoji ustawione przez admina (localStorage fiszki_emoji_<book>)
+let emojiStore = null;
+function wordEmoji(w) {
+  if (w[2] && typeof w[2] === 'string' && !/\p{L}/u.test(w[2])) return w[2].trim();
+  if (!emojiStore) { try { emojiStore = JSON.parse(localStorage.getItem('fiszki_emoji_' + bookId) || '{}') || {}; } catch (e) { emojiStore = {}; } }
+  return emojiStore[w[0]] || '';
+}
+// Klucz słówka = same litery i cyfry obcego słówka, wielkimi literami (jak na wydruku: "hot dog" → HOTDOG).
+// To samo obce albo polskie słówko tylko raz (inaczej dwie podpowiedzi wskazywałyby to samo).
+function buildPool(words) {
+  const seenK = new Set(), seenP = new Set(), out = [];
+  words.forEach(w => {
+    const pl = String(w[0]).trim(), fx = String(w[1]).trim();
+    const key = fx.replace(/[^\p{L}\p{N}]/gu, '').toUpperCase(), pk = normKey(pl);
+    if (key.length < 2 || !pk || seenK.has(key) || seenP.has(pk)) return;
+    seenK.add(key); seenP.add(pk);
+    out.push({ pl, fx, key, emoji: wordEmoji(w) });
+  });
+  const short = out.filter(e => e.key.length <= 18);
+  const res = short.length >= 3 ? short : out.filter(e => e.key.length <= 30);
+  res.forEach((e, i) => { e.id = i; });
+  return res;
+}
+
+// ═══ Rundy: najwyżej `per` słówek i `budget` liter na rundę (żeby litery były czytelne na telefonie) ═══
+function capacity() {
+  const narrow = ($('wzBoard').clientWidth || window.innerWidth) < 520;
+  if (shape === 'spiral') return narrow ? { per: 7, budget: 52 } : { per: 9, budget: 80 };
+  return narrow ? { per: 8, budget: 66 } : { per: 10, budget: 92 };
+}
+const clash = (a, b) => a.key.includes(b.key) || b.key.includes(a.key);   // „CAT” i „CATERPILLAR” nie w jednej rundzie
+const rLetters = r => r.reduce((a, w) => a + w.key.length + 2, 0);
+function planRounds(list, maxRounds) {
+  const { per, budget } = capacity();
+  const out = [];
+  let rest = list.slice(0, MAX_WORDS);
+  while (rest.length && out.length < maxRounds) {
+    // limited: słówek więcej, niż zmieści się w dostępnych rundach → wypełniaj rundy po kolei z całej (wymieszanej) listy;
+    // inaczej: wszystkie słówka, rundy wyrównane liczbą liter (najpierw najdłuższe)
+    const left = maxRounds - out.length, limited = rest.length > left * per, n = Math.min(rest.length, left * per);
+    const nR = limited ? left : Math.min(left, Math.max(Math.ceil(n / per), Math.ceil(rLetters(rest) / budget)));
+    const cap = limited ? per : Math.ceil(n / nR), rs = Array.from({ length: nR }, () => []), skip = [];
+    (limited ? rest : [...rest].sort((a, b) => b.key.length - a.key.length)).forEach(w => {
+      let best = null;
+      rs.forEach(r => {
+        if (r.length >= cap || rLetters(r) + w.key.length + 2 > budget || r.some(x => clash(x, w))) return;
+        if (!best || rLetters(r) < rLetters(best)) best = r;
+      });
+      if (best) best.push(w); else skip.push(w);
+    });
+    rs.filter(r => r.length).forEach(r => out.push(r));
+    if (skip.length === rest.length) break;
+    rest = skip;
+  }
+  // małe rundy (1–2 słówka) dołącz do innych, jeśli się da
+  for (let i = out.length - 1; i >= 0 && out.length > 1; i--) {
+    if (out[i].length >= 3) continue;
+    const stay = out[i].filter(w => {
+      const t = out.find((r, k) => k !== i && r.length < per + 2 && rLetters(r) + w.key.length + 2 <= budget * 1.12 && !r.some(x => clash(x, w)));
+      if (t) { t.push(w); return false; }
+      return true;
+    });
+    if (stay.length >= 2) out[i] = stay; else out.splice(i, 1);
+  }
+  return out.map(r => shuffle(r));
+}
+// Ciąg liter rundy: 1 litera na start, słówka w losowej kolejności, między nimi przypadkowe litery
+// (wąż: 1–2, spirala: 2–3 — jak na wydruku), 1 na koniec. Litery-wypełniacze z liter tych słówek
+// (dobrze się maskują i działają też dla cyrylicy). Każde słówko musi wystąpić w ciągu dokładnie raz.
+function countOcc(c, k) { let n = 0, i = -1; while ((i = c.indexOf(k, i + 1)) >= 0) n++; return n; }
+function buildChain(ws) {
+  const bag = ws.map(w => w.key).join(''), rl = () => bag[Math.floor(Math.random() * bag.length)];
+  const gap = () => (shape === 'spiral' ? 2 : 1) + (Math.random() < 0.5 ? 1 : 0);
+  let c = '', pos = [];
+  for (let t = 0; t < 80; t++) {
+    c = rl(); pos = [];
+    ws.forEach((w, i) => { if (i) for (let k = gap(); k > 0; k--) c += rl(); pos.push(c.length); c += w.key; });
+    c += rl();
+    if (ws.every(w => countOcc(c, w.key) === 1)) break;
+  }
+  ws.forEach((w, i) => { w.s = pos[i]; w.e = pos[i] + w.key.length - 1; });
+  return c;
+}
+
+// ═══ Dźwięki (WebAudio) ═══
+let AC = null, noiseBuf = null;
+function ac() {
+  if (!cfg.sfx) return null;
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (AC.state === 'suspended') AC.resume().catch(() => {});
+  return AC;
+}
+function tone(f, at, dur, type, gain, f2) {
+  const a = ac(); if (!a) return;
+  const t = a.currentTime + (at || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain || 0.08, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function swish(at, dur, f1_, f2_, gain) {
+  const a = ac(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 0.6, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t = a.currentTime + (at || 0), s = a.createBufferSource(), bp = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; bp.type = 'bandpass'; bp.Q.value = 0.9;
+  bp.frequency.setValueAtTime(f1_, t); bp.frequency.exponentialRampToValueAtTime(f2_, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + dur * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(bp); bp.connect(g); g.connect(a.destination); s.start(t); s.stop(t + dur + 0.02);
+}
+const SFX = {
+  pick()    { tone(1250, 0, 0.05, 'triangle', 0.05); },
+  step()    { tone(1700, 0, 0.03, 'sine', 0.02); },
+  good(n)   { const k = Math.min(5, n || 1) * 2; [0, 4, 7, 12].forEach((s, i) => tone(523.25 * Math.pow(2, (s + k) / 12), i * 0.065, 0.3, 'triangle', 0.07)); tone(2093, 0.28, 0.25, 'sine', 0.025); },
+  bad()     { tone(300, 0, 0.16, 'sawtooth', 0.045, 220); tone(200, 0.12, 0.24, 'sine', 0.09, 150); },
+  hint()    { [1568, 2093, 2637].forEach((f, i) => tone(f, i * 0.07, 0.18, 'sine', 0.04)); },
+  slither() { swish(0, 0.55, 3200, 1300, 0.09); swish(0.2, 0.45, 2600, 1100, 0.06); },
+  pop()     { tone(660, 0, 0.08, 'sine', 0.06, 990); },
+  chomp()   { [0, 0.22, 0.44].forEach(t => { swish(t, 0.09, 1400, 500, 0.22); tone(150, t + 0.01, 0.1, 'square', 0.05, 90); }); },
+  round()   { [0, 4, 7, 12, 16].forEach((s, i) => tone(523.25 * Math.pow(2, s / 12), i * 0.08, 0.35, 'triangle', 0.06)); },
+  win()     { [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tone(392 * Math.pow(2, s / 12), i * 0.09, 0.45, 'triangle', 0.065)); [0, 4, 7].forEach(s => tone(784 * Math.pow(2, s / 12), 0.7, 0.9, 'sine', 0.04)); }
+};
+
+// ═══ Lektor (Web Speech) — w języku podręcznika; kolejka: nowa wypowiedź czeka na koniec poprzedniej ═══
+const TTS_LANG = { en: 'en-GB', fr: 'fr-FR', de: 'de-DE', ru: 'ru-RU', es: 'es-ES', it: 'it-IT', pl: 'pl-PL' };
+const EN_VOICES = {   // jak w app.html (localStorage fiszki_voice_pref)
+  'uk-female-google': ['Google UK English Female'], 'uk-male': ['Google UK English Male', 'Microsoft George', 'Microsoft Ryan'],
+  'us-female': ['Google US English', 'Microsoft Zira', 'Microsoft Jenny', 'Microsoft Aria'], 'us-male': ['Microsoft David', 'Microsoft Guy', 'Microsoft Eric']
+};
+const RATES = { slow: 0.7, normal: 0.85, fast: 1.0 };
+function voicePref() { try { const p = JSON.parse(localStorage.getItem('fiszki_voice_pref') || 'null'); if (p && p.voice) return p; } catch (e) {} return { voice: 'uk-female-google', rate: 'normal' }; }
+function pickVoice(lang) {
+  let vs = []; try { vs = speechSynthesis.getVoices() || []; } catch (e) {}
+  if (lang.startsWith('en')) {
+    const want = EN_VOICES[voicePref().voice] || EN_VOICES['uk-female-google'];
+    for (const m of want) { const v = vs.find(x => x.name && x.name.includes(m)); if (v) return v; }
+  }
+  if (lang.startsWith('fr')) { const g = vs.find(v => v.lang === 'fr-FR' && /google/i.test(v.name)); if (g) return g; }
+  return vs.find(v => v.lang === lang) || vs.find(v => v.lang && v.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase())) || null;
+}
+const ttsQ = []; let ttsBusy = false;
+function say(text, lang) {
+  if (!cfg.voice || !text || !('speechSynthesis' in window)) return;
+  ttsQ.push({ text: String(text).replace(/\s*\+\s*-?\s*/g, ' ').replace(/\s{2,}/g, ' ').trim(), lang: lang || TTS_LANG[bookLang] || 'en-GB' });
+  while (ttsQ.length > 2) ttsQ.shift();
+  if (!ttsBusy) ttsNext();
+}
+function ttsNext() {
+  const it = ttsQ.shift();
+  if (!it) { ttsBusy = false; return; }
+  ttsBusy = true;
+  let done = false, guard = 0;
+  const end = () => { if (done) return; done = true; clearTimeout(guard); setTimeout(ttsNext, 120); };
+  try {
+    const u = new SpeechSynthesisUtterance(it.text);
+    u.lang = it.lang; const v = pickVoice(it.lang); if (v) u.voice = v;
+    u.rate = it.lang.startsWith('en') ? (RATES[voicePref().rate] || 0.85) : 0.88;
+    u.onend = end; u.onerror = end;
+    guard = setTimeout(end, 2500 + it.text.length * 140);
+    speechSynthesis.speak(u);
+  } catch (e) { end(); }
+}
+try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch (e) {}
+
+// ═══ Tekstury z canvasu: piasek (wąż) i mech (ślimak) ═══
+function noiseTex(S, base, amp, specks) {
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), im = g.createImageData(S, S), d = im.data;
+  for (let i = 0; i < S * S; i++) { const n = (Math.random() - 0.5) * amp; d[i * 4] = base[0] + n; d[i * 4 + 1] = base[1] + n * 0.9; d[i * 4 + 2] = base[2] + n * 0.7; d[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0);
+  for (let k = 0; k < specks.n; k++) {
+    g.fillStyle = specks.c[k % specks.c.length];
+    const x = Math.random() * S, y = Math.random() * S, r = 0.4 + Math.random() * specks.r;
+    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.beginPath(); g.arc(x + ox, y + oy, r, 0, 6.283); g.fill(); }
+  }
+  return 'url(' + c.toDataURL('image/jpeg', 0.86) + ')';
+}
+function makeTextures() {
+  try {
+    const r = document.documentElement.style;
+    r.setProperty('--sand', noiseTex(160, [228, 204, 150], 22, { n: 260, r: 1.1, c: ['rgba(150,110,50,.22)', 'rgba(255,250,230,.35)', 'rgba(120,90,40,.15)'] }));
+    r.setProperty('--moss', noiseTex(160, [92, 146, 62], 26, { n: 300, r: 1.4, c: ['rgba(30,70,20,.25)', 'rgba(190,235,140,.22)', 'rgba(60,110,30,.3)'] }));
+  } catch (e) {}
+}
+
+// ═══ Geometria: łamana z długością łuku (litery co `s` pikseli wzdłuż węża) ═══
+function poly() { return { x: [], y: [], l: [] }; }
+function ppush(P, x, y) {
+  const n = P.x.length;
+  if (n) { const d = Math.hypot(x - P.x[n - 1], y - P.y[n - 1]); if (d < 0.05) return; P.l.push(P.l[n - 1] + d); } else P.l.push(0);
+  P.x.push(x); P.y.push(y);
+}
+const plen = P => P.l.length ? P.l[P.l.length - 1] : 0;
+function pat(P, l) {
+  const L = P.l, n = L.length - 1;
+  if (l <= 0) return { x: P.x[0], y: P.y[0], a: Math.atan2(P.y[1] - P.y[0], P.x[1] - P.x[0]) };
+  if (l >= L[n]) return { x: P.x[n], y: P.y[n], a: Math.atan2(P.y[n] - P.y[n - 1], P.x[n] - P.x[n - 1]) };
+  let lo = 0, hi = n;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m] <= l) lo = m; else hi = m; }
+  const t = (l - L[lo]) / ((L[hi] - L[lo]) || 1);
+  return { x: P.x[lo] + (P.x[hi] - P.x[lo]) * t, y: P.y[lo] + (P.y[hi] - P.y[lo]) * t, a: Math.atan2(P.y[hi] - P.y[lo], P.x[hi] - P.x[lo]) };
+}
+function pd(P, l0, l1) {
+  const a = pat(P, l0), b = pat(P, l1);
+  let d = 'M' + f1(a.x) + ' ' + f1(a.y);
+  for (let i = 0; i < P.l.length; i++) { if (P.l[i] <= l0) continue; if (P.l[i] >= l1) break; d += 'L' + f1(P.x[i]) + ' ' + f1(P.y[i]); }
+  return d + 'L' + f1(b.x) + ' ' + f1(b.y);
+}
+
+// 🐍 Wąż: rzędy tam i z powrotem (falujące, równoległe), zakręty półkolami. Szukamy największego odstępu
+// liter `s`, przy którym wąż mieści się w W × Hmax. Ogon na początku, głowa za ostatnią literą.
+const ROWK = 1.74, BWK = 1.0, AMPK = 0.27, TAILK = 1.2, HEADK = 2.4, RINGK = 1.22;   // HEADK: głowa + języczek za ostatnią literą
+function geomSnake(N, W, Hmax) {
+  const m = 6, needK = TAILK + N + HEADK;
+  const fit = (R, s, H) => {
+    const p = ROWK * s, rowW = W - 2 * m - p - BWK * s;
+    if (rowW < 2.5 * s) return false;
+    const L = R * rowW * 1.01 + (R - 1) * Math.PI * p / 2;
+    const h = (R - 1) * p + BWK * s + 2 * AMPK * s + 2 * m + 0.4 * s;
+    return L >= needK * s && h <= H;
+  };
+  let best = null;
+  for (let H = Hmax; !best && H < 30000; H *= 1.3) {
+    for (let R = 1; R <= 30; R++) {
+      let lo = 11, hi = S_MAX;
+      if (!fit(R, lo, H)) continue;
+      if (fit(R, hi, H)) lo = hi;
+      else for (let k = 0; k < 20; k++) { const mid = (lo + hi) / 2; if (fit(R, mid, H)) lo = mid; else hi = mid; }
+      if (!best || lo > best.s + 0.05) best = { R, s: lo };
+    }
+  }
+  if (!best) best = { R: 30, s: 11 };
+  let s = best.s;
+  for (let k = 0; k < 14; k++) { const G = buildSnake(N, W, best.R, s, m, false); if (G) return G; s *= 0.97; }
+  return buildSnake(N, W, 60, s, m, true);
+}
+function buildSnake(N, W, R, s, m, force) {
+  const p = ROWK * s, r = p / 2, A = AMPK * s, bw = BWK * s;
+  const xL = m + r + bw / 2, xR = W - m - r - bw / 2, rowW = xR - xL;
+  let j = Math.max(1, Math.round(rowW / (2.8 * s))); if (j % 2 === 0) j -= 1; if (j < 1) j = 1;   // nieparzysta liczba łuków → rzędy równoległe
+  const top = m + A + bw / 2 + 0.2 * s, total = (TAILK + N + HEADK) * s, st = Math.max(2, s / 5);
+  const P = poly(); let rows = 0;
+  for (let row = 0; row < R; row++) {
+    rows = row + 1;
+    const y0 = top + row * p, ltr = row % 2 === 0, n = Math.ceil(rowW / st);
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, x = ltr ? xL + rowW * t : xR - rowW * t;
+      ppush(P, x, y0 + A * smooth(t / 0.16) * smooth((1 - t) / 0.16) * Math.sin(Math.PI * j * t));
+    }
+    if (plen(P) >= total || row === R - 1) break;
+    const cx = ltr ? xR : xL, cy = y0 + r;
+    for (let k = 1; k <= 24; k++) { const a = -Math.PI / 2 + (ltr ? 1 : -1) * Math.PI * k / 24; ppush(P, cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+    if (plen(P) >= total) { rows = row + 2; break; }
+  }
+  if (plen(P) < total && !force) return null;
+  if (rows === 1) {   // krótki wąż w jednym rzędzie — na środek
+    const dx = (xR - pat(P, total).x) / 2;
+    for (let i = 0; i < P.x.length; i++) P.x[i] += dx;
+  }
+  const H = top + (rows - 1) * p + A + bw / 2 + 0.2 * s + m;
+  return { kind: 'snake', P, s, bw, W, H: Math.ceil(H), lead: TAILK * s };
+}
+
+// 🌀 Spirala (muszla ślimaka): spirala Archimedesa od zewnątrz (głowa ślimaka) do środka muszli.
+function geomSpiral(N, W, Hmax) {
+  const m = 4, need = s => (0.45 + N + 0.25) * s;
+  const parts = (s, D) => ({ bw: BWK * s, g: RINGK * s, rMax: D / 2 - m - BWK * s / 2 - 1.15 * s, rMin: 1.2 * s });
+  const slen = q => Math.PI * (q.rMax + q.rMin) * (q.rMax - q.rMin) / q.g;
+  const ok = (s, D) => { const q = parts(s, D); return q.rMax >= q.rMin + q.g && slen(q) >= need(s); };
+  let D = Math.min(W, Hmax), s = 11;
+  for (; D < 20000; D *= 1.2) {
+    let lo = 11, hi = S_MAX;
+    if (!ok(lo, D)) continue;
+    if (ok(hi, D)) lo = hi; else for (let k = 0; k < 20; k++) { const mid = (lo + hi) / 2; if (ok(mid, D)) lo = mid; else hi = mid; }
+    s = lo; break;
+  }
+  const q = parts(s, D);
+  const target = need(s) * 1.04;
+  if (slen(q) > target * 1.06) q.rMax = Math.max(q.rMin + q.g, Math.sqrt(target * q.g / Math.PI + q.rMin * q.rMin));   // litery już maksymalne → mniejsza muszla
+  let P, cx, cy, R0, Wd;
+  for (let k = 0; k < 30; k++) {
+    R0 = q.rMax + q.bw / 2 + 1.15 * s + m; Wd = Math.max(W, 2 * R0); cx = Wd / 2; cy = R0;
+    P = poly();
+    for (let th = 0; ;) {
+      const r = q.rMax - q.g * th / (2 * Math.PI);
+      if (r <= q.rMin) { const t2 = (q.rMax - q.rMin) * 2 * Math.PI / q.g; ppush(P, cx + q.rMin * Math.cos(t2 + Math.PI / 2), cy + q.rMin * Math.sin(t2 + Math.PI / 2)); break; }
+      ppush(P, cx + r * Math.cos(th + Math.PI / 2), cy + r * Math.sin(th + Math.PI / 2));
+      th += Math.max(0.004, (s / 5) / r);
+    }
+    if (plen(P) >= need(s)) break;
+    q.rMax += 0.15 * s;
+  }
+  // głowa ślimaka: wstecz wzdłuż spirali, odchylona o 30° na zewnątrz muszli
+  const S = pat(P, 0), rl = Math.hypot(S.x - cx, S.y - cy) || 1, k30 = Math.cos(Math.PI / 6), s30 = 0.5;
+  let ox = -Math.cos(S.a) * k30 + (S.x - cx) / rl * s30, oy = -Math.sin(S.a) * k30 + (S.y - cy) / rl * s30;
+  const ol = Math.hypot(ox, oy) || 1; ox /= ol; oy /= ol;
+  return { kind: 'spiral', P, s, bw: q.bw, W: Wd, H: Math.ceil(2 * R0), lead: 0.45 * s, cx, cy, rMax: q.rMax, rMin: q.rMin, g: q.g, head: { x: S.x, y: S.y, ox, oy } };
+}
+
+// ═══ Rysowanie (SVG) ═══
+// Głowa węża w układzie lokalnym: +x = do przodu, u = odstęp liter. Oczy, nozdrza, różowe policzki, języczek.
+function snakeHeadSvg(u, ow) {
+  const e = sy => '<g class="eye"><ellipse cx="' + f1(.6 * u) + '" cy="' + f1(sy * .3 * u) + '" rx="' + f1(.2 * u) + '" ry="' + f1(.18 * u) + '" fill="#fff" stroke="#14532d" stroke-width="' + f1(ow * .6) + '"/>'
+    + '<circle cx="' + f1(.68 * u) + '" cy="' + f1(sy * .3 * u) + '" r="' + f1(.1 * u) + '" fill="#1b1b2f"/><circle cx="' + f1(.64 * u) + '" cy="' + f1(sy * .3 * u - .045 * u) + '" r="' + f1(.04 * u) + '" fill="#fff"/></g>';
+  return '<g transform="translate(' + f1(1.46 * u) + ' 0)"><g class="tongue"><path d="M0 0H' + f1(.42 * u) + 'M' + f1(.42 * u) + ' 0L' + f1(.62 * u) + ' ' + f1(-.13 * u) + 'M' + f1(.42 * u) + ' 0L' + f1(.62 * u) + ' ' + f1(.13 * u) + '" stroke="#e53935" stroke-width="' + f1(Math.max(1.5, .07 * u)) + '" stroke-linecap="round" fill="none"/></g></g>'
+    + '<path d="M' + f1(-.4 * u) + ' ' + f1(-.47 * u) + 'C' + f1(.3 * u) + ' ' + f1(-.68 * u) + ' ' + f1(1.0 * u) + ' ' + f1(-.66 * u) + ' ' + f1(1.34 * u) + ' ' + f1(-.27 * u)
+    + 'Q' + f1(1.52 * u) + ' 0 ' + f1(1.34 * u) + ' ' + f1(.27 * u) + 'C' + f1(1.0 * u) + ' ' + f1(.66 * u) + ' ' + f1(.3 * u) + ' ' + f1(.68 * u) + ' ' + f1(-.4 * u) + ' ' + f1(.47 * u) + 'Z" fill="url(#wzHeadG)" stroke="#14532d" stroke-width="' + f1(ow) + '"/>'
+    + '<ellipse cx="' + f1(.98 * u) + '" cy="' + f1(-.4 * u) + '" rx="' + f1(.12 * u) + '" ry="' + f1(.07 * u) + '" fill="#ff8a80" opacity=".55"/><ellipse cx="' + f1(.98 * u) + '" cy="' + f1(.4 * u) + '" rx="' + f1(.12 * u) + '" ry="' + f1(.07 * u) + '" fill="#ff8a80" opacity=".55"/>'
+    + e(-1) + e(1)
+    + '<circle cx="' + f1(1.24 * u) + '" cy="' + f1(-.1 * u) + '" r="' + f1(.035 * u) + '" fill="#14532d"/><circle cx="' + f1(1.24 * u) + '" cy="' + f1(.1 * u) + '" r="' + f1(.035 * u) + '" fill="#14532d"/>';
+}
+// Ślimak w układzie lokalnym: +x = na zewnątrz muszli, −y = od środka muszli (czułki do góry)
+function snailSvg(u, ow) {
+  const stalk = (x0, x1, y1) => '<path d="M' + f1(x0 * u) + ' ' + f1(-.28 * u) + 'Q' + f1((x0 + x1) / 2 * u) + ' ' + f1(-.8 * u) + ' ' + f1(x1 * u) + ' ' + f1(y1 * u) + '" stroke="#8fa046" stroke-width="' + f1(.13 * u) + '" stroke-linecap="round" fill="none"/>'
+    + '<g class="eye"><circle cx="' + f1(x1 * u) + '" cy="' + f1(y1 * u) + '" r="' + f1(.17 * u) + '" fill="#fff" stroke="#5f6f22" stroke-width="' + f1(ow * .6) + '"/><circle cx="' + f1(x1 * u + .05 * u) + '" cy="' + f1(y1 * u) + '" r="' + f1(.085 * u) + '" fill="#1b1b2f"/></g>';
+  return '<path d="M' + f1(-.7 * u) + ' ' + f1(-.36 * u) + 'L' + f1(1.0 * u) + ' ' + f1(-.4 * u) + 'Q' + f1(1.8 * u) + ' ' + f1(-.46 * u) + ' ' + f1(1.86 * u) + ' ' + f1(.04 * u)
+    + 'Q' + f1(1.8 * u) + ' ' + f1(.5 * u) + ' ' + f1(1.0 * u) + ' ' + f1(.44 * u) + 'L' + f1(-.7 * u) + ' ' + f1(.4 * u) + 'Z" fill="url(#wzSkinG)" stroke="#5f6f22" stroke-width="' + f1(ow) + '"/>'
+    + stalk(1.22, 1.0, -1.2) + stalk(1.52, 1.72, -1.12)
+    + '<ellipse cx="' + f1(1.34 * u) + '" cy="' + f1(.16 * u) + '" rx="' + f1(.11 * u) + '" ry="' + f1(.065 * u) + '" fill="#ff8a80" opacity=".6"/>'
+    + '<path d="M' + f1(1.5 * u) + ' ' + f1(.12 * u) + 'Q' + f1(1.64 * u) + ' ' + f1(.27 * u) + ' ' + f1(1.78 * u) + ' ' + f1(.1 * u) + '" stroke="#4b5a1a" stroke-width="' + f1(Math.max(1, .05 * u)) + '" fill="none" stroke-linecap="round"/>';
+}
+function appleSvg(u) {
+  return '<circle r="' + f1(.42 * u) + '" fill="url(#wzAppleG)" stroke="#8e1b1b" stroke-width="' + f1(Math.max(1, .04 * u)) + '"/>'
+    + '<path d="M0 ' + f1(-.38 * u) + 'Q' + f1(.04 * u) + ' ' + f1(-.58 * u) + ' ' + f1(.12 * u) + ' ' + f1(-.66 * u) + '" stroke="#6d4c2f" stroke-width="' + f1(.07 * u) + '" fill="none" stroke-linecap="round"/>'
+    + '<path d="M' + f1(.06 * u) + ' ' + f1(-.5 * u) + 'q' + f1(.28 * u) + ' ' + f1(-.22 * u) + ' ' + f1(.42 * u) + ' ' + f1(-.04 * u) + 'q' + f1(-.24 * u) + ' ' + f1(.16 * u) + ' ' + f1(-.42 * u) + ' ' + f1(.04 * u) + 'z" fill="#5cb85c" stroke="#2e7d32" stroke-width="' + f1(Math.max(.8, .03 * u)) + '"/>'
+    + '<ellipse cx="' + f1(-.14 * u) + '" cy="' + f1(-.14 * u) + '" rx="' + f1(.1 * u) + '" ry="' + f1(.06 * u) + '" fill="#fff" opacity=".6"/>';
+}
+function leafSvg(u) {
+  return '<path d="M' + f1(-.55 * u) + ' ' + f1(.2 * u) + 'C' + f1(-.4 * u) + ' ' + f1(-.45 * u) + ' ' + f1(.3 * u) + ' ' + f1(-.55 * u) + ' ' + f1(.55 * u) + ' ' + f1(-.25 * u)
+    + 'C' + f1(.45 * u) + ' ' + f1(.3 * u) + ' ' + f1(-.1 * u) + ' ' + f1(.5 * u) + ' ' + f1(-.55 * u) + ' ' + f1(.2 * u) + 'Z" fill="url(#wzLeafG)" stroke="#2e6b22" stroke-width="' + f1(Math.max(1, .04 * u)) + '"/>'
+    + '<path d="M' + f1(-.5 * u) + ' ' + f1(.18 * u) + 'Q' + f1(0) + ' ' + f1(-.05 * u) + ' ' + f1(.5 * u) + ' ' + f1(-.22 * u) + '" stroke="#2e6b22" stroke-width="' + f1(Math.max(.8, .035 * u)) + '" fill="none" opacity=".7"/>';
+}
+// Ogon: wielokąt od czubka (cienki) do pełnej grubości
+function tailPoly(P, l1, bw) {
+  const A = [], B = [], n = 16;
+  for (let k = 0; k <= n; k++) {
+    const q = pat(P, l1 * k / n), w = bw / 2 * (0.1 + 0.9 * Math.pow(k / n, 0.8)), nx = -Math.sin(q.a), ny = Math.cos(q.a);
+    A.push(f1(q.x + nx * w) + ' ' + f1(q.y + ny * w)); B.push(f1(q.x - nx * w) + ' ' + f1(q.y - ny * w));
+  }
+  return 'M' + A.concat(B.reverse()).join('L') + 'Z';
+}
+function svgSnake(G, N) {
+  const s = G.s, bw = G.bw, P = G.P, ow = Math.max(1.5, 0.07 * s);
+  const l0 = G.lead * 0.9, headL = G.lead + N * s + 0.32 * s, E = pat(P, headL);
+  const tail = tailPoly(P, G.lead, bw), off = f1(0.15 * s - (G.lead - l0));
+  const use = (st, w, ex) => '<use href="#wzSp" fill="none" stroke="' + st + '" stroke-width="' + f1(w) + '"' + (ex || '') + '/>';
+  const sw = f1(0.42 * s), sh = f1(0.34 * s), sr = f1(0.21 * s);
+  return '<defs><path id="wzSp" d="' + pd(P, l0, headL) + '"/>'
+    + '<pattern id="wzSc" width="' + sw + '" height="' + sh + '" patternUnits="userSpaceOnUse"><path d="M0 ' + f1(.17 * s) + 'A' + sr + ' ' + sr + ' 0 0 0 ' + sw + ' ' + f1(.17 * s)
+    + 'M' + f1(-.21 * s) + ' ' + sh + 'A' + sr + ' ' + sr + ' 0 0 0 ' + sr + ' ' + sh + 'M' + sr + ' ' + sh + 'A' + sr + ' ' + sr + ' 0 0 0 ' + f1(.63 * s) + ' ' + sh
+    + '" fill="none" stroke="#1f6e2a" stroke-opacity=".55" stroke-width="' + f1(Math.max(1, .045 * s)) + '"/></pattern></defs>'
+    + '<g class="body">'
+    + '<g transform="translate(' + f1(.06 * s) + ' ' + f1(.16 * s) + ')" opacity=".28">' + use('#3a2a00', bw + 2 * ow, ' stroke-linecap="round"') + '<path d="' + tail + '" fill="#3a2a00"/></g>'
+    + use('#14532d', bw + 2 * ow, ' stroke-linecap="round"')
+    + '<path d="' + tail + '" fill="url(#wzTailG)" stroke="#14532d" stroke-width="' + f1(2 * ow) + '" stroke-linejoin="round"/>'
+    + use('#3fa34d', bw, ' stroke-linecap="round"')
+    + use('#7fcf5e', bw * 0.55, ' stroke-opacity=".5"')
+    + use('url(#wzSc)', bw * 0.92)
+    + use('#1f6e2a', bw * 0.94, ' stroke-opacity=".45" stroke-dasharray="' + f1(.3 * s) + ' ' + f1(.7 * s) + '" stroke-dashoffset="' + off + '"')
+    + use('#e2ffc0', bw * 0.13, ' stroke-opacity=".35" stroke-linecap="round" transform="translate(0 ' + f1(-.2 * bw) + ')"')
+    + '<g transform="translate(' + f1(E.x) + ' ' + f1(E.y) + ') rotate(' + f1(E.a * 180 / Math.PI) + ')"><g id="wzHead" class="head">' + snakeHeadSvg(s, ow) + '</g></g>'
+    + '</g>';
+}
+function svgShell(G) {
+  const s = G.s, bw = G.bw, ow = Math.max(1.5, 0.07 * s), hd = G.head;
+  const use = (st, w, ex) => '<use href="#wzSp" fill="none" stroke="' + st + '" stroke-width="' + f1(w) + '"' + (ex || '') + '/>';
+  const deg = Math.atan2(hd.oy, hd.ox) * 180 / Math.PI;
+  const lx = Math.sin(deg * Math.PI / 180), ly = -Math.cos(deg * Math.PI / 180);   // lokalne −y po obrocie
+  const flip = (lx * (hd.x - G.cx) + ly * (hd.y - G.cy)) > 0 ? -1 : 1;             // czułki w stronę środka muszli (do góry)
+  const Rd = G.rMax + bw / 2 + ow;
+  // zarys muszli = zewnętrzna krawędź pierwszego zwoju (z „otworem”, z którego wychodzi ślimak)
+  const shell = (dx, dy) => { let d = ''; for (let k = 0; k <= 96; k++) { const th = k / 96 * 2 * Math.PI, r = G.rMax - G.g * th / (2 * Math.PI) + bw / 2 + ow;
+    d += (k ? 'L' : 'M') + f1(G.cx + dx + r * Math.cos(th + Math.PI / 2)) + ' ' + f1(G.cy + dy + r * Math.sin(th + Math.PI / 2)); } return d + 'Z'; };
+  return '<defs><path id="wzSp" d="' + pd(G.P, 0, plen(G.P)) + '"/>'
+    + '<radialGradient id="wzShellG" gradientUnits="userSpaceOnUse" cx="' + f1(G.cx) + '" cy="' + f1(G.cy) + '" r="' + f1(Rd) + '"><stop offset="0" stop-color="#fff0c8"/><stop offset=".45" stop-color="#eab066"/><stop offset="1" stop-color="#b8692c"/></radialGradient></defs>'
+    + '<g class="body">'
+    + '<path d="' + shell(.06 * s, .2 * s) + '" fill="#2a1800" opacity=".28"/>'
+    + '<path d="' + shell(0, 0) + '" fill="#6d3b14"/>'
+    + use('#6d3b14', bw + 2 * ow, ' stroke-linecap="round"')
+    + use('url(#wzShellG)', bw, ' stroke-linecap="round"')
+    + use('#8d4f1e', bw * 0.96, ' stroke-opacity=".35" stroke-dasharray="' + f1(.07 * s) + ' ' + f1(.43 * s) + '"')
+    + use('#ffffff', bw * 0.28, ' stroke-opacity=".22" stroke-linecap="round"')
+    + '<circle cx="' + f1(G.cx) + '" cy="' + f1(G.cy) + '" r="' + f1(Math.max(3, G.rMin - bw / 2 + .12 * s)) + '" fill="url(#wzApexG)" stroke="#6d3b14" stroke-width="' + f1(ow) + '"/>'
+    + '<g transform="translate(' + f1(hd.x) + ' ' + f1(hd.y) + ') rotate(' + f1(deg) + ') scale(1 ' + flip + ')"><g class="head" id="wzHead">' + snailSvg(s, ow) + '</g></g>'
+    + '</g>';
+}
+// Jedzenie na koniec rundy: jabłko przed głową węża / listek przed ślimakiem
+function foodSvg(G, N) {
+  const u = G.s; let at, mouth;
+  if (G.kind === 'snake') {
+    const E = pat(G.P, G.lead + N * u + 0.32 * u), c = Math.cos(E.a), sn = Math.sin(E.a);
+    at = { x: E.x + c * 2.75 * u, y: E.y + sn * 2.75 * u }; mouth = { x: E.x + c * 1.3 * u, y: E.y + sn * 1.3 * u };
+  } else {
+    const h = G.head;
+    at = { x: h.x + h.ox * 2.75 * u, y: h.y + h.oy * 2.75 * u }; mouth = { x: h.x + h.ox * 1.75 * u, y: h.y + h.oy * 1.75 * u };
+  }
+  at.x = Math.max(.6 * u, Math.min(G.W - .6 * u, at.x)); at.y = Math.max(.75 * u, Math.min(G.H - .6 * u, at.y));
+  G.food = at;
+  return '<g transform="translate(' + f1(at.x) + ' ' + f1(at.y) + ')"><g id="wzFood" class="food" style="--tx:' + f1(mouth.x - at.x) + 'px;--ty:' + f1(mouth.y - at.y) + 'px">'
+    + (G.kind === 'snake' ? appleSvg(u) : leafSvg(u)) + '</g></g>';
+}
+
+function boardBox() {
+  const narrow = window.innerWidth < 820, vh = window.innerHeight;
+  const Hmax = narrow ? Math.round(Math.max(280, Math.min(vh * 0.62, 600))) : Math.round(Math.max(330, Math.min(vh - 230, 680)));
+  return { W: Math.max(240, $('wzBoard').clientWidth - 12), Hmax, narrow };
+}
+function sizeSide() {
+  const box = boardBox(), b = $('wzBoard'), side = $('wzSide');
+  if (box.narrow) { b.style.minHeight = ''; side.style.maxHeight = ''; }
+  else { b.style.minHeight = (box.Hmax + 12) + 'px'; side.style.maxHeight = Math.max(b.offsetHeight, box.Hmax + 12) + 'px'; }
+}
+function render(intro) {
+  if (!R) return;
+  sizeSide();
+  const box = boardBox(), N = R.chain.length;
+  const G = shape === 'spiral' ? geomSpiral(N, box.W, box.Hmax) : geomSnake(N, box.W, box.Hmax);
+  R.geom = G; G.beads = [];
+  for (let i = 0; i < N; i++) { const q = pat(G.P, G.lead + (i + 0.5) * G.s); G.beads.push({ x: q.x, y: q.y }); }
+  const s = G.s, br = 0.43 * s, fs = 0.56 * s;
+  let h = shape === 'spiral' ? svgShell(G) : svgSnake(G, N);
+  h += '<g id="wzCaps"></g><g id="wzBeads">';
+  for (let i = 0; i < N; i++) {
+    const b = G.beads[i];
+    h += '<g transform="translate(' + f1(b.x) + ' ' + f1(b.y) + ')"><g class="bd" style="--d:' + Math.round(Math.min(i * 14, 900)) + 'ms"><circle class="rg" r="' + f1(br * 1.3) + '"/><circle class="b" r="' + f1(br) + '"/>'
+      + '<text class="t" y="' + f1(fs * 0.36) + '" font-size="' + f1(fs) + '">' + esc(R.chain[i]) + '</text></g></g>';
+  }
+  h += '</g>' + foodSvg(G, N);
+  // widok: cała plansza + głowa węża z języczkiem (przy krawędzi albo na zakręcie wystaje — wtedy lekko zmniejszamy całość)
+  let x0 = 0, y0 = 0, x1 = G.W, y1 = G.H;
+  if (G.kind === 'snake') {
+    const E = pat(G.P, G.lead + N * s + 0.32 * s), c = Math.cos(E.a), sn = Math.sin(E.a);
+    [[-.45, -.74], [-.45, .74], [2.15, -.74], [2.15, .74]].forEach(([lx, ly]) => {
+      const x = E.x + (lx * c - ly * sn) * s, y = E.y + (lx * sn + ly * c) * s;
+      x0 = Math.min(x0, x - 3); x1 = Math.max(x1, x + 3); y0 = Math.min(y0, y - 3); y1 = Math.max(y1, y + 3);
+    });
+  }
+  G.vb = [x0, y0, x1 - x0, y1 - y0];
+  const k = G.W / G.vb[2];
+  const svg = $('wzSvg');
+  svg.setAttribute('viewBox', G.vb.map(f1).join(' '));
+  svg.setAttribute('width', Math.round(G.W)); svg.setAttribute('height', Math.round(G.vb[3] * k));
+  svg.style.setProperty('--sw', f1(Math.max(1.2, s * 0.055)) + 'px');
+  svg.style.setProperty('--sw2', f1(Math.max(2, s * 0.08)) + 'px');
+  svg.innerHTML = h;
+  svg.classList.remove('wave');
+  clearTimeout(introT);
+  svg.classList.toggle('intro', !!intro);
+  if (intro) introT = setTimeout(() => svg.classList.remove('intro'), 1500);
+  beadEls = [...svg.querySelectorAll('.bd')];
+  paint();
+  sizeSide();
+}
+function capD(a, b) { const G = R.geom; return pd(G.P, G.lead + (a + 0.5) * G.s, G.lead + (b + 0.5) * G.s); }
+// Stan koralików: znalezione słówka (kolor), zaznaczenie, kotwica (1. kliknięta litera), podpowiedzi, błąd
+function paint() {
+  if (!R || !R.geom || !beadEls.length) return;
+  const N = R.chain.length, owner = new Array(N).fill(null), hints = new Set();
+  R.words.forEach(w => {
+    if (w.found) { for (let i = w.s; i <= w.e; i++) owner[i] = w; }
+    else { if (w.hint >= 1) hints.add(w.s); if (w.hint >= 2) hints.add(w.e); }
+  });
+  const sr = selR ? [Math.min(selR[0], selR[1]), Math.max(selR[0], selR[1])] : null;
+  beadEls.forEach((el, i) => {
+    const w = owner[i];
+    let c = 'bd';
+    if (w) c += w.revealed ? ' ok rev' : ' ok';
+    if (sr && i >= sr[0] && i <= sr[1]) c += ' sel';
+    if (i === tapA) c += ' anchor';
+    if (hints.has(i)) c += ' hint';
+    if (badSet.has(i)) c += ' bad';
+    if (flashSet.has(i)) c += ' flash';
+    if (el.getAttribute('class') !== c) el.setAttribute('class', c);
+    if (w && el._wc !== w.col[0]) { el._wc = w.col[0]; el.style.setProperty('--wc', w.col[0]); el.style.setProperty('--wd', w.col[1]); }
+  });
+  const cw = f1(R.geom.s * 0.98);
+  let caps = '';
+  R.words.forEach(w => { if (w.found) caps += '<path class="cap" d="' + capD(w.s, w.e) + '" stroke="' + (w.revealed ? '#b0bec5' : w.col[0]) + '" stroke-width="' + cw + '"/>'; });
+  if (sr) caps += '<path class="cap sel" d="' + capD(sr[0], sr[1]) + '" stroke="#ffe066" stroke-width="' + cw + '"/>';
+  const g = $('wzCaps'); if (g) g.innerHTML = caps;
+}
+
+// ═══ Lista podpowiedzi (polskie słówka) ═══
+function pattern(w) { const n = w.key.length; return w.key[0] + ' _'.repeat(Math.min(n - 1, 9)) + (n > 10 ? ' …' : ''); }
+function renderClues() {
+  const box = $('wzClues');
+  if (!R) { box.innerHTML = ''; return; }
+  const list = [...R.words].sort((a, b) => a.pl.localeCompare(b.pl, 'pl'));
+  box.innerHTML = list.map(w => {
+    let sub = '';
+    if (w.found) sub = '<span class="cl-fx">' + esc(w.fx) + ' <i aria-hidden="true">🔊</i></span>';
+    else if (level === 'easy') sub = '<span class="cl-hl">' + esc(pattern(w)) + '<small>' + w.key.length + ' ' + plN(w.key.length, 'litera', 'litery', 'liter') + '</small></span>';
+    else if (w.hint) sub = '<span class="cl-hl">' + esc(w.key[0]) + ' …</span>';
+    const cls = 'cl' + (w.found ? ' ok' : '') + (w.revealed ? ' rev' : '') + (!w.found && hintFocus === w.id ? ' focus' : '');
+    const ck = w.found ? (w.revealed ? '👀' : '✓') : (w.hint ? '💡' : '');
+    const lab = w.found ? w.pl + ' — ' + w.fx + '. Kliknij, żeby posłuchać.' : w.pl + '. Kliknij, żeby wybrać słówko do podpowiedzi.';
+    return '<button type="button" class="' + cls + '" data-id="' + w.id + '" style="--wc:' + w.col[0] + ';--wd:' + w.col[1] + '" aria-label="' + esc(lab) + '">'
+      + '<span class="cl-em" aria-hidden="true">' + (w.emoji ? esc(w.emoji) : '🔸') + '</span><span class="cl-tx"><span class="cl-pl">' + esc(w.pl).replace(/\//g, '/\u200b') + '</span>' + sub + '</span>'
+      + '<span class="cl-ck" aria-hidden="true">' + ck + '</span></button>';
+  }).join('');
+  $('wzLeft').textContent = R.words.filter(w => w.found).length + ' / ' + R.words.length;
+  syncHintBtn();
+}
+function flashClue(w) { const b = $('wzClues').querySelector('[data-id="' + w.id + '"]'); if (b) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); } }
+function flashWord(w) {
+  const tok = ++flashTok; flashSet = new Set(); for (let i = w.s; i <= w.e; i++) flashSet.add(i);
+  paint(); setTimeout(() => { if (tok === flashTok) { flashSet = new Set(); paint(); } }, 600);
+}
+$('wzClues').addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.cl'); if (!b || !R) return;
+  const w = R.words.find(x => x.id === +b.dataset.id); if (!w) return;
+  if (w.found) { say(w.fx); flashWord(w); return; }
+  if (!playing) return;
+  hintFocus = hintFocus === w.id ? -1 : w.id;
+  renderClues();
+  if (hintFocus >= 0) bubble('🎯 Szukasz: <b>' + (w.emoji ? esc(w.emoji) + ' ' : '') + esc(w.pl) + '</b> — 💡 Podpowiedź pokaże, gdzie się zaczyna.');
+  else bubbleIdle();
+});
+function hintTarget(pick) {
+  const cand = R ? R.words.filter(w => !w.found) : [];
+  if (!cand.length) return null;
+  const f = cand.find(w => w.id === hintFocus); if (f) return f;
+  const m = Math.min(...cand.map(w => w.hint)), c2 = cand.filter(w => w.hint === m);
+  return pick ? c2[Math.floor(Math.random() * c2.length)] : c2[0];
+}
+function syncHintBtn() {
+  const t = playing && !busy ? hintTarget(false) : null;
+  $('wzHint').disabled = !t;
+  $('wzHintCost').textContent = !t ? '' : t.hint === 0 ? 'pierwsza litera' : t.hint === 1 ? 'pierwsza i ostatnia' : 'odsłoń słówko';
+}
+function useHint() {
+  if (!playing || busy || !R) return;
+  const w = hintTarget(true); if (!w) return;
+  w.hint++; hintsUsed++; hintFocus = w.id;
+  SFX.hint();
+  if (w.hint >= 3) { revealWord(w); return; }
+  selR = null; tapA = -1;
+  paint(); renderClues(); updHud();
+  bubble(w.hint === 1
+    ? '💡 <b>' + esc(w.pl) + '</b> zaczyna się od świecącej litery <span class="sl">' + esc(w.key[0]) + '</span> · za to słówko +' + PTS[1]
+    : '💡 Świecą pierwsza i ostatnia litera słówka <b>' + esc(w.pl) + '</b> · za to słówko +' + PTS[2], 'hint');
+}
+function revealWord(w) {
+  w.found = true; w.revealed = true; streak = 0; hintFocus = -1; selR = null; tapA = -1;
+  foundAll.push(w);
+  paint(); renderClues(); updHud();
+  bubble('👀 Odsłonięte: <b>' + esc(w.fx) + '</b> = ' + esc(w.pl) + ' (bez punktów)', 'hint');
+  say(w.fx);
+  if (R.words.every(x => x.found)) roundDone();
+}
+
+// ═══ Zaznaczanie: przeciągnięcie albo dwa kliknięcia (pierwsza i ostatnia litera) ═══
+function bubble(html, cls) { const b = $('wzBubble'); b.innerHTML = '<span class="bt">' + html + '</span>'; b.className = cls || ''; }
+function bubbleIdle() { bubble('👆 Przeciągnij po literach słówka albo kliknij jego <b>pierwszą</b> i <b>ostatnią</b> literę.'); }
+function showSel() {
+  if (!selR || !R) return;
+  const a = Math.min(selR[0], selR[1]), b = Math.max(selR[0], selR[1]);
+  bubble('Zaznaczasz: <span class="sl">' + esc(R.chain.slice(a, b + 1)) + '</span>');
+}
+// współrzędne: ekran ↔ układ SVG (viewBox może zaczynać się poniżej zera — patrz render)
+function svgPt(ev) {
+  const vb = R.geom.vb, rc = $('wzSvg').getBoundingClientRect();
+  return { x: vb[0] + (ev.clientX - rc.left) * vb[2] / (rc.width || 1), y: vb[1] + (ev.clientY - rc.top) * vb[3] / (rc.height || 1) };
+}
+function toClient(x, y) {
+  const vb = R.geom.vb, rc = $('wzSvg').getBoundingClientRect(), k = rc.width / vb[2];
+  return { x: rc.left + (x - vb[0]) * k, y: rc.top + (y - vb[1]) * k, k };
+}
+function beadAt(ev, any) {
+  if (!R || !R.geom) return -1;
+  const G = R.geom, p = svgPt(ev);
+  let bi = -1, bd = Infinity;
+  G.beads.forEach((b, i) => { const d = (b.x - p.x) * (b.x - p.x) + (b.y - p.y) * (b.y - p.y); if (d < bd) { bd = d; bi = i; } });
+  return (any || bd <= (0.72 * G.s) * (0.72 * G.s)) ? bi : -1;
+}
+const svgEl = $('wzSvg');
+svgEl.addEventListener('pointerdown', e => {
+  if (!playing || busy || e.button > 0) return;
+  const i = beadAt(e, false);
+  if (i < 0) { if (tapA >= 0) { tapA = -1; selR = null; paint(); bubbleIdle(); } return; }
+  e.preventDefault();
+  try { svgEl.setPointerCapture(e.pointerId); } catch (x) {}
+  drag = { id: e.pointerId, a: i, c: i, moved: false };
+  selR = tapA >= 0 ? [tapA, i] : [i, i];
+  SFX.pick(); paint(); showSel();
+});
+svgEl.addEventListener('pointermove', e => {
+  if (drag && e.pointerId === drag.id) {
+    const i = beadAt(e, true);
+    if (i !== drag.c) { drag.c = i; drag.moved = true; tapA = -1; selR = [drag.a, i]; SFX.step(); paint(); showSel(); }
+    return;
+  }
+  if (!drag && tapA >= 0 && e.pointerType === 'mouse' && playing && !busy) {
+    const i = beadAt(e, false), nr = i >= 0 ? [tapA, i] : [tapA, tapA];
+    if (!selR || nr[0] !== selR[0] || nr[1] !== selR[1]) { selR = nr; paint(); if (i >= 0 && i !== tapA) showSel(); }
+  }
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  if (!playing || busy) { selR = null; paint(); return; }
+  if (d.moved && d.c !== d.a) { tapA = -1; selR = null; check(d.a, d.c); return; }
+  if (tapA < 0) { tapA = d.a; selR = [d.a, d.a]; paint(); bubble('👉 <span class="sl">' + esc(R.chain[d.a]) + '</span> — teraz kliknij <b>ostatnią</b> literę słówka (ta sama litera = anuluj).'); return; }
+  if (tapA === d.a) { tapA = -1; selR = null; paint(); bubbleIdle(); return; }
+  const a = tapA; tapA = -1; selR = null; check(a, d.a);
+}
+svgEl.addEventListener('pointerup', endDrag);
+svgEl.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) { drag = null; selR = tapA >= 0 ? [tapA, tapA] : null; paint(); } });
+svgEl.addEventListener('pointerleave', e => { if (!drag && tapA >= 0 && e.pointerType === 'mouse') { selR = [tapA, tapA]; paint(); } });
+svgEl.addEventListener('contextmenu', e => e.preventDefault());
+
+function check(a, b) {
+  if (a > b) [a, b] = [b, a];
+  const w = R.words.find(x => !x.found && x.s === a && x.e === b);
+  if (w) { onGood(w); return; }
+  const f = R.words.find(x => x.found && x.s === a && x.e === b);
+  if (f) { paint(); bubble('✓ To słówko już masz: <b>' + esc(f.fx) + '</b>'); return; }
+  onBad(a, b);
+}
+// środek słówka: współrzędne na ekranie (iskry) i względem planszy (napis „+10”)
+function wordPoint(i0, i1) {
+  const p = R.geom.beads[Math.round((i0 + i1) / 2)], c = toClient(p.x, p.y), bc = $('wzBoard').getBoundingClientRect();
+  return { cx: c.x, cy: c.y, bx: c.x - bc.left, by: c.y - bc.top };
+}
+function onGood(w) {
+  w.found = true; correctCount++; streak++; if (streak > bestStreak) bestStreak = streak;
+  const base = PTS[Math.min(2, w.hint)], bonus = streak >= 3 ? Math.min(10, 2 * (streak - 2)) : 0;
+  score += base + bonus; foundAll.push(w);
+  if (hintFocus === w.id) hintFocus = -1;
+  selR = null; tapA = -1;
+  paint(); renderClues(); updHud(); flashClue(w);
+  bump('hScore'); hudFlash('hWords', 'ok'); if (streak >= 3) bump('hStreak');
+  SFX.good(streak); say(w.fx);
+  const c = wordPoint(w.s, w.e);
+  burstAt(c.cx, c.cy, 22); floatText(c.bx, c.by, '+' + (base + bonus) + (bonus ? ' 🔥' : ''));
+  bubble('✓ <span class="sl">' + esc(w.fx) + '</span> = ' + (w.emoji ? esc(w.emoji) + ' ' : '') + '<b>' + esc(w.pl) + '</b>' + (streak >= 3 ? ' · seria 🔥 ' + streak : ''), 'ok');
+  if (R.words.every(x => x.found)) roundDone();
+}
+function onBad(a, b) {
+  mistakes++; R.mistakes++; streak = 0;
+  const txt = R.chain.slice(a, b + 1);
+  const near = R.words.some(w => !w.found && ((w.s >= a && w.e <= b) || (a >= w.s && b <= w.e) || (Math.abs(w.s - a) <= 1 && Math.abs(w.e - b) <= 1)));
+  const tok = ++badTok; badSet = new Set(); for (let i = a; i <= b; i++) badSet.add(i);
+  paint(); updHud(); hudFlash('hStreak', 'bad'); SFX.bad();
+  bubble('✗ <span class="sl">' + esc(txt.length > 16 ? txt.slice(0, 15) + '…' : txt) + '</span> — ' + (near ? 'blisko! Sprawdź pierwszą i ostatnią literę.' : 'tego słówka nie ma na liście.'), 'bad');
+  setTimeout(() => { if (tok === badTok) { badSet = new Set(); paint(); } }, 950);
+}
+
+// ═══ Przebieg gry: rundy → koniec ═══
+function newGame() {
+  if (!bookId || pool.length < 3) return;
+  gameSeq++; hideOverlay(true);
+  shape = cfg.shape; level = cfg.level;
+  document.body.classList.toggle('spiral', shape === 'spiral');
+  $('wzShapeIc').textContent = shape === 'spiral' ? '🐌' : '🐍';
+  sizeSide();
+  const maxR = cfg.len === 'r1' ? 1 : cfg.len === 'r2' ? 2 : 99;
+  rounds = planRounds(shuffle(pool), maxR);
+  if (!rounds.length) { showMsg('😕', 'Za mało słówek', 'Nie udało się ułożyć węża z tych słówek — wybierz inny rozdział albo cały podręcznik.'); return; }
+  totalWords = rounds.reduce((a, r) => a + r.length, 0);
+  score = 0; correctCount = 0; streak = 0; bestStreak = 0; mistakes = 0; hintsUsed = 0; foundAll = [];
+  timerReset(); rIdx = 0;
+  startRound();
+}
+function startRound() {
+  const cols = shuffle(WCOL);
+  R = { words: rounds[rIdx].map((e, i) => Object.assign({}, e, { found: false, revealed: false, hint: 0, col: cols[i % cols.length] })), chain: '', geom: null, mistakes: 0 };
+  R.chain = buildChain(R.words);
+  drag = null; tapA = -1; selR = null; hintFocus = -1; badSet = new Set(); flashSet = new Set();
+  playing = true; busy = false;
+  render(true); renderClues(); updHud();
+  bubble((rounds.length > 1 ? '<b>Runda ' + (rIdx + 1) + ' z ' + rounds.length + '</b> · ' : '') + 'Znajdź ' + wordsTxt(R.words.length) + ' w ' + (shape === 'spiral' ? 'muszli ślimaka 🐌' : 'wężu 🐍') + '! 👆 Przeciągnij po literach albo kliknij pierwszą i ostatnią.');
+  SFX.slither();
+  resumeTimer(true);
+}
+function roundDone() {
+  playing = false; busy = true; selR = null; tapA = -1; drag = null;
+  timerStop();
+  const seq = gameSeq, clean = R.mistakes === 0 && R.words.every(w => !w.hint);
+  if (clean) score += 5;
+  updHud(); syncHintBtn(); bump('hScore');
+  bubble(clean ? '🌟 Czysta runda — bez pomyłek i podpowiedzi! <b>+5</b>' : '🎉 Wszystkie słówka znalezione!', 'ok');
+  celebrate(seq, () => { if (rIdx >= rounds.length - 1) endGame(); else roundOverlay(clean); });
+}
+// Koniec rundy: fala przez koraliki, a wąż zjada jabłko (ślimak — listek)
+function celebrate(seq, cb) {
+  const svg = $('wzSvg'); svg.classList.remove('intro'); svg.classList.add('wave');
+  SFX.round();
+  setTimeout(() => { if (seq !== gameSeq) return; const f = $('wzFood'); if (f) f.classList.add('show'); SFX.pop(); }, 450);
+  setTimeout(() => {
+    if (seq !== gameSeq) return;
+    const f = $('wzFood'), hd = $('wzHead');
+    if (f) f.classList.add('eat'); if (hd) hd.classList.add('chomp');
+    SFX.chomp();
+    if (R && R.geom && R.geom.food) {
+      const G = R.geom, c = toClient(G.food.x, G.food.y), bc = $('wzBoard').getBoundingClientRect();
+      floatText(c.x - bc.left, c.y - bc.top - G.s * c.k, shape === 'spiral' ? 'Mniam! 🍃' : 'Mniam! 🍎');
+    }
+  }, 1150);
+  setTimeout(() => { if (seq !== gameSeq) return; svg.classList.remove('wave'); cb(); }, 2200);
+}
+function wordChips(list) {
+  if (!list.length) return '';
+  return '<div class="wl">' + list.map(w => '<button type="button" data-say="' + esc(w.fx) + '" title="Posłuchaj"' + (w.revealed ? ' class="rev"' : ' style="--wc:' + w.col[0] + '"') + '>'
+    + (w.emoji ? esc(w.emoji) + ' ' : '') + esc(w.pl) + ' — <em>' + esc(w.fx) + '</em> 🔊</button>').join('') + '</div>';
+}
+function roundOverlay(clean) {
+  overlay('<div class="ov-box sf"><div class="ov-emoji">' + (shape === 'spiral' ? '🐌' : '🐍') + '</div>'
+    + '<div class="ov-title">Runda ' + (rIdx + 1) + ' z ' + rounds.length + ' zaliczona!</div>'
+    + '<div class="ov-sub">' + (clean ? '🌟 Bez pomyłek i podpowiedzi! Posłuchaj słówek:' : 'Brawo! Posłuchaj słówek z tej rundy:') + '</div>'
+    + wordChips(R.words)
+    + '<div class="res-grid" style="--n:3;margin-top:10px"><div><small>Wynik</small><b>' + score + '</b></div><div><small>Czas</small><b>' + fmtTime(timerVal()) + '</b></div><div><small>Słówka</small><b>' + correctCount + ' / ' + totalWords + '</b></div></div>'
+    + '<div class="ov-btns"><button type="button" class="btn-start" onclick="nextRound()">▶ Runda ' + (rIdx + 2) + ' z ' + rounds.length + '</button></div></div>');
+}
+function nextRound() {
+  if (!busy || rIdx >= rounds.length - 1) return;
+  rIdx++; hideOverlay(true); startRound();
+}
+function starsFor() {
+  if (!correctCount) return 0;
+  const pen = mistakes + hintsUsed, n = Math.max(1, totalWords);
+  return pen <= Math.max(1, Math.round(n * 0.12)) ? 3 : pen <= Math.max(3, Math.round(n * 0.4)) ? 2 : 1;
+}
+function endGame() {
+  gameSeq++; playing = false; busy = true; timerStop();
+  const sec = timerVal(), stars = starsFor();
+  let best = null, isNew = false;
+  try {
+    const all = JSON.parse(localStorage.getItem(BEST_KEY) || '{}') || {};
+    const key = bookId + '|' + unitKey + '|' + shape + '|' + level + '|' + cfg.len;
+    best = all[key] || null;
+    const better = !best || stars > best.stars || (stars === best.stars && sec < best.time);
+    if (better && correctCount) {
+      isNew = !!best; all[key] = { time: Math.round(sec), stars, score, words: correctCount, at: Date.now() };
+      localStorage.setItem(BEST_KEY, JSON.stringify(all));
+      if (!best) best = all[key];
+    }
+  } catch (e) {}
+  if (correctCount) { SFX.win(); confetti(); }
+  const say1 = stars === 3 ? (shape === 'spiral' ? 'Super! Ślimak jest najedzony, a Ty masz sokoli wzrok!' : 'Super! Wąż jest najedzony, a Ty masz sokoli wzrok!')
+    : stars === 2 ? 'Brawo! Świetnie Ci poszło!' : correctCount ? 'Dobrze! Następnym razem spróbuj z mniejszą liczbą podpowiedzi.' : 'Spróbuj jeszcze raz — czytaj litery po kolei!';
+  const rec = best ? '<div class="rec' + (isNew ? ' new' : '') + '">' + (isNew ? '🏅 Nowy rekord! ' : '🏅 Rekord: ') + '⭐'.repeat(best.stars) + ' · ' + fmtTime(best.time) + '</div>' : '';
+  overlay('<div class="ov-box sf">'
+    + '<div class="ov-emoji">' + (shape === 'spiral' ? '🐌' : '🐍') + '</div><div class="ov-title">' + (correctCount === totalWords ? 'Wszystkie słówka znalezione!' : 'Koniec gry!') + '</div>'
+    + '<div class="owl-say"><b>🦉</b><span>' + say1 + '</span></div>'
+    + '<div class="stars" aria-label="Gwiazdki: ' + stars + ' z 3"><i class="' + (stars >= 1 ? 'on' : '') + '">⭐</i><i class="' + (stars >= 2 ? 'on' : '') + '" style="animation-delay:.18s">⭐</i><i class="' + (stars >= 3 ? 'on' : '') + '" style="animation-delay:.36s">⭐</i></div>'
+    + '<div class="res-grid" style="--n:4"><div><small>Czas</small><b>' + fmtTime(sec) + '</b></div><div><small>Wynik</small><b>' + score + '</b></div><div><small>Pomyłki</small><b>' + mistakes + '</b></div><div><small>Podpowiedzi</small><b>' + hintsUsed + '</b></div></div>'
+    + '<div class="ov-sub">Znalezione: ' + correctCount + ' z ' + wordsTxt(totalWords) + ' · najdłuższa seria 🔥 ' + bestStreak + '</div>'
+    + rec + wordChips(foundAll)
+    + '<div class="ov-btns"><button type="button" class="btn-start" onclick="newGame()">🔄 Zagraj jeszcze raz</button>'
+    + '<button type="button" class="btn-ghost" onclick="goSetup()">📚 Inne słówka</button>'
+    + '<button type="button" class="btn-ghost" onclick="showStart()">⚙️ Ustawienia</button>'
+    + '<a class="btn-ghost" href="' + esc(backUrl()) + '" style="text-decoration:none">← Wróć do nauki</a></div></div>');
+}
+$('wzOverlay').addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-say]');
+  if (b) say(b.getAttribute('data-say'));
+});
+
+// ═══ Ustawienia, ekran wyboru, nakładki ═══
+function wzHelp(on) {
+  const m = $('htpModal'); if (!m) return;
+  m.classList.toggle('open', !!on);
+  if (on) { const b = m.querySelector('.htp-close'); if (b) b.focus(); }
+}
+function renderOpts() {
+  const groups = [
+    ['shape', '🎮 Kształt', Object.keys(SHAPES).map(k => [k, SHAPES[k].icon, SHAPES[k].name, SHAPES[k].desc])],
+    ['level', '🎚️ Poziom', Object.keys(LEVELS).map(k => [k, LEVELS[k].icon, LEVELS[k].name, LEVELS[k].desc])],
+    ['len', '📏 Długość gry', Object.keys(LENS).map(k => [k, LENS[k].icon, LENS[k].name, LENS[k].desc])]
+  ];
+  document.querySelectorAll('[data-opts]').forEach(box => {
+    box.innerHTML = '';
+    groups.forEach(([key, label, list]) => {
+      const lab = document.createElement('div'); lab.className = 'opt-label'; lab.textContent = label;
+      const row = document.createElement('div'); row.className = 'opt-row'; row.style.setProperty('--n', list.length);
+      list.forEach(([v, ic, name, desc]) => {
+        const b = document.createElement('button'); b.type = 'button';
+        const on = cfg[key] === v;
+        b.className = 'opt-btn' + (on ? ' on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.innerHTML = '<b>' + ic + '</b><span>' + esc(name) + '</span><small>' + esc(desc) + '</small>';
+        b.addEventListener('click', () => { cfg[key] = v; saveCfg(); renderOpts(); });
+        row.appendChild(b);
+      });
+      box.appendChild(lab); box.appendChild(row);
+    });
+  });
+}
+function onBookChange() {
+  const bId = $('bookSel').value, us = $('unitSel'), sb = $('startBtn');
+  us.innerHTML = '';
+  if (!bId || !BOOKS[bId]) { us.innerHTML = '<option value="">— Najpierw wybierz podręcznik —</option>'; us.disabled = true; sb.disabled = true; return; }
+  const all = document.createElement('option'); all.value = 'all'; all.textContent = '🌍 Wszystkie słówka z podręcznika'; us.appendChild(all);
+  Object.entries(BOOKS[bId].units || {}).forEach(([k, u]) => { const o = document.createElement('option'); o.value = k; o.textContent = (u.icon || '📖') + ' ' + (u.name || k); us.appendChild(o); });
+  us.disabled = false; us.selectedIndex = Object.keys(BOOKS[bId].units || {}).length ? 1 : 0; sb.disabled = false;
+}
+function startFromSetup() {
+  const bId = $('bookSel').value, uKey = $('unitSel').value;
+  if (!bId || !BOOKS[bId] || !uKey) { alert('Wybierz podręcznik i rozdział.'); return; }
+  if (enterGame(bId, uKey)) newGame();
+}
+function enterGame(bId, uKey) {
+  bookId = bId; unitKey = (uKey === '__all__') ? 'all' : uKey;
+  const b = BOOKS[bId];
+  bookLang = b.language || 'en'; emojiStore = null;
+  pool = buildPool(loadWords(bId, unitKey));
+  const u = unitKey === 'all' ? null : b.units[unitKey];
+  unitLabel = (b.shortName || b.name || bId) + ' · ' + (u ? (u.icon ? u.icon + ' ' : '') + (u.name || unitKey) : '🌍 cały podręcznik');
+  $('wzUnit').textContent = '📖 ' + unitLabel;
+  document.title = '🐍 Wąż wyrazowy — ' + (u ? u.name : (b.name || bId)) + ' — Sowie Fiszki';
+  document.body.classList.add('in-game');
+  document.body.classList.toggle('spiral', cfg.shape === 'spiral');
+  R = null; rounds = []; $('wzSvg').innerHTML = ''; renderClues(); updHud(); bubbleIdle();
+  renderOpts(); layoutFx(); sizeSide();
+  if (pool.length < 3) { showMsg('😕', 'Za mało słówek', 'W tym rozdziale są mniej niż 3 różne słówka — wybierz inny rozdział albo cały podręcznik.'); return false; }
+  return true;
+}
+function goSetup() {
+  gameSeq++; playing = false; busy = false; timerReset(); hideOverlay(true);
+  document.body.classList.remove('in-game', 'spiral');
+  document.title = '🐍 Wąż wyrazowy — Sowie Fiszki';
+  if (bookId && BOOKS[bookId] && !BOOKS[bookId].adminOnly) {
+    $('bookSel').value = bookId; onBookChange();
+    if (unitKey && [...$('unitSel').options].some(o => o.value === unitKey)) $('unitSel').value = unitKey;
+  }
+  renderOpts();
+  window.scrollTo(0, 0);
+}
+function overlay(html) {
+  const o = $('wzOverlay'); o.innerHTML = html; o.classList.remove('hide');
+  if (tOn) { timerStop(); tPaused = true; }
+  if (drag || tapA >= 0) { drag = null; tapA = -1; selR = null; paint(); }
+  const f = o.querySelector('.btn-start'); if (f) setTimeout(() => { try { f.focus({ preventScroll: true }); } catch (e) {} }, 60);
+}
+function hideOverlay(noResume) {
+  $('wzOverlay').classList.add('hide');
+  if (!noResume) resumeTimer();
+}
+function overlayOpen() { return !$('wzOverlay').classList.contains('hide'); }
+function showMsg(emo, title, desc) {
+  overlay('<div class="ov-box sf"><div class="ov-emoji">' + emo + '</div><div class="ov-title">' + esc(title) + '</div><div class="ov-sub">' + esc(desc) + '</div>'
+    + '<div class="ov-btns"><button type="button" class="btn-start" onclick="goSetup()">📚 Inne słówka</button>'
+    + '<a class="btn-ghost" href="' + esc(backUrl()) + '" style="text-decoration:none">← Wróć do nauki</a></div></div>');
+}
+function showStart(fromBtn) {
+  if (!bookId) return;
+  const inGame = playing;
+  overlay('<div class="ov-box sf">'
+    + '<div class="ov-emoji">🐍</div><div class="ov-title">Wąż wyrazowy</div>'
+    + '<div class="ov-sub">📖 ' + esc(unitLabel) + '</div>'
+    + '<div data-opts></div>'
+    + '<button type="button" class="btn-start" onclick="newGame()">▶ ' + (inGame ? 'Nowa gra' : 'Start') + '</button>'
+    + (fromBtn && inGame ? '<button type="button" class="btn-ghost" onclick="hideOverlay()">✕ Wróć do gry</button>' : '')
+    + '<button type="button" class="btn-ghost" onclick="goSetup()">📚 Inne słówka</button>'
+    + '</div>');
+  renderOpts();
+}
+function backUrl() {
+  if (!bookId) return 'app.html';
+  return 'app.html#/book/' + encodeURIComponent(bookId) + '/' + encodeURIComponent(unitKey || 'all');
+}
+
+// ═══ HUD i czas (liczy tylko czas szukania: stoi w oknach, między rundami i gdy karta jest ukryta) ═══
+function updHud() {
+  const multi = rounds.length > 1;
+  $('wzWordsLbl').textContent = multi ? 'Runda ' + (rIdx + 1) + '/' + rounds.length : 'Słówka';
+  $('wzWords').textContent = R ? R.words.filter(w => w.found).length + ' / ' + R.words.length : '0 / 0';
+  $('wzScore').textContent = score;
+  $('wzStreak').textContent = streak;
+  $('hStreak').classList.toggle('fire', streak >= 3);
+  timerShow();
+}
+function bump(id) { const el = $(id); if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+function hudFlash(id, cls) {
+  const el = $(id); if (!el) return;
+  el.classList.remove('ok', 'bad'); void el.offsetWidth; el.classList.add(cls);
+  clearTimeout(el._hf); el._hf = setTimeout(() => el.classList.remove(cls), 800);
+}
+function timerVal() { return (tAcc + (tOn ? Date.now() - tStart : 0)) / 1000; }
+function timerShow() { $('wzTime').textContent = fmtTime(timerVal()); }
+function timerStart() { if (tOn) return; tOn = true; tStart = Date.now(); clearInterval(tInt); tInt = setInterval(timerShow, 250); }
+function timerStop() { if (tOn) { tAcc += Date.now() - tStart; tOn = false; } clearInterval(tInt); timerShow(); }
+function timerReset() { tOn = false; tAcc = 0; tPaused = false; clearInterval(tInt); timerShow(); }
+function resumeTimer(force) {
+  if (!(force || tPaused) || !playing || busy) return;
+  if (overlayOpen() || document.hidden) { tPaused = true; return; }
+  tPaused = false; timerStart();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (tOn) { timerStop(); tPaused = true; } }
+  else resumeTimer();
+});
+
+// ═══ Efekty: iskry i konfetti (canvas nad stroną), napisy „+10” ═══
+const fx = { el: null, g: null, w: 0, h: 0, pr: 1, parts: [], raf: 0 };
+function layoutFx() {
+  fx.el = $('wzFx'); if (!fx.el) return;
+  fx.pr = Math.min(window.devicePixelRatio || 1, 1.5);
+  fx.w = window.innerWidth; fx.h = window.innerHeight;
+  fx.el.width = Math.max(1, Math.round(fx.w * fx.pr)); fx.el.height = Math.max(1, Math.round(fx.h * fx.pr));
+  fx.g = fx.el.getContext('2d');
+}
+function burstAt(x, y, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 220;
+    fx.parts.push({ k: i % 3 ? 'spark' : 'star', x: x + (Math.random() - 0.5) * 20, y: y + (Math.random() - 0.5) * 14,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, life: 0, max: 0.55 + Math.random() * 0.5, s: 2 + Math.random() * 3.5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 8,
+      c: ['#fff4c2', '#ffd56b', '#ffb13b', '#ffffff', '#9ff5d0'][i % 5] });
+  }
+  runFx();
+}
+function confetti(cols) {
+  cols = cols || ['#ff5d73', '#ffd166', '#06d6a0', '#4dabf7', '#b197fc', '#ff922b'];
+  for (let i = 0; i < 130; i++) {
+    fx.parts.push({ k: 'conf', x: Math.random() * fx.w, y: -20 - Math.random() * fx.h * 0.5, vx: (Math.random() - 0.5) * 60, vy: 90 + Math.random() * 120,
+      life: 0, max: 3.2 + Math.random() * 1.5, s: 5 + Math.random() * 5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 10, c: cols[i % cols.length], sw: Math.random() * 6 });
+  }
+  runFx();
+}
+function star(g, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.fill(); }
+function runFx() {
+  if (fx.raf || !fx.g) return;
+  let last = performance.now();
+  const step = now => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const g = fx.g; g.setTransform(fx.pr, 0, 0, fx.pr, 0, 0); g.clearRect(0, 0, fx.w, fx.h);
+    fx.parts = fx.parts.filter(p => (p.life += dt) < p.max);
+    for (const p of fx.parts) {
+      const t = p.life / p.max;
+      if (p.k === 'conf') { p.vy = Math.min(p.vy + 40 * dt, 170); p.x += (p.vx + Math.sin(p.life * 3 + p.sw) * 40) * dt; p.y += p.vy * dt; }
+      else { p.vx *= 1 - 2.2 * dt; p.vy = p.vy * (1 - 2.2 * dt) + 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+      p.rot += p.vr * dt;
+      g.globalAlpha = p.k === 'conf' ? Math.min(1, (1 - t) * 3) : 1 - t * t;
+      g.fillStyle = p.c;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
+      if (p.k === 'conf') g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2 * (0.4 + Math.abs(Math.sin(p.life * 6 + p.sw))));
+      else if (p.k === 'star') star(g, p.s * 1.6);
+      else { g.beginPath(); g.arc(0, 0, p.s * (1 - t * 0.6), 0, 6.283); g.fill(); }
+      g.restore();
+    }
+    g.globalAlpha = 1;
+    if (fx.parts.length && !document.hidden) fx.raf = requestAnimationFrame(step);
+    else { fx.raf = 0; g.clearRect(0, 0, fx.w, fx.h); if (document.hidden) fx.parts = []; }
+  };
+  fx.raf = requestAnimationFrame(step);
+}
+function floatText(x, y, txt) {
+  const el = document.createElement('div');
+  el.className = 'wz-float'; el.textContent = txt;
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  $('wzBoard').appendChild(el); setTimeout(() => el.remove(), 1250);
+}
+
+// ═══ Przełączniki dźwięku i lektora ═══
+function syncToggles() {
+  const s = $('sfxBtn'), v = $('voiceBtn');
+  s.textContent = cfg.sfx ? '🔊 Dźwięki' : '🔇 Dźwięki'; s.classList.toggle('off', !cfg.sfx); s.setAttribute('aria-pressed', cfg.sfx ? 'true' : 'false');
+  v.textContent = cfg.voice ? '🗣️ Lektor' : '🤐 Lektor'; v.classList.toggle('off', !cfg.voice); v.setAttribute('aria-pressed', cfg.voice ? 'true' : 'false');
+}
+function toggleSfx() { cfg.sfx = !cfg.sfx; saveCfg(); syncToggles(); if (cfg.sfx) SFX.pick(); }
+function toggleVoice() { cfg.voice = !cfg.voice; saveCfg(); syncToggles(); if (!cfg.voice) { ttsQ.length = 0; try { speechSynthesis.cancel(); } catch (e) {} } }
+
+// Esc: zamyka pomoc albo anuluje zaczęte zaznaczenie
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('htpModal').classList.contains('open')) { wzHelp(false); return; }
+  if (tapA >= 0 || selR) { tapA = -1; selR = null; drag = null; paint(); bubbleIdle(); }
+});
+
+// ═══ Logo na ekranie wyboru: mały wąż z ukrytymi słówkami ═══
+function drawLogo() {
+  const p = $('logoSp'); if (!p || !p.getTotalLength) return;
+  const L = p.getTotalLength(), ch = 'XCATRDOGK', n = ch.length, sp = (L - 16) / n, col = { 1: 0, 2: 0, 3: 0, 5: 1, 6: 1, 7: 1 };
+  let h = '';
+  for (let i = 0; i < n; i++) {
+    const q = p.getPointAtLength(8 + (i + 0.5) * sp), c = col[i] === 0 ? ['#f7a2c4', '#ad1457'] : col[i] === 1 ? ['#8fd8fb', '#0277bd'] : null;
+    h += '<circle cx="' + f1(q.x) + '" cy="' + f1(q.y) + '" r="10.5" fill="' + (c ? c[0] : 'url(#wzBeadG)') + '" stroke="' + (c ? c[1] : '#8a6a2c') + '" stroke-width="1.4"/>'
+      + '<text x="' + f1(q.x) + '" y="' + f1(q.y + 4.8) + '" font-size="13.5" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="900" fill="#2b2340">' + ch[i] + '</text>';
+  }
+  $('logoBeads').innerHTML = h;
+  const a = p.getPointAtLength(L - 2), b = p.getPointAtLength(L), deg = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+  $('logoHead').innerHTML = '<g transform="translate(' + f1(b.x) + ' ' + f1(b.y) + ') rotate(' + f1(deg) + ')">' + snakeHeadSvg(29, 2) + '</g>';
+}
+
+// ═══ Start strony ═══
+let _rzT = null, _rzW = window.innerWidth;
+window.addEventListener('resize', () => {
+  clearTimeout(_rzT);
+  _rzT = setTimeout(() => {
+    layoutFx();
+    if (!R || !document.body.classList.contains('in-game')) return;
+    const wasIntro = $('wzSvg').classList.contains('intro');
+    if (Math.abs(window.innerWidth - _rzW) < 2 && busy) return;   // np. pasek adresu na telefonie podczas animacji
+    _rzW = window.innerWidth;
+    render(wasIntro);
+  }, 150);
+});
+(function init() {
+  makeTextures();
+  layoutFx();
+  renderOpts(); syncToggles(); bubbleIdle();
+  try { drawLogo(); } catch (e) {}
+  if (typeof BOOKS === 'undefined') return;
+  const bs = $('bookSel');
+  Object.values(BOOKS).filter(b => !b.adminOnly).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'pl')).forEach(b => {
+    const o = document.createElement('option'); o.value = b.id; o.textContent = (b.icon || '📖') + ' ' + b.name; bs.appendChild(o);
+  });
+  const bP = PARAMS.get('book'), uP = PARAMS.get('unit');
+  if (bP && BOOKS[bP]) {
+    const uk = (!uP || uP === '__all__') ? 'all' : uP;
+    const okUnit = uk === 'all' || (BOOKS[bP].units && BOOKS[bP].units[uk]);
+    const target = okUnit ? uk : 'all';
+    if (!BOOKS[bP].adminOnly) { bs.value = bP; onBookChange(); $('unitSel').value = target; }
+    bookId = bP; unitKey = target;
+    document.querySelectorAll('a[href="app.html"]').forEach(a => { a.href = backUrl(); });
+    if (enterGame(bP, target)) showStart();
+  }
+})();
+</script>
+<script src="consent.js"></script>
+</body>
+</html>

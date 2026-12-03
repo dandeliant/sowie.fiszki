@@ -52,7 +52,15 @@
     superguy:    { n: 'Labirynt',           i: '👾' },
     whackamole:  { n: 'Grzmotek',           i: '🔨' },
     feed:        { n: 'Głodomorek',         i: '🍽️' },
-    fishing:     { n: 'Łowienie',           i: '🎣' }
+    fishing:     { n: 'Łowienie',           i: '🎣' },
+    // 🎮 Graj na ekranie — gry z dawnych wydruków (SW v1.282)
+    domino:      { n: 'Domino',             i: '🎲' },
+    bingo:       { n: 'Bingo',              i: '🎱' },
+    kartydogry:  { n: 'Karty do gry',       i: '🎯' },
+    labirynt:    { n: 'Labirynt słowny',    i: '🧩' },
+    planszowa:   { n: 'Gra planszowa',      i: '🏁' },
+    waz:         { n: 'Wąż wyrazowy',       i: '🐍' },
+    tracing:     { n: 'Pisanie po śladzie', i: '✍️' }
   };
 
   // Strona → [klucz gry, licznik punktów, licznik poprawnych]. Gettery czytają
@@ -86,6 +94,13 @@
     'whackamole.html':     ['whackamole',  () => score,        () => hits],
     'feed_monster.html':   ['feed',        () => score,        () => correctTotal],
     'fishing.html':        ['fishing',     () => score,        () => correct],
+    'domino.html':         ['domino',      () => score,        () => correctCount],   // 🎮 Graj na ekranie (v1.282)
+    'bingo.html':          ['bingo',       () => score,        () => correctCount],
+    'karty-do-gry.html':   ['kartydogry',  () => score,        () => correctCount],
+    'labirynt.html':       ['labirynt',    () => score,        () => correctCount],
+    'gra-planszowa.html':  ['planszowa',   () => score,        () => correctCount],
+    'waz.html':            ['waz',         () => score,        () => correctCount],
+    'tracing.html':        ['tracing',     () => score,        () => correctCount],   // tylko tryb gry ?play=1 (niżej)
     'grammar-city':        ['grammarcity', () => window.GC_STATS_XP()]
   };
 
@@ -315,7 +330,9 @@
   const path = location.pathname;
   let file = path.includes('/grammar-city/') ? 'grammar-city' : (path.split('/').pop() || '');
   if (file && file !== 'grammar-city' && file.indexOf('.') < 0) file += '.html';   // Vercel: /car-racer
-  const page = PAGES[file];
+  let page = PAGES[file];
+  // ✍️ tracing.html: wydruk (bez ?play=1) bez blokady, filtra 🙈 i licznika — tylko tryb gry na ekranie.
+  if (file === 'tracing.html' && new URLSearchParams(location.search).get('play') !== '1') page = null;
 
   // 🔒 Najpierw ✏️ Wpisz (SW v1.266): uczeń objęty blokadą w app.html (zapis
   // fiszki_games_gate_role_<login>, v: 2) musi dziś zaliczyć naukę w trybie Wpisz

@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <script src="data.js"></script>
+<script src="game-stats.js"></script>
 <style>
 /* === Default tracing font (osadzona na stale) === */
 @font-face{
@@ -365,9 +366,169 @@ body::before{
   }
   .sheet:last-child{page-break-after:auto;break-after:auto;}
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   ✍️ ĆWICZ NA EKRANIE — przełącznik trybu + gra (pole: trace-pad.js, klasy tp-)
+   Tryb druku bez zmian: w trybie na ekranie #printMode jest tylko niewidoczny
+   (bez display:none — strony A4 dalej mają wymiary, więc podział na strony działa).
+═══════════════════════════════════════════════════════════════ */
+.mode-switch{
+  display:flex;gap:6px;max-width:540px;margin:4px auto 6px;padding:5px;
+  background:rgba(0,0,0,.38);border:1.5px solid var(--border);border-radius:100px;backdrop-filter:blur(8px);
+}
+.mode-switch button{
+  flex:1;min-height:46px;padding:10px 14px;border:none;border-radius:100px;background:transparent;
+  color:var(--muted);font-family:'Fredoka',sans-serif;font-size:1rem;font-weight:700;cursor:pointer;transition:all .2s;
+}
+.mode-switch button:hover{color:#fff;background:rgba(124,58,237,.16);}
+.mode-switch button.on{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 4px 16px rgba(124,58,237,.45);}
+.mode-switch button:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+@media(max-width:420px){.mode-switch button{font-size:.86rem;padding:9px 6px;}}
+
+#playMode{display:none;}
+body.tr-play #playMode{display:block;}
+body.tr-play #printMode{visibility:hidden;height:0;overflow:hidden;pointer-events:none;}
+body.tr-ingame .title-bar .subtitle,body.tr-ingame .mode-switch{display:none;}
+body.tr-ingame .title-bar{margin-bottom:8px;}
+body.tr-ingame .title-bar h1{font-size:clamp(1.25rem,4vw,1.8rem);}
+.htp-play{display:none;}
+body.tr-play .htp-play{display:block;}
+body.tr-play .htp-print{display:none;}
+.htp-box .htp-note{margin-top:10px;font-size:.88rem;color:#c4b5fd;line-height:1.45;}
+
+/* ustawienia */
+.tr-pool{margin-top:8px;font-size:.8rem;color:var(--muted);font-weight:700;line-height:1.45;}
+.tr-pool b{color:var(--accent2);}
+.tr-count-grid{grid-template-columns:repeat(4,1fr);}
+.tr-count-grid .style-btn{text-align:center;}
+.tr-count-grid .style-btn b{font-size:1.2rem;}
+@media(max-width:460px){.tr-count-grid{grid-template-columns:repeat(2,1fr);}}
+
+/* gra */
+#trGame,#trEnd{max-width:880px;margin:0 auto;}
+.tr-hud{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 auto 10px;}
+.tr-hbtn{
+  width:44px;height:44px;flex:none;border-radius:50%;border:1.5px solid var(--border);background:rgba(0,0,0,.45);
+  color:#fff;font-size:1.15rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  transition:all .2s;backdrop-filter:blur(8px);font-family:inherit;
+}
+.tr-hbtn:hover{border-color:var(--accent);background:rgba(124,58,237,.22);}
+.tr-hbtn.off{opacity:.45;}
+.tr-prog{flex:1 1 160px;display:flex;align-items:center;gap:8px;min-width:0;}
+.tr-prog-bar{flex:1;height:12px;background:rgba(255,255,255,.1);border:1px solid var(--border);border-radius:100px;overflow:hidden;}
+.tr-prog-bar i{display:block;height:100%;width:0;border-radius:100px;background:linear-gradient(90deg,var(--accent),var(--accent2),var(--gold));transition:width .5s cubic-bezier(.2,.8,.2,1);}
+.tr-prog span{font-family:'Fredoka',sans-serif;font-weight:700;font-size:.95rem;white-space:nowrap;}
+.tr-chip{
+  display:inline-flex;align-items:center;gap:5px;height:44px;padding:0 13px;border-radius:100px;
+  background:rgba(0,0,0,.45);border:1.5px solid var(--border);font-weight:800;font-size:.92rem;white-space:nowrap;
+}
+.tr-chip b{font-family:'Fredoka',sans-serif;color:var(--gold);}
+.tr-chip.bump{animation:trBump .5s ease;}
+@keyframes trBump{0%{transform:scale(1)}35%{transform:scale(1.18)}100%{transform:scale(1)}}
+@media(max-width:560px){.tr-prog{order:9;flex-basis:100%;}.tr-hud .tr-grow{flex:1;}}
+
+.tr-card{
+  position:relative;padding:16px 16px 14px;border-radius:24px;
+  background:linear-gradient(160deg,rgba(124,58,237,.24) 0%,rgba(34,211,238,.10) 60%,rgba(245,158,11,.12) 100%);
+  border:2px solid rgba(255,255,255,.16);backdrop-filter:blur(10px);
+  box-shadow:0 18px 44px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12);
+}
+.tr-card.tr-in{animation:trIn .45s cubic-bezier(.2,.8,.2,1);}
+@keyframes trIn{0%{opacity:0;transform:translateX(36px) scale(.985)}100%{opacity:1;transform:none}}
+@media(max-width:520px){.tr-card{padding:12px 10px;border-radius:20px;}}
+.tr-word{display:flex;align-items:center;justify-content:center;gap:14px;min-height:70px;margin-bottom:4px;}
+.tr-emoji{
+  font-size:clamp(3rem,11vw,4.5rem);line-height:1;cursor:pointer;user-select:none;
+  filter:drop-shadow(0 6px 14px rgba(0,0,0,.45));animation:trFloat 3.2s ease-in-out infinite;
+}
+.tr-emoji:empty{display:none;}
+.tr-emoji.tr-happy{animation:trHappy .8s ease;}
+@keyframes trFloat{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-6px) rotate(2deg)}}
+@keyframes trHappy{0%{transform:scale(1)}30%{transform:scale(1.28) rotate(-8deg)}60%{transform:scale(.95) rotate(6deg)}100%{transform:scale(1)}}
+.tr-prompt{
+  font-family:'Fredoka',sans-serif;font-weight:700;font-size:clamp(1.45rem,5.5vw,2.3rem);line-height:1.15;
+  color:#fff;text-align:center;overflow-wrap:anywhere;text-shadow:0 2px 14px rgba(124,58,237,.55);
+}
+.tr-feedback{
+  min-height:46px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
+  text-align:center;font-weight:800;font-size:.98rem;line-height:1.35;color:#e0f2fe;margin-bottom:8px;padding:0 4px;
+}
+.tr-feedback.tr-hint{color:#fde68a;}
+.tr-cd{
+  display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;
+  background:var(--accent3);color:#1f1300;font-family:'Fredoka',sans-serif;font-size:1.15rem;
+  box-shadow:0 0 16px rgba(245,158,11,.6);animation:trBump .5s ease;
+}
+.tr-stars{display:inline-flex;gap:3px;font-size:2rem;line-height:1;}
+.tr-stars span{display:inline-block;animation:trStar .55s cubic-bezier(.2,1.6,.4,1) both;}
+.tr-stars span.off{filter:grayscale(1);opacity:.25;}
+@keyframes trStar{0%{transform:scale(0) rotate(-90deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
+.tr-praise{font-family:'Fredoka',sans-serif;font-size:1.4rem;color:var(--gold);text-shadow:0 0 14px rgba(251,191,36,.55);animation:trStar .5s .25s both;}
+.tr-pad-host{position:relative;}
+.tr-meter{display:flex;align-items:center;gap:10px;margin:12px 6px 0;}
+.tr-meter-bar{position:relative;flex:1;height:10px;border-radius:100px;background:rgba(255,255,255,.1);border:1px solid var(--border);}
+.tr-meter-bar i{display:block;height:100%;width:0;border-radius:100px;background:linear-gradient(90deg,#f43f5e,#f59e0b,#22c55e);transition:width .25s ease;}
+.tr-meter-bar b{position:absolute;top:50%;left:0;transform:translate(-30%,-75%) rotate(-10deg);font-size:1.15rem;line-height:1;transition:left .25s ease;pointer-events:none;}
+.tr-meter span{font-weight:800;font-size:.8rem;color:var(--muted);min-width:40px;text-align:right;}
+.tr-btns{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px;}
+.tr-btns button{
+  min-height:46px;padding:10px 18px;border-radius:100px;border:1.5px solid var(--border);background:rgba(0,0,0,.45);
+  color:#fff;font-family:'Fredoka',sans-serif;font-size:1rem;font-weight:700;cursor:pointer;transition:all .2s;
+}
+.tr-btns button:hover{border-color:var(--accent);background:rgba(124,58,237,.22);transform:translateY(-1px);}
+.tr-btns button.primary{
+  background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:#fff;
+  box-shadow:0 6px 18px rgba(124,58,237,.45);animation:trPulse 1.4s ease-in-out infinite;
+}
+.tr-btns button.tr-attn{border-color:var(--gold);box-shadow:0 0 16px rgba(251,191,36,.5);animation:trPulse 1s ease-in-out 3;}
+@keyframes trPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@media(max-width:420px){.tr-btns button{padding:9px 13px;font-size:.92rem;}}
+
+/* koniec rundy */
+.tr-end-box{
+  text-align:center;padding:26px 22px 22px;border-radius:24px;
+  background:linear-gradient(160deg,rgba(124,58,237,.28) 0%,rgba(10,14,26,.75) 70%);
+  border:2px solid rgba(251,191,36,.45);box-shadow:0 0 40px rgba(124,58,237,.35),0 20px 50px rgba(0,0,0,.5);
+  animation:trIn .5s cubic-bezier(.2,.8,.2,1);
+}
+@media(max-width:520px){.tr-end-box{padding:20px 12px 16px;}}
+.tr-end-emo{font-size:3.6rem;line-height:1;animation:trHappy 1s ease .2s;}
+.tr-end-title{font-family:'Fredoka',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);font-weight:700;color:var(--gold);margin:6px 0 2px;text-shadow:0 0 16px rgba(251,191,36,.5);}
+.tr-end-msg{color:var(--muted);font-weight:700;margin-bottom:10px;}
+.tr-end-box .tr-stars{font-size:2.6rem;margin:4px 0;}
+.tr-end-avg{font-weight:800;color:#e0f2fe;margin-bottom:14px;}
+.tr-end-avg b{font-family:'Fredoka',sans-serif;color:var(--gold);font-size:1.15rem;}
+.tr-end-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:520px;margin:0 auto 14px;}
+.tr-end-stats div{background:rgba(0,0,0,.35);border:1.5px solid var(--border);border-radius:16px;padding:10px 6px;}
+.tr-end-stats b{display:block;font-family:'Fredoka',sans-serif;font-size:1.35rem;color:#fff;}
+.tr-end-stats span{font-size:.75rem;color:var(--muted);font-weight:800;}
+.tr-end-list{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0 auto 16px;max-width:720px;}
+.tr-end-list span{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:100px;font-weight:800;font-size:.85rem;
+  background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.15);
+}
+.tr-end-list span.skip{opacity:.6;border-style:dashed;}
+.tr-end-list small{font-size:.75rem;letter-spacing:-1px;}
+.tr-end-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;}
+.tr-end-btns .btn-launch{flex:0 1 260px;min-width:0;}
+.tr-end-btns .btn-secondary{min-height:48px;}
+#trFx{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:1500;}
+
+@media print{.mode-switch,#playMode,#trFx{display:none!important;}}
+@media (prefers-reduced-motion:reduce){
+  .tr-emoji,.tr-card.tr-in,.tr-end-box,.tr-end-emo,.tr-btns button.primary,.tr-btns button.tr-attn{animation:none!important;}
+}
 </style>
 </head>
 <body>
+<script>
+// Tryb strony od razu (bez mignięcia): ?play=1 → na ekranie; ?book=… bez play → karta do druku (jak dotąd); inaczej ostatni wybór
+try { (function () {
+  var q = new URLSearchParams(location.search), c = {};
+  try { c = JSON.parse(localStorage.getItem('fiszki_tracing_cfg') || '{}') || {}; } catch (e) {}
+  if (q.get('play') === '1' || (!q.get('book') && c.mode === 'play')) document.body.classList.add('tr-play');
+})(); } catch (e) {}
+</script>
 
 <a href="app.html" class="back-link">← Powrót do Sowie Fiszki</a>
 <button class="htp-btn" onclick="document.getElementById('htpModal').classList.add('show')">ℹ️ Jak grać?</button>
@@ -375,6 +536,19 @@ body::before{
 <div class="htp-modal" id="htpModal" onclick="if(event.target===this)this.classList.remove('show')">
   <div class="htp-box">
     <h2>✍️ Jak korzystać z Pisania po śladzie?</h2>
+    <div class="htp-play">
+    <ol>
+      <li>Wybierz <strong>podręcznik</strong> i <strong>rozdział</strong>, poziom i liczbę słówek, a potem naciśnij <strong>✍️ ZACZYNAMY!</strong></li>
+      <li>Zobaczysz <strong>obrazek</strong> i <strong>słówko po polsku</strong>. Naciśnij <strong>🔊</strong>, żeby usłyszeć, jak się je wymawia.</li>
+      <li>Obrysuj szare literki <strong>palcem, myszką albo rysikiem</strong> — pisz po śladzie, od lewej do prawej. Pasek ✏️ pod polem pokazuje, ile słówka już jest napisane.</li>
+      <li>Gdy obrysujesz słówko, litery zaświecą się kolorami, a Ty dostaniesz <strong>gwiazdki ⭐</strong> — im dokładniej, tym więcej (najwyżej 3).</li>
+      <li>Coś nie wyszło? Naciśnij <strong>↺ Od nowa</strong>. Za trudne słówko? <strong>⏭️ Pomiń</strong>.</li>
+      <li>Poziom <strong>🦉 Trudny</strong>: ślad znika po 3 sekundach (albo gdy zaczniesz pisać) i piszesz z pamięci. Zielona kropka pokazuje, gdzie zacząć.</li>
+      <li>Na końcu zobaczysz <strong>podsumowanie</strong>: średnią gwiazdek i czas. Możesz zagrać jeszcze raz albo poprawić słabsze słówka.</li>
+    </ol>
+    <p class="htp-note">🖨️ Kartę A4 do wydruku zrobisz w trybie <strong>Karta do druku</strong> (przełącznik u góry).</p>
+    </div>
+    <div class="htp-print">
     <ol>
       <li>Wybierz <strong>podręcznik</strong> i <strong>unit</strong> — słowa załadują się automatycznie. Klikaj słowa, aby je dodać lub usunąć z karty.</li>
       <li>Możesz też <strong>ręcznie wpisać/edytować</strong> listę słów (oddzielone przecinkami albo każde w nowej linii).</li>
@@ -385,6 +559,8 @@ body::before{
       <li><strong>🖨️ Drukuj</strong> wydaje gotową kartę A4 z polami na imię, klasę i datę. Kolorowe linie: zaznacz w przeglądarce „Grafika w tle”.</li>
       <li><strong>💾 Eksport JSON</strong> zachowuje wszystkie ustawienia (opcjonalnie z czcionką), <strong>📥 Import</strong> wczytuje je z pliku.</li>
     </ol>
+    <p class="htp-note">✍️ Chcesz ćwiczyć pisanie od razu na tablecie albo telefonie? Wybierz u góry <strong>Ćwicz na ekranie</strong>.</p>
+    </div>
     <button onclick="document.getElementById('htpModal').classList.remove('show')">Zaczynamy pisać!</button>
   </div>
 </div>
@@ -393,9 +569,15 @@ body::before{
 
   <div class="title-bar">
     <h1>✍️ PISANIE PO ŚLADZIE</h1>
-    <div class="subtitle">Karta pracy A4 · obrazek + słowo · ślad do obrysowania · linie dopasowane do liter</div>
+    <div class="subtitle" id="trSubtitle">Karta pracy A4 · obrazek + słowo · ślad do obrysowania · linie dopasowane do liter</div>
   </div>
 
+  <div class="mode-switch" id="modeSwitch" role="tablist" aria-label="Tryb">
+    <button type="button" role="tab" data-mode="print" class="on" aria-selected="true">🖨️ Karta do druku</button>
+    <button type="button" role="tab" data-mode="play" aria-selected="false">✍️ Ćwicz na ekranie</button>
+  </div>
+
+  <div id="printMode">
   <!-- SETUP -->
   <div class="setup-panel" id="setupPanel">
 
@@ -519,8 +701,87 @@ body::before{
     <div class="sheet-info" id="sheetInfo"></div>
     <div class="sheet-wrap" id="sheetWrap"></div>
   </div>
+  </div><!-- /printMode -->
+
+  <!-- ✍️ ĆWICZ NA EKRANIE -->
+  <div id="playMode">
+    <div class="setup-panel" id="trSetup">
+      <h3>📚 Słówka</h3>
+      <div class="fld-grid">
+        <div>
+          <label for="trBook">Podręcznik</label>
+          <select id="trBook" onchange="trOnBook()"><option value="">— Wybierz —</option></select>
+        </div>
+        <div>
+          <label for="trUnit">Rozdział</label>
+          <select id="trUnit" disabled onchange="trUpdatePool()"><option value="">— Najpierw wybierz podręcznik —</option></select>
+        </div>
+      </div>
+      <div class="tr-pool" id="trPoolInfo">Wybierz podręcznik i rozdział.</div>
+
+      <h3>✍️ Co piszę?</h3>
+      <div class="style-grid" id="trDirGrid"></div>
+
+      <h3>🎚️ Poziom</h3>
+      <div class="style-grid" id="trLevelGrid">
+        <button type="button" class="style-btn" data-level="easy"><b>🐣 Łatwy</b><small>ślad widać cały czas</small></button>
+        <button type="button" class="style-btn" data-level="hard"><b>🦉 Trudny</b><small>ślad znika po 3 sekundach — piszesz z pamięci</small></button>
+      </div>
+
+      <h3>🔢 Ile słówek w rundzie?</h3>
+      <div class="style-grid tr-count-grid" id="trCountGrid">
+        <button type="button" class="style-btn" data-count="5"><b>5</b><small>krótka runda</small></button>
+        <button type="button" class="style-btn" data-count="8"><b>8</b><small>w sam raz</small></button>
+        <button type="button" class="style-btn" data-count="10"><b>10</b><small>dłuższa runda</small></button>
+        <button type="button" class="style-btn" data-count="0"><b>Wszystkie</b><small>cały rozdział</small></button>
+      </div>
+
+      <div class="opt-cols">
+        <label class="opt-row"><input type="checkbox" id="trSinglesChk"> Tylko pojedyncze słowa (bez długich wyrażeń)</label>
+        <label class="opt-row"><input type="checkbox" id="trVoiceChk"> 🗣️ Lektor czyta słówka</label>
+        <label class="opt-row"><input type="checkbox" id="trSfxChk"> 🎵 Dźwięki</label>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-launch" id="trStartBtn" onclick="trStart()" disabled>✍️ ZACZYNAMY!</button>
+      </div>
+    </div>
+
+    <div id="trGame" class="hidden">
+      <div class="tr-hud">
+        <button type="button" class="tr-hbtn" onclick="trToSetup()" title="Ustawienia" aria-label="Ustawienia">⚙️</button>
+        <div class="tr-prog" aria-label="Postęp rundy"><div class="tr-prog-bar"><i id="trProgFill"></i></div><span id="trProgTxt">1 / 1</span></div>
+        <span class="tr-chip" id="trStarsChip" title="Zdobyte gwiazdki">⭐ <b id="trStarsTotal">0</b></span>
+        <span class="tr-chip" title="Czas">⏱ <b id="trTime">0:00</b></span>
+        <span class="tr-grow"></span>
+        <button type="button" class="tr-hbtn" id="trVoiceBtn" onclick="trToggleVoice()" title="Lektor" aria-label="Lektor">🗣️</button>
+        <button type="button" class="tr-hbtn" id="trSfxBtn" onclick="trToggleSfx()" title="Dźwięki" aria-label="Dźwięki">🎵</button>
+      </div>
+      <div class="tr-card" id="trCard">
+        <div class="tr-word">
+          <div class="tr-emoji" id="trEmoji" onclick="trSayWord()" title="Posłuchaj"></div>
+          <div class="tr-prompt" id="trPrompt"></div>
+        </div>
+        <div class="tr-feedback" id="trFeedback" aria-live="polite"></div>
+        <div class="tr-pad-host" id="trPadHost"></div>
+        <div class="tr-meter" aria-hidden="true">
+          <div class="tr-meter-bar"><i id="trMeterFill"></i><b id="trMeterPen">✏️</b></div>
+          <span id="trMeterTxt">0%</span>
+        </div>
+        <div class="tr-btns">
+          <button type="button" id="trResetBtn" onclick="trReset()">↺ Od nowa</button>
+          <button type="button" id="trSayBtn" onclick="trSayWord()" title="Posłuchaj słówka" aria-label="Posłuchaj słówka">🔊</button>
+          <button type="button" id="trSkipBtn" onclick="trSkip()">⏭️ Pomiń</button>
+          <button type="button" id="trNextBtn" class="primary hidden" onclick="trNext()">Dalej ➜</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="trEnd" class="hidden"><div class="tr-end-box" id="trEndBox"></div></div>
+  </div><!-- /playMode -->
 
 </div>
+<canvas id="trFx" aria-hidden="true"></canvas>
 
 <div class="bottom-back"><a href="app.html" class="back-link" style="position:static;background:rgba(0,0,0,.55)">← Wróć do Sowie Fiszki</a></div>
 <div class="footer">© 2026 Sowie Fiszki</div>
@@ -1235,9 +1496,631 @@ ensureFont().then(renderLivePreview);
         unitSel.value = targetUnit;
       }
       loadUnitWords();
-      if (parseWords(wordsInput.value).length) generate();
+      // ?play=1 — tryb „✍️ Ćwicz na ekranie” (skrypt niżej); karty do druku nie budujemy w tle
+      if (parseWords(wordsInput.value).length && params.get('play') !== '1') generate();
     }
   } catch(e) { console.warn('tracing autostart', e); }
+})();
+</script>
+<script src="trace-pad.js"></script>
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════════════
+//  ✍️ ĆWICZ NA EKRANIE — jedno słówko naraz: obrazek + słówko po polsku (lektor czyta
+//  słówko obce), pod spodem pole TracePad (trace-pad.js) ze słówkiem obcym do obrysowania
+//  palcem / myszką / rysikiem. Gwiazdki ⭐ 1–3 za dokładność, podsumowanie rundy.
+//  Ustawienia: localStorage['fiszki_tracing_cfg'] = { mode, level, count, dir, singles, voice, sfx, book, unit }.
+//  Adres: tracing.html?book=…&unit=…&play=1 — od razu pierwsze słówko.
+//  Nazwy z prefiksem tr… — skrypt wyżej (karta do druku) ma własne globalne funkcje.
+//  Statystyki (game-stats.js): globalne score i correctCount.
+// ═══════════════════════════════════════════════════════════════
+let score = 0;          // punkty rundy: 10 za każdą ⭐ (+5 za słówko na poziomie trudnym); nowa runda zeruje
+let correctCount = 0;   // obrysowane słówka w rundzie (pominięte się nie liczą)
+
+const TR_KEY = 'fiszki_tracing_cfg';
+const TR_PARAMS = new URLSearchParams(location.search);
+const trCfg = (() => {
+  const d = { mode: 'print', level: 'easy', count: 8, dir: 'fx', singles: true, voice: true, sfx: true, book: '', unit: '' };
+  try { return Object.assign(d, JSON.parse(localStorage.getItem(TR_KEY) || '{}') || {}); } catch (e) { return d; }
+})();
+if (trCfg.level !== 'hard') trCfg.level = 'easy';
+if (![0, 5, 8, 10].includes(+trCfg.count)) trCfg.count = 8;
+if (trCfg.dir !== 'pl') trCfg.dir = 'fx';
+function trSave() { try { localStorage.setItem(TR_KEY, JSON.stringify(trCfg)); } catch (e) {} }
+
+// Próg zaliczenia (pokrycie / dokładność) i gwiazdki (dokładność): łatwy — po widocznym śladzie, trudny — z pamięci
+const TR_LEVELS = {
+  easy: { doneAt: 0.72, minAccuracy: 0.55, s3: 0.9, s2: 0.75, bonus: 0 },
+  hard: { doneAt: 0.66, minAccuracy: 0.5,  s3: 0.8, s2: 0.62, bonus: 5 }
+};
+const TR_LANG_PO = { en: 'po angielsku', fr: 'po francusku', de: 'po niemiecku', es: 'po hiszpańsku', it: 'po włosku', ru: 'po rosyjsku' };
+const TR_FLAG = { en: '🇬🇧', fr: '🇫🇷', de: '🇩🇪', es: '🇪🇸', it: '🇮🇹', ru: '🇷🇺' };
+const TR_PRAISE = {
+  3: ['Mistrzowsko!', 'Perfekcyjnie!', 'Pięknie!', 'Wspaniale!'],
+  2: ['Brawo!', 'Super!', 'Bardzo ładnie!', 'Świetnie!'],
+  1: ['Udało się!', 'Dobrze!', 'Nieźle!', 'Tak trzymaj!']
+};
+const $t = id => document.getElementById(id);
+const trPick = arr => arr[Math.floor(Math.random() * arr.length)];
+const trFmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function trShuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function trPlural(n, one, few, many) {
+  if (n === 1) return one;
+  const d = n % 10, h = n % 100;
+  return (d >= 2 && d <= 4 && (h < 10 || h >= 20)) ? few : many;
+}
+const trReduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+
+let trBookId = '', trUnitKey = '', trLang = 'en';
+let trPool = [], trRound = [], trIdx = 0, trResults = [];
+let trPad = null, trPadLevel = '';
+let trW = null;                    // bieżące słówko: { it, done, started, hidden, warned, t0, timers }
+let trPlaying = false, trSeq = 0, trSubPrint = '';
+let trTimeAcc = 0, trTimeStart = 0, trTimeOn = false, trTimeInt = 0;
+const trFontReady = (window.TracePad ? Promise.race([TracePad.loadFont(), new Promise(r => setTimeout(r, 2500))]) : Promise.resolve());
+
+// ═══ Słówka: data.js + własne słówka z app.html (fiszki_custom_<book>_<unit>); ignorowane usuwa game-stats.js ═══
+function trLoadWords(bId, uKey) {
+  const b = BOOKS[bId]; if (!b || !b.units) return [];
+  const keys = uKey === 'all' ? Object.keys(b.units) : (b.units[uKey] ? [uKey] : []);
+  const store = loadEmojiStore(bId), seen = new Set(), out = [];
+  const add = (w) => {
+    if (!Array.isArray(w) || !w[0] || !w[1]) return;
+    const pl = String(w[0]).trim(), fx = String(w[1]).trim();
+    const target = trCfg.dir === 'pl' ? pl : fx;
+    const key = target.toLowerCase();
+    if (!target || seen.has(key)) return;                     // ten sam tekst do obrysowania — tylko raz
+    seen.add(key);
+    out.push({ pl, fx, target, prompt: trCfg.dir === 'pl' ? fx : pl, emoji: wordEmoji(w, store), single: !/\s/.test(target) });
+  };
+  keys.forEach(k => {
+    (b.units[k].words || []).forEach(add);
+    try { const cw = JSON.parse(localStorage.getItem('fiszki_custom_' + bId + '_' + k) || '[]'); if (Array.isArray(cw)) cw.forEach(add); } catch (e) {}
+  });
+  return out;
+}
+// Do rundy: bez zdań (> 40 znaków); „tylko pojedyncze” — gdy w rozdziale są same wyrażenia, bierzemy wszystkie
+function trUsable(pool) {
+  let p = pool.filter(it => it.target.length <= 40);
+  if (!p.length) p = pool.slice();
+  if (trCfg.singles) { const s = p.filter(it => it.single); if (s.length) p = s; }
+  return p;
+}
+
+// ═══ Ustawienia ═══
+function trFillBooks(extraId) {
+  const sel = $t('trBook'), cur = sel.value;
+  sel.innerHTML = '<option value="">— Wybierz —</option>';
+  Object.values(BOOKS)
+    .filter(b => !b.adminOnly || b.id === extraId)
+    .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'pl'))
+    .forEach(b => {
+      const o = document.createElement('option');
+      o.value = b.id; o.textContent = (b.icon || '📖') + ' ' + b.name;
+      sel.appendChild(o);
+    });
+  if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+function trOnBook(keepUnit) {
+  const bId = $t('trBook').value, us = $t('trUnit');
+  us.innerHTML = '';
+  if (!bId || !BOOKS[bId]) {
+    us.innerHTML = '<option value="">— Najpierw wybierz podręcznik —</option>';
+    us.disabled = true;
+    trRenderDir(); trUpdatePool();
+    return;
+  }
+  const units = BOOKS[bId].units || {};
+  const all = document.createElement('option');
+  all.value = 'all'; all.textContent = '🌍 Wszystkie słowa z podręcznika';
+  us.appendChild(all);
+  Object.entries(units).forEach(([k, u]) => {
+    const o = document.createElement('option');
+    o.value = k; o.textContent = (u.icon || '📖') + ' ' + (u.name || k);
+    us.appendChild(o);
+  });
+  us.disabled = false;
+  us.value = (keepUnit && (keepUnit === 'all' || units[keepUnit])) ? keepUnit : (Object.keys(units)[0] || 'all');
+  trRenderDir();
+  trUpdatePool();
+}
+function trUpdatePool() {
+  const bId = $t('trBook').value, uKey = $t('trUnit').value;
+  trBookId = (bId && BOOKS[bId]) ? bId : '';
+  trUnitKey = trBookId ? (uKey || 'all') : '';
+  trLang = trBookId ? (BOOKS[trBookId].language || 'en') : 'en';
+  trPool = trBookId ? trLoadWords(trBookId, trUnitKey) : [];
+  const use = trUsable(trPool), info = $t('trPoolInfo');
+  if (!trBookId) info.textContent = 'Wybierz podręcznik i rozdział.';
+  else if (!trPool.length) info.textContent = '😕 W tym rozdziale nie ma słówek — wybierz inny.';
+  else info.innerHTML = '📋 W rozdziale: <b>' + trPool.length + '</b> ' + trPlural(trPool.length, 'słówko', 'słówka', 'słówek')
+    + ' · do ćwiczenia: <b>' + use.length + '</b>'
+    + (trCfg.count && use.length < +trCfg.count ? ' <span style="opacity:.8">(runda będzie krótsza)</span>' : '');
+  $t('trStartBtn').disabled = !use.length;
+  if (trBookId) { trCfg.book = trBookId; trCfg.unit = trUnitKey; trSave(); }
+}
+function trRenderDir() {
+  const lang = trBookId ? (BOOKS[trBookId].language || 'en') : (($t('trBook').value && BOOKS[$t('trBook').value]) ? (BOOKS[$t('trBook').value].language || 'en') : 'en');
+  const po = TR_LANG_PO[lang] || 'w języku obcym', flag = TR_FLAG[lang] || '🌐';
+  const g = $t('trDirGrid');
+  g.innerHTML = '<button type="button" class="style-btn" data-dir="fx"><b>' + flag + ' Piszę ' + escHtml(po) + '</b><small>widzę obrazek i polskie słówko</small></button>'
+    + '<button type="button" class="style-btn" data-dir="pl"><b>🇵🇱 Piszę po polsku</b><small>widzę obrazek i słówko ' + escHtml(po) + '</small></button>';
+  g.querySelectorAll('.style-btn').forEach(b => {
+    b.classList.toggle('on', b.dataset.dir === trCfg.dir);
+    b.addEventListener('click', () => { trCfg.dir = b.dataset.dir; trSave(); trRenderDir(); trUpdatePool(); });
+  });
+}
+function trRenderOpts() {
+  document.querySelectorAll('#trLevelGrid .style-btn').forEach(b => b.classList.toggle('on', b.dataset.level === trCfg.level));
+  document.querySelectorAll('#trCountGrid .style-btn').forEach(b => b.classList.toggle('on', +b.dataset.count === +trCfg.count));
+  $t('trSinglesChk').checked = !!trCfg.singles;
+  $t('trVoiceChk').checked = !!trCfg.voice;
+  $t('trSfxChk').checked = !!trCfg.sfx;
+  trSyncToggles();
+}
+document.querySelectorAll('#trLevelGrid .style-btn').forEach(b => b.addEventListener('click', () => { trCfg.level = b.dataset.level; trSave(); trRenderOpts(); }));
+document.querySelectorAll('#trCountGrid .style-btn').forEach(b => b.addEventListener('click', () => { trCfg.count = +b.dataset.count; trSave(); trRenderOpts(); trUpdatePool(); }));
+$t('trSinglesChk').addEventListener('change', e => { trCfg.singles = e.target.checked; trSave(); trUpdatePool(); });
+$t('trVoiceChk').addEventListener('change', e => { trCfg.voice = e.target.checked; trSave(); trSyncToggles(); });
+$t('trSfxChk').addEventListener('change', e => { trCfg.sfx = e.target.checked; trSave(); trSyncToggles(); });
+
+// ═══ Dźwięki (WebAudio) ═══
+let trAC = null, trNoise = null;
+function trAc() {
+  if (!trCfg.sfx) return null;
+  try { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return null; } catch (e) {}   // przed 1. dotknięciem przeglądarka i tak wycisza
+  if (!trAC) { try { trAC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (trAC.state === 'suspended') trAC.resume().catch(() => {});
+  return trAC;
+}
+function trTone(f, at, dur, type, gain, f2) {
+  const a = trAc(); if (!a) return;
+  const t = a.currentTime + (at || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain || 0.08, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function trSwish(at, dur, f1, f2, gain) {
+  const a = trAc(); if (!a) return;
+  if (!trNoise) { trNoise = a.createBuffer(1, a.sampleRate * 0.5, a.sampleRate); const d = trNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t = a.currentTime + (at || 0), s = a.createBufferSource(), bp = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = trNoise; bp.type = 'bandpass'; bp.Q.value = 0.9;
+  bp.frequency.setValueAtTime(f1, t); bp.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + dur * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(bp); bp.connect(g); g.connect(a.destination); s.start(t); s.stop(t + dur + 0.02);
+}
+const TR_SFX = {
+  start() { [0, 4, 7, 12].forEach((s, i) => trTone(523.25 * Math.pow(2, s / 12), i * 0.07, 0.22, 'triangle', 0.055)); },
+  tick()  { trTone(880, 0, 0.07, 'square', 0.022); },
+  hide()  { trSwish(0, 0.4, 3200, 500, 0.12); trTone(1320, 0, 0.3, 'sine', 0.035, 620); },
+  reset() { trSwish(0, 0.18, 900, 2800, 0.1); },
+  skip()  { trTone(440, 0, 0.14, 'sine', 0.07, 330); trTone(330, 0.1, 0.2, 'sine', 0.06, 247); },
+  done(n) {
+    const seq = n >= 3 ? [0, 4, 7, 12, 16] : n === 2 ? [0, 4, 7, 12] : [0, 4, 7];
+    seq.forEach((s, i) => trTone(587.33 * Math.pow(2, s / 12), i * 0.08, 0.36, 'triangle', 0.07));
+    trTone(2349.3, seq.length * 0.08, 0.32, 'sine', 0.028);
+  },
+  win() {
+    [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => trTone(392 * Math.pow(2, s / 12), i * 0.09, 0.45, 'triangle', 0.065));
+    [0, 4, 7].forEach(s => trTone(784 * Math.pow(2, s / 12), 0.7, 0.9, 'sine', 0.04));
+  }
+};
+
+// ═══ Lektor (Web Speech) — w języku podręcznika; kolejka: nowa wypowiedź czeka na koniec poprzedniej ═══
+const TR_TTS_LANG = { en: 'en-GB', fr: 'fr-FR', de: 'de-DE', ru: 'ru-RU', es: 'es-ES', it: 'it-IT', pl: 'pl-PL' };
+const TR_EN_VOICES = {   // jak w app.html (localStorage fiszki_voice_pref)
+  'uk-female-google': ['Google UK English Female'], 'uk-male': ['Google UK English Male', 'Microsoft George', 'Microsoft Ryan'],
+  'us-female': ['Google US English', 'Microsoft Zira', 'Microsoft Jenny', 'Microsoft Aria'], 'us-male': ['Microsoft David', 'Microsoft Guy', 'Microsoft Eric']
+};
+const TR_RATES = { slow: 0.7, normal: 0.85, fast: 1.0 };
+function trVoicePref() { try { const p = JSON.parse(localStorage.getItem('fiszki_voice_pref') || 'null'); if (p && p.voice) return p; } catch (e) {} return { voice: 'uk-female-google', rate: 'normal' }; }
+function trPickVoice(lang) {
+  let vs = []; try { vs = speechSynthesis.getVoices() || []; } catch (e) {}
+  if (lang.startsWith('en')) {
+    const want = TR_EN_VOICES[trVoicePref().voice] || TR_EN_VOICES['uk-female-google'];
+    for (const m of want) { const v = vs.find(x => x.name && x.name.includes(m)); if (v) return v; }
+  }
+  if (lang.startsWith('fr')) { const g = vs.find(v => v.lang === 'fr-FR' && /google/i.test(v.name)); if (g) return g; }
+  return vs.find(v => v.lang === lang) || vs.find(v => v.lang && v.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase())) || null;
+}
+const trTtsQ = []; let trTtsBusy = false;
+function trSay(text, lang) {
+  if (!trCfg.voice || !text || !('speechSynthesis' in window)) return;
+  trTtsQ.push({ text: String(text).replace(/\s*\+\s*-?\s*/g, ' ').replace(/\s{2,}/g, ' ').trim(), lang: lang || TR_TTS_LANG[trLang] || 'en-GB' });
+  while (trTtsQ.length > 2) trTtsQ.shift();
+  if (!trTtsBusy) trTtsNext();
+}
+function trTtsNext() {
+  const it = trTtsQ.shift();
+  if (!it) { trTtsBusy = false; return; }
+  trTtsBusy = true;
+  let done = false, guard = 0;
+  const end = () => { if (done) return; done = true; clearTimeout(guard); setTimeout(trTtsNext, 120); };
+  try {
+    const u = new SpeechSynthesisUtterance(it.text);
+    u.lang = it.lang; const v = trPickVoice(it.lang); if (v) u.voice = v;
+    u.rate = it.lang.startsWith('en') ? (TR_RATES[trVoicePref().rate] || 0.85) : 0.88;
+    u.onend = end; u.onerror = end;
+    guard = setTimeout(end, 2500 + it.text.length * 140);
+    speechSynthesis.speak(u);
+  } catch (e) { end(); }
+}
+function trTtsStop() { trTtsQ.length = 0; try { speechSynthesis.cancel(); } catch (e) {} }
+try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch (e) {}
+function trSayWord() { if (trW && trW.it) { const was = trCfg.voice; trCfg.voice = true; trSay(trW.it.fx); trCfg.voice = was; } }
+
+function trSyncToggles() {
+  const v = $t('trVoiceBtn'), s = $t('trSfxBtn');
+  v.textContent = trCfg.voice ? '🗣️' : '🤐'; v.classList.toggle('off', !trCfg.voice); v.setAttribute('aria-pressed', trCfg.voice ? 'true' : 'false');
+  v.title = trCfg.voice ? 'Lektor włączony' : 'Lektor wyłączony';
+  s.textContent = trCfg.sfx ? '🎵' : '🔇'; s.classList.toggle('off', !trCfg.sfx); s.setAttribute('aria-pressed', trCfg.sfx ? 'true' : 'false');
+  s.title = trCfg.sfx ? 'Dźwięki włączone' : 'Dźwięki wyłączone';
+  $t('trVoiceChk').checked = !!trCfg.voice; $t('trSfxChk').checked = !!trCfg.sfx;
+}
+function trToggleVoice() { trCfg.voice = !trCfg.voice; trSave(); trSyncToggles(); if (!trCfg.voice) trTtsStop(); }
+function trToggleSfx() { trCfg.sfx = !trCfg.sfx; trSave(); trSyncToggles(); if (trCfg.sfx) TR_SFX.tick(); }
+
+// ═══ Czas rundy (stoi, gdy karta jest w tle albo widać tryb druku) ═══
+function trTimeVal() { return trTimeAcc + (trTimeOn ? Date.now() - trTimeStart : 0); }
+function trTimeShow() { $t('trTime').textContent = trFmt(trTimeVal() / 1000); }
+function trTimeResume() { if (trTimeOn) return; trTimeOn = true; trTimeStart = Date.now(); clearInterval(trTimeInt); trTimeInt = setInterval(trTimeShow, 500); }
+function trTimePause() { if (trTimeOn) { trTimeAcc += Date.now() - trTimeStart; trTimeOn = false; } clearInterval(trTimeInt); trTimeShow(); }
+function trTimeReset() { trTimeOn = false; trTimeAcc = 0; clearInterval(trTimeInt); trTimeShow(); }
+document.addEventListener('visibilitychange', () => {
+  if (!trPlaying) return;
+  if (document.hidden) trTimePause();
+  else if (document.body.classList.contains('tr-play')) trTimeResume();
+});
+
+// ═══ Konfetti i gwiazdki (canvas na cały ekran) ═══
+const trFxCv = $t('trFx');
+let trFxCtx = null, trParts = [], trFxRaf = 0, trFxLast = 0;
+function trFxSize() {
+  const d = Math.min(2, window.devicePixelRatio || 1);
+  trFxCv.width = Math.round(innerWidth * d); trFxCv.height = Math.round(innerHeight * d);
+  trFxCtx = trFxCv.getContext('2d'); trFxCtx.setTransform(d, 0, 0, d, 0, 0);
+}
+window.addEventListener('resize', () => { if (trFxRaf) trFxSize(); });
+function trBurst(power, el) {
+  if (trReduced()) return;
+  const r = (el || $t('trPadHost')).getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + Math.min(r.height / 2, innerHeight * 0.45);
+  const C = ['#fbbf24', '#f472b6', '#22d3ee', '#a78bfa', '#34d399', '#fb7185', '#ffffff'];
+  const n = 22 + power * 16;
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.5, v = 4 + Math.random() * (5 + power * 1.6);
+    trParts.push({
+      x: cx + (Math.random() - 0.5) * r.width * 0.5, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2,
+      rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, s: 5 + Math.random() * 7,
+      c: C[Math.floor(Math.random() * C.length)], star: Math.random() < 0.3, life: 1300 + Math.random() * 900, age: 0
+    });
+  }
+  if (!trFxRaf) { trFxSize(); trFxLast = performance.now(); trFxRaf = requestAnimationFrame(trFxLoop); }
+}
+function trFxLoop(now) {
+  const dt = Math.min(40, now - trFxLast); trFxLast = now;
+  const g = trFxCtx;
+  g.clearRect(0, 0, innerWidth, innerHeight);
+  for (let i = trParts.length - 1; i >= 0; i--) {
+    const p = trParts[i];
+    p.age += dt; p.vy += 0.018 * dt; p.vx *= 0.992; p.x += p.vx * dt / 16; p.y += p.vy * dt / 16; p.rot += p.vr * dt / 16;
+    if (p.age > p.life || p.y > innerHeight + 30) { trParts.splice(i, 1); continue; }
+    g.save();
+    g.globalAlpha = Math.max(0, 1 - p.age / p.life);
+    g.translate(p.x, p.y); g.rotate(p.rot); g.fillStyle = p.c;
+    if (p.star) {
+      g.beginPath();
+      for (let k = 0; k < 10; k++) { const an = k * Math.PI / 5 - Math.PI / 2, rr = k % 2 ? p.s * 0.45 : p.s; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+      g.closePath(); g.fill();
+    } else g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2);
+    g.restore();
+  }
+  if (trParts.length) trFxRaf = requestAnimationFrame(trFxLoop);
+  else { trFxRaf = 0; g.clearRect(0, 0, innerWidth, innerHeight); }
+}
+
+// ═══ Runda ═══
+function trStarsSum() { return trResults.reduce((a, r) => a + r.stars, 0); }
+function trStarsHtml(n) {
+  let s = '';
+  for (let i = 0; i < 3; i++) s += '<span class="' + (i < n ? '' : 'off') + '" style="animation-delay:' + (i * 0.13).toFixed(2) + 's">⭐</span>';
+  return '<span class="tr-stars" aria-label="' + n + ' ' + trPlural(n, 'gwiazdka', 'gwiazdki', 'gwiazdek') + '">' + s + '</span>';
+}
+function trFeedback(html, hint) {
+  const f = $t('trFeedback');
+  f.innerHTML = html;
+  f.classList.toggle('tr-hint', !!hint);
+}
+function trMeter(f) {
+  const p = Math.max(0, Math.min(100, Math.round(f * 100)));
+  $t('trMeterFill').style.width = p + '%';
+  $t('trMeterPen').style.left = p + '%';
+  $t('trMeterTxt').textContent = p + '%';
+}
+function trClearWordTimers() { if (trW) { trW.timers.forEach(clearTimeout); trW.timers = []; } }
+function trBtns(done) {
+  $t('trResetBtn').classList.toggle('hidden', done);
+  $t('trSkipBtn').classList.toggle('hidden', done);
+  $t('trNextBtn').classList.toggle('hidden', !done);
+  $t('trResetBtn').classList.remove('tr-attn');
+}
+function trBackUrl() {
+  const b = TR_PARAMS.get('book');
+  if (!b) return 'app.html';
+  const u = TR_PARAMS.get('unit');
+  return 'app.html#/book/' + encodeURIComponent(b) + (u ? '/' + encodeURIComponent(u) : '');
+}
+
+function trStart(kind) {
+  if (typeof BOOKS === 'undefined' || !window.TracePad) return;
+  let words;
+  if (kind === 'weak') words = trResults.filter(r => r.stars <= 1).map(r => r.item);
+  else {
+    if (kind !== 'again') trUpdatePool();
+    const use = trUsable(trPool);
+    const n = +trCfg.count || use.length;
+    words = trShuffle(use).slice(0, n);
+  }
+  if (!words.length) { trToSetup(); return; }
+  trClearWordTimers();
+  trRound = trShuffle(words);
+  trIdx = 0; trResults = []; trW = null;
+  score = 0; correctCount = 0;
+  trPlaying = true;
+  const seq = ++trSeq;
+  $t('trSetup').classList.add('hidden');
+  $t('trEnd').classList.add('hidden');
+  $t('trGame').classList.remove('hidden');
+  document.body.classList.add('tr-ingame');
+  $t('trStarsTotal').textContent = '0';
+  $t('trProgFill').style.width = '0%';
+  $t('trProgTxt').textContent = '1 / ' + trRound.length;
+  $t('trEmoji').textContent = ''; $t('trPrompt').textContent = '';
+  trFeedback('⏳ Przygotowuję pole do pisania…');
+  trTimeReset(); trTimeResume();
+  try { window.scrollTo({ top: 0, behavior: trReduced() ? 'auto' : 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+  if (trPad && trPadLevel !== trCfg.level) { trPad.destroy(); trPad = null; }   // inne progi zaliczenia
+  TR_SFX.start();
+  trFontReady.then(() => { if (seq === trSeq && trPlaying) trShowWord(); });
+}
+
+function trShowWord() {
+  trClearWordTimers();
+  const it = trRound[trIdx], lvl = TR_LEVELS[trCfg.level];
+  trW = { it, done: false, started: false, hidden: false, warned: false, t0: Date.now(), timers: [] };
+  $t('trProgTxt').textContent = (trIdx + 1) + ' / ' + trRound.length;
+  $t('trProgFill').style.width = (trIdx / trRound.length * 100) + '%';
+  const emo = $t('trEmoji');
+  emo.textContent = it.emoji || '';
+  emo.classList.remove('tr-happy');
+  $t('trPrompt').textContent = it.prompt;
+  trMeter(0);
+  trBtns(false);
+  const card = $t('trCard');
+  card.classList.remove('tr-in'); void card.offsetWidth; card.classList.add('tr-in');
+  if (!trPad) {
+    trPad = TracePad.create($t('trPadHost'), {
+      text: it.target, doneAt: lvl.doneAt, minAccuracy: lvl.minAccuracy,
+      onProgress: trOnProgress, onDone: trOnDone
+    });
+    trPadLevel = trCfg.level;
+  } else trPad.setText(it.target);
+  trPad.showPattern(true);
+  if (trCfg.level === 'hard') trMemorize();
+  else trFeedback('✏️ Obrysuj słówko po śladzie — od lewej do prawej.');
+  const w = trW;
+  w.timers.push(setTimeout(() => { if (w === trW) trSay(it.fx); }, 350));
+}
+
+// 🦉 Trudny: 3 sekundy na zapamiętanie (albo do pierwszego dotknięcia pola), potem ślad znika
+function trMemorize() {
+  const w = trW;
+  let n = 3;
+  const show = () => trFeedback('👀 Zapamiętaj słówko… <span class="tr-cd">' + n + '</span>');
+  show(); TR_SFX.tick();
+  const step = () => {
+    if (w !== trW || w.hidden || w.done) return;
+    n--;
+    if (n <= 0) { trHidePattern(); return; }
+    show(); TR_SFX.tick();
+    w.timers.push(setTimeout(step, 1000));
+  };
+  w.timers.push(setTimeout(step, 1000));
+}
+function trHidePattern() {
+  if (!trW || trW.hidden || trW.done || !trPad) return;
+  trW.hidden = true;
+  trPad.showPattern(false);
+  TR_SFX.hide();
+  trFeedback('✍️ Teraz napisz słówko z pamięci! Zielona kropka pokazuje, gdzie zacząć.');
+}
+
+function trOnProgress(p) {
+  const w = trW;
+  if (!w || w.done) return;
+  const lvl = TR_LEVELS[trCfg.level];
+  if (!w.started) {
+    w.started = true;
+    if (trCfg.level === 'hard' && !w.hidden) { trClearWordTimers(); trHidePattern(); }
+  }
+  trMeter(p.coverage / lvl.doneAt);
+  if (p.coverage >= lvl.doneAt && p.accuracy < lvl.minAccuracy && !w.warned) {
+    w.warned = true;
+    trFeedback('🙂 Pisz dokładniej, po samym śladzie. Możesz też zacząć od nowa: ↺', true);
+    $t('trResetBtn').classList.add('tr-attn');
+  }
+}
+function trOnDone(r) {
+  const w = trW;
+  if (!w || w.done) return;
+  w.done = true;
+  trClearWordTimers();
+  const lvl = TR_LEVELS[trCfg.level];
+  const stars = r.accuracy >= lvl.s3 ? 3 : r.accuracy >= lvl.s2 ? 2 : 1;
+  trResults.push({ item: w.it, stars, acc: r.accuracy, cov: r.coverage, ms: r.ms, skipped: false });
+  score += stars * 10 + lvl.bonus;
+  correctCount++;
+  $t('trStarsTotal').textContent = trStarsSum();
+  const chip = $t('trStarsChip'); chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump');
+  $t('trProgFill').style.width = ((trIdx + 1) / trRound.length * 100) + '%';
+  trMeter(1);
+  trFeedback(trStarsHtml(stars) + '<span class="tr-praise">' + escHtml(trPick(TR_PRAISE[stars])) + '</span>');
+  const emo = $t('trEmoji'); emo.classList.remove('tr-happy'); void emo.offsetWidth; emo.classList.add('tr-happy');
+  trBtns(true);
+  TR_SFX.done(stars);
+  trBurst(stars);
+  w.timers.push(setTimeout(() => { if (w === trW) trSay(w.it.fx); }, 500));
+  // automatycznie dalej (gdy widać tryb na ekranie); „Dalej ➜” — od razu
+  w.timers.push(setTimeout(() => { if (w === trW && trPlaying && document.body.classList.contains('tr-play')) trNext(); }, 2900));
+  if (!('ontouchstart' in window)) setTimeout(() => { try { if (w === trW) $t('trNextBtn').focus({ preventScroll: true }); } catch (e) {} }, 60);
+}
+function trReset() {
+  const w = trW;
+  if (!w || w.done || !trPad) return;
+  trClearWordTimers();
+  trPad.reset();
+  trMeter(0);
+  w.started = false; w.warned = false;
+  $t('trResetBtn').classList.remove('tr-attn');
+  TR_SFX.reset();
+  if (trCfg.level === 'hard') { w.hidden = false; trPad.showPattern(true); trMemorize(); }
+  else trFeedback('✏️ Spróbuj jeszcze raz — powoli, po śladzie.');
+}
+function trSkip() {
+  const w = trW;
+  if (!w || w.done) return;
+  w.done = true;
+  trClearWordTimers();
+  trResults.push({ item: w.it, stars: 0, acc: 0, cov: 0, ms: Date.now() - w.t0, skipped: true });
+  TR_SFX.skip();
+  trNext();
+}
+function trNext() {
+  if (!trPlaying || !trW || !trW.done) return;
+  trClearWordTimers();
+  trIdx++;
+  if (trIdx >= trRound.length) trFinish();
+  else trShowWord();
+}
+
+function trFinish() {
+  trPlaying = false;
+  trTimePause();
+  trClearWordTimers();
+  document.body.classList.remove('tr-ingame');
+  const n = trRound.length, sum = trStarsSum();
+  const doneN = trResults.filter(r => !r.skipped).length;
+  const avg = n ? sum / n : 0;
+  const weak = trResults.filter(r => r.stars <= 1).length;
+  const emo = avg >= 2.5 ? '🏆' : avg >= 1.8 ? '🎉' : avg >= 1 ? '👍' : '💪';
+  const msg = avg >= 2.5 ? 'Mistrz pisania! Piszesz pięknie i dokładnie.'
+    : avg >= 1.8 ? 'Świetna robota! Litery wychodzą Ci coraz ładniej.'
+    : avg >= 1 ? 'Dobra robota! Poćwicz jeszcze, a będzie więcej gwiazdek.'
+    : 'Ćwicz dalej — z każdą rundą będzie lepiej!';
+  const list = trResults.map(r => '<span class="' + (r.skipped ? 'skip' : '') + '">'
+    + (r.item.emoji ? escHtml(r.item.emoji) + ' ' : '') + escHtml(r.item.target)
+    + ' <small>' + (r.skipped ? '⏭️' : '⭐'.repeat(r.stars)) + '</small></span>').join('');
+  $t('trEndBox').innerHTML =
+    '<div class="tr-end-emo">' + emo + '</div>'
+    + '<div class="tr-end-title">Runda zakończona!</div>'
+    + '<div class="tr-end-msg">' + escHtml(msg) + '</div>'
+    + trStarsHtml(Math.round(avg))
+    + '<div class="tr-end-avg">Średnio <b>' + avg.toFixed(1).replace('.', ',') + '</b> ⭐ na słówko</div>'
+    + '<div class="tr-end-stats">'
+    + '<div><b>' + doneN + ' / ' + n + '</b><span>✍️ obrysowane</span></div>'
+    + '<div><b>' + trFmt(trTimeVal() / 1000) + '</b><span>⏱ czas</span></div>'
+    + '<div><b>' + score + '</b><span>🏅 punkty</span></div>'
+    + '</div>'
+    + '<div class="tr-end-list">' + list + '</div>'
+    + '<div class="tr-end-btns">'
+    + '<button type="button" class="btn-launch" onclick="trStart(\'again\')">🔁 Jeszcze raz</button>'
+    + (weak && weak < n ? '<button type="button" class="btn-secondary" onclick="trStart(\'weak\')">💪 Popraw słabsze (' + weak + ')</button>' : '')
+    + '<button type="button" class="btn-secondary" onclick="trToSetup()">📚 Inne słówka</button>'
+    + '<a class="btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center" href="' + escHtml(trBackUrl()) + '">← Wróć do nauki</a>'
+    + '</div>';
+  $t('trGame').classList.add('hidden');
+  $t('trEnd').classList.remove('hidden');
+  try { window.scrollTo({ top: 0, behavior: trReduced() ? 'auto' : 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+  TR_SFX.win();
+  setTimeout(() => trBurst(avg >= 1.8 ? 5 : 3, $t('trEndBox')), 150);
+}
+
+function trToSetup() {
+  trPlaying = false;
+  trClearWordTimers();
+  trTimePause();
+  trTtsStop();
+  document.body.classList.remove('tr-ingame');
+  $t('trGame').classList.add('hidden');
+  $t('trEnd').classList.add('hidden');
+  $t('trSetup').classList.remove('hidden');
+  trUpdatePool();
+}
+
+// ═══ Przełącznik trybu: 🖨️ Karta do druku / ✍️ Ćwicz na ekranie ═══
+function trSyncFromPrint() {
+  try {
+    if ($t('trBook').value || !bookSel.value || !BOOKS[bookSel.value]) return;
+    const b = bookSel.value;
+    if (![...$t('trBook').options].some(o => o.value === b)) trFillBooks(b);
+    $t('trBook').value = b;
+    trOnBook(unitSel.value === '__all__' ? 'all' : unitSel.value);
+  } catch (e) {}
+}
+function trSyncToPrint() {
+  try {
+    if (bookSel.value || !trBookId || ![...bookSel.options].some(o => o.value === trBookId)) return;
+    bookSel.value = trBookId;
+    onBookChange();
+    const u = trUnitKey === 'all' ? '__all__' : trUnitKey;
+    if ([...unitSel.options].some(o => o.value === u)) unitSel.value = u;
+    loadUnitWords();
+  } catch (e) {}
+}
+function trSetMode(m, byUser) {
+  const play = m === 'play';
+  document.body.classList.toggle('tr-play', play);
+  document.querySelectorAll('#modeSwitch [data-mode]').forEach(b => {
+    const on = b.dataset.mode === (play ? 'play' : 'print');
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  $t('trSubtitle').textContent = play ? 'Obrysuj słówko palcem, myszką albo rysikiem · gwiazdki ⭐ za dokładność' : trSubPrint;
+  if (byUser) { trCfg.mode = play ? 'play' : 'print'; trSave(); }
+  if (play) {
+    trSyncFromPrint();
+    document.body.classList.toggle('tr-ingame', trPlaying);
+    if (trPlaying && !document.hidden) trTimeResume();
+  } else {
+    document.body.classList.remove('tr-ingame');
+    if (trPlaying) trTimePause();
+    trTtsStop();
+    trSyncToPrint();
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (!trPlaying || !document.body.classList.contains('tr-play') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target && /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(e.target.tagName) && e.target.id !== 'trNextBtn') return;
+  if ((e.key === 'Enter' || e.key === ' ') && trW && trW.done) { e.preventDefault(); trNext(); }
+});
+
+(function trInit() {
+  trSubPrint = $t('trSubtitle').textContent;
+  document.querySelectorAll('#modeSwitch [data-mode]').forEach(b => b.addEventListener('click', () => trSetMode(b.dataset.mode, true)));
+  trRenderOpts();
+  if (typeof BOOKS === 'undefined' || !window.TracePad) { trSetMode('print', false); return; }
+  const bP = TR_PARAMS.get('book'), uP = TR_PARAMS.get('unit'), playP = TR_PARAMS.get('play') === '1';
+  const urlBook = bP && BOOKS[bP] ? bP : '';
+  trFillBooks(urlBook);
+  let pre = null;
+  if (urlBook) pre = [urlBook, (!uP || uP === '__all__') ? 'all' : uP];
+  else if (trCfg.book && BOOKS[trCfg.book] && !BOOKS[trCfg.book].adminOnly) pre = [trCfg.book, trCfg.unit || ''];
+  if (pre) { $t('trBook').value = pre[0]; trOnBook(pre[1]); }
+  else { trRenderDir(); trUpdatePool(); }
+  trSetMode(playP ? 'play' : (bP ? 'print' : trCfg.mode), false);
+  if (playP && urlBook && trUsable(trPool).length) trStart();   // ?play=1 — od razu pierwsze słówko
 })();
 </script>
 <script src="consent.js"></script>
