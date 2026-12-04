@@ -337,6 +337,23 @@ header{width:100%;display:flex;align-items:flex-start;justify-content:space-betw
 #sStudy.sf-pick .study-pick-hint{display:block;}
 .gate-hint{display:none;width:100%;box-sizing:border-box;text-align:center;font-size:.76rem;font-weight:700;color:var(--text);line-height:1.45;margin:0 0 8px;padding:8px 12px;border-radius:10px;background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.45);}
 #sStudy.sf-pick .gate-hint.on{display:block;}
+/* 🌅 Na start: ✏️ Wpisz albo 🦉 Sowa prowadzi (SW v1.285) */
+.start-pick{width:100%;box-sizing:border-box;padding:2px 4px 8px;margin-bottom:4px;border-bottom:1px solid var(--border);}
+.start-pick-t{font-size:.62rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;padding:3px 4px 5px;}
+.start-pick-row{display:flex;gap:6px;flex-wrap:wrap;}
+.mode-btn.start-btn{flex:1 1 150px;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:9px 11px;border:1px solid var(--border);background:var(--surface2);color:var(--text);}
+.mode-btn.start-btn b{font-size:.86rem;}
+.mode-btn.start-btn span{font-size:.68rem;font-weight:600;color:var(--muted);line-height:1.35;}
+.mode-btn.start-btn.owl-btn{border-color:rgba(255,209,102,.55);background:rgba(255,209,102,.1);}
+/* 🦉 Sowa prowadzi — etapy słówka nad kartą */
+.owl-steps{display:none;width:100%;box-sizing:border-box;margin:0 0 10px;padding:7px 10px 8px;border-radius:12px;background:rgba(255,209,102,.08);border:1px solid rgba(255,209,102,.35);}
+#sStudy.sf-focus .owl-steps.on{display:block;}
+.owl-steps-row{display:flex;align-items:center;justify-content:center;gap:3px;flex-wrap:wrap;font-size:.72rem;font-weight:800;}
+.owl-step{padding:3px 8px;border-radius:100px;color:var(--muted);background:var(--surface2);white-space:nowrap;}
+.owl-step.done{color:var(--accent2);}
+.owl-step.cur{color:#1a1a1a;background:var(--accent);box-shadow:0 2px 8px rgba(255,209,102,.35);}
+.owl-sep{color:var(--muted);font-size:.7rem;}
+.owl-steps-tip{text-align:center;font-size:.74rem;font-weight:700;color:var(--text);margin-top:5px;line-height:1.4;}
 #sStudy.sf-pick > .mode-switcher ~ *:not(.modal-overlay),
 #sStudy.sf-pick > .reward-shelf, #sStudy.sf-pick > .reward-count{display:none !important;}
 #sStudy.sf-focus{position:fixed;inset:0;z-index:1000;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 40px;align-items:center;}
@@ -4149,6 +4166,14 @@ szkoła	school"></textarea>
   <div class="study-pick-hint">👇 Wybierz tryb nauki — otworzy się na pełnym ekranie, żeby nic Cię nie rozpraszało.</div>
   <div id="gateHint" class="gate-hint"></div>
   <div class="mode-switcher" style="flex-direction:column;gap:0;padding:6px">
+    <!-- 🌅 Na start (SW v1.285): ✏️ Wpisz albo 🦉 Sowa prowadzi — oba zawsze otwarte i oba zaliczają dzisiejszą naukę -->
+    <div class="start-pick">
+      <div class="start-pick-t">🌅 Jak chcesz się dziś uczyć?</div>
+      <div class="start-pick-row">
+        <button class="mode-btn start-btn" onclick="setMode('type')" id="mStartType"><b>✏️ Wpisz</b><span>Wpisujesz tłumaczenia słówek.</span></button>
+        <button class="mode-btn start-btn owl-btn" onclick="setMode('owl')" id="mOwl"><b>🦉 Sowa prowadzi</b><span>Sowa sama dobiera tryb: 🃏 fiszka → 🎯 quiz → ✏️ wpisz → 📝 luka w zdaniu.</span></button>
+      </div>
+    </div>
     <!-- Nauka -->
     <div style="width:100%;font-size:.55rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;padding:3px 8px">📚 Nauka</div>
     <div style="display:flex;flex-wrap:wrap;gap:3px;width:100%;margin-bottom:4px">
@@ -4235,6 +4260,8 @@ szkoła	school"></textarea>
   <div class="gameover-bar" id="gameoverBar">💀 Brak żyć! Ćwicz dalej! <button onclick="resetLives()">Resetuj</button></div>
   <!-- 🎮 Postęp do odblokowania gier — tylko w ✏️ Wpisz / ✏️ Wpisz zd., gdy uczeń jest objęty blokadą (fxGateBar) -->
   <div class="fx-gate" id="fxGateBar" aria-live="polite"></div>
+  <!-- 🦉 Sowa prowadzi — etap bieżącego słówka (_owlSync) -->
+  <div class="owl-steps" id="owlSteps" aria-live="polite"></div>
 
   <!-- Karta -->
   <div class="card-scene" id="cardScene" style="position:relative" onclick="flipCard()">
@@ -9165,7 +9192,7 @@ function startStudy(key, forcedPool = null, reviewSort = false) {
   }
   // Nowa sesja — kolejka „wróci za kilka kart” zaczyna się od zera
   Object.values(ws).forEach(s => { s.dueIn = 0; });
-  _sesOk = {}; _sesDueCount = 0; _xpRunCount = 0;
+  _sesOk = {}; _sesDueCount = 0; _xpRunCount = 0; _owlStage = {}; owlLead = false;   // 🦉 Sowę włącza dopiero wybór trybu (setMode('owl'))
   // 🙈 „znam to doskonale” — nie pojawia się w żadnym trybie (także w „🌍 Wszystkie”)
   const _ign = i => !!(ws[i] && ws[i].ignored) || isWordIgnored(currentBookId, (activeWords[i] || [])[0]);
 
@@ -10256,7 +10283,7 @@ function startHardWordsSession(hardWords) {
   activeWords = shuffle([...hardWords]);
   activeAllWords = getBookAllWordsCustom(currentBookId);
   pool = activeWords.map((_, i) => i);
-  ws = {}; _sesOk = {}; _sesDueCount = 0;
+  ws = {}; _sesOk = {}; _sesDueCount = 0; _owlStage = {}; owlLead = false;   // 🦉 Sowę włącza dopiero wybór trybu (setMode('owl'))
   activeWords.forEach((_, i) => {
     ws[i] = {ef: 2.5, reps: 0, interval: 1, nextReview: 0, known: false, errCount: 0, lastError: false, dueIn: 0};
   });
@@ -10501,14 +10528,96 @@ function _syncGenBtn() {
   const b = document.getElementById('btnGen');
   if (b) b.style.display = active ? 'none' : '';
 }
+// ══════════════════════════════════════════════
+//  🦉 SOWA PROWADZI (SW v1.285) — aplikacja sama dobiera tryb do etapu słówka:
+//  0 🃏 fiszka (nowe słówko: obrazek, lektor, zdanie) → 1 🎯 Quiz (rozpoznanie) → 2 ✏️ Wpisz (przypomnienie)
+//  → 3 📝 Luka w zdaniu. Dobra odpowiedź na ostatnim etapie zalicza słówko na dziś (forma z luki albo słownikowa);
+//  bez zdania / EN→PL / bez Premium ostatni jest ✏️ Wpisz. Etap zaczyna się od stanu słówka (nowe / z błędem / „umiem” /
+//  opanowane). Globalny `mode` = tryb bieżącej karty (renderCard, rate, 📜 działają bez zmian); owlLead = Sowa.
+//  Blokada „najpierw ✏️ Wpisz”: 'owl' jest otwarty jak Wpisz; Wpisz i Luka w Sowie liczą się do zaliczenia dnia.
+// ══════════════════════════════════════════════
+var owlLead = false;   // var — renderCard / startStudy mogą zawołać Sowę wcześniej niż ta linia
+var _owlStage = {};   // idx → etap w tej sesji (startStudy zeruje)
+const OWL_STEPS = [
+  { i: '🃏', n: 'Fiszka', tip: '🦉 Nowe słówko — obejrzyj, posłuchaj i przeczytaj zdanie.' },
+  { i: '🎯', n: 'Quiz', tip: '🦉 Rozpoznaj słówko wśród odpowiedzi.' },
+  { i: '✏️', n: 'Wpisz', tip: '🦉 Przypomnij sobie słówko i wpisz je.' },
+  { i: '📝', n: 'Luka', tip: '🦉 Ostatni krok: wpisz słówko w lukę w zdaniu — i słówko zaliczone!' }
+];
+function _owlInitStage(i) {
+  const s = ws[i] || {};
+  if (s.known || s.mastered) return 3;                       // opanowane — od razu sprawdzian w zdaniu
+  if ((s.ok || 0) >= 1) return 2;                            // „umiem” kiedyś — przypomnienie
+  if ((s.reps || 0) >= 1 || s.lastError || s.errCount) return 1;   // widziane — rozpoznanie
+  return 0;                                                  // nowe — fiszka
+}
+function _owlStageOf(i) {
+  if (_owlStage[i] === undefined) _owlStage[i] = _owlInitStage(i);
+  return _owlStage[i];
+}
+// Ostatni etap w zdaniu (📝 Luka) — tylko PL→EN, z Premium (Luka) i gdy słówko da się znaleźć w zdaniu
+function _owlGapOk(i) {
+  try {
+    if (studyDir !== 'pl_en' || isPremiumMode('gap') || !activeWords[i]) return false;
+    const s = sentenceFor(currentBookId, activeWords[i][0]);
+    return !!(s && s.sentence_target && _gapFind(s.sentence_target, activeWords[i][1]));
+  } catch(e) { return false; }
+}
+function _owlModeFor(i) {
+  const st = _owlStageOf(i);
+  return st === 0 ? 'card' : st === 1 ? 'quiz' : st === 2 ? 'type' : (_owlGapOk(i) ? 'gap' : 'type');
+}
+// Po ocenie karty (rate): następny etap i za ile kart słówko wróci. leave = słówko zaliczone na dziś
+// (dobrze na 📝 Luce albo — gdy słówka nie da się wpisać w zdanie — na ✏️ Wpisz).
+function _owlStep(i, g, r, selfRated) {
+  const s = _owlStageOf(i), umiem = (g === 'good' || g === 'easy');
+  let n = s, due;
+  if (s === 0) { n = (selfRated && r === 'easy') ? 2 : 1; due = 2; }   // 🃏 obejrzane (😎 Łatwe — od razu ✏️ Wpisz)
+  else if (umiem && (s >= 3 || (s === 2 && !_owlGapOk(i)))) return { leave: true, from: s, to: s };
+  else if (umiem) { n = s + 1; due = s === 1 ? 3 : 5; }               // 🎯 → ✏️ za ~3 karty, ✏️ → 📝 za ~5
+  else if (g === 'again') { n = Math.max(1, s - 1); due = 3; }        // nie wiem — krok wstecz
+  else due = 4;                                                        // z podpowiedzią / za 2. razem — ten sam etap
+  _owlStage[i] = Math.min(n, 3);
+  return { leave: false, due, from: s, to: _owlStage[i] };
+}
+// Etapy słówka do pokazania: ze zdaniem 🃏 › 🎯 › ✏️ › 📝 🏁, bez zdania 🃏 › 🎯 › ✏️ 🏁
+function _owlLast(i) { return _owlGapOk(i) ? 3 : 2; }
+function _owlStepLabel(i, st) {
+  const S = OWL_STEPS[Math.min(st, _owlLast(i))];
+  return S.i + ' ' + S.n;
+}
+// Pasek etapów nad kartą (tylko w Sowie)
+function _owlSync() {
+  const el = document.getElementById('owlSteps');
+  if (!el) return;
+  if (!owlLead || curIdx === null || !activeWords[curIdx]) { el.classList.remove('on'); el.innerHTML = ''; return; }
+  const last = _owlLast(curIdx), st = Math.min(_owlStageOf(curIdx), last);
+  let row = '';
+  for (let k = 0; k <= last; k++) {
+    if (k) row += '<span class="owl-sep">›</span>';
+    row += '<span class="owl-step' + (k < st ? ' done' : k === st ? ' cur' : '') + '">' + (k < st ? '✓ ' : '') + _owlStepLabel(curIdx, k) + (k === last ? ' 🏁' : '') + '</span>';
+  }
+  const tip = st < last ? OWL_STEPS[st].tip
+    : last === 3 ? OWL_STEPS[3].tip + ' Zaliczy też forma słownikowa.'
+    : '🦉 Ostatni krok: przypomnij sobie słówko i wpisz je — i słówko zaliczone!';
+  el.innerHTML = '<div class="owl-steps-row">' + row + '</div><div class="owl-steps-tip">' + tip + '</div>';
+  el.classList.add('on');
+}
+// Ustaw tryb karty wg etapu (przed renderCard)
+function _owlApply(i) {
+  const m = _owlModeFor(i);
+  if (mode !== m) { clearTimeout(_typeHoldTimer); mode = m; }
+}
+
 function generate() {
   // 🔒 najpierw ✏️ Wpisz: start sesji w zablokowanym trybie (np. domyślne Fiszki i „🎲 Generuj”)
-  if (!active && !_gateBypassOnce && !modeGateOk(mode)) { showGamesGateMsg(); return; }
+  if (!active && !_gateBypassOnce && !modeGateOk(owlLead ? 'owl' : mode)) { showGamesGateMsg(); return; }
   if (!pool.length) { showDone(); return; }
   active = true; revealed = false; flipped = false; hideDiff();
   _syncGenBtn(); // sesja trwa — schowaj „Generuj" (dalej karty lecą same)
   curIdx = pickNext();
   if (curIdx === null) { showDone(); return; }
+  if (owlLead) _owlApply(curIdx);   // 🦉 tryb wg etapu słówka
   currentCtx = pickContext(activeWords[curIdx][0]);   // fiszki kontekstowe — wybór raz na ekspozycję
   renderCard(); updateStats();
   owlMsg(OI[Math.floor(Math.random() * OI.length)], 2400); setOwl('');
@@ -10699,6 +10808,7 @@ function renderCard() {
     document.querySelectorAll('.btn-tf').forEach(b => b.disabled = false);
   }
   fxOnCard();   // ✨ pasek „Do odblokowania gier”, seria 🔥, rekord ⚡, schowanie podpowiedzi po błędzie
+  _owlSync();   // 🦉 Sowa prowadzi — etap słówka
 
   // AUTO-LEKTOR: po pokazaniu karty odczytaj PROMPT (słowo do przetłumaczenia
   // / na które trzeba kliknąć). Tylko tryby słowne; zdania i Speed mają własne
@@ -12986,7 +13096,7 @@ function _act(k, x) {
 // zdarzenie przy bieżącej karcie: tryb, podręcznik, rozdział, słówko, kierunek
 function _actCard(k, x) {
   const w = (curIdx !== null && activeWords[curIdx]) ? activeWords[curIdx][0] : undefined;
-  _act(k, Object.assign({ m: mode, b: currentBookId, u: currentUnitKey, w, d: studyDir === 'en_pl' ? 'en' : undefined }, x || {}));
+  _act(k, Object.assign({ m: mode, b: currentBookId, u: currentUnitKey, w, d: studyDir === 'en_pl' ? 'en' : undefined, o: owlLead ? 1 : undefined }, x || {}));   // o: 🦉 Sowa prowadzi
 }
 // ocena karty w rate(): czas odpowiedzi + ostatni wpis w trybach z polem (Wpisz / Wpisz zd. — osobno, 'try')
 function _actRate(r, selfRated, x) {
@@ -13072,9 +13182,12 @@ function rate(r, noAdvance, selfRated) {
   // Kolejka w sesji (kroki nauki jak w Anki): nie umiem → wraca za ~3 karty, prawie → za ~5,
   // pierwsze „umiem” → jeszcze raz za ~10. Na dziś wystarczy 2× „umiem” w sesji (1×, gdy słówko
   // było już umiane wcześniej) — potem czeka na powtórkę w kolejnym dniu (FSRS).
-  const leaveToday = st.known || (umiem && (_sesOk[curIdx] >= 2 || _prevOk >= 1));
+  let leaveToday = st.known || (umiem && (_sesOk[curIdx] >= 2 || _prevOk >= 1));
+  // 🦉 Sowa prowadzi: słówko zostaje na dziś, aż przejdzie ostatni etap (📝 Luka / ✏️ Wpisz)
+  const _owl = owlLead ? _owlStep(curIdx, g, r, selfRated) : null;
+  if (_owl) leaveToday = _owl.leave;
   if (leaveToday) { pool = pool.filter(i => i !== curIdx); st.dueIn = 0; }
-  else st.dueIn = (g === 'again') ? 4 : (umiem ? 11 : 6);
+  else st.dueIn = _owl ? _owl.due : ((g === 'again') ? 4 : (umiem ? 11 : 6));
   const _lesson = _bookIgnored();   // „Nie zapisuj mojej nauki” (admin / nauczyciel na lekcji)
   // Wave 2: zaloguj opanowane slowo (wyzwania klasowe typu 'words')
   if (!_lesson && !_wasKnown && st.known) { try { DB.logDailyWords(1); } catch(e) {} }
@@ -13094,6 +13207,8 @@ function rate(r, noAdvance, selfRated) {
   else if (g === 'again') tail = '🔁 wróci za chwilę';
   else if (umiem) tail = '✓ umiem ' + okN + '/' + MASTER_OK + ' · jeszcze raz za kilka kart';
   else tail = '🔁 wróci za kilka kart';
+  if (_owl) tail = leaveToday ? '🦉 Słówko zaliczone! ' + tail
+    : '🦉 ' + (_owl.to > _owl.from ? 'Dalej: ' : _owl.to < _owl.from ? 'Jeszcze raz: ' : 'Wróci: ') + _owlStepLabel(curIdx, _owl.to);
   const _run = (xp > 0 && XP_RUN_MODES.has(mode)) ? '🔥 ' + XP_RUN_N + ' z rzędu! ' : '';
   toast(xp > 0 ? (_run + '+' + xp + ' XP' + (isWeekendXP() ? ' (×2 weekend)' : '') + ' · ' + tail) : tail);
 
@@ -13143,7 +13258,7 @@ function renderLives() {
   [1,2,3].forEach(n => document.getElementById('l'+n).classList.toggle('lost', n > lives));
   document.getElementById('gameoverBar').style.display = (lives === 0 && mode === 'quiz') ? 'block' : 'none';
 }
-function loseLife() { if (mode !== 'quiz' || lives === 0) return; lives = Math.max(0, lives - 1); renderLives(); if (lives === 0) owlSay('Nie poddawaj się! 💙'); }
+function loseLife() { if (mode !== 'quiz' || owlLead || lives === 0) return; lives = Math.max(0, lives - 1); renderLives(); if (lives === 0) owlSay('Nie poddawaj się! 💙'); }
 function resetLives() { lives = 3; document.getElementById('gameoverBar').style.display = 'none'; renderLives(); }
 
 function setMode(m) {
@@ -13166,18 +13281,21 @@ function setMode(m) {
     return;
   }
   clearInterval(studySpeedTimer);
-  if (mode === 'type' && m !== 'type') _easyQuizMaybe();   // 🔎 przejście z Wpisz do innego trybu
-  mode = m;
+  if (mode === 'type' && m !== 'type' && !(owlLead && m === 'owl')) _easyQuizMaybe();   // 🔎 przejście z Wpisz do innego trybu
+  // 🦉 Sowa prowadzi: `mode` = tryb bieżącej karty wg etapu słówka (przed startem — 🃏, generate() dobierze)
+  owlLead = (m === 'owl');
+  mode = owlLead ? ((active && curIdx !== null) ? _owlModeFor(curIdx) : 'card') : m;
   _act('mode', { m, b: currentBookId, u: currentUnitKey });   // 📜 przebieg nauki
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-  const modeMap = {write:'mWrite',card:'mCard',quiz:'mQuiz',type:'mType',missing:'mMissing',dictate:'mDictate',tf:'mTF',gap:'mGap',scramble:'mScramble',sentscr:'mSentScr',match:'mMatch',speed:'mSpeed',butterfly:'mButterfly',jump:'mJump',bridge:'mBridge',speak:'mSpeak',speakSent:'mSpeakSent',typeSent:'mTypeSent',dictSent:'mDictSent',hang:'mHang',memo:'mMemo',domino:'mDomino',dobble:'mDobble',trace:'mTrace',wsnake:'mWSnake'};
+  const modeMap = {write:'mWrite',card:'mCard',quiz:'mQuiz',type:'mType',missing:'mMissing',dictate:'mDictate',tf:'mTF',gap:'mGap',scramble:'mScramble',sentscr:'mSentScr',match:'mMatch',speed:'mSpeed',butterfly:'mButterfly',jump:'mJump',bridge:'mBridge',speak:'mSpeak',speakSent:'mSpeakSent',typeSent:'mTypeSent',dictSent:'mDictSent',hang:'mHang',memo:'mMemo',domino:'mDomino',dobble:'mDobble',trace:'mTrace',wsnake:'mWSnake',owl:'mOwl'};
   document.getElementById(modeMap[m]).classList.add('active');
   document.getElementById('livesBar').classList.toggle('visible', m === 'quiz');
   hideAreas(); revealed = false; hideDiff();
   _syncGenBtn(); // sesja trwa → schowaj „Generuj"; czeka na start → pokaż
   if (active && curIdx !== null) renderCard();
   else {
-    if (m === 'card') document.getElementById('cardScene').style.display = '';
+    _owlSync();
+    if (m === 'card' || m === 'owl') document.getElementById('cardScene').style.display = '';
     else if (m === 'quiz') document.getElementById('quizArea').style.display = 'block';
     else if (m === 'type') document.getElementById('typeArea').style.display = 'block';
     else if (m === 'write') document.getElementById('writeArea').style.display = 'block';
@@ -13222,7 +13340,7 @@ function setMode(m) {
 }
 
 // ── Tryb skupienia: wybrany tryb nauki na pełnym ekranie ──
-const FOCUS_MODE_LABELS = {write:'🤖 Napisz zdanie',card:'🃏 Fiszki',quiz:'🎯 Quiz',speed:'⚡ Speed Quiz',match:'🧩 Znajdź parę',tf:'✅ Prawda/Fałsz',type:'✏️ Wpisz',missing:'🔤 Litery',gap:'📝 Luka',scramble:'🔀 Rozsypanka',sentscr:'📜 Zdanie',typeSent:'✏️ Wpisz zdania',dictate:'🎧 Dyktando',dictSent:'🎧 Dyktando (zdania)',speak:'🎤 Mów',speakSent:'🎤 Mów (zdania)',hang:'🚀 Wisielec',memo:'🎴 Memory',domino:'🎲 Domino',dobble:'🎯 Karty do gry',trace:'✍️ Po śladzie',wsnake:'🐍 Wąż wyrazowy'};
+const FOCUS_MODE_LABELS = {write:'🤖 Napisz zdanie',card:'🃏 Fiszki',quiz:'🎯 Quiz',speed:'⚡ Speed Quiz',match:'🧩 Znajdź parę',tf:'✅ Prawda/Fałsz',type:'✏️ Wpisz',missing:'🔤 Litery',gap:'📝 Luka',scramble:'🔀 Rozsypanka',sentscr:'📜 Zdanie',typeSent:'✏️ Wpisz zdania',dictate:'🎧 Dyktando',dictSent:'🎧 Dyktando (zdania)',speak:'🎤 Mów',speakSent:'🎤 Mów (zdania)',hang:'🚀 Wisielec',memo:'🎴 Memory',domino:'🎲 Domino',dobble:'🎯 Karty do gry',trace:'✍️ Po śladzie',wsnake:'🐍 Wąż wyrazowy',owl:'🦉 Sowa prowadzi'};
 let _lastFocusMode = null;
 function setStudyPick() {
   const s = document.getElementById('sStudy');
@@ -13662,8 +13780,9 @@ function seNote(r, selfRated) {
     const x = _se.by[i] || (_se.by[i] = { w, n: 0, bad: 0, t: 0, mast: false });
     x.n++; x.t = ++_se.n;
     if (bad) x.bad++; else _se.ok++;
-    _se.mode = mode;
-    if (!_se.modes.includes(mode)) _se.modes.push(mode);
+    const _sm = owlLead ? 'owl' : mode;   // 🦉 Sowa prowadzi — jeden tryb w podsumowaniu
+    _se.mode = _sm;
+    if (!_se.modes.includes(_sm)) _se.modes.push(_sm);
     const key = (currentBookId || '') + '|' + w[0], d = _seDay();
     d.n++; if (!bad) d.ok++;
     if (!d.w[key] && Object.keys(d.w).length < 3000) d.w[key] = 1;
@@ -15409,7 +15528,7 @@ function fxGateBar() {
   const el = document.getElementById('fxGateBar');
   if (!el) return;
   const hide = () => { el.className = 'fx-gate'; el.innerHTML = ''; };
-  if ((mode !== 'type' && mode !== 'typeSent') || gamesGateFree()) { clearTimeout(_fxGateT); hide(); _fxGateWas = ''; return; }
+  if ((mode !== 'type' && mode !== 'typeSent' && !owlLead) || gamesGateFree()) { clearTimeout(_fxGateT); hide(); _fxGateWas = ''; return; }
   if (gateDayDone()) {   // zaliczone (tutaj albo na innym urządzeniu — _gateSyncDay)
     if (_fxGateWas && !el.classList.contains('fx-gate-done')) {
       el.className = 'fx-gate on fx-gate-done';
@@ -15739,14 +15858,14 @@ function closePremiumModal() {
 //  Wyjątki od nauczyciela: „🎮 Wszystko od razu” (#101 games_free) albo wybrane tryby (#102 open_modes;
 //  'games' = gry). Nie dotyczy nauczyciela, admina i opiekuna.
 // ══════════════════════════════════════════════
-const GAME_GATE_OPEN_MODES = ['type'];                          // tryby zawsze otwarte
+const GAME_GATE_OPEN_MODES = ['type', 'owl'];                   // tryby zawsze otwarte (🦉 Sowa prowadzi — SW v1.285)
 const GAME_GATE_GAME_MODES = ['jump', 'bridge', 'butterfly',   // gry z rzędu „🎮 Gry” uruchamiane przez setMode
   'hang', 'memo', 'domino', 'dobble', 'trace', 'wsnake'];      // 🧩 zabawy ze słówkami (SW v1.282) — jak gry; w oknach #89 / #102 ich nie ma
 // gry z listy unitów (sWordList) — kontenery przycisków
 const GAME_GATE_ROWS = ['spellCardRowBtns', 'sentBuildRowBtns', 'cubesRowBtns', 'duelRowBtns', 'cwRowBtns', 'wsRowBtns',
   'memRowBtns', 'snakeRowBtns', 'imgCardRowBtns', 'boardRowBtns', 'dobbleRowBtns', 'scrGameRowBtns', 'sentScrGameRowBtns',
   'playDominoRowBtns', 'playBingoRowBtns', 'playKartyRowBtns', 'playLabiryntRowBtns', 'playPlanszaRowBtns', 'playWazRowBtns', 'playTraceRowBtns'];   // 🎮 Graj na ekranie (v1.282)
-const GAME_GATE_MSG = 'Najpierw ✏️ Wpisz! Gry i pozostałe tryby (także 🃏 Fiszki) odblokują się, gdy zaliczysz dzisiejszą naukę w trybie ✏️ Wpisz — '
+const GAME_GATE_MSG = 'Najpierw ✏️ Wpisz albo 🦉 Sowa prowadzi! Gry i pozostałe tryby (także 🃏 Fiszki) odblokują się, gdy zaliczysz dzisiejszą naukę — '
   + TYPED_DAY_HITS_GOAL + ' poprawnych wpisów za pierwszym razem z co najmniej ' + TYPED_DAY_WORDS_GOAL + ' różnych słówek. Miłej nauki!';
 function gamesGateExempt() {
   if (isGuest) return false;
@@ -15800,7 +15919,7 @@ function updateGamesGate() {
   const hint = document.getElementById('gateHint');
   if (hint) {
     hint.classList.toggle('on', !all);
-    if (!all) hint.innerHTML = '🔒 <b>Najpierw ✏️ Wpisz</b> — pozostałe tryby' + (open ? '' : ' i gry') + ' odblokują się po zaliczeniu dzisiejszej nauki: <b>'
+    if (!all) hint.innerHTML = '🔒 <b>Najpierw ✏️ Wpisz albo 🦉 Sowa prowadzi</b> — pozostałe tryby' + (open ? '' : ' i gry') + ' odblokują się po zaliczeniu dzisiejszej nauki: <b>'
       + pr.hits + ' / ' + pr.goal + '</b> poprawnych wpisów' + (myOpenModes().length ? ' · 🔓 część trybów nauczyciel otworzył Ci od razu' : '');
   }
   const row = document.getElementById('gamesModeRow'), hdr = document.getElementById('gamesModeHdr');
@@ -15812,13 +15931,13 @@ function updateGamesGate() {
 function showGamesGateMsg() {
   const pr = _gateProgress();
   const go = (m, label) => '<button class="btn-sm accent" style="font-size:.8rem;padding:8px 14px" onclick="closeGenericModal&&closeGenericModal();_gateGoMode(\'' + m + '\')">' + label + '</button>';
-  openGenericModal('🔒 Najpierw ✏️ Wpisz, potem reszta',
+  openGenericModal('🔒 Najpierw ✏️ Wpisz albo 🦉 Sowa prowadzi',
     '<div style="text-align:center;line-height:1.6">'
     + '<div style="font-size:2.4rem">🦉</div>'
     + '<div style="font-size:1rem;font-weight:800;color:var(--text);margin:6px 0 10px">' + GAME_GATE_MSG + '</div>'
     + '<div style="height:10px;background:var(--surface2);border-radius:100px;overflow:hidden;margin:6px auto 4px;max-width:280px"><div style="height:100%;width:' + Math.round(pr.hits / pr.goal * 100) + '%;background:linear-gradient(90deg,var(--accent2),var(--accent))"></div></div>'
     + '<div style="font-size:.8rem;color:var(--muted);font-weight:700;margin-bottom:14px">Dziś: ' + pr.hits + ' / ' + pr.goal + ' poprawnych wpisów · ' + pr.words + ' ' + plural(pr.words, 'słówko', 'słówka', 'słówek') + '</div>'
-    + '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' + go('type', '✏️ Wpisz') + '</div></div>');
+    + '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' + go('type', '✏️ Wpisz') + go('owl', '🦉 Sowa prowadzi') + '</div></div>');
 }
 // 🔓 Dzień „Wpisz” zaliczony na innym urządzeniu (daily_xp_log.typed, dzień polski) — odblokuj też tutaj
 async function _gateSyncDay() {
@@ -15837,7 +15956,7 @@ async function _gateSyncDay() {
 function _gateGoMode(m) {
   const st = document.getElementById('sStudy');
   if (st && st.classList.contains('active')) { setMode(m); return; }
-  toast('📚 Wybierz podręcznik i rozdział, a potem tryb ✏️ Wpisz', 3200);
+  toast('📚 Wybierz podręcznik i rozdział, a potem ✏️ Wpisz albo 🦉 Sowa prowadzi', 3200);
 }
 // Klik w zablokowaną grę (rząd „🎮 Gry”, gry z listy unitów, kafelki INNE) — przechwytywany,
 // zanim zadziała onclick przycisku. Tryby nauki pilnuje setMode (modeGateOk).
@@ -24350,35 +24469,11 @@ function buildGapMode() {
     return;
   }
 
-  // Znajdź słowo obce w zdaniu i zastąp luką
+  // Znajdź słowo obce w zdaniu i zastąp luką; nie ma go w zdaniu — zdanie + luka na końcu
   const target = s.sentence_target;
-  gapAnswer = wordTarget;
-
-  // Szukaj słowa w zdaniu (case-insensitive, whole word)
-  const regex = new RegExp('\\b' + wordTarget.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
-  let gapped;
-  if (regex.test(target)) {
-    gapped = target.replace(regex, '<span class="gap-blank">______</span>');
-  } else {
-    // Słowo nie występuje dosłownie — pokaż zdanie + lukę na końcu
-    gapped = target + ' → <span class="gap-blank">______</span>';
-    // Spróbuj dopasować odmienioną formę (szukaj fragmentu)
-    const stem = wordTarget.length > 3 ? wordTarget.slice(0, Math.ceil(wordTarget.length * 0.7)) : wordTarget;
-    const stemRegex = new RegExp('\\b\\w*' + stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\w*\\b', 'i');
-    const stemMatch = target.match(stemRegex);
-    if (stemMatch) {
-      gapAnswer = stemMatch[0]; // Akceptuj odmienioną formę
-      gapped = target.replace(stemRegex, '<span class="gap-blank">______</span>');
-    } else {
-      // Wzory „admit + -ing”, „decide + to”, „allow (somebody) + to”, „be used to + -ing” —
-      // luka na sam czasownik ze zdania (np. „He ______ breaking the window.” → admitted)
-      const hit = _gapCoreHit(target, wordTarget);
-      if (hit) {
-        gapAnswer = hit.text;
-        gapped = target.slice(0, hit.index) + '<span class="gap-blank">______</span>' + target.slice(hit.index + hit.text.length);
-      }
-    }
-  }
+  const found = _gapFind(target, wordTarget);
+  gapAnswer = found ? found.answer : wordTarget;
+  const gapped = found ? found.html : target + ' → <span class="gap-blank">______</span>';
 
   hintEl.textContent = '🇵🇱 ' + (s.sentence_pl || wordPl);
   sentenceEl.innerHTML = gapped;
@@ -24387,6 +24482,23 @@ function buildGapMode() {
   setTimeout(() => inp.focus(), 120);
 }
 
+// 📝 Luka: słówko w zdaniu → { html (zdanie z luką), answer (forma ze zdania) }; null = nie znaleziono.
+// Kolejno: dokładnie (cały wyraz), odmieniona forma (rdzeń ~70%), wzory z „+ -ing / + to” (_gapCoreHit).
+function _gapFind(target, wordTarget) {
+  const BL = '<span class="gap-blank">______</span>';
+  const escRe = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp('\\b' + escRe(wordTarget) + '\\b', 'i');
+  if (regex.test(target)) return { html: target.replace(regex, BL), answer: wordTarget };
+  const stem = wordTarget.length > 3 ? wordTarget.slice(0, Math.ceil(wordTarget.length * 0.7)) : wordTarget;
+  const stemRegex = new RegExp('\\b\\w*' + escRe(stem) + '\\w*\\b', 'i');
+  const stemMatch = target.match(stemRegex);
+  if (stemMatch) return { html: target.replace(stemRegex, BL), answer: stemMatch[0] };   // odmieniona forma
+  // Wzory „admit + -ing”, „decide + to”, „allow (somebody) + to”, „be used to + -ing” —
+  // luka na sam czasownik ze zdania (np. „He ______ breaking the window.” → admitted)
+  const hit = _gapCoreHit(target, wordTarget);
+  if (hit) return { html: target.slice(0, hit.index) + BL + target.slice(hit.index + hit.text.length), answer: hit.text };
+  return null;
+}
 // Gdy hasła nie ma w zdaniu dosłownie: rdzeń (bez „+ -ing”, „+ to”, nawiasów, somebody / something),
 // każdy wariant („understand, see”), odmieniony zwrot („belong to” → „belongs to”, „look forward to” →
 // „looking forward to”) albo sam czasownik („admit” → „admitted”). null = nie znaleziono (luka na końcu).
@@ -24424,6 +24536,16 @@ function checkGap() {
   const ok = fuzzy(u, cor) || (!!other && wordMatchStrict(u, other));
   const formsHtml = other ? '<span class="tr-forms">forma słownikowa: <b>' + esc(other) + '</b></span>' : '';
   const r = document.getElementById('gapRes');
+  // 🦉 Sowa prowadzi: luka to ostatni etap — wpis liczy się do zaliczenia dnia jak ✏️ Wpisz (byle co — nie)
+  if (owlLead) {
+    const junk = !ok && [cor, other].filter(Boolean).every(c => _isJunkAttempt(u, c));
+    _actCard('try', { v: u, ok: ok ? 1 : 0, j: junk ? 1 : undefined });   // 📜
+    if (!junk) {
+      _typedDayEntry();
+      _logTypedAns(u, ok, ok, (document.getElementById('gapSentence').textContent || '').slice(0, 400), cor);
+      _typedDayProgress(ok);
+    }
+  }
   if (ok) {
     inp.classList.add('correct-inp'); r.className = 'type-result ok';
     r.innerHTML = '✓ Poprawnie! <span class="ar">' + esc(cor) + '</span>' + formsHtml;
@@ -27307,7 +27429,7 @@ function _actBookUnit(b, u) {
   return (book.shortName || book.name || b) + (un ? ' · ' + un : '');
 }
 function _actLine(e) {
-  const md = e.m ? ((typeof FOCUS_MODE_LABELS !== 'undefined' && FOCUS_MODE_LABELS[e.m]) || e.m) : '';
+  const md = e.m ? (e.o ? '🦉 ' : '') + ((typeof FOCUS_MODE_LABELS !== 'undefined' && FOCUS_MODE_LABELS[e.m]) || e.m) : '';
   const warn = x => '<span style="color:var(--accent);font-weight:800">' + x + '</span>';
   const good = x => '<span style="color:var(--accent2);font-weight:800">' + x + '</span>';
   const mut = x => '<span style="color:var(--muted)">' + x + '</span>';
