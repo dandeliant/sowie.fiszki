@@ -586,6 +586,12 @@ html[data-theme="paper"] .wg-strings line{stroke:rgba(60,40,120,.35);}
 .type-result{margin-top:8px;padding:10px 13px;border-radius:11px;font-size:.82rem;font-weight:600;display:none;line-height:1.5;}
 .type-result.ok{background:rgba(6,214,160,.08);border:1.5px solid rgba(6,214,160,.26);color:var(--success);display:block;}
 .type-result.err{background:rgba(255,118,117,.07);border:1.5px solid rgba(255,118,117,.26);color:var(--danger);display:block;}
+/* ✏️ Wpisz — drabinka podpowiedzi (🔊 → pierwsza litera → połowa liter) */
+.t-ladder{margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;font-family:'Courier New',ui-monospace,monospace;font-size:1.35rem;font-weight:800;color:var(--accent2,#06d6a0);line-height:1.3}
+.t-ladder .tl-w{white-space:nowrap;letter-spacing:.06em}
+.t-ladder .tl-spk{font-family:inherit;font-size:.95rem;font-weight:700;background:none;border:1.5px solid var(--border);color:var(--text);border-radius:9px;padding:3px 10px;cursor:pointer}
+.type-result .tr-forms{display:block;margin-top:3px;font-size:.92em;color:var(--text);opacity:.85;font-weight:600}
+.type-result .tr-copy{display:block;margin-top:6px;color:var(--text);font-weight:700}
 /* Podswietlanie literowek w trybach z wpisywaniem (1. proba) */
 .lddiff{font-weight:800;letter-spacing:1px;font-size:1.02rem;}
 .lddiff .ld-ok{color:var(--success);}
@@ -4305,6 +4311,7 @@ szkoła	school"></textarea>
       <div class="q-label" id="typeLabel">Wpisz po angielsku</div>
       <div id="tEmoji" style="display:none;font-size:3rem;line-height:1;margin:2px 0 4px"></div>
       <div class="q-word" id="tPl">—</div>
+      <div id="tLadder" class="t-ladder" style="display:none"></div>
       <div id="tHint" style="display:none;margin-top:8px;font-size:.95rem;line-height:1.5"></div>
       <div style="margin-top:10px"><button class="btn-speak" onclick="speakQCurrDirect()">🔊 Posłuchaj</button></div>
     </div>
@@ -4314,7 +4321,7 @@ szkoła	school"></textarea>
       <button class="btn-check" id="btnChk" onclick="checkType()">Sprawdź</button>
     </div>
     <div style="text-align:center;margin-top:8px">
-      <button id="btnTypeReveal" onclick="typeRevealAnswer()" style="background:none;border:1.5px dashed var(--border);color:var(--muted,#8a8f98);padding:7px 14px;border-radius:9px;font-size:.9rem;font-weight:700;cursor:pointer">🙈 Nie wiem — pokaż odpowiedź</button>
+      <button id="btnTypeReveal" onclick="typeRevealAnswer()" style="background:none;border:1.5px dashed var(--border);color:var(--muted,#8a8f98);padding:7px 14px;border-radius:9px;font-size:.9rem;font-weight:700;cursor:pointer">🙈 Nie wiem — 🔊 posłuchaj słowa</button>
     </div>
     <div class="type-result" id="tRes"></div>
     <div class="alpha-keys" data-for="tInp"></div>
@@ -10578,6 +10585,8 @@ function renderCard() {
     document.getElementById('tPl').textContent = q;
     const inp = document.getElementById('tInp');
     inp.value = ''; inp.className = 'type-input'; inp.disabled = false;
+    inp.placeholder = 'Wpisz tłumaczenie…';
+    _typeLadderReset();   // 💡 drabinka podpowiedzi + ✍️ przepisywanie od nowa
     inp.oninput = _typeAutoCheck; // auto-zalicz gdy uczen wpisze poprawnie
     document.getElementById('btnChk').disabled = false;
     document.getElementById('btnChk').style.display = '';
@@ -12041,33 +12050,159 @@ function _junkPenalty() {
   } catch(e) { return 0; }
 }
 
+// ✏️ Wpisz — zaliczane odpowiedzi: forma z luki (fiszka kontekstowa #59 albo zdanie z luką pod słówkiem)
+// i forma słownikowa (słówko z podręcznika). Pierwsza na liście = ta, którą pokazujemy jako odpowiedź.
+let _typeGapForm = '';
+function typeAnswers() {
+  if (curIdx === null) return [];
+  const out = [], add = c => { c = String(c || '').trim(); if (c && !out.some(x => norm(x) === norm(c))) out.push(c); };
+  add(ctxAnswer()); add(getA(curIdx)); add(_typeGapForm);
+  return out;
+}
+// Która z zaliczanych odpowiedzi pasuje do wpisu (null = żadna)
+function typeMatch(u) { return typeAnswers().find(c => wordMatchStrict(u, c)) || null; }
+// Najbliższa wpisowi odpowiedź — do podkreślenia liter
+function _typeClosest(u) {
+  const a = typeAnswers(), un = norm(u);
+  let best = a[0], bd = Infinity;
+  a.forEach(c => { const d = lev(un, norm(c)); if (d < bd) { bd = d; best = c; } });
+  return best;
+}
+// 🧹 byle co — gdy nie przypomina żadnej z zaliczanych form
+function _typeJunk(u) { const a = typeAnswers(); return !!a.length && a.every(c => _isJunkAttempt(u, c)); }
+// Odpowiedź do pokazania + pozostałe formy („took — forma słownikowa: take”)
+function _typeAnsHtml(shown) {
+  const a = typeAnswers(), main = shown || a[0], base = getA(curIdx);
+  const others = a.filter(c => norm(c) !== norm(main));
+  let tail = '';
+  if (others.length) {
+    const isBase = norm(main) === norm(base);
+    tail = '<span class="tr-forms">' + (isBase ? 'w zdaniu: ' : 'forma słownikowa: ') + others.map(c => '<b>' + esc(c) + '</b>').join(', ') + '</span>';
+  }
+  return '<span class="ar">' + esc(main) + '</span>' + tail;
+}
+
+// 💡 Drabinka podpowiedzi zamiast od razu „Nie wiem — pokaż odpowiedź”:
+// 1) 🔊 posłuchaj słowa → 2) pierwsza litera i kreski „p _ _ _ _ _” → 3) połowa liter → 4) odpowiedź.
+// Trafienie z podpowiedzią nie jest „za 1. razem”: po 🔊 / pierwszej literze — „Trudne” (+5 XP),
+// po połowie liter — jak błąd (słówko wróci za chwilę, bez XP). Po pokazaniu odpowiedzi można ją przepisać (✍️).
+let _tl = { step: 0, target: '', vis: null };
+let _typeCopyOn = false;
+const TL_LABELS = ['', '🙈 Nie wiem — 🔊 posłuchaj słowa', '🙈 Nadal nie wiem — pokaż pierwszą literę', '🙈 Nadal nie wiem — pokaż połowę liter', '🙈 Nadal nie wiem — pokaż odpowiedź'];
+// Słowo, o które pytamy w podpowiedziach: pierwszy wariant odpowiedzi, bez nawiasów („rubber / eraser” → „rubber”)
+function _tlTarget() {
+  const raw = String(ctxAnswer() || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/[.!?…]\s*$/.test(raw)) return raw;   // zwrot / zdanie — całość
+  const v = raw.split(/[,;/]|\blub\b|\balbo\b/i).map(x => x.trim()).filter(Boolean);
+  return v[0] || raw;
+}
+const _tlIsLetter = ch => /[\p{L}\p{N}]/u.test(ch);
+// Wyrazy słowa jako listy pozycji liter (pozycje w [...t])
+function _tlWords(t) {
+  const words = [];
+  let cur = null;
+  [...t].forEach((ch, i) => {
+    if (_tlIsLetter(ch)) { if (!cur) { cur = []; words.push(cur); } cur.push(i); }
+    else if (/\s/.test(ch)) cur = null;
+  });
+  return words;
+}
+// Widoczne litery: krok 2 — pierwsza litera każdego wyrazu, krok 3 — połowa liter w każdym wyrazie (losowo, z pierwszą)
+function _tlVisible(t, half) {
+  const vis = new Set();
+  _tlWords(t).forEach(w => {
+    vis.add(w[0]);
+    if (!half) return;
+    const need = Math.ceil(w.length / 2), rest = shuffle(w.slice(1));
+    for (let have = 1; have < need && rest.length; have++) vis.add(rest.shift());
+  });
+  return vis;
+}
+// Następny krok drabinki — pomija kroki, które nic nie dodają (np. „a”, „it”, „go”)
+function _tlNext(step) {
+  const lens = _tlWords(_tl.target).map(w => w.length);
+  let s = step + 1;
+  if (s === 2 && !lens.some(n => n >= 2)) s = 4;   // pierwsza litera = całe słowo
+  if (s === 3 && !lens.some(n => n >= 3)) s = 4;   // połowa liter = same pierwsze litery
+  return s;
+}
+function _tlPatternHtml(t, vis) {
+  const chars = [...t], out = [];
+  let w = [];
+  const flush = () => { if (w.length) out.push('<span class="tl-w">' + w.join(' ') + '</span>'); w = []; };
+  chars.forEach((ch, i) => {
+    if (/\s/.test(ch)) { flush(); return; }
+    w.push(_tlIsLetter(ch) && !vis.has(i) ? '_' : esc(ch));
+  });
+  flush();
+  return out.join('');
+}
+function _tlRender() {
+  const el = document.getElementById('tLadder'), btn = document.getElementById('btnTypeReveal');
+  if (btn) btn.textContent = TL_LABELS[_tlNext(_tl.step)] || TL_LABELS[4];
+  if (!el) return;
+  if (!_tl.step) { el.innerHTML = ''; el.style.display = 'none'; return; }
+  el.innerHTML = (_tl.vis ? _tlPatternHtml(_tl.target, _tl.vis) : '')
+    + '<button type="button" class="tl-spk" onclick="_tlSpeak()" title="Posłuchaj słowa jeszcze raz" aria-label="Posłuchaj słowa jeszcze raz">🔊 słowo</button>';
+  el.style.display = '';
+}
+function _typeLadderReset() {
+  _tl = { step: 0, target: (curIdx !== null) ? _tlTarget() : '', vis: null };
+  _typeCopyOn = false;
+  _tlRender();
+}
+// 🔊 słowo z podpowiedzi — zawsze, także przy wyłączonym lektorze
+function _tlSpeak() {
+  if (curIdx === null || !_tl.target) return;
+  const t = _tl.target;
+  if (studyDir === 'pl_en') { if (!_tryCustomAudio(t, 'en')) spk(t, getBookLang(), 0.8); }
+  else spkPl(t);
+  try { document.getElementById('tInp').focus(); } catch(e) {}
+}
+// Kliknięcie „🙈 Nie wiem…” — kolejny krok drabinki albo (na końcu) odpowiedź
+function typeRevealAnswer() {
+  if (mode !== 'type' || revealed || curIdx === null) return;
+  if (!_tl.target) _tl.target = _tlTarget();
+  const next = _tlNext(_tl.step);
+  if (next >= 4) { _typeRevealNow(); return; }
+  _tl.step = next;
+  if (next === 1) _tlSpeak();
+  else _tl.vis = _tlVisible(_tl.target, next === 3);
+  _actCard('hint', { n: next });   // 📜 podpowiedź (1 = 🔊, 2 = pierwsza litera, 3 = połowa liter)
+  _tlRender();
+  const inp = document.getElementById('tInp');
+  setTimeout(() => { try { inp.focus(); } catch(e) {} }, 60);
+}
+
 function checkType() {
-  if (revealed) return;
+  if (revealed) { if (_typeCopyOn) _typeCopyEnter(); return; }
   const inp = document.getElementById('tInp'), u = inp.value.trim();
   if (!u) return;
-  const cor = ctxAnswer(), ok = wordMatchStrict(u, cor);
-  _actCard('try', { v: u, ok: ok ? 1 : 0, j: (!ok && _isJunkAttempt(u, cor)) ? 1 : undefined });   // 📜
+  const hit = typeMatch(u), ok = !!hit, cor = _typeClosest(u), junk = !ok && _typeJunk(u);
+  _actCard('try', { v: u, ok: ok ? 1 : 0, j: junk ? 1 : undefined, h: _tl.step || undefined });   // 📜
   const r = document.getElementById('tRes');
   // 🧹 1 litera, klawisze z rzędu, byle co → bez podpowiedzi liter; 2. raz = „Nie wiem” (bez XP)
-  if (!ok && _isJunkAttempt(u, cor)) {
-    if (_junkAttempt(r, inp, 'typeArea', 'type', _junkMsgHtml('słowo', false, true))) typeRevealAnswer();
+  if (junk) {
+    if (_junkAttempt(r, inp, 'typeArea', 'type', _junkMsgHtml('słowo', false, true))) _typeRevealNow();
     return;
   }
   _typedDayEntry(); // każda próba sprawdzenia liczy się do warunku ≥20 wpisów
   if (ok) {
     revealed = true; inp.disabled = true; document.getElementById('btnChk').disabled = true;
     document.getElementById('btnTypeReveal').style.display = 'none';
-    const good = (typeAttempts === 0);
+    const hint = _tl.step, good = (typeAttempts === 0 && !hint);
     inp.classList.remove('wrong-inp'); inp.classList.add('correct-inp');
     r.className = 'type-result ok';
-    r.innerHTML = '✓ Poprawnie! <span class="ar">' + esc(cor) + '</span>';
+    r.innerHTML = '✓ Poprawnie' + (hint ? ' — z podpowiedzią' : '') + '! ' + _typeAnsHtml(hit);
     playOk(); bounce('typeArea'); particles(true); owlR(good ? 'easy' : 'hard');
     _recordAnswerLogged(good);
     _logTypedAns(u, true, good);
     _typedDayProgress(good); // liczy do zaliczenia dnia (tylko pewne trafienia)
     document.getElementById('tSpeak').style.display = 'block';
-    spkForeign(cor);
-    setTimeout(() => rate(good ? _gradeGood() : 'hard'), 1500);
+    spkForeign(hit);
+    // połowa liter = duża podpowiedź → słówko wraca za chwilę (bez XP); 🔊 / pierwsza litera → Trudne
+    if (hint >= 3) { trackMissed(); sessErrorCount++; }
+    setTimeout(() => rate(good ? _gradeGood() : (hint >= 3 ? 'again' : 'hard')), 1500);
     return;
   }
   // Zle wpisanie
@@ -12079,11 +12214,11 @@ function checkType() {
     owlR('hard'); _recordAnswerLogged(false); trackMissed(); sessErrorCount++;
     _logTypedAns(u, false);
     r.className = 'type-result err';
-    r.innerHTML = '✗ Poprawna odpowiedź: <span class="ar">' + esc(cor) + '</span><br>Twoja: ' + letterDiffHtml(u, cor);
+    r.innerHTML = '✗ Poprawna odpowiedź: ' + _typeAnsHtml(cor) + '<span style="display:block">Twoja: ' + letterDiffHtml(u, cor) + '</span>';
     document.getElementById('tSpeak').style.display = 'block';
     spkForeign(cor);
     rate('again', true);      // ocen teraz (lapse), ale NIE przechodz od razu
-    _typeHoldAndAdvance();    // trzymaj poprawna odpowiedz 10 s + przycisk „Dalej"
+    _typeHoldAndAdvance();    // trzymaj poprawna odpowiedz + „Dalej” (można ją przepisać ✍️)
   } else {
     // 1. blad — podkresl literki, pozwol wpisac jeszcze raz
     r.className = 'type-result err';
@@ -12099,33 +12234,36 @@ let _typeHoldTimer = null;
 
 // Auto-zaliczanie: gdy uczen wpisze poprawne slowo, system sam „klika Sprawdz".
 function _typeAutoCheck() {
-  if (mode !== 'type' || revealed || curIdx === null) return;
+  if (mode !== 'type' || curIdx === null) return;
   const inp = document.getElementById('tInp'); if (!inp) return;
+  if (revealed) { if (_typeCopyOn) _typeCopyInput(); return; }
   const u = inp.value.trim(); if (!u) return;
-  if (wordMatchStrict(u, ctxAnswer())) checkType();
+  if (typeMatch(u)) checkType();
 }
 
-// Uczen nie zna slowa → pokaz odpowiedz, oznacz jako Trudne (lapse), powtorka wg algorytmu.
-function typeRevealAnswer() {
+// Uczen nie zna slowa (koniec drabinki) → pokaz odpowiedz, oznacz jako Trudne (lapse), powtorka wg algorytmu.
+function _typeRevealNow() {
   if (mode !== 'type' || revealed || curIdx === null) return;
   const inp = document.getElementById('tInp');
-  const cor = ctxAnswer(), u = (inp.value || '').trim();
+  const cor = typeAnswers()[0], u = (inp.value || '').trim();
   revealed = true; inp.disabled = true;
   document.getElementById('btnChk').disabled = true;
   document.getElementById('btnTypeReveal').style.display = 'none';
   owlR('hard'); _recordAnswerLogged(false); trackMissed(); sessErrorCount++;
-  _actCard('reveal', { v: u });   // 📜 „Nie wiem — pokaż odpowiedź”
+  _actCard('reveal', { v: u, h: _tl.step || undefined });   // 📜 „Nie wiem — pokaż odpowiedź”
+  const tl = document.getElementById('tLadder'); if (tl) tl.style.display = 'none';   // kreski już niepotrzebne
   _logTypedAns(u || '(pokazano odpowiedź)', false);
   const r = document.getElementById('tRes');
   r.className = 'type-result err';
-  r.innerHTML = '💡 Poprawna odpowiedź: <span class="ar">' + esc(cor) + '</span>';
+  r.innerHTML = '💡 Poprawna odpowiedź: ' + _typeAnsHtml(cor);
   document.getElementById('tSpeak').style.display = 'block';
   spkForeign(cor);
   rate('again', true);      // Trudne / lapse — słówko wróci wg algorytmu
   _typeHoldAndAdvance();
 }
 
-// Trzymaj poprawna odpowiedz przez 10 s; „Dalej" pozwala przejsc od razu.
+// Trzymaj poprawna odpowiedz (10 s, dłużej, gdy uczeń ją przepisuje); „Dalej" pozwala przejsc od razu.
+// ✍️ Pole zostaje otwarte — uczeń może od razu przepisać odpowiedź (bez XP, ocena już zapisana).
 function _typeHoldAndAdvance() {
   const nx = document.getElementById('btnTypeNext');
   const ck = document.getElementById('btnChk');
@@ -12133,11 +12271,45 @@ function _typeHoldAndAdvance() {
   if (rv) rv.style.display = 'none';
   if (ck) ck.style.display = 'none';
   if (nx) nx.style.display = '';
+  const inp = document.getElementById('tInp'), r = document.getElementById('tRes');
+  if (inp && r) {
+    _typeCopyOn = true;
+    inp.value = ''; inp.disabled = false; inp.className = 'type-input';
+    inp.placeholder = '✍️ Przepisz odpowiedź…';
+    r.insertAdjacentHTML('beforeend', '<span class="tr-copy" id="tCopyMsg">✍️ Przepisz ją teraz — szybciej zapamiętasz.</span>');
+    setTimeout(() => { try { inp.focus(); } catch(e) {} }, 60);
+  }
   clearTimeout(_typeHoldTimer);
   _typeHoldTimer = setTimeout(_typeAdvance, 10000);
 }
+// ✍️ przepisywanie: każde naciśnięcie klawisza wydłuża czas, poprawne przepisanie → dalej
+function _typeCopyInput() {
+  const inp = document.getElementById('tInp'), u = inp.value.trim();
+  clearTimeout(_typeHoldTimer);
+  _typeHoldTimer = setTimeout(_typeAdvance, 15000);
+  inp.classList.remove('wrong-inp');
+  if (!u || !typeMatch(u)) return;
+  _typeCopyOn = false;
+  inp.disabled = true; inp.classList.add('correct-inp');
+  _actCard('copy', { v: u });   // 📜 przepisana odpowiedź
+  const m = document.getElementById('tCopyMsg');
+  if (m) { m.textContent = '✍️ Brawo — przepisane! Zapamiętaj je.'; m.style.color = 'var(--success)'; }
+  try { playOk(); } catch(e) {}
+  clearTimeout(_typeHoldTimer);
+  _typeHoldTimer = setTimeout(_typeAdvance, 1400);
+}
+// Enter przy przepisywaniu: puste pole = „Dalej”, inaczej podkreśl litery do poprawienia
+function _typeCopyEnter() {
+  const inp = document.getElementById('tInp'), u = inp.value.trim();
+  if (!u) { typeNextNow(); return; }
+  if (typeMatch(u)) { _typeCopyInput(); return; }
+  inp.classList.add('wrong-inp');
+  const m = document.getElementById('tCopyMsg');
+  if (m) m.innerHTML = '✍️ Popraw litery: ' + letterDiffHtml(u, _typeClosest(u));
+}
 function _typeAdvance() {
   clearTimeout(_typeHoldTimer); _typeHoldTimer = null;
+  _typeCopyOn = false;
   const nx = document.getElementById('btnTypeNext'); if (nx) nx.style.display = 'none';
   if (!pool.length) { showDone(); return; }
   generate();
@@ -12186,7 +12358,8 @@ function _gapTokRe(tok, polish) {
 // Zamien slowo/zwrot na luke w zdaniu docelowym. Zwraca null, gdy nie znaleziono.
 // polish = odpowiedź po polsku (kierunek EN → PL) — dopasowanie po temacie wyrazu.
 const _GAP_HTML = '<span style="display:inline-block;min-width:60px;border-bottom:2.5px solid var(--accent,#6c5ce7);color:transparent">____</span>';
-function _gapSentence(sent, answer, polish) {
+// info (opcjonalnie): info.gap = wyraz(y) wycięte z luki („took” dla „take”), gdy luka jest jedna — ✏️ Wpisz zalicza też tę formę.
+function _gapSentence(sent, answer, polish, info) {
   if (!sent) return null;
   const GAP = _GAP_HTML;
   const raw = String(sent);
@@ -12238,6 +12411,7 @@ function _gapSentence(sent, answer, polish) {
         if (s.lit) { if (parts[parts.length - 1] !== GAP) parts.push(GAP); }
         else if (t) parts.push(esc(t));
       });
+      if (info) info.gap = (parts.length === 1 && parts[0] === GAP) ? raw.slice(start, end).trim() : '';
       return esc(raw.slice(0, start)) + parts.join(' ') + esc(raw.slice(end));
     }
   }
@@ -12256,15 +12430,17 @@ function _typeSetupHints() {
   // Emoji (klucz = polskie slowo) — nad slowem do wpisania.
   const em = getWordEmojiRaw(wordPl);
   if (em) { emojiEl.textContent = em; emojiEl.style.display = ''; }
-  const html = _sentenceHintHtml();
+  const info = {};
+  const html = _sentenceHintHtml(info);
+  _typeGapForm = info.gap || '';   // forma z luki (np. „took”) — zaliczana obok słownikowej
   if (html) { hintEl.innerHTML = html; hintEl.style.display = ''; }
 }
 
 // Zdanie przykładowe dla bieżącego słówka (tryb Wpisz i przód fiszki):
 // zdanie w języku pytania (pełne, w nawiasie) + zdanie w języku odpowiedzi z luką
 // + wskazówka twórcy fiszek [Wskazówka: …] z 🔊 (migracja #86; lektor jej sam nie czyta).
-// '' gdy nie ma ani zdania, ani wskazówki.
-function _sentenceHintHtml() {
+// '' gdy nie ma ani zdania, ani wskazówki. info (opcjonalnie) — patrz _gapSentence.
+function _sentenceHintHtml(info) {
   if (curIdx === null) return '';
   // Fiszka kontekstowa (#59): zdanie z luką (i tłumaczenie PL jako podpowiedź).
   if (currentCtx) {
@@ -12281,7 +12457,7 @@ function _sentenceHintHtml() {
   let html = '';
   if (hintSent) html += '<div style="color:var(--muted,#8a8f98);font-style:italic">(' + esc(hintSent) + ')' + _sentSpkBtn('hint') + '</div>';
   if (answerSent) {
-    const gapped = _gapSentence(answerSent, ans, !promptIsPl);
+    const gapped = _gapSentence(answerSent, ans, !promptIsPl, info);
     if (gapped) html += '<div style="margin-top:4px;color:var(--text)">' + gapped + _sentSpkBtn('gap') + '</div>';
   }
   const hint = promptIsPl ? _wordHintText(wordPl) : '';
@@ -15126,7 +15302,7 @@ function _isJunkAttempt(userStr, correctStr) {
 function _junkMsgHtml(what, hear, reveal) {
   return '🤔 To nie wygląda na to ' + what + ' — wpisz ' + (what === 'zdanie' ? 'całe zdanie' : 'całe słowo')
     + ' tak, jak je ' + (hear ? 'słyszysz' : 'pamiętasz')
-    + (reveal ? ', albo kliknij <b>🙈 Nie wiem — pokaż odpowiedź</b>.' : '.');
+    + (reveal ? ', albo kliknij <b>🙈 Nie wiem</b> (najpierw podpowiedzi, potem odpowiedź).' : '.');
 }
 
 // ══════════════════════════════════════════════
@@ -24242,16 +24418,20 @@ function checkGap() {
   if (!u) return;
   revealed = true; inp.disabled = true; document.getElementById('btnGapChk').disabled = true;
   const cor = gapAnswer;
-  const ok = fuzzy(u, cor);
+  // Zalicza formę z luki (np. „admitted”) i słownikową ze słówka („admit”) — tę drugą bez tolerancji literówek
+  const base = curIdx !== null ? activeWords[curIdx][1] : '';
+  const other = (base && norm(base) !== norm(cor)) ? base : '';
+  const ok = fuzzy(u, cor) || (!!other && wordMatchStrict(u, other));
+  const formsHtml = other ? '<span class="tr-forms">forma słownikowa: <b>' + esc(other) + '</b></span>' : '';
   const r = document.getElementById('gapRes');
   if (ok) {
     inp.classList.add('correct-inp'); r.className = 'type-result ok';
-    r.innerHTML = '✓ Poprawnie! <span class="ar">' + esc(cor) + '</span>';
+    r.innerHTML = '✓ Poprawnie! <span class="ar">' + esc(cor) + '</span>' + formsHtml;
     playOk(); bounce('gapArea'); particles(true); owlR('easy');
     _recordAnswerLogged(true);
   } else {
     inp.classList.add('wrong-inp'); r.className = 'type-result err';
-    r.innerHTML = '✗ Odpowiedź: <span class="ar">' + esc(cor) + '</span>';
+    r.innerHTML = '✗ Odpowiedź: <span class="ar">' + esc(cor) + '</span>' + formsHtml;
     playBad(); shake('gapArea'); owlR('hard');
     _recordAnswerLogged(false);
     trackMissed(); sessErrorCount++;
@@ -27141,8 +27321,10 @@ function _actLine(e) {
     case 'locked': return warn('🔒 próba wejścia (jeszcze zablokowane): ' + escHtml((typeof FOCUS_MODE_LABELS !== 'undefined' && FOCUS_MODE_LABELS[e.v]) || ACT_GAME_PL[e.v] || e.v || '?'));
     case 'ignore': return '🙈 <b>Ignoruj</b>' + word + ' ' + mut('(„znałem to słowo wcześniej” — znika z nauki)');
     case 'unignore': return '↩️ przywrócone do nauki' + word + (e.by === 't' ? ' ' + mut('(przywrócił nauczyciel)') : '');
-    case 'reveal': return mut(escHtml(md)) + word + ' → ' + warn('🙈 „Nie wiem — pokaż odpowiedź”') + (e.v ? mut(' (wpisane: „' + escHtml(e.v) + '”)') : '');
-    case 'try': return mut(escHtml(md)) + word + ' → wpisane „' + escHtml(e.v || '') + '” ' + (e.ok ? good('✓') : warn('✗')) + (e.j ? ' ' + warn('🧹 na chybił-trafił') : '');
+    case 'reveal': return mut(escHtml(md)) + word + ' → ' + warn('🙈 „Nie wiem — pokaż odpowiedź”') + (e.v ? mut(' (wpisane: „' + escHtml(e.v) + '”)') : '') + (e.h ? mut(' · po podpowiedziach') : '');
+    case 'hint': return mut(escHtml(md)) + word + ' → ' + warn('💡 podpowiedź: ' + ({ 1: '🔊 posłuchanie słowa', 2: 'pierwsza litera', 3: 'połowa liter' }[e.n] || '?'));
+    case 'copy': return mut(escHtml(md)) + word + ' → ✍️ przepisana odpowiedź „' + escHtml(e.v || '') + '”';
+    case 'try': return mut(escHtml(md)) + word + ' → wpisane „' + escHtml(e.v || '') + '” ' + (e.ok ? good('✓') : warn('✗')) + (e.j ? ' ' + warn('🧹 na chybił-trafił') : '') + (e.h ? mut(' (z podpowiedzią)') : '');
     case 'pick': return mut(escHtml(md)) + word + ' → wybrane „' + escHtml(e.v || '') + '” ' + (e.ok ? good('✓') : warn('✗'));
     case 'hang_clue': return mut(escHtml(md)) + word + ' → ' + (e.v ? '🎲 podpowiedź wyłączona' : warn('💡 podpowiedź włączona (widać tłumaczenie)'));
     case 'easyq': return '🔎 Sprawdzian „Łatwych”' + word + ' → wybrane „' + escHtml(e.v || '') + '” ' + (e.ok ? good('✓') : warn('✗ — „Łatwe” w Fiszkach, a nie wie; słówko wróciło do nauki'));
@@ -27179,6 +27361,7 @@ function _actSummary(ev) {
       if (e.m === 'type' || e.m === 'typeSent') { S.typeW.add(e.w); if (e.r === 'easy' || e.r === 'good') S.typeFirst.add(e.w); }
     } else if (e.k === 'try') { S.tries++; if (!e.ok) S.wrong++; if (e.j) S.junk++; }
     else if (e.k === 'reveal') S.reveal++;
+    else if (e.k === 'hint') S.hint = (S.hint || 0) + 1;
     else if (e.k === 'easyq') { S.eq = (S.eq || 0) + 1; if (!e.ok) S.eqBad = (S.eqBad || 0) + 1; }
     else if (e.k === 'game') S.games++;
     else if (e.k === 'gs') { S.gs = (S.gs || 0) + 1; S.gameSec += e.sec || 0; }
@@ -27193,7 +27376,7 @@ function _actSummary(ev) {
     + (c.nc ? ' · <b style="color:var(--accent)">🐢 ' + c.nc + ' nie liczyło się</b>' : ''));
   if (S.typeW.size || S.tries) lines.push('✏️ Wpisz: ' + S.typeW.size + ' ' + plural(S.typeW.size, 'słówko', 'słówka', 'słówek') + ', za 1. razem ' + S.typeFirst.size
     + ' · ' + S.tries + ' ' + plural(S.tries, 'wpis', 'wpisy', 'wpisów') + ' (✗ ' + S.wrong + ')'
-    + (S.reveal ? ' · 🙈 „Nie wiem” ' + S.reveal + '×' : '') + (S.junk ? ' · <b style="color:var(--accent)">🧹 ' + S.junk + '× na chybił-trafił</b>' : ''));
+    + (S.hint ? ' · 💡 podpowiedzi ' + S.hint + '×' : '') + (S.reveal ? ' · 🙈 „Nie wiem” ' + S.reveal + '×' : '') + (S.junk ? ' · <b style="color:var(--accent)">🧹 ' + S.junk + '× na chybił-trafił</b>' : ''));
   const other = Object.keys(S.modes).filter(m => m !== 'type' && m !== 'typeSent' && m !== 'card');
   if (other.length) lines.push('📚 Inne tryby: ' + other.map(m => escHtml((typeof FOCUS_MODE_LABELS !== 'undefined' && FOCUS_MODE_LABELS[m]) || m) + ' ' + S.modes[m].ok + '/' + S.modes[m].n).join(' · '));
   if (S.games || S.gs) lines.push('🎮 Gry: ' + S.games + ' ' + plural(S.games, 'wejście', 'wejścia', 'wejść')
