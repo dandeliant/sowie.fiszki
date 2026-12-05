@@ -489,7 +489,7 @@ body.print-bw .pc-ico,body.print-bw .pc-emo{filter:grayscale(1) contrast(1.1);}
     <div class="setup-msg" id="setupMsg" role="alert"></div>
 
     <div class="info">
-      💡 Grajcie <strong>przy jednym ekranie</strong> — po kolei rzucacie kostką. Na polu ze słówkiem trzeba je <strong>przetłumaczyć</strong>: dobrze — zostajesz, źle — wracasz na poprzednie pole. Pola: <strong>⭐</strong> rzut jeszcze raz · <strong>🪜</strong> drabina w górę · <strong>🛝</strong> zjeżdżalnia w dół · <strong>❄️</strong> czekasz kolejkę.
+      💡 Grajcie <strong>przy jednym ekranie</strong> — po kolei rzucacie kostką. Na polu ze słówkiem trzeba je <strong>przetłumaczyć</strong>: dobrze — zostajesz, źle — wracasz na poprzednie pole. Pola: <strong>⭐</strong> rzut jeszcze raz · <strong>🪜</strong> drabina w górę (i słówko z pola na górze) · <strong>🛝</strong> zjeżdżalnia w dół · <strong>❄️</strong> czekasz kolejkę.
     </div>
   </div>
   <div class="bottom-back"><a href="app.html" class="back-link">← Wróć do Sowie Fiszki</a></div>
@@ -572,7 +572,7 @@ body.print-bw .pc-ico,body.print-bw .pc-emo{filter:grayscale(1) contrast(1.1);}
       <li>Dodaj <strong>1–4 graczy</strong>: wpisz imiona i wybierz pionki 🦉 🐸 🦊 🐼. Gracie po kolei przy jednym ekranie.</li>
       <li>Rzuć kostką — przycisk <strong>🎲 Rzuć kostką</strong>, kliknięcie kostki albo klawisz <strong>Spacja</strong>. Pionek idzie o tyle pól, ile wypadło oczek.</li>
       <li>Na polu ze <strong>słówkiem</strong> przetłumacz je. <strong>Dobrze</strong> — zostajesz na polu, dostajesz <strong>+10 punktów</strong>, a lektor czyta słówko. <strong>Źle</strong> — wracasz na poprzednie pole i widzisz poprawną odpowiedź.</li>
-      <li>Pola specjalne: <strong>⭐</strong> rzucasz jeszcze raz · <strong>🪜</strong> drabina — wchodzisz w górę na pole z numerem · <strong>🛝</strong> zjeżdżalnia — zjeżdżasz w dół · <strong>❄️</strong> lód — czekasz jedną kolejkę.</li>
+      <li>Pola specjalne: <strong>⭐</strong> rzucasz jeszcze raz · <strong>🪜</strong> drabina — wchodzisz w górę na pole z numerem i tłumaczysz słówko z tego pola (źle — schodzisz z drabiny) · <strong>🛝</strong> zjeżdżalnia — zjeżdżasz w dół · <strong>❄️</strong> lód — czekasz jedną kolejkę.</li>
       <li>Kto pierwszy dotrze do <strong>mety 🏁</strong>, wygrywa (+30 punktów)! Na koniec zobaczysz <strong>podium</strong> i kto ile odpowiedzi miał dobrze.</li>
       <li>Grasz w pojedynkę? Zmierz się z <strong>Mądrą Sową 🦉</strong> (komputer sam rzuca i odpowiada) albo graj <strong>na czas ⏱️</strong> i pobij swój rekord.</li>
       <li><strong>🖨️ Drukuj planszę</strong> — wydrukuj rozłożoną planszę i grajcie na papierze (kostka + pionki, np. guziki): <strong>🎨 w kolorze</strong> albo <strong>⚫ czarno-białą</strong> na białym tle (oszczędza tusz). Na 2. stronie może być <strong>🔑 klucz odpowiedzi</strong>.</li>
@@ -1292,7 +1292,11 @@ function land(pl, from, to) {
   if (c.type === 'ladder') {
     banner('🪜 Drabina! ' + pl.name + ' wchodzi na pole ' + c.to, '#e8590c'); SFX.ladder();
     log('🪜 ' + pl.name + ': drabina na pole ' + c.to);
-    return flyPawn(pl, c.to, () => { sparkle(c.to, ['#fff3bf', '#ffc078', '#ffffff']); endTurn(); });
+    // na górze drabiny jest pole ze słówkiem — trzeba je przetłumaczyć (źle — z powrotem na dół drabiny)
+    return flyPawn(pl, c.to, () => {
+      sparkle(c.to, ['#fff3bf', '#ffc078', '#ffffff']);
+      if (board[c.to] && board[c.to].type === 'word') ask(pl, c.to, to, 'ladder'); else endTurn();
+    });
   }
   if (c.type === 'slide') {
     banner('🛝 Zjeżdżalnia! ' + pl.name + ' zjeżdża na pole ' + c.to, '#d6336c'); SFX.slide();
@@ -1344,13 +1348,14 @@ function moveBack(pl, from, done) {
 
 // ═══ Pytanie ═══
 const ansText = i => cfg.dir === 'pl2fx' ? pool[i].fx : pool[i].pl;
-function ask(pl, idx, from) {
+// via = 'ladder' — pytanie na górze drabiny (źle — pionek schodzi z drabiny na pole `from`)
+function ask(pl, idx, from, via) {
   phase = 'ask'; updTurnUI();
   const c = board[idx], w = pool[c.word], pl2fx = cfg.dir === 'pl2fx';
-  Q = { pl, idx, from, word: c.word, done: false, seq };
+  Q = { pl, idx, from, via, word: c.word, done: false, seq };
   c.el.classList.add('q');
   const prompt = pl2fx ? w.pl : w.fx;
-  let body = '<div class="pq-head"><span class="pq-pawn">' + pl.pawn + '</span><span class="pq-who">' + esc(pl.name) + '</span><span class="pq-field">pole ' + idx + '</span></div>'
+  let body = '<div class="pq-head"><span class="pq-pawn">' + pl.pawn + '</span><span class="pq-who">' + esc(pl.name) + '</span><span class="pq-field">' + (via === 'ladder' ? '🪜 ' : '') + 'pole ' + idx + '</span></div>'
     + '<div class="pq-body"><div class="pq-lbl">' + (pl2fx ? 'Jak to jest ' + esc(langPo()) + '?' : 'Co to znaczy po polsku?') + '</div>'
     + '<div class="pq-word' + (prompt.length > 22 ? ' long' : '') + '" id="pqWord">' + (pl2fx && w.emoji ? '<span class="pq-emo">' + esc(w.emoji) + '</span>' : '') + '<span>' + esc(prompt) + '</span>'
     + (!pl2fx ? '<button type="button" class="pq-say" id="pqSay" aria-label="Posłuchaj">🔊</button>' : '') + '</div>';
@@ -1411,13 +1416,19 @@ function resolve(ok, picked, typed) {
   } else {
     if (!pl.cpu && !missed.includes(q.word)) missed.push(q.word);
     fb.className = 'pq-fb bad';
-    fb.innerHTML = (pl.cpu ? '🦉 Sowa się pomyliła! ' : '❌ Niestety! ') + 'Poprawnie: <em>' + esc(correct) + '</em>';
+    fb.innerHTML = (pl.cpu ? '🦉 Sowa się pomyliła! ' : '❌ Niestety! ') + 'Poprawnie: <em>' + esc(correct) + '</em>'
+      + (q.via === 'ladder' ? '<br>🪜 Schodzisz z drabiny na pole ' + q.from + '.' : '');
     SFX.bad(); say(w.fx);
     log('❌ ' + pl.name + ': ' + prompt + ' = ' + correct);
     updPlayers();
     $('pqNext').hidden = false;
     if (!pl.cpu && !isTouch()) setTimeout(() => { try { $('pqNextBtn').focus({ preventScroll: true }); } catch (e) {} }, 60);
-    q.next = () => { q.next = null; closeQ(); if (mySeq === seq) moveBack(pl, q.from, endTurn); };
+    q.next = () => {
+      q.next = null; closeQ();
+      if (mySeq !== seq) return;
+      if (q.via === 'ladder') { log('🪜 ' + pl.name + ' schodzi z drabiny na pole ' + q.from); flyPawn(pl, q.from, endTurn); }
+      else moveBack(pl, q.from, endTurn);
+    };
     setTimeout(() => { if (q.next) q.next(); }, pl.cpu ? 2600 : 4000);
   }
 }
@@ -1674,7 +1685,7 @@ function pgPrint(mode) {
   $('pgPrintHead').innerHTML = '<h1>🏁 Gra planszowa</h1>'
     + '<div class="pp-sub">' + esc(unitLabel) + ' · przetłumacz słówko ' + esc(pl2fx ? langPo() : 'po polsku') + '</div>'
     + '<div class="pp-rules">🎲 Rzucajcie po kolei kostką. Na polu ze słówkiem przetłumacz je: dobrze — zostajesz, źle — wracasz na poprzednie pole.<br>'
-    + '⭐ rzut jeszcze raz · 🪜 drabina w górę · 🛝 zjeżdżalnia w dół · ❄️ czekasz jedną kolejkę · kto pierwszy na mecie 🏁, wygrywa!</div>';
+    + '⭐ rzut jeszcze raz · 🪜 drabina w górę (słówko z pola na górze; źle — schodzisz) · 🛝 zjeżdżalnia w dół · ❄️ czekasz jedną kolejkę · kto pierwszy na mecie 🏁, wygrywa!</div>';
   const words = board.map((c, i) => ({ c, i })).filter(x => x.c.type === 'word' && pool[x.c.word]);
   $('pgPrintFoot').innerHTML = '<div class="pp-need">Potrzebne: kostka do gry i pionki (np. guziki). Grają 2–4 osoby.</div>'
     + (key && words.length ? '<div class="pp-key"><h2>🔑 Klucz odpowiedzi</h2><ol>' + words.map(x => {
