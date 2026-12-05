@@ -63,6 +63,8 @@
         '<div class="grow"></div>' +
         '<button class="btn btn--sm" data-action="editStudent" data-id="' + s.id + '">' + icon('edit', 14) + ' Edytuj</button>' +
         '<button class="btn btn--sm" data-action="copyStudent" data-id="' + s.id + '" title="Nowy uczeń z tymi samymi danymi (np. rodzeństwo) — bez lekcji i płatności">📄 Kopiuj</button>' +
+        '<button class="btn btn--sm" data-action="importStudentLessons" data-id="' + s.id + '" title="Dopisz temu uczniowi zajęcia z pliku .json (np. dawne lekcje) — nic nie zniknie">📥 Z pliku</button>' +
+        '<button class="btn btn--sm" data-action="exportStudentLessons" data-id="' + s.id + '" title="Pobierz zajęcia tego ucznia do pliku .json (ten sam format — można go wczytać z powrotem)">📤 Do pliku</button>' +
         '<button class="btn btn--sm btn--danger-soft" data-action="deleteStudent" data-id="' + s.id + '">' + icon('trash', 14) + '</button>' +
       '</div>' +
       '</div>';

@@ -261,7 +261,9 @@
 
       '<div class="insight insight--info mt-4"><span class="insight__ico">' + icon('info', 15) + '</span>' +
         '<div class="insight__body small">Import pokaże najpierw, co jest w pliku, i pozwoli wybrać: ' +
-        '<b>zastąpić</b> obecne dane albo <b>scalić</b> je z tym, co już masz.</div></div>',
+        '<b>zastąpić</b> obecne dane albo <b>scalić</b> je z tym, co już masz.' +
+        '<br>📥 Tu wczytasz też plik <b>zajęć jednego ucznia</b> (np. dawne lekcje) — zajęcia zostaną tylko dopisane ' +
+        'do ucznia o tym imieniu i nazwisku. Taki plik pobierzesz w profilu ucznia przyciskiem „📤 Do pliku”.</div></div>',
       { subtitle: 'Komplet danych w jednym pliku' });
   }
 

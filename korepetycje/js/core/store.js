@@ -1205,6 +1205,197 @@ window.TF = window.TF || {};
     return Object.assign({ mode: 'replace' }, info);
   };
 
+  /* ============================================================
+     ZAJĘCIA UCZNIA Z PLIKU (np. dawne lekcje)
+
+     Plik „zajęcia ucznia” (`_typ: "zajecia-ucznia"`) to JEDEN uczeń,
+     rozpoznawany po imieniu i nazwisku, i lista jego zajęć:
+       { "_app": "TutorFlow", "_typ": "zajecia-ucznia", "_wersja": 1,
+         "uczen": "Imię Nazwisko",
+         "domyslnie": { "godzina": "17:00", "czas": 60, "status": "odbyta", "platnosc": "oplacona" },
+         "zajecia": [ { "data": "2026-09-15", "temat": "Lesson #1" }, … ] }
+     Pola zajęć (każde może być też w „domyslnie”): data (2026-09-15
+     albo 15.09.2026), godzina, czas (min), temat, notatka, status,
+     platnosc, sposob (płatności), cena (bez ceny — stawka ucznia),
+     tryb, platna (czy odwołanie/nieobecność jest płatna).
+     Zajęcia są tylko DOPISYWANE — nic nie znika ani nie jest
+     nadpisywane; zajęcia tego ucznia o tej samej dacie i godzinie
+     są pomijane (plik można wczytać ponownie). Celowo inny klucz
+     niż `lessons` — starsza wersja aplikacji odrzuci taki plik,
+     zamiast zastąpić nim wszystkie dane.
+     ============================================================ */
+  const LP_TYPE = 'zajecia-ucznia';
+  const LP_STATUS = {
+    odbyta: 'done', odbyte: 'done', odbyla_sie: 'done', zaplanowana: 'planned', zaplanowane: 'planned',
+    nieobecnosc: 'no_show', nieobecny: 'no_show', uczen_nie_przyszedl: 'no_show',
+    odwolana_przez_ucznia: 'cancelled_student', odwolana: 'cancelled_student', odwolana_przeze_mnie: 'cancelled_tutor',
+    odwolana_inna_przyczyna: 'cancelled_other', odwolana_swieto: 'cancelled_other', przelozona: 'rescheduled'
+  };
+  const LP_PAY = {
+    oplacona: 'paid', oplacone: 'paid', zaplacona: 'paid', do_zaplaty: 'unpaid', nieoplacona: 'unpaid', nieoplacone: 'unpaid',
+    bezplatna: 'free', bezplatne: 'free', z_pakietu: 'unpaid', pakiet: 'unpaid'
+  };
+  const LP_METHOD = { przelew: 'transfer', gotowka: 'cash', karta: 'card', blik: 'blik' };
+  const LP_MODE = { online: 'online', stacjonarne: 'onsite', stacjonarnie: 'onsite', onsite: 'onsite' };
+  const LP_STATUS_OUT = {
+    done: 'odbyta', planned: 'zaplanowana', no_show: 'nieobecnosc', cancelled_student: 'odwolana_przez_ucznia',
+    cancelled_tutor: 'odwolana_przeze_mnie', cancelled_other: 'odwolana_inna_przyczyna', rescheduled: 'przelozona'
+  };
+  const LP_PAY_OUT = { paid: 'oplacona', unpaid: 'do_zaplaty', package: 'z_pakietu', free: 'bezplatna' };
+  const LP_METHOD_OUT = { transfer: 'przelew', cash: 'gotowka', card: 'karta', blik: 'blik', package: 'przelew' };
+
+  function lpKey(v) { return U.slug(v === undefined || v === null ? '' : String(v)).replace(/-/g, '_'); }
+  function lpPick(dict, v) {
+    const k = lpKey(v);
+    if (!k) return null;
+    if (dict[k]) return dict[k];
+    const own = Object.keys(dict).map((x) => dict[x]).find((x) => x === String(v).trim());   // też klucze aplikacji (done, paid…)
+    return own || undefined;
+  }
+  /** 2026-09-15 · 15.09.2026 · 15/09/2026 · 15-09-2026 → 2026-09-15 (null = zła data) */
+  function lpDate(v) {
+    const s = String(v === undefined || v === null ? '' : v).trim();
+    let y, m, d, x = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (x) { y = +x[1]; m = +x[2]; d = +x[3]; }
+    else if ((x = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/))) { d = +x[1]; m = +x[2]; y = +x[3]; }
+    else return null;
+    const dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    return U.iso(dt);
+  }
+  /** 5:00 · 05:00 · 5.00 · 17 → 05:00 / 17:00 (null = zła godzina) */
+  function lpTime(v) {
+    const x = String(v === undefined || v === null ? '' : v).trim().match(/^(\d{1,2})(?:[:.](\d{2}))?$/);
+    if (!x || +x[1] > 23 || +(x[2] || 0) > 59) return null;
+    return U.pad(+x[1]) + ':' + U.pad(+(x[2] || 0));
+  }
+
+  /** Czy to plik „zajęcia ucznia” (a nie kopia zapasowa) */
+  ops.isLessonPack = function (data) {
+    return !!data && typeof data === 'object' && !Array.isArray(data) &&
+      (data._typ === LP_TYPE || (Array.isArray(data.zajecia) && !!data.uczen));
+  };
+
+  /** Uczniowie o tym imieniu i nazwisku (wielkość liter, ogonki i kolejność bez znaczenia) */
+  ops.studentsByName = function (name) {
+    const n = U.norm(name || '');
+    if (!n) return [];
+    return Store.repo('students').where((s) =>
+      U.norm(s.firstName + ' ' + s.lastName) === n || U.norm(s.lastName + ' ' + s.firstName) === n);
+  };
+
+  /**
+   * Plan dopisania zajęć z pliku do ucznia — BEZ zapisu.
+   * Każdy wiersz: { n, lesson (gotowy rekord), pay, method, skip: 'bad' | 'dup' | null, reason, clash: [lekcje innych uczniów] }
+   */
+  ops.planLessonPack = function (data, studentId) {
+    const s = Store.student(studentId);
+    const def = data && data.domyslnie && typeof data.domyslnie === 'object' ? data.domyslnie : {};
+    const list = data && Array.isArray(data.zajecia) ? data.zajecia : [];
+    const today = U.today();
+    const seen = {};
+    const pol = Store.settings().cancellationPolicy || {};
+    return list.map(function (raw, i) {
+      const e = Object.assign({}, def, raw && typeof raw === 'object' ? raw : {});
+      const row = { n: i + 1, skip: null, reason: '', clash: [], pay: 'unpaid', method: 'transfer', lesson: null };
+      const date = lpDate(e.data);
+      const start = lpTime(e.godzina);
+      const dur = Math.round(Number(e.czas)) || (s && s.defaultDuration) || Store.settings().defaultDuration || 60;
+      if (!date) { row.skip = 'bad'; row.reason = 'zła data „' + (e.data === undefined ? '' : e.data) + '”'; }
+      else if (!start) { row.skip = 'bad'; row.reason = e.godzina === undefined ? 'brak godziny' : 'zła godzina „' + e.godzina + '”'; }
+      else if (dur < 5 || dur > 600) { row.skip = 'bad'; row.reason = 'zły czas trwania'; }
+      let status = e.status === undefined || e.status === '' ? (date && date < today ? 'done' : 'planned') : lpPick(LP_STATUS, e.status);
+      if (!status && !row.skip) { row.skip = 'bad'; row.reason = 'nieznany status „' + e.status + '”'; }
+      let pay = e.platnosc === undefined || e.platnosc === '' ? 'unpaid' : lpPick(LP_PAY, e.platnosc);
+      if (!pay && !row.skip) { row.skip = 'bad'; row.reason = 'nieznana płatność „' + e.platnosc + '”'; }
+      const method = lpPick(LP_METHOD, e.sposob) || 'transfer';
+      const mode = lpPick(LP_MODE, e.tryb) || (s ? s.mode : null);
+      const cena = e.cena === undefined || e.cena === null || e.cena === '' ? null : Number(String(e.cena).replace(',', '.'));
+      if (cena !== null && !(cena >= 0) && !row.skip) { row.skip = 'bad'; row.reason = 'zła cena „' + e.cena + '”'; }
+      if (row.skip === 'bad' || !s) return row;
+
+      // płatne odwołanie / nieobecność — z pliku („platna”), inaczej: nieobecność wg zasad, odwołanie bezpłatne
+      let chargeable = true;
+      if (status === 'no_show') chargeable = e.platna === undefined ? pol.noShowChargeable !== false : !!e.platna;
+      else if (status === 'cancelled_student' || status === 'cancelled_tutor' || status === 'cancelled_other') chargeable = !!e.platna;
+      else if (status === 'rescheduled') chargeable = false;
+      if (!chargeable && status !== 'rescheduled') pay = 'free';
+
+      row.pay = pay; row.method = method;
+      row.lesson = M.Lesson({
+        studentId: s.id, date: date, start: start, duration: dur,
+        subject: e.przedmiot ? String(e.przedmiot) : s.subject, topic: e.temat ? String(e.temat) : '',
+        note: e.notatka ? String(e.notatka) : '', mode: mode,
+        price: cena !== null ? cena : ops.priceFor(s.id, dur),
+        status: status, paymentStatus: pay === 'paid' ? 'unpaid' : pay, chargeable: chargeable
+      });
+      const key = date + ' ' + start;
+      if (seen[key] || Store.repo('lessons').where((l) => l.studentId === s.id && l.date === date && l.start === start).length) {
+        row.skip = 'dup'; row.reason = seen[key] ? 'powtórzone w pliku' : 'już jest w Korepetycjach';
+      }
+      seen[key] = true;
+      if (!row.skip && status !== 'rescheduled' && !CP().isCancelled(row.lesson)) {
+        row.clash = ops.findConflicts(row.lesson).filter((l) => l.studentId !== s.id);
+      }
+      return row;
+    });
+  };
+  function CP() { return window.TF.Compute; }
+
+  /** Dopisuje zaplanowane wiersze (bez 'bad' i 'dup'). Opłacone → wpis płatności z datą zajęć. */
+  ops.applyLessonPack = function (rows) {
+    let added = 0, paid = 0, amount = 0;
+    (rows || []).forEach(function (r) {
+      if (r.skip || !r.lesson) return;
+      const l = r.lesson;
+      Store.repo('lessons').add(l, true);
+      added++;
+      const val = CP().lessonValue(l);
+      if (r.pay === 'paid') {
+        if (val > 0) {
+          const p = M.Payment({
+            studentId: l.studentId, amount: val, date: l.date, method: r.method,
+            lessonIds: [l.id], note: 'Lekcja ' + U.fmtDate(l.date)
+          });
+          Store.repo('payments').add(p, true);
+          l.paymentId = p.id;
+          amount += val;
+        }
+        l.paymentStatus = 'paid';
+        paid++;
+      } else if (l.status === 'done' && l.paymentStatus === 'unpaid') {
+        ops.autoConsumePackage(l);   // jak przy zwykłym dodaniu lekcji
+      }
+    });
+    if (added) Store.commit('lessons', 'add-many', null);
+    return { added: added, paid: paid, paidAmount: amount };
+  };
+
+  /** Zajęcia ucznia w formacie „zajęcia ucznia” (do pliku — da się go wczytać z powrotem albo u innego korepetytora) */
+  ops.exportLessonPack = function (studentId) {
+    const s = Store.student(studentId);
+    if (!s) return null;
+    return {
+      _app: 'TutorFlow', _typ: LP_TYPE, _wersja: 1, _exportedAt: new Date().toISOString(),
+      _opis: 'Zajęcia jednego ucznia. Wczytaj w Korepetycjach (Ustawienia → wczytaj plik albo profil ucznia → „📥 Dopisz z pliku”): ' +
+        'zajęcia zostaną dopisane do ucznia o tym imieniu i nazwisku, a te same zajęcia (data + godzina) — pominięte.',
+      uczen: (s.firstName + ' ' + s.lastName).trim(),
+      zajecia: Store.lessonsOf(s.id).map(function (l) {
+        const pay = Store.repo('payments').byId(l.paymentId);
+        const e = {
+          data: l.date, godzina: l.start, czas: l.duration, temat: l.topic || '',
+          status: LP_STATUS_OUT[l.status] || l.status, platnosc: LP_PAY_OUT[l.paymentStatus] || l.paymentStatus,
+          cena: Number(l.price) || 0, tryb: l.mode === 'online' ? 'online' : 'stacjonarne'
+        };
+        if (pay && pay.method) e.sposob = LP_METHOD_OUT[pay.method] || 'przelew';
+        if (l.status === 'no_show' || CP().isCancelled(l)) e.platna = !!l.chargeable;
+        if (l.subject && l.subject !== s.subject) e.przedmiot = l.subject;
+        if (l.note) e.notatka = l.note;
+        return e;
+      })
+    };
+  };
+
   Store.ops = ops;
   Store.COLLECTIONS = COLLECTIONS;
   window.TF.Store = Store;

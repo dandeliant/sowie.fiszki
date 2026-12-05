@@ -113,7 +113,10 @@ window.TF = window.TF || {};
       '</tbody></table></div>';
   }
 
-  App.showImportDialog = function (text, sourceLabel) {
+  App.showImportDialog = function (text, sourceLabel, opts) {
+    let raw = null;
+    try { raw = JSON.parse(text); } catch (e) { /* komunikat poniżej, z inspectJSON */ }
+    if (S().ops.isLessonPack(raw)) return App.showLessonPackDialog(raw, sourceLabel, opts);
     let info;
     try { info = S().ops.inspectJSON(text); }
     catch (e) {
@@ -207,26 +210,148 @@ window.TF = window.TF || {};
     return modal;
   };
 
-  App.importData = function () {
+  /* ---------- 📥 Zajęcia ucznia z pliku (np. dawne lekcje) — tylko DOPISYWANIE ---------- */
+
+  App.showLessonPackDialog = function (data, sourceLabel, opts) {
+    opts = opts || {};
+    const ops = S().ops;
+    const name = String(data.uczen || '').trim();
+    const found = ops.studentsByName(name);
+    let sid = opts.studentId && S().student(opts.studentId) ? opts.studentId : (found.length === 1 ? found[0].id : '');
+    const students = U.sortBy(S().repo('students').all(), (s) => U.norm(s.lastName + ' ' + s.firstName));
+    const total = Array.isArray(data.zajecia) ? data.zajecia.length : 0;
+    let rows = [];
+
+    const body =
+      '<div class="insight insight--info mb-4"><span class="insight__ico">' + icon('file', 15) + '</span>' +
+        '<div class="insight__body"><strong>' + U.esc(sourceLabel || 'Zajęcia ucznia') + '</strong>' +
+        '<p>Zajęcia ucznia' + (name ? ' <b>' + U.esc(name) + '</b>' : '') + ' · ' + U.lessonsLabel(total) + ' w pliku. ' +
+        'Zostaną <b>dopisane</b> — nic nie zniknie, a zajęcia, które już są (ta sama data i godzina), pominiemy.</p></div></div>' +
+      '<div class="field"><label>Do którego ucznia dopisać?</label>' +
+        '<select class="select" id="lpStudent"><option value="">— wybierz ucznia —</option>' +
+        students.map((s) => '<option value="' + s.id + '"' + (s.id === sid ? ' selected' : '') + '>' +
+          U.esc((s.firstName + ' ' + s.lastName).trim()) + (s.status === 'ended' ? ' (zakończony)' : '') + '</option>').join('') +
+        '</select>' +
+        (name && !found.length ? '<span class="hint" style="color:var(--warn-500)">Nie ma ucznia „' + U.esc(name) +
+          '” — wybierz go z listy albo najpierw dodaj ucznia.</span>' : '') +
+        (found.length > 1 ? '<span class="hint" style="color:var(--warn-500)">Jest kilku uczniów „' + U.esc(name) + '” — wybierz właściwego.</span>' : '') +
+      '</div>' +
+      '<div id="lpPreview" class="mt-4"></div>';
+
+    const modal = UI().modal({
+      title: '📥 Dopisz zajęcia z pliku',
+      subtitle: 'Sprawdź listę, zanim cokolwiek zostanie zapisane',
+      size: 'wide',
+      body: body,
+      noAutofocus: true,
+      footer: '<div class="grow"></div><button class="btn" data-modal-close>Anuluj</button>' +
+        '<button class="btn btn--brand" data-lp-apply disabled>Dopisz zajęcia</button>'
+    });
+    const sel = modal.el.querySelector('#lpStudent');
+    const prev = modal.el.querySelector('#lpPreview');
+    const btn = modal.el.querySelector('[data-lp-apply]');
+
+    function render() {
+      sid = sel.value;
+      if (!sid) {
+        rows = [];
+        prev.innerHTML = '<p class="dim small">Wybierz ucznia, żeby zobaczyć, co zostanie dopisane.</p>';
+        btn.disabled = true; btn.textContent = 'Dopisz zajęcia';
+        return;
+      }
+      rows = ops.planLessonPack(data, sid);
+      const ok = rows.filter((r) => !r.skip);
+      const dup = rows.filter((r) => r.skip === 'dup' && r.reason !== 'powtórzone w pliku');
+      const twice = rows.filter((r) => r.skip === 'dup' && r.reason === 'powtórzone w pliku');
+      const bad = rows.filter((r) => r.skip === 'bad');
+      const clash = ok.filter((r) => r.clash.length);
+      const value = ok.reduce((a, r) => a + C().lessonValue(r.lesson), 0);
+      const paidRows = ok.filter((r) => r.pay === 'paid');
+      const paidVal = paidRows.reduce((a, r) => a + C().lessonValue(r.lesson), 0);
+      const payLbl = { paid: 'Opłacone', unpaid: 'Do zapłaty', free: 'Bezpłatne' };
+      prev.innerHTML =
+        '<div class="table-wrap"><table class="table table--compact"><thead><tr>' +
+          '<th>#</th><th>Data</th><th>Godz.</th><th>Temat</th><th>Status</th><th>Płatność</th><th class="num">Cena</th><th></th>' +
+        '</tr></thead><tbody>' +
+        rows.map(function (r) {
+          const l = r.lesson;
+          const st = l ? M.LESSON_STATUS[l.status] : null;
+          const tag = r.skip === 'bad' ? '<span class="badge badge--bad">⚠️ ' + U.esc(r.reason) + '</span>'
+            : r.skip === 'dup' ? '<span class="badge">⏭️ ' + U.esc(r.reason) + '</span>'
+            : r.clash.length ? '<span class="badge badge--warn" title="' + U.esc(r.clash.map((x) => S().studentName(x.studentId) + ' ' + x.start).join(', ')) + '">⚠️ ta godzina jest zajęta</span>'
+            : '<span class="badge badge--ok">+ dopiszemy</span>';
+          return '<tr' + (r.skip ? ' style="opacity:.55"' : '') + '><td class="dim">' + r.n + '</td>' +
+            '<td>' + (l ? U.esc(U.fmtDate(l.date, 'dow')) : '—') + '</td>' +
+            '<td>' + (l ? U.esc(U.fmtTime(l.start)) + ' <span class="dim tiny">' + l.duration + ' min</span>' : '—') + '</td>' +
+            '<td>' + (l ? U.esc(l.topic || '—') : '—') + '</td>' +
+            '<td>' + (st ? st.icon + ' ' + U.esc(st.short) : '—') + '</td>' +
+            '<td>' + (l ? U.esc(payLbl[r.pay] || r.pay) : '—') + '</td>' +
+            '<td class="num">' + (!l ? '—' : r.pay === 'free' ? '<span class="dim">' + U.money(0) + '</span>' : U.money(Number(l.price) || 0)) + '</td>' +
+            '<td>' + tag + '</td></tr>';
+        }).join('') +
+        '</tbody></table></div>' +
+        '<div class="insight insight--' + (ok.length ? 'info' : 'warn') + ' mt-3"><span class="insight__ico">' + icon('calendar', 15) + '</span>' +
+          '<div class="insight__body small">' +
+          (ok.length
+            ? 'Dopiszemy <b>' + U.lessonsLabel(ok.length) + '</b> (uczeń: <b>' + U.esc(S().studentName(sid)) + '</b>)' +
+              (value > 0 ? ' · wartość ' + U.money(value) : '') +
+              (paidRows.length ? ' · opłacone: ' + paidRows.length + (paidVal > 0 ? ' — powstanie ' + paidRows.filter((r) => C().lessonValue(r.lesson) > 0).length + ' ' +
+                U.plural(paidRows.filter((r) => C().lessonValue(r.lesson) > 0).length, 'wpis', 'wpisy', 'wpisów') + ' w płatnościach (' + U.money(paidVal) + ', z datą zajęć)' : '') : '') + '.'
+            : 'Nie ma czego dopisać.') +
+          (dup.length ? '<br>Pominiemy ' + dup.length + ' — już ' + U.plural(dup.length, 'jest', 'są', 'są') + ' w Korepetycjach.' : '') +
+          (twice.length ? '<br>Pominiemy ' + twice.length + ' ' + U.plural(twice.length, 'powtórzoną', 'powtórzone', 'powtórzonych') + ' w pliku (ta sama data i godzina).' : '') +
+          (bad.length ? '<br>Pominiemy ' + bad.length + ' z błędem w pliku.' : '') +
+          (clash.length ? '<br>' + clash.length + ' ' + U.plural(clash.length, 'termin koliduje', 'terminy kolidują', 'terminów koliduje') +
+            ' z zajęciami innego ucznia — dopiszemy mimo to.' : '') +
+          '</div></div>';
+      btn.disabled = !ok.length;
+      btn.textContent = ok.length ? 'Dopisz ' + U.lessonsLabel(ok.length) : 'Dopisz zajęcia';
+    }
+    sel.addEventListener('change', render);
+    render();
+
+    btn.addEventListener('click', function () {
+      if (!sid || !rows.length) return;
+      const res = ops.applyLessonPack(rows);
+      modal.close();
+      UI().toast('Zajęcia dopisane', {
+        type: 'ok', duration: 7000,
+        desc: S().studentName(sid) + ': ' + U.lessonsLabel(res.added) + (res.paid ? ', w tym opłacone: ' + res.paid : '') + '.'
+      });
+      R().go('#/students/' + sid);
+    });
+    return modal;
+  };
+
+  /** 📤 Zajęcia jednego ucznia do pliku (ten sam format — można go wczytać z powrotem) */
+  App.exportStudentLessons = function (id) {
+    const pack = S().ops.exportLessonPack(id);
+    if (!pack) return;
+    const name = 'zajecia-' + (U.slug(pack.uczen) || 'uczen') + '-' + U.today() + '.json';
+    U.download(name, JSON.stringify(pack, null, 2));
+    UI().toast('Zajęcia ucznia pobrane', { type: 'ok', desc: name + ' · ' + U.lessonsLabel(pack.zajecia.length), duration: 6000 });
+  };
+
+  App.importData = function (opts) {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'application/json,.json';
     input.addEventListener('change', function () {
       const file = input.files[0];
       if (!file) return;
-      App.readBackupFile(file);
+      App.readBackupFile(file, opts);
     });
     input.click();
   };
 
-  App.readBackupFile = function (file) {
+  App.readBackupFile = function (file, opts) {
     if (file.size > 25 * 1024 * 1024) {
       UI().toast('Plik jest zbyt duży', { type: 'bad', desc: 'Kopia TutorFlow nie powinna przekraczać kilku MB.' });
       return;
     }
     const reader = new FileReader();
     reader.onload = function () {
-      App.showImportDialog(String(reader.result), file.name);
+      App.showImportDialog(String(reader.result), file.name, opts);
     };
     reader.onerror = function () {
       UI().toast('Nie udało się odczytać pliku', { type: 'bad' });
@@ -385,6 +510,8 @@ window.TF = window.TF || {};
       { sep: true },
       { label: 'Edytuj dane', icon: 'edit', onClick: () => F().student(id) },
       { label: '📄 Kopiuj ucznia (np. rodzeństwo)', onClick: () => F().copyStudent(id) },
+      { label: '📥 Dopisz zajęcia z pliku', onClick: () => App.importData({ studentId: id }) },
+      { label: '📤 Zajęcia do pliku (.json)', onClick: () => App.exportStudentLessons(id) },
       { label: 'Usuń ucznia', icon: 'trash', danger: true, onClick: () => deleteStudent(id) }
     ]);
   }
@@ -509,6 +636,8 @@ window.TF = window.TF || {};
     ui.action('addStudent', () => F().student());
     ui.action('editStudent', (el) => F().student(el.getAttribute('data-id')));
     ui.action('copyStudent', (el) => F().copyStudent(el.getAttribute('data-id')));
+    ui.action('importStudentLessons', (el) => App.importData({ studentId: el.getAttribute('data-id') }));
+    ui.action('exportStudentLessons', (el) => App.exportStudentLessons(el.getAttribute('data-id')));
     ui.action('copyLesson', (el) => F().copyLesson(el.getAttribute('data-id')));
     ui.action('deleteStudent', (el) => deleteStudent(el.getAttribute('data-id')));
     ui.action('studentMenu', (el) => studentMenu(el, el.getAttribute('data-id')));
