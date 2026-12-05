@@ -750,6 +750,7 @@ window.TF = window.TF || {};
     /* --- wydruki --- */
     ui.action('printWeek', () => window.TF.Views.print.print('week'));
     ui.action('printCards', () => window.TF.Views.print.print('cards'));
+    ui.action('printList', () => window.TF.Views.print.print('list'));
     ui.action('printThisWeek', function () {
       window.TF.Views.print.state.weekStart = U.startOfWeek(U.today());
       R().refresh();

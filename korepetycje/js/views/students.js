@@ -153,6 +153,7 @@
                 '<button class="' + (state.view === 'grid' ? 'is-active' : '') + '" data-action="studentsView" data-view="grid">' + icon('grid', 14) + '</button>' +
                 '<button class="' + (state.view === 'table' ? 'is-active' : '') + '" data-action="studentsView" data-view="table">' + icon('list', 14) + '</button>' +
               '</div>' +
+              '<button class="btn btn--sm" data-action="go" data-route="#/print?tab=list" title="Lista uczniów w tabeli — do odznaczania, wpisów, notatek">' + icon('printer', 14) + ' Drukuj listę</button>' +
               '<button class="btn btn--brand btn--sm" data-action="addStudent"><span class="plus">+</span> Nowy uczeń</button>' +
             '</div>' +
           '</div>' +
