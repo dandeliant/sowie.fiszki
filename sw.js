@@ -5,7 +5,7 @@
 //  cache-first dla fontow i CDN. Nowy SW czeka na zgode klienta
 //  (postMessage SKIP_WAITING) — pokaz banera "Nowa wersja dostepna".
 // ═══════════════════════════════════════════════════════
-const CACHE_NAME = 'sowie-fiszki-v1.285';
+const CACHE_NAME = 'sowie-fiszki-v1.286';
 
 const PRECACHE_ASSETS = [
   './',
@@ -40,6 +40,7 @@ const PRECACHE_ASSETS = [
   './be-have-got.html',
   './there-is-food.html',
   './object-pronouns.html',
+  './whose-this-that.html',
   './modals.html',
   './do-you-like-food.html',
   './countries_nationalities.html',
