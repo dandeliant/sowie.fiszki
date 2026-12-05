@@ -53,6 +53,58 @@ window.TF = window.TF || {};
     return s;
   }
 
+  /**
+   * Naprawa po dawnym „Odwołaj / przełóż → Przekładam”: stara lekcja zostawała
+   * w kalendarzu jako „Przełożona” (często z płatnością), a nowy termin był
+   * osobną, nieopłaconą lekcją z notatką „Przełożone z <data>” — w kalendarzu
+   * dwie lekcje i fałszywy dług. Łączymy takie pary: nowa lekcja przejmuje
+   * płatność / pakiet i historię terminu, stara znika. Tylko pary jednoznaczne
+   * (dokładnie jedna lekcja tego ucznia z taką notatką). Łańcuchy przełożeń —
+   * po kolei (od najstarszej).
+   */
+  let _repaired = 0;
+  function mergeRescheduled(base) {
+    const L = base.lessons;
+    if (!L.some((l) => l && l.status === 'rescheduled')) return 0;
+    const fmts = (iso) => {
+      const p = String(iso || '').split('-');
+      return p.length === 3 ? [p[2] + '.' + p[1] + '.' + p[0], String(iso), p[2] + '/' + p[1] + '/' + p[0]] : [];
+    };
+    const gone = {};
+    let n = 0;
+    L.filter((l) => l && l.status === 'rescheduled')
+      .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
+      .forEach(function (old) {
+        const tags = fmts(old.date).map((f) => 'Przełożone z ' + f);
+        if (!tags.length) return;
+        const next = L.filter((x) => x && x !== old && !gone[x.id] && x.studentId === old.studentId &&
+          typeof x.note === 'string' && tags.some((t) => x.note.indexOf(t) === 0) &&
+          !(Array.isArray(x.movedFrom) && x.movedFrom.some((m) => m && m.date === old.date)));   // nowe przełożenie tej samej lekcji — to nie para
+        if (next.length !== 1) return;
+        const nw = next[0];
+        if ((old.paymentStatus === 'paid' || old.paymentStatus === 'package') && nw.paymentStatus === 'unpaid') {
+          nw.paymentStatus = old.paymentStatus;
+          nw.paymentId = old.paymentId || null;
+          if (old.packageId) nw.packageId = old.packageId;
+        }
+        (base.payments || []).forEach(function (p) {
+          if (p && Array.isArray(p.lessonIds) && p.lessonIds.indexOf(old.id) !== -1) {
+            p.lessonIds = p.lessonIds.map((x) => (x === old.id ? nw.id : x)).filter((x, i, a) => a.indexOf(x) === i);
+          }
+        });
+        const why = /^Przełożona: /.test(old.note || '') ? String(old.note).slice(12) : '';
+        nw.movedFrom = (Array.isArray(old.movedFrom) ? old.movedFrom : [])
+          .concat([{ date: old.date, start: old.start, at: nw.createdAt || null, reason: why }])
+          .concat(Array.isArray(nw.movedFrom) ? nw.movedFrom : []);
+        gone[old.id] = true;
+        n++;
+      });
+    if (n) base.lessons = L.filter((l) => !(l && gone[l.id]));
+    return n;
+  }
+  /** Ile przełożonych lekcji połączono przy ostatnim wczytaniu (i zeruje licznik) */
+  Store.takeRepairs = function () { const n = _repaired; _repaired = 0; return n; };
+
   function migrate(data) {
     const base = emptyState();
     if (!data || typeof data !== 'object') return base;
@@ -65,6 +117,7 @@ window.TF = window.TF || {};
       {}, M.defaultSettings().workHours, (data.settings && data.settings.workHours) || {}
     );
     COLLECTIONS.forEach((c) => { base[c] = Array.isArray(data[c]) ? data[c] : []; });
+    try { _repaired += mergeRescheduled(base); } catch (e) { console.error('[TutorFlow] mergeRescheduled', e); }
     return base;
   }
 
@@ -905,6 +958,36 @@ window.TF = window.TF || {};
     return Store.repo('lessons').update(id, { date: date, start: start });
   };
 
+  /**
+   * Przełożenie lekcji („Odwołaj / przełóż → Przekładam”, „Przenieś na inny
+   * termin”): TA SAMA lekcja przechodzi na nowy termin — razem z płatnością,
+   * pakietem i notatkami; stary termin znika z kalendarza. Historia terminów:
+   * movedFrom [{ date, start, at, reason }] + notatka „Przełożone z …”.
+   * Lekcja z serii odłącza się od niej (seriesFrom) — edycja serii jej nie przestawi.
+   */
+  ops.rescheduleLesson = function (id, date, start, reason) {
+    const l = Store.repo('lessons').byId(id);
+    if (!l || !date || !start) return null;
+    if (date === l.date && start === l.start) return l;
+    reason = String(reason || '').trim();
+    const tag = 'Przełożone z ' + U.fmtDate(l.date) + ', ' + U.fmtTime(l.start) + (reason ? ' — ' + reason : '');
+    const patch = {
+      date: date, start: start,
+      movedFrom: (Array.isArray(l.movedFrom) ? l.movedFrom : [])
+        .concat([{ date: l.date, start: l.start, at: new Date().toISOString(), reason: reason }]),
+      note: l.note ? l.note + ' · ' + tag : tag
+    };
+    if (l.recurrenceId) { patch.seriesFrom = l.recurrenceId; patch.recurrenceId = null; }
+    // wpłata opisana datą starego terminu („Lekcja 04.12.2026”) — opis na nowy termin
+    if (l.paymentId) {
+      const p = Store.repo('payments').byId(l.paymentId);
+      if (p && p.note === 'Lekcja ' + U.fmtDate(l.date) && (p.lessonIds || []).length <= 1) {
+        Store.repo('payments').update(p.id, { note: 'Lekcja ' + U.fmtDate(date) }, true);
+      }
+    }
+    return Store.repo('lessons').update(id, patch);
+  };
+
   /** Czy odwołanie jest płatne wg reguły z ustawień */
   ops.cancellationChargeable = function (lesson, whenIso, whenMin) {
     const pol = Store.settings().cancellationPolicy || {};
@@ -1300,6 +1383,30 @@ window.TF = window.TF || {};
     if (!n) return [];
     return Store.repo('students').where((s) =>
       U.norm(s.firstName + ' ' + s.lastName) === n || U.norm(s.lastName + ' ' + s.firstName) === n);
+  };
+
+  /**
+   * Wpisy pliku do edycji w oknie importu: „domyslnie” + pola zajęć, data ISO,
+   * godzina HH:MM, status / płatność / sposób jako kody aplikacji (done, paid,
+   * cash…). Błędne wartości zostają jak w pliku — planLessonPack je oznaczy.
+   * Wynik można podać z powrotem: planLessonPack({ zajecia: wpisy }, uczeń).
+   */
+  ops.lessonPackEntries = function (data) {
+    const def = data && data.domyslnie && typeof data.domyslnie === 'object' ? data.domyslnie : {};
+    const list = data && Array.isArray(data.zajecia) ? data.zajecia : [];
+    const today = U.today();
+    return list.map(function (raw) {
+      const e = Object.assign({}, def, raw && typeof raw === 'object' ? raw : {});
+      const d = lpDate(e.data), t = lpTime(e.godzina);
+      if (d) e.data = d;
+      if (t) e.godzina = t;
+      if (e.status === undefined || e.status === '') e.status = d && d < today ? 'done' : 'planned';
+      else e.status = lpPick(LP_STATUS, e.status) || e.status;
+      if (e.platnosc === undefined || e.platnosc === '') e.platnosc = 'unpaid';
+      else e.platnosc = lpPick(LP_PAY, e.platnosc) || e.platnosc;
+      e.sposob = lpPick(LP_METHOD, e.sposob) || 'transfer';
+      return e;
+    });
   };
 
   /**

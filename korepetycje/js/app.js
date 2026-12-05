@@ -219,14 +219,29 @@ window.TF = window.TF || {};
     const found = ops.studentsByName(name);
     let sid = opts.studentId && S().student(opts.studentId) ? opts.studentId : (found.length === 1 ? found[0].id : '');
     const students = U.sortBy(S().repo('students').all(), (s) => U.norm(s.lastName + ' ' + s.firstName));
-    const total = Array.isArray(data.zajecia) ? data.zajecia.length : 0;
+    // ✏️ kopia wpisów do poprawiania w oknie (plik się nie zmienia); _off — „nie dopisuj”
+    const entries = ops.lessonPackEntries(data);
+    const total = entries.length;
     let rows = [];
+
+    const STAT = Object.keys(M.LESSON_STATUS).filter((k) => k !== 'rescheduled');
+    const METH = Object.keys(M.PAYMENT_METHOD).filter((k) => k !== 'package');
+    const PAYS = [['paid', 'Opłacone'], ['unpaid', 'Do zapłaty'], ['free', 'Bezpłatne']];
+    const opt = (list, v) => list.map((x) => '<option value="' + x[0] + '"' + (x[0] === v ? ' selected' : '') + '>' + U.esc(x[1]) + '</option>').join('');
+    const statOpts = (v) => opt(STAT.map((k) => [k, M.LESSON_STATUS[k].icon + ' ' + M.LESSON_STATUS[k].short]), v);
+    const methOpts = (v) => opt(METH.map((k) => [k, (M.PAYMENT_METHOD[k].icon || '') + ' ' + M.PAYMENT_METHOD[k].label]), v);
+    const payOpts = (v) => opt(PAYS, v);
+    const fi = (w, extra) => 'class="input input--sm" style="width:' + w + (extra || '') + '"';
+    const fs = (w) => 'class="select select--sm" style="width:' + w + '"';
+    const isoOk = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+    const timeOk = (v) => /^\d{2}:\d{2}$/.test(String(v || ''));
 
     const body =
       '<div class="insight insight--info mb-4"><span class="insight__ico">' + icon('file', 15) + '</span>' +
         '<div class="insight__body"><strong>' + U.esc(sourceLabel || 'Zajęcia ucznia') + '</strong>' +
         '<p>Zajęcia ucznia' + (name ? ' <b>' + U.esc(name) + '</b>' : '') + ' · ' + U.lessonsLabel(total) + ' w pliku. ' +
-        'Zostaną <b>dopisane</b> — nic nie zniknie, a zajęcia, które już są (ta sama data i godzina), pominiemy.</p></div></div>' +
+        'Zostaną <b>dopisane</b> — nic nie zniknie, a zajęcia, które już są (ta sama data i godzina), pominiemy. ' +
+        '<b>✏️ Przed dopisaniem możesz poprawić każde pole w tabeli</b> — plik się nie zmieni.</p></div></div>' +
       '<div class="field"><label>Do którego ucznia dopisać?</label>' +
         '<select class="select" id="lpStudent"><option value="">— wybierz ucznia —</option>' +
         students.map((s) => '<option value="' + s.id + '"' + (s.id === sid ? ' selected' : '') + '>' +
@@ -236,82 +251,175 @@ window.TF = window.TF || {};
           '” — wybierz go z listy albo najpierw dodaj ucznia.</span>' : '') +
         (found.length > 1 ? '<span class="hint" style="color:var(--warn-500)">Jest kilku uczniów „' + U.esc(name) + '” — wybierz właściwego.</span>' : '') +
       '</div>' +
-      '<div id="lpPreview" class="mt-4"></div>';
+      '<div id="lpBulk" class="row gap-2 mt-4" style="flex-wrap:wrap;align-items:center" hidden>' +
+        '<span class="small dim">✏️ Zmień we wszystkich:</span>' +
+        '<label class="small dim row gap-1" style="align-items:center">godzina <input type="time" step="300" data-bulk="godzina" title="Godzina wszystkich zajęć" ' + fi('112px') + '></label>' +
+        '<select data-bulk="status" ' + fs('170px') + '><option value="">Status…</option>' + statOpts('') + '</select>' +
+        '<select data-bulk="platnosc" ' + fs('150px') + '><option value="">Płatność…</option>' + payOpts('') + '</select>' +
+        '<select data-bulk="sposob" ' + fs('190px') + '><option value="">Sposób płatności…</option>' + methOpts('') + '</select>' +
+      '</div>' +
+      '<div id="lpPreview" class="mt-3"></div>';
 
     const modal = UI().modal({
       title: '📥 Dopisz zajęcia z pliku',
-      subtitle: 'Sprawdź listę, zanim cokolwiek zostanie zapisane',
+      subtitle: 'Sprawdź i popraw listę, zanim cokolwiek zostanie zapisane',
       size: 'wide',
       body: body,
       noAutofocus: true,
       footer: '<div class="grow"></div><button class="btn" data-modal-close>Anuluj</button>' +
         '<button class="btn btn--brand" data-lp-apply disabled>Dopisz zajęcia</button>'
     });
+    const box = modal.el.querySelector('.modal');
+    if (box) box.style.width = 'min(1180px, 100%)';        // tabela z polami do poprawiania — szersze okno
     const sel = modal.el.querySelector('#lpStudent');
     const prev = modal.el.querySelector('#lpPreview');
+    const bulk = modal.el.querySelector('#lpBulk');
     const btn = modal.el.querySelector('[data-lp-apply]');
 
-    function render() {
-      sid = sel.value;
-      if (!sid) {
-        rows = [];
-        prev.innerHTML = '<p class="dim small">Wybierz ucznia, żeby zobaczyć, co zostanie dopisane.</p>';
-        btn.disabled = true; btn.textContent = 'Dopisz zajęcia';
-        return;
-      }
-      rows = ops.planLessonPack(data, sid);
+    function plan() {
+      const list = entries.map(function (e) {
+        if (e._off) return null;
+        const c = Object.assign({}, e); delete c._off; return c;
+      });
+      const r = ops.planLessonPack({ zajecia: list }, sid);
+      r.forEach(function (row, i) { if (entries[i]._off) { row.skip = 'off'; row.reason = 'pominięta'; row.lesson = null; row.clash = []; } });
+      return r;
+    }
+    function tagOf(r) {
+      return r.skip === 'off' ? '<span class="badge">— nie dopisujemy</span>'
+        : r.skip === 'bad' ? '<span class="badge badge--bad">⚠️ ' + U.esc(r.reason) + '</span>'
+        : r.skip === 'dup' ? '<span class="badge">⏭️ ' + U.esc(r.reason) + '</span>'
+        : r.clash.length ? '<span class="badge badge--warn" title="' + U.esc(r.clash.map((x) => S().studentName(x.studentId) + ' ' + x.start).join(', ')) + '">⚠️ ta godzina jest zajęta</span>'
+        : '<span class="badge badge--ok">+ dopiszemy</span>';
+    }
+    // tabela z polami — budowana od nowa tylko przy zmianie ucznia / „zmień we wszystkich” / nowym wierszu
+    function renderTable() {
+      prev.innerHTML =
+        '<div class="table-wrap"><table class="table table--compact"><thead><tr>' +
+          '<th title="Dopisać?"># ✓</th><th>Data</th><th>Godz. · czas</th><th>Temat</th><th>Status</th><th>Płatność</th><th class="num">Cena</th><th></th>' +
+        '</tr></thead><tbody>' +
+        entries.map(function (e, i) {
+          const d = isoOk(e.data) ? e.data : '';
+          return '<tr data-i="' + i + '">' +
+            '<td style="white-space:nowrap"><span class="dim">' + (i + 1) + '</span> ' +
+              '<input type="checkbox" data-f="_on"' + (e._off ? '' : ' checked') + ' title="Dopisać te zajęcia?" style="vertical-align:middle"></td>' +
+            '<td style="white-space:nowrap"><input type="date" data-f="data" value="' + d + '" ' + fi('128px') + '> ' +
+              '<span class="dim tiny" data-dow style="display:inline-block;min-width:24px">' + (d ? U.esc(U.DOW_SHORT[U.dow(d)]) : '') + '</span></td>' +
+            '<td style="white-space:nowrap"><input type="time" step="300" data-f="godzina" value="' + (timeOk(e.godzina) ? e.godzina : '') + '" ' + fi('90px') + '> ' +
+              '<input type="number" min="5" max="600" step="5" data-f="czas" value="' + (e.czas ? U.esc(String(e.czas)) : '') + '" placeholder="min" title="Czas (min)" ' + fi('60px') + '></td>' +
+            '<td><input type="text" data-f="temat" value="' + U.esc(e.temat || '') + '" placeholder="temat" ' + fi('112px') + '></td>' +
+            '<td><select data-f="status" ' + fs('132px') + '>' + statOpts(e.status) + '</select></td>' +
+            '<td style="white-space:nowrap"><select data-f="platnosc" ' + fs('112px') + '>' + payOpts(e.platnosc) + '</select> ' +
+              '<select data-f="sposob" title="Sposób płatności" ' + fs('112px') + '>' + methOpts(e.sposob) + '</select></td>' +
+            '<td class="num"><input type="number" min="0" step="1" data-f="cena" value="' +
+              (e.cena === undefined || e.cena === null ? '' : U.esc(String(e.cena))) + '" ' + fi('68px', ';text-align:right') + '></td>' +
+            '<td data-tag style="max-width:120px;white-space:normal"></td></tr>';
+        }).join('') +
+        '</tbody></table></div>' +
+        '<div class="row gap-2 mt-2"><button type="button" class="btn btn--sm" data-lp-add>➕ Dodaj zajęcia</button></div>' +
+        '<div id="lpSummary"></div>';
+      refresh();
+    }
+    // przeliczenie planu po każdej zmianie — znaczniki, ceny, podsumowanie (pola zostają, fokus też)
+    function refresh() {
+      rows = plan();
+      rows.forEach(function (r, i) {
+        const tr = prev.querySelector('tr[data-i="' + i + '"]');
+        if (!tr) return;
+        const e = entries[i];
+        tr.style.opacity = r.skip ? '.6' : '';
+        tr.querySelector('[data-tag]').innerHTML = tagOf(r);
+        // odwołanie bez opłaty — zajęcia i tak będą bezpłatne: pokazujemy to, co zostanie zapisane
+        const payEl = tr.querySelector('[data-f="platnosc"]');
+        const forced = !!r.lesson && r.pay === 'free' && e.platnosc !== 'free';
+        payEl.value = forced ? 'free' : e.platnosc;
+        payEl.disabled = forced;
+        payEl.title = forced ? 'Odwołane bez opłaty — bezpłatne' : '';
+        tr.querySelector('[data-f="sposob"]').disabled = (forced ? 'free' : e.platnosc) !== 'paid';
+        const price = tr.querySelector('[data-f="cena"]');
+        price.placeholder = r.lesson ? (r.pay === 'free' ? '0' : String(Number(r.lesson.price) || 0)) : 'stawka';
+        price.title = r.pay === 'free' ? 'Bezpłatne — 0 zł' : 'Puste = stawka ucznia';
+        const dw = tr.querySelector('[data-dow]');
+        if (dw) dw.textContent = isoOk(e.data) ? U.DOW_SHORT[U.dow(e.data)] : '';
+      });
       const ok = rows.filter((r) => !r.skip);
       const dup = rows.filter((r) => r.skip === 'dup' && r.reason !== 'powtórzone w pliku');
       const twice = rows.filter((r) => r.skip === 'dup' && r.reason === 'powtórzone w pliku');
       const bad = rows.filter((r) => r.skip === 'bad');
+      const off = rows.filter((r) => r.skip === 'off');
       const clash = ok.filter((r) => r.clash.length);
       const value = ok.reduce((a, r) => a + C().lessonValue(r.lesson), 0);
       const paidRows = ok.filter((r) => r.pay === 'paid');
       const paidVal = paidRows.reduce((a, r) => a + C().lessonValue(r.lesson), 0);
-      const payLbl = { paid: 'Opłacone', unpaid: 'Do zapłaty', free: 'Bezpłatne' };
-      prev.innerHTML =
-        '<div class="table-wrap"><table class="table table--compact"><thead><tr>' +
-          '<th>#</th><th>Data</th><th>Godz.</th><th>Temat</th><th>Status</th><th>Płatność</th><th class="num">Cena</th><th></th>' +
-        '</tr></thead><tbody>' +
-        rows.map(function (r) {
-          const l = r.lesson;
-          const st = l ? M.LESSON_STATUS[l.status] : null;
-          const tag = r.skip === 'bad' ? '<span class="badge badge--bad">⚠️ ' + U.esc(r.reason) + '</span>'
-            : r.skip === 'dup' ? '<span class="badge">⏭️ ' + U.esc(r.reason) + '</span>'
-            : r.clash.length ? '<span class="badge badge--warn" title="' + U.esc(r.clash.map((x) => S().studentName(x.studentId) + ' ' + x.start).join(', ')) + '">⚠️ ta godzina jest zajęta</span>'
-            : '<span class="badge badge--ok">+ dopiszemy</span>';
-          return '<tr' + (r.skip ? ' style="opacity:.55"' : '') + '><td class="dim">' + r.n + '</td>' +
-            '<td>' + (l ? U.esc(U.fmtDate(l.date, 'dow')) : '—') + '</td>' +
-            '<td>' + (l ? U.esc(U.fmtTime(l.start)) + ' <span class="dim tiny">' + l.duration + ' min</span>' : '—') + '</td>' +
-            '<td>' + (l ? U.esc(l.topic || '—') : '—') + '</td>' +
-            '<td>' + (st ? st.icon + ' ' + U.esc(st.short) : '—') + '</td>' +
-            '<td>' + (l ? U.esc(payLbl[r.pay] || r.pay) : '—') + '</td>' +
-            '<td class="num">' + (!l ? '—' : r.pay === 'free' ? '<span class="dim">' + U.money(0) + '</span>' : U.money(Number(l.price) || 0)) + '</td>' +
-            '<td>' + tag + '</td></tr>';
-        }).join('') +
-        '</tbody></table></div>' +
+      const paidN = paidRows.filter((r) => C().lessonValue(r.lesson) > 0).length;
+      prev.querySelector('#lpSummary').innerHTML =
         '<div class="insight insight--' + (ok.length ? 'info' : 'warn') + ' mt-3"><span class="insight__ico">' + icon('calendar', 15) + '</span>' +
           '<div class="insight__body small">' +
           (ok.length
             ? 'Dopiszemy <b>' + U.lessonsLabel(ok.length) + '</b> (uczeń: <b>' + U.esc(S().studentName(sid)) + '</b>)' +
               (value > 0 ? ' · wartość ' + U.money(value) : '') +
-              (paidRows.length ? ' · opłacone: ' + paidRows.length + (paidVal > 0 ? ' — powstanie ' + paidRows.filter((r) => C().lessonValue(r.lesson) > 0).length + ' ' +
-                U.plural(paidRows.filter((r) => C().lessonValue(r.lesson) > 0).length, 'wpis', 'wpisy', 'wpisów') + ' w płatnościach (' + U.money(paidVal) + ', z datą zajęć)' : '') : '') + '.'
+              (paidRows.length ? ' · opłacone: ' + paidRows.length + (paidVal > 0 ? ' — powstanie ' + paidN + ' ' +
+                U.plural(paidN, 'wpis', 'wpisy', 'wpisów') + ' w płatnościach (' + U.money(paidVal) + ', z datą zajęć)' : '') : '') + '.'
             : 'Nie ma czego dopisać.') +
           (dup.length ? '<br>Pominiemy ' + dup.length + ' — już ' + U.plural(dup.length, 'jest', 'są', 'są') + ' w Korepetycjach.' : '') +
           (twice.length ? '<br>Pominiemy ' + twice.length + ' ' + U.plural(twice.length, 'powtórzoną', 'powtórzone', 'powtórzonych') + ' w pliku (ta sama data i godzina).' : '') +
-          (bad.length ? '<br>Pominiemy ' + bad.length + ' z błędem w pliku.' : '') +
+          (bad.length ? '<br>Pominiemy ' + bad.length + ' z błędem — popraw pola w tabeli albo odznacz ✓.' : '') +
+          (off.length ? '<br>Nie dopiszemy ' + off.length + ' ' + U.plural(off.length, 'odznaczonej', 'odznaczonych', 'odznaczonych') + '.' : '') +
           (clash.length ? '<br>' + clash.length + ' ' + U.plural(clash.length, 'termin koliduje', 'terminy kolidują', 'terminów koliduje') +
             ' z zajęciami innego ucznia — dopiszemy mimo to.' : '') +
           '</div></div>';
       btn.disabled = !ok.length;
       btn.textContent = ok.length ? 'Dopisz ' + U.lessonsLabel(ok.length) : 'Dopisz zajęcia';
     }
+    function render() {
+      sid = sel.value;
+      bulk.hidden = !sid;
+      if (!sid) {
+        rows = [];
+        prev.innerHTML = '<p class="dim small">Wybierz ucznia, żeby zobaczyć, co zostanie dopisane.</p>';
+        btn.disabled = true; btn.textContent = 'Dopisz zajęcia';
+        return;
+      }
+      renderTable();
+    }
     sel.addEventListener('change', render);
+    // ✏️ poprawki w wierszu
+    prev.addEventListener('change', function (ev) {
+      const el = ev.target, tr = el.closest('tr[data-i]');
+      if (!tr || !el.getAttribute('data-f')) return;
+      const e = entries[+tr.getAttribute('data-i')], f = el.getAttribute('data-f');
+      if (f === '_on') e._off = !el.checked;
+      else if (f === 'cena') { if (el.value === '') delete e.cena; else e.cena = el.value; }
+      else if (f === 'czas') { if (el.value === '') delete e.czas; else e.czas = el.value; }
+      else e[f] = el.value;
+      refresh();
+    });
+    prev.addEventListener('click', function (ev) {
+      if (!ev.target.closest('[data-lp-add]')) return;
+      const last = entries[entries.length - 1] || { godzina: '16:00', status: 'done', platnosc: 'paid', sposob: 'cash' };
+      const e = Object.assign({}, last, { temat: '', _off: false });
+      delete e.notatka;
+      e.data = isoOk(last.data) ? U.addDays(last.data, 7) : U.today();
+      entries.push(e);
+      renderTable();
+      const inp = prev.querySelector('tr[data-i="' + (entries.length - 1) + '"] [data-f="data"]');
+      if (inp) inp.focus();
+    });
+    // ✏️ zmiana we wszystkich wierszach
+    bulk.addEventListener('change', function (ev) {
+      const el = ev.target, f = el.getAttribute('data-bulk');
+      if (!f || !el.value) return;
+      entries.forEach(function (e) { e[f] = el.value; });
+      el.value = '';
+      renderTable();
+      UI().toast('Zmienione we wszystkich zajęciach', { type: 'ok' });
+    });
     render();
 
     btn.addEventListener('click', function () {
-      if (!sid || !rows.length) return;
+      if (!sid) return;
+      rows = plan();
+      if (!rows.some((r) => !r.skip)) return;
       const res = ops.applyLessonPack(rows);
       modal.close();
       UI().toast('Zajęcia dopisane', {
@@ -999,9 +1107,11 @@ window.TF = window.TF || {};
     App.applyTheme();
     R().start();
 
-    S().on('change', function () {
+    S().on('change', function (ev) {
       try { R().renderNav(); } catch (e) {}
+      if (ev && ev.type === 'replace') App.noteRepairs();     // dane z konta — mogły dojść połączone przełożenia
     });
+    App.noteRepairs();
 
     if (mq && mq.addEventListener) {
       mq.addEventListener('change', function () {
@@ -1022,6 +1132,20 @@ window.TF = window.TF || {};
       boot.classList.add('is-gone');
       setTimeout(function () { if (boot.parentNode) boot.remove(); }, 400);
     }, 260);
+  };
+
+  /** Dawne przełożenia (stara lekcja + nowa kopia) połączone przy wczytaniu — zapis i krótka informacja */
+  App.noteRepairs = function () {
+    const n = S().takeRepairs ? S().takeRepairs() : 0;
+    if (!n) return;
+    S().save();
+    setTimeout(function () {
+      UI().toast('Uporządkowano przełożone zajęcia', {
+        type: 'ok',
+        desc: n + ' ' + U.plural(n, 'lekcja jest', 'lekcje są', 'lekcji jest') + ' teraz tylko w nowym terminie — z płatnością'
+      });
+      try { R().refresh(); } catch (e) {}
+    }, 700);
   };
 
   App.start = function () {

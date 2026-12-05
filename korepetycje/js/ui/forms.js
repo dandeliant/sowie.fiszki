@@ -1677,7 +1677,8 @@ window.TF = window.TF || {};
 
         '<div class="field mt-4" id="newDateWrap" hidden><label>Nowy termin</label>' +
           '<div class="row gap-2"><input class="input" type="date" name="newDate" value="' + U.addDays(l.date, 7) + '">' +
-          '<input class="input" type="time" name="newStart" value="' + l.start + '" step="300"></div></div>' +
+          '<input class="input" type="time" name="newStart" value="' + l.start + '" step="300"></div>' +
+          '<div id="newSlotClash" class="mt-2"></div></div>' +
 
         '<div class="field mt-4"><label>Powód (opcjonalnie)</label><input class="input" name="reason" placeholder="np. choroba"></div>' +
       '</form>';
@@ -1708,6 +1709,19 @@ window.TF = window.TF || {};
       Array.prototype.forEach.call(seg.children, (x) => x.classList.toggle('is-active', x.getAttribute('data-who') === w));
     }
     function setCharge(v) { if (!chargeTouched) form.elements.chargeable.checked = v; }
+    // przełożenie: czy nowy termin nie zachodzi na inne zajęcia
+    function checkNewSlot() {
+      const box = modal.el.querySelector('#newSlotClash');
+      if (!box) return;
+      const clash = form.elements.newDate.value && form.elements.newStart.value
+        ? S().ops.findConflicts({ date: form.elements.newDate.value, start: form.elements.newStart.value, duration: l.duration }, l.id) : [];
+      box.innerHTML = clash.length
+        ? '<div class="insight insight--bad"><span class="insight__ico">!</span><div class="insight__body"><strong>Ta godzina jest już zajęta</strong><p>' +
+          clash.map((x) => U.fmtTime(x.start) + ' · ' + U.esc(S().studentName(x.studentId))).join('<br>') + '</p></div></div>'
+        : '';
+    }
+    form.elements.newDate.addEventListener('change', checkNewSlot);
+    form.elements.newStart.addEventListener('change', checkNewSlot);
 
     function renderPolicy() {
       const multi = pickMode();
@@ -1717,8 +1731,11 @@ window.TF = window.TF || {};
       saveBtn.textContent = 'Potwierdź';
       if (who === 'rescheduled') {
         policyBox.innerHTML = '<div class="insight insight--info"><span class="insight__ico">🔄</span><div class="insight__body">' +
-          '<strong>Przełożenie</strong><p>Lekcja nie zostanie naliczona — utworzymy nowy termin.</p></div></div>';
+          '<strong>Przełożenie</strong><p>Lekcja przejdzie na nowy termin — razem z ' +
+          (l.paymentStatus === 'paid' ? 'płatnością' : l.paymentStatus === 'package' ? 'pakietem' : 'notatkami') +
+          '. Stary termin zniknie z kalendarza.</p></div></div>';
         chargeWrap.hidden = true; newDateWrap.hidden = false;
+        checkNewSlot();
         return;
       }
       newDateWrap.hidden = true; chargeWrap.hidden = false;
@@ -1820,12 +1837,11 @@ window.TF = window.TF || {};
         return;
       }
       if (v.who === 'rescheduled') {
-        S().ops.setStatus(l.id, 'rescheduled', { note: v.reason ? 'Przełożona: ' + v.reason : l.note });
-        S().ops.addLesson({
-          studentId: l.studentId, date: v.newDate, start: v.newStart, duration: l.duration,
-          subject: l.subject, topic: l.topic, price: l.price, mode: l.mode, note: 'Przełożone z ' + U.fmtDate(l.date)
-        });
-        afterSave(modal, 'Lekcja przełożona', 'Nowy termin: ' + U.fmtDate(v.newDate, 'dow') + ', ' + U.fmtTime(v.newStart));
+        if (!v.newDate || !v.newStart) { UI().toast('Wybierz nowy termin', { type: 'warn' }); return; }
+        // ta sama lekcja na nowy termin (z płatnością) — bez kopii w starym miejscu
+        S().ops.rescheduleLesson(l.id, v.newDate, v.newStart, v.reason);
+        afterSave(modal, 'Lekcja przełożona', 'Nowy termin: ' + U.fmtDate(v.newDate, 'dow') + ', ' + U.fmtTime(v.newStart) +
+          (l.paymentStatus === 'paid' ? ' · płatność przeszła razem z lekcją' : ''));
       } else {
         S().ops.setStatus(l.id, v.who, {
           chargeable: !!v.chargeable,
@@ -1869,7 +1885,7 @@ window.TF = window.TF || {};
     modal.el.querySelector('[data-save]').addEventListener('click', function () {
       if (!form.reportValidity()) return;
       const v = read(form);
-      S().ops.moveLesson(l.id, v.date, v.start);
+      S().ops.rescheduleLesson(l.id, v.date, v.start);
       afterSave(modal, 'Zajęcia przeniesione', U.fmtDate(v.date, 'dow') + ', ' + U.fmtTime(v.start));
     });
     return modal;
