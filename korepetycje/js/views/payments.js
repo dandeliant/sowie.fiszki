@@ -102,6 +102,7 @@
             (admin && p.status !== 'pending' && Number(p.amount) > 0
               ? '<a class="icon-btn icon-btn--sm" href="studio.html#/receipts/new?kpPayment=' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener" ' +
                 'data-tip-left data-tip="Wystaw rachunek w Studio">🧾</a>' : '') +
+            '<button class="icon-btn icon-btn--sm" data-action="editPayment" data-id="' + p.id + '" data-tip-left data-tip="Edytuj (np. metoda płatności)">' + icon('edit', 14) + '</button>' +
             '<button class="icon-btn icon-btn--sm" data-action="deletePayment" data-id="' + p.id + '" data-tip-left data-tip="Usuń">' + icon('trash', 14) + '</button></td>' +
           '</tr>';
       }).join('') + '</tbody></table></div>',

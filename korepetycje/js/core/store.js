@@ -947,13 +947,20 @@ window.TF = window.TF || {};
     return Store.repo('lessons').update(id, { paymentStatus: paymentStatus });
   };
 
-  /** Oznacza lekcję jako opłaconą i tworzy wpis płatności */
+  /** Metoda ostatniej wpłaty ucznia (bez pakietów) — domyślna dla szybkiego „Opłacone”; brak wpłat → gotówka */
+  ops.lastPayMethod = function (studentId) {
+    const last = U.sortBy(Store.repo('payments').where((p) => p.studentId === studentId && p.method && p.method !== 'package'),
+      (p) => (p.date || '') + (p.createdAt || ''), 'desc')[0];
+    return last ? last.method : 'cash';
+  };
+
+  /** Oznacza lekcję jako opłaconą i tworzy wpis płatności (bez metody — jak ostatnia wpłata ucznia) */
   ops.payLesson = function (id, method) {
     const l = Store.repo('lessons').byId(id);
     if (!l || l.paymentStatus === 'paid') return null;
     const amount = window.TF.Compute.lessonValue(l);
     const p = M.Payment({
-      studentId: l.studentId, amount: amount, method: method || 'transfer',
+      studentId: l.studentId, amount: amount, method: method || ops.lastPayMethod(l.studentId),
       lessonIds: [l.id], note: 'Lekcja ' + U.fmtDate(l.date)
     });
     Store.repo('payments').add(p, true);
@@ -986,6 +993,17 @@ window.TF = window.TF || {};
     }
     Store.repo('payments').add(p);
     return p;
+  };
+
+  /** Poprawa wpłaty (metoda, kwota, data, opis; uczeń — tylko gdy nie rozlicza zajęć) */
+  ops.updatePayment = function (id, patch) {
+    const p = Store.repo('payments').byId(id);
+    if (!p) return null;
+    const allowed = {};
+    ['method', 'amount', 'date', 'note', 'status'].forEach((k) => { if (patch[k] !== undefined) allowed[k] = patch[k]; });
+    if (allowed.amount !== undefined) allowed.amount = Math.max(0, Number(allowed.amount) || 0);
+    if (patch.studentId && patch.studentId !== p.studentId && !(p.lessonIds || []).length) allowed.studentId = patch.studentId;
+    return Store.repo('payments').update(id, allowed);
   };
 
   ops.deletePayment = function (id) {

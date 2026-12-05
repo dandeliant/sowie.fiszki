@@ -1134,6 +1134,7 @@ window.TF = window.TF || {};
      ============================================================ */
   F.payment = function (prefill) {
     prefill = prefill || {};
+    if (prefill.id) return F.editPayment(prefill.id);
     const sid = prefill.studentId || '';
     const suggested = sid ? C().unpaidTotal(sid) : 0;
 
@@ -1203,6 +1204,89 @@ window.TF = window.TF || {};
       afterSave(modal, 'Płatność zapisana',
         U.money(p.amount) + ' · ' + S().studentName(v.studentId) +
         (p.lessonIds.length ? ' · rozliczono ' + U.lessonsLabel(p.lessonIds.length) : ''));
+    });
+    return modal;
+  };
+
+  /** ✏️ Edycja wpłaty: metoda (gotówka / przelew / karta / BLIK…), kwota, data, opis.
+   *  Rozliczone nią zajęcia zostają opłacone; ucznia można zmienić tylko we wpłacie bez zajęć. */
+  F.editPayment = function (id) {
+    const p = S().repo('payments').byId(id);
+    if (!p) return null;
+    const linked = (p.lessonIds || []).map((lid) => S().repo('lessons').byId(lid)).filter(Boolean);
+    const linkedVal = U.sum(linked, (l) => C().lessonValue(l));
+    const methods = Object.assign({}, M.PAYMENT_METHOD);
+    if (p.method !== 'package') delete methods.package;   // „Pakiet” — tylko wpłaty za pakiet
+
+    const body =
+      '<form id="payEditForm" class="form-grid">' +
+        '<div class="field span2"><label>Uczeń</label>' +
+          (linked.length
+            ? '<input class="input" value="' + U.esc(S().studentName(p.studentId)) + '" disabled>' +
+              '<span class="hint">Wpłata rozlicza zajęcia tego ucznia — ucznia nie można zmienić.</span>'
+            : '<select class="select" name="studentId" required>' + studentOptions(p.studentId, { emptyLabel: '— wybierz —', all: true }) + '</select>') +
+        '</div>' +
+        '<div class="field span2"><label>Metoda</label><div class="segmented" id="payMethodSeg">' +
+          Object.keys(methods).map((k) => '<button type="button" class="' + (k === p.method ? 'is-active' : '') + '" data-method="' + k + '">' +
+            methods[k].icon + ' ' + U.esc(methods[k].label) + '</button>').join('') +
+          '</div><input type="hidden" name="method" value="' + U.esc(p.method || 'transfer') + '"></div>' +
+        field('Kwota', '<div class="input-suffix"><input class="input" type="number" name="amount" min="0" step="any" value="' +
+          (Number(p.amount) || 0) + '" required><span>' + U.curSymbol() + '</span></div>') +
+        field('Data', '<input class="input" type="date" name="date" value="' + U.esc(p.date || U.today()) + '" required>') +
+        '<div class="field span2"><label>Opis</label><input class="input" name="note" value="' + U.esc(p.note || '') + '" placeholder="np. Lekcja 04.12.2026"></div>' +
+        (linked.length
+          ? '<div class="span2"><div class="card card--flat" style="background:var(--surface-2)"><div class="card__body--tight">' +
+              '<div class="small dim mb-2">Rozliczone tą wpłatą: ' + U.lessonsLabel(linked.length) + ' (' + U.money(linkedVal) + ')</div>' +
+              U.sortBy(linked, (l) => l.date + l.start).slice(0, 6).map((l) => '<div class="row-between small" style="padding:3px 0">' +
+                '<span>' + U.fmtDate(l.date) + ' · ' + U.fmtTime(l.start) + (l.topic ? ' · ' + U.esc(l.topic) : '') + '</span>' +
+                '<strong class="mono">' + U.money(C().lessonValue(l)) + '</strong></div>').join('') +
+              (linked.length > 6 ? '<div class="tiny dim mt-2">…i ' + (linked.length - 6) + ' więcej</div>' : '') +
+            '</div></div><div id="payAmtWarn"></div></div>'
+          : '') +
+      '</form>';
+
+    const modal = UI().modal({
+      key: 'payment-edit',
+      title: 'Edytuj płatność',
+      subtitle: S().studentName(p.studentId) + ' · ' + U.money(p.amount) + ' · ' + U.fmtDate(p.date),
+      body: body,
+      footer: '<button class="btn btn--danger-soft" data-del-payment>' + icon('trash', 15) + ' Usuń</button>' +
+        '<div class="grow"></div><button class="btn" data-modal-close>Anuluj</button>' +
+        '<button class="btn btn--brand" data-save>Zapisz zmiany</button>',
+      footerSplit: true
+    });
+    const form = modal.el.querySelector('#payEditForm');
+    modal.el.querySelectorAll('#payMethodSeg [data-method]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        modal.el.querySelectorAll('#payMethodSeg [data-method]').forEach((x) => x.classList.toggle('is-active', x === b));
+        form.elements.method.value = b.getAttribute('data-method');
+      });
+    });
+    const warn = modal.el.querySelector('#payAmtWarn');
+    function checkAmount() {
+      if (!warn) return;
+      const a = Number(form.elements.amount.value) || 0;
+      warn.innerHTML = a + 0.001 < linkedVal
+        ? '<div class="insight insight--warn mt-2"><span class="insight__ico">!</span><div class="insight__body small">' +
+          'Kwota jest mniejsza niż wartość rozliczonych zajęć (' + U.money(linkedVal) + ') — zajęcia zostaną oznaczone jako opłacone.</div></div>'
+        : '';
+    }
+    form.elements.amount.addEventListener('input', checkAmount);
+    checkAmount();
+
+    modal.el.querySelector('[data-del-payment]').addEventListener('click', function () {
+      modal.close();
+      setTimeout(function () { window.TF.App.deletePayment(p.id); }, 160);
+    });
+    modal.el.querySelector('[data-save]').addEventListener('click', function () {
+      if (!form.reportValidity()) return;
+      const v = read(form);
+      const patch = { method: v.method || p.method, amount: Number(v.amount) || 0, date: v.date || p.date, note: v.note || '' };
+      if (!linked.length && v.studentId) patch.studentId = v.studentId;
+      const up = S().ops.updatePayment(p.id, patch);
+      if (!up) { UI().toast('Nie znaleziono płatności', { type: 'bad' }); return; }
+      const m = M.PAYMENT_METHOD[up.method] || { icon: '', label: up.method };
+      afterSave(modal, 'Płatność poprawiona', U.money(up.amount) + ' · ' + m.icon + ' ' + m.label + ' · ' + U.fmtDate(up.date));
     });
     return modal;
   };
@@ -1545,7 +1629,7 @@ window.TF = window.TF || {};
         topic: v.topic, done: v.done, performance: v.performance,
         improve: v.improve, homework: v.homework, next: v.next
       });
-      if (v.markPaid && l.paymentStatus !== 'paid') S().ops.payLesson(l.id, 'cash');
+      if (v.markPaid && l.paymentStatus !== 'paid') S().ops.payLesson(l.id);   // metoda jak ostatnia wpłata ucznia
       afterSave(modal, 'Lekcja zakończona', v.topic || 'Zapisano notatkę i postęp');
     });
     return modal;

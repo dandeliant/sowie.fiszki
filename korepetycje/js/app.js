@@ -482,7 +482,7 @@ window.TF = window.TF || {};
 
     if (c.isBillable(l) && l.paymentStatus === 'unpaid') {
       items.push({ sep: true });
-      items.push({ label: 'Oznacz jako opłaconą', icon: 'wallet', onClick: () => { S().ops.payLesson(l.id, 'cash'); UI().toast('Zapisano płatność', { type: 'ok', desc: U.money(l.price) }); R().refresh(); } });
+      items.push({ label: 'Oznacz jako opłaconą', icon: 'wallet', onClick: () => { const p = S().ops.payLesson(l.id); const pm = M.PAYMENT_METHOD[p ? p.method : 'cash'] || { icon: '', label: '' }; UI().toast('Zapisano płatność', { type: 'ok', desc: U.money(l.price) + ' · ' + pm.icon + ' ' + pm.label });  R().refresh(); } });
     } else if (l.paymentStatus === 'paid') {
       items.push({ sep: true });
       items.push({ label: 'Cofnij oznaczenie płatności', icon: 'refresh', onClick: () => { S().ops.setPaymentStatus(l.id, 'unpaid'); R().refresh(); } });
@@ -532,6 +532,24 @@ window.TF = window.TF || {};
       R().go('#/students');
     });
   }
+
+  /** Usunięcie wpłaty (z potwierdzeniem) — z listy albo z okna edycji */
+  App.deletePayment = function (id) {
+    const ui = UI();
+    const p = S().repo('payments').byId(id);
+    if (!p) return;
+    ui.confirm({
+      title: 'Usunąć tę płatność?',
+      text: U.money(p.amount) + ' · ' + S().studentName(p.studentId) + ' · ' + U.fmtDate(p.date),
+      warning: p.lessonIds.length ? 'Powiązane zajęcia (' + p.lessonIds.length + ') wrócą do statusu „do zapłaty”.' : '',
+      confirmLabel: 'Usuń płatność'
+    }).then(function (ok) {
+      if (!ok) return;
+      S().ops.deletePayment(id);
+      ui.toast('Płatność usunięta', { type: 'ok' });
+      R().refresh();
+    });
+  };
 
   /* ============================================================
      REJESTR AKCJI
@@ -680,26 +698,14 @@ window.TF = window.TF || {};
     ui.action('lessonPay', (el) => {
       const id = el.getAttribute('data-id');
       const l = S().repo('lessons').byId(id);
-      S().ops.payLesson(id, 'cash');
-      ui.toast('Zapisano płatność', { type: 'ok', desc: U.money(l.price) + ' · ' + S().studentName(l.studentId) });
+      // metoda jak w ostatniej wpłacie ucznia (wcześniej zawsze gotówka) — zmienisz ją w ✏️ edycji wpłaty
+      const p = S().ops.payLesson(id);
+      const pm = M.PAYMENT_METHOD[p ? p.method : 'cash'] || { icon: '', label: '' };
+      ui.toast('Zapisano płatność', { type: 'ok', desc: U.money(l.price) + ' · ' + S().studentName(l.studentId) + ' · ' + pm.icon + ' ' + pm.label + ' (zmienisz ✏️ w płatnościach)' });
       R().refresh();
     });
-    ui.action('deletePayment', (el) => {
-      const id = el.getAttribute('data-id');
-      const p = S().repo('payments').byId(id);
-      if (!p) return;
-      ui.confirm({
-        title: 'Usunąć tę płatność?',
-        text: U.money(p.amount) + ' · ' + S().studentName(p.studentId) + ' · ' + U.fmtDate(p.date),
-        warning: p.lessonIds.length ? 'Powiązane zajęcia (' + p.lessonIds.length + ') wrócą do statusu „do zapłaty”.' : '',
-        confirmLabel: 'Usuń płatność'
-      }).then(function (ok) {
-        if (!ok) return;
-        S().ops.deletePayment(id);
-        ui.toast('Płatność usunięta', { type: 'ok' });
-        R().refresh();
-      });
-    });
+    ui.action('editPayment', (el) => F().editPayment(el.getAttribute('data-id')));
+    ui.action('deletePayment', (el) => App.deletePayment(el.getAttribute('data-id')));
 
     /* --- zadania i prace domowe --- */
     ui.change('toggleTask', (el) => {

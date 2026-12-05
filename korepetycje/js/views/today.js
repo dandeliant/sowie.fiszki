@@ -81,7 +81,9 @@
               '<div class="stat-row"><span class="stat-row__label">' +
               UI.avatar(S().student(p.studentId), 'sm') + U.esc(S().studentName(p.studentId)) +
               ' <span class="badge">' + (window.TF.Models.PAYMENT_METHOD[p.method] || { label: p.method }).label + '</span></span>' +
-              '<span class="stat-row__value">' + U.money(p.amount) + '</span></div>').join('') + '</div>'
+              '<span class="stat-row__value">' + U.money(p.amount) +
+              ' <button class="icon-btn icon-btn--sm" data-action="editPayment" data-id="' + p.id + '" data-tip-left data-tip="Edytuj (np. metoda płatności)">' +
+              window.TF.icon('edit', 14) + '</button></span></div>').join('') + '</div>'
           : '<p class="dim small">Brak wpłat zarejestrowanych dzisiaj.</p>',
         { action: '<button class="btn btn--sm" data-action="addPayment"><span class="plus">+</span> Wpłata</button>' });
 

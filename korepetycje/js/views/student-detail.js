@@ -211,7 +211,8 @@
           '<td class="small">' + (M.PAYMENT_METHOD[p.method] || { icon: '', label: p.method }).icon + ' ' + U.esc((M.PAYMENT_METHOD[p.method] || { label: p.method }).label) + '</td>' +
           '<td class="small dim">' + U.esc(p.note || (p.lessonIds.length ? U.lessonsLabel(p.lessonIds.length) : '—')) + '</td>' +
           '<td class="num bold">' + U.money(p.amount) + '</td>' +
-          '<td class="actions-cell"><button class="icon-btn icon-btn--sm" data-action="deletePayment" data-id="' + p.id + '">' + icon('trash', 14) + '</button></td></tr>').join('') +
+          '<td class="actions-cell"><button class="icon-btn icon-btn--sm" data-action="editPayment" data-id="' + p.id + '" data-tip-left data-tip="Edytuj (np. metoda płatności)">' + icon('edit', 14) + '</button>' +
+          '<button class="icon-btn icon-btn--sm" data-action="deletePayment" data-id="' + p.id + '" data-tip-left data-tip="Usuń">' + icon('trash', 14) + '</button></td></tr>').join('') +
         '</tbody></table></div>' : '<p class="dim small">Brak zarejestrowanych wpłat.</p>',
       { noPad: pays.length > 0 });
 
