@@ -119,6 +119,41 @@
   function currentUserLogin() {
     try { return sessionStorage.getItem('fiszki_user') || localStorage.getItem('fiszki_user_persist') || ''; } catch (e) { return ''; }
   }
+
+  // ✏️ Własne podręczniki ucznia (migracja #109): app.html trzyma kopię w localStorage
+  // ['fiszki_mybooks_<login>'] — gry na osobnych stronach (?book=my_…, listy podręczników)
+  // dostają je tak samo jak podręczniki z data.js. Ten sam format co _mbToBook w app.html.
+  (function injectMyBooks() {
+    try {
+      if (typeof BOOKS === 'undefined') return;
+      const login = currentUserLogin();
+      if (!login || login === '__guest__') return;
+      const list = JSON.parse(localStorage.getItem('fiszki_mybooks_' + login) || 'null');
+      if (!Array.isArray(list)) return;
+      const LANG = { en: 'en-GB', de: 'de-DE', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', ru: 'ru-RU', other: 'en-GB' };
+      const ICONS = ['📗', '📘', '📙', '📕', '📓', '🦉', '⭐', '🎯', '🧠', '💡', '🌍', '✈️', '🍎', '🐾', '⚽', '🎵', '🎨', '🏠', '🧪', '💼', '🎒', '🚗', '👕', '🍕'];
+      const COLORS = ['#06d6a0', '#4dabf7', '#ffa94d', '#f783ac', '#9775fa', '#ffd166', '#63e6be', '#ff8787'];
+      const clean = (s, max) => String(s == null ? '' : s).replace(/<[^>]*>/g, '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+      list.forEach(function (b) {
+        if (!b || !/^my_[a-z0-9]{6,32}$/.test(String(b.id || '')) || !b.data) return;
+        const d = b.data, color = COLORS.indexOf(d.color) !== -1 ? d.color : COLORS[0], icon = ICONS.indexOf(d.icon) !== -1 ? d.icon : '📗';
+        const name = clean(d.name, 60) || 'Mój podręcznik', units = {};
+        (d.units || []).forEach(function (u, i) {
+          if (!u || !/^u\d{1,4}$/.test(String(u.k || ''))) return;
+          const words = (u.w || []).map(function (w) {
+            const t = clean(w && w.t, 120), p = clean(w && w.p, 120);
+            if (!t || !p) return null;
+            const s = clean(w.s, 300), sp = clean(w.sp, 300);
+            return (s || sp) ? [p, t, sp, s] : [p, t];
+          }).filter(Boolean);
+          units[u.k] = { name: clean(u.n, 60) || ('Rozdział ' + (i + 1)), icon: ICONS.indexOf(u.i) !== -1 ? u.i : icon, color: color, words: words };
+        });
+        BOOKS[b.id] = { id: b.id, name: name, shortName: name, icon: icon, color: color, description: '✏️ Mój podręcznik',
+          lang: LANG[d.language] || 'en-GB', language: d.language && d.language !== 'other' && LANG[d.language] ? d.language : 'en',
+          schoolType: 'mine', grade: null, units: units, _isMyBook: true };
+      });
+    } catch (e) { /* bez własnych podręczników */ }
+  })();
   function readQ() {
     try { const q = JSON.parse(localStorage.getItem(QKEY) || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; }
   }

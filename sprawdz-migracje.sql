@@ -166,6 +166,7 @@ with c(nr, plik, ok) as (values
   ('106', 'tutoring-booking.sql',                 pg_temp.tab('public.tutoring_booking_pages') and pg_temp.tab('public.tutoring_booking_requests') and pg_temp.fn('booking_request')),
   ('107', 'studio-data.sql',                      pg_temp.tab('public.studio_data') and pg_temp.fn('studio_save')),
   ('108', 'teacher-unignore-words.sql',           pg_temp.fn('teacher_unignore_words')),
+  ('109', 'student-books.sql',                    pg_temp.tab('public.my_books')),
   ('x2', 'add-live-games.sql',                    pg_temp.fn('create_live_game')),
   ('x3', 'add-live-time-limit-and-score-rpc.sql', pg_temp.fn('update_live_player_score')),
   ('x4', 'fix-live-join-token.sql + fix-live-join-ambiguous.sql', pg_temp.fn('join_live_game')),

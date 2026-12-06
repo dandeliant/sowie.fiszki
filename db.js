@@ -2923,6 +2923,36 @@ const DB = (() => {
     if (!data || !data.length) throw new Error('Brak uprawnień do usunięcia tego zestawu.');
   }
 
+  // ✏️ Moje podręczniki ucznia (migracja #109, tabela my_books): id 'my_…' = klucz w BOOKS
+  // i w unit_progress, data = { name, icon, color, language, lang, units: [{ k, n, i, w: [{ t, p, s, sp }] }], next }.
+  // myBooksLoad: null = brak migracji (aplikacja chowa funkcję). Błędy zapisu: MISSING_109, LIMIT_BOOKS, TOO_BIG.
+  const _missing109 = e => /my_books|PGRST20[25]|42P01/i.test(((e && e.code) || '') + ' ' + ((e && e.message) || ''));
+  async function myBooksLoad() {
+    if (!_userId) return [];
+    const { data, error } = await supabase.from('my_books').select('id, data, updated_at')
+      .eq('owner_id', _userId).order('created_at', { ascending: true });
+    if (error) { if (_missing109(error)) return null; throw new Error(error.message); }
+    return data || [];
+  }
+  async function myBookSave(id, bookData) {
+    if (!_userId) throw new Error('Zaloguj się, aby zapisać podręcznik.');
+    const { data, error } = await supabase.from('my_books')
+      .upsert({ id, owner_id: _userId, data: bookData }, { onConflict: 'id' }).select('id, updated_at');
+    if (error) {
+      if (_missing109(error)) throw new Error('MISSING_109');
+      if (/LIMIT_BOOKS/.test(error.message)) throw new Error('LIMIT_BOOKS');
+      if (/my_books_size/.test(error.message)) throw new Error('TOO_BIG');
+      throw new Error(error.message);
+    }
+    if (!data || !data.length) throw new Error('Brak uprawnień do zapisu tego podręcznika.');
+    return data[0];
+  }
+  async function myBookDelete(id) {
+    const { data, error } = await supabase.from('my_books').delete().eq('id', id).select('id');
+    if (error) { if (_missing109(error)) throw new Error('MISSING_109'); throw new Error(error.message); }
+    return !!(data && data.length);
+  }
+
   // ── Czytanki, kontrola treści i bank zadań (migracja #78) ──
   const _NEED78 = 'Uruchom migrację #78 (content-review-bank.sql) w Supabase.';
   const _missing78 = e => /reading_sets|share_status|shared|content_review_counts|PGRST20[02]|42P01|42703|42883/i.test(((e && e.code) || '') + ' ' + ((e && e.message) || ''));
@@ -6332,6 +6362,7 @@ const DB = (() => {
     pushSubscribe, pushUpdate, pushUnsubscribe, pushTest,
     aiCall,
     loadGrammarSets,
+    myBooksLoad, myBookSave, myBookDelete,   // ✏️ Moje podręczniki (#109)
     saveGrammarSet,
     deleteGrammarSet,
     loadReadingSets, saveReadingSet, deleteReadingSet, setContentShared,
