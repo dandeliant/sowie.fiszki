@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1e1f3f">
+<title>Test Skaner — sprawdzanie testów telefonem | Sowie Fiszki</title>
+<meta name="description" content="Test Skaner od Sowich Fiszek — wydrukuj karty odpowiedzi z kodem QR, a wypełnione testy sprawdź aparatem telefonu: punkty, procent i błędy w kilka sekund. Dla nauczycieli.">
+<link rel="canonical" href="https://sowiefiszki.com/Test-Skaner">
+<meta property="og:title" content="Test Skaner — sprawdzanie testów telefonem | Sowie Fiszki">
+<meta property="og:description" content="Karty odpowiedzi z kodem QR i sprawdzanie testów aparatem telefonu — wynik w kilka sekund.">
+<meta property="og:url" content="https://sowiefiszki.com/Test-Skaner">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pl_PL">
+<!-- 📷 Test Skaner (osobny projekt Desktop/Apki Claude/Test Scanner, naprawiony 7.12.2026):
+     test-skaner.html (ta strona, publiczna) · test-skaner-generator.html · test-skaner-skaner.html (konto: test-skaner-gate.js)
+     · test-skaner-core.js — wspólna geometria karty, format QR i odczyt (zmiana układu karty = zachowaj odczyt starych kart). -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='80' font-size='80'%3E%F0%9F%A6%89%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#1e1f3f; --bg2:#2a1a4f; --text:#e8e8ff; --muted:rgba(232,232,255,.68);
+    --accent:#ffd166; --violet:#7c4dff; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.13);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;min-height:100%;background:linear-gradient(135deg,var(--bg1) 0%,var(--bg2) 100%) var(--bg1)}
+  body{margin:0;min-height:100vh;font-family:'Nunito',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:var(--text);
+       padding:max(18px,env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+  [hidden]{display:none !important}
+  .wrap{max-width:860px;margin:0 auto}
+  .hero{text-align:center;padding:18px 4px 6px}
+  .logo{font-size:3.2rem;line-height:1;filter:drop-shadow(0 6px 16px rgba(0,0,0,.35))}
+  h1{margin:10px 0 6px;font-size:clamp(1.7rem,5vw,2.4rem);font-weight:900;color:var(--accent);letter-spacing:.2px}
+  .tagline{margin:0 auto;max-width:560px;color:var(--muted);font-size:1.05rem;line-height:1.5}
+  .cta{display:grid;gap:12px;grid-template-columns:1fr;margin:26px 0 22px}
+  @media (min-width:640px){ .cta{grid-template-columns:1fr 1fr} }
+  .big{display:flex;align-items:center;gap:14px;padding:18px 18px;border-radius:22px;text-decoration:none;color:#fff;min-height:96px;
+       border:1.5px solid var(--line);background:rgba(255,255,255,.07);transition:transform .12s,border-color .2s,background .2s}
+  .big:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .big:active{transform:scale(.99)}
+  .big.primary{background:linear-gradient(135deg,#8a5cff,#6a3df0);border-color:transparent;box-shadow:0 10px 26px rgba(124,77,255,.38)}
+  .big .ic{font-size:2.3rem;flex:0 0 auto}
+  .big b{display:block;font-size:1.2rem;font-weight:900}
+  .big span{display:block;font-size:.92rem;opacity:.85;margin-top:2px}
+  .card{background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+  .card h2{margin:0 0 14px;font-size:1.1rem;font-weight:900;color:var(--accent)}
+  .steps{display:grid;gap:12px;grid-template-columns:1fr;counter-reset:s;margin:0;padding:0;list-style:none}
+  @media (min-width:640px){ .steps{grid-template-columns:1fr 1fr} }
+  .steps li{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:16px;background:rgba(0,0,0,.16)}
+  .steps .n{flex:0 0 auto;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#2a1a4f;font-weight:900}
+  .steps b{display:block;font-weight:900;margin-bottom:2px}
+  .steps p{margin:0;color:var(--muted);font-size:.93rem;line-height:1.4}
+  .help{display:flex;justify-content:center;margin:20px 0 4px}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:999px;background:rgba(255,255,255,.08);border:1.5px solid var(--line);
+        color:#fff;font:inherit;font-weight:800;font-size:.98rem;cursor:pointer;min-height:46px}
+  .pill:hover{border-color:var(--accent);color:var(--accent)}
+  .note{margin-top:16px;text-align:center;color:var(--muted);font-size:.85rem;line-height:1.5}
+  .back-link{display:inline-flex;align-items:center;gap:6px;color:var(--muted);text-decoration:none;font-weight:800;font-size:.9rem;padding:6px 2px}
+  .back-link:hover{color:var(--accent)}
+  @media print{ .back-link, .pill, .modal{ display:none !important; } }
+  .foot{text-align:center;color:var(--muted);font-size:.78rem;margin-top:22px}
+  /* modal */
+  .modal{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(8,8,24,.62);padding:12px}
+  @media (min-width:640px){ .modal{align-items:center} }
+  .box{width:100%;max-width:620px;max-height:88vh;overflow:auto;background:#262150;border:1.5px solid var(--line);border-radius:22px;padding:20px 18px;
+       box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .box h2{margin:0 0 6px;color:var(--accent);font-size:1.25rem;font-weight:900}
+  .box h3{margin:16px 0 6px;font-size:1rem;font-weight:900}
+  .box ul{margin:0;padding-left:20px;line-height:1.5;color:var(--text)}
+  .box li{margin:3px 0}
+  .box .close{float:right;width:42px;height:42px;border-radius:50%;border:1.5px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font-size:1.1rem;cursor:pointer}
+  .box .ok{margin-top:18px;width:100%;min-height:50px;border-radius:16px;border:0;background:var(--accent);color:#2a1a4f;font:inherit;font-weight:900;font-size:1rem;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="app.html" class="back-link">← Powrót do Sowie Fiszki</a>
+  <header class="hero">
+    <div class="logo" aria-hidden="true">🦉</div>
+    <h1>Test Skaner</h1>
+    <p class="tagline">Drukujesz karty odpowiedzi, uczniowie zaznaczają odpowiedzi, a Ty sprawdzasz je aparatem telefonu — wynik w kilka sekund.</p>
+  </header>
+
+  <nav class="cta">
+    <a class="big" href="test-skaner-generator.html">
+      <span class="ic" aria-hidden="true">🖨️</span>
+      <span><b>Generator kart</b><span>Ustaw klucz i wydrukuj karty dla uczniów</span></span>
+    </a>
+    <a class="big primary" href="test-skaner-skaner.html">
+      <span class="ic" aria-hidden="true">📷</span>
+      <span><b>Skaner</b><span>Sprawdź wypełnione karty telefonem</span></span>
+    </a>
+  </nav>
+
+  <section class="card">
+    <h2>Jak to działa?</h2>
+    <ol class="steps">
+      <li><span class="n">1</span><div><b>Wydrukuj karty</b><p>W generatorze wpisz liczbę zadań i poprawne odpowiedzi. Klucz trafia do kodu QR na karcie.</p></div></li>
+      <li><span class="n">2</span><div><b>Uczniowie wypełniają</b><p>Każdy zamalowuje jedną kratkę w zadaniu — długopisem albo ciemnym ołówkiem.</p></div></li>
+      <li><span class="n">3</span><div><b>Skanujesz</b><p>Skieruj aparat telefonu na kartę albo wgraj zdjęcie (także kilka naraz).</p></div></li>
+      <li><span class="n">4</span><div><b>Wyniki</b><p>Punkty, procent i błędy w każdym zadaniu. Lista wyników do skopiowania lub pobrania jako CSV.</p></div></li>
+    </ol>
+    <div class="help"><button class="pill" id="btnHelp" type="button">ℹ️ Jak korzystać?</button></div>
+  </section>
+
+  <p class="note">👩‍🏫 Generator i skaner działają po zalogowaniu kontem nauczyciela lub opiekuna Sowich Fiszek.<br>🔒 Zdjęcia kart są analizowane wyłącznie na Twoim urządzeniu — nic nie jest wysyłane na serwer.</p>
+  <div style="text-align:center;margin:20px 0 10px"><a href="app.html" class="back-link">← Wróć do Sowie Fiszki</a></div>
+  <div class="foot">© 2026 Sowie Fiszki · Test Skaner</div>
+</div>
+
+<div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+  <div class="box">
+    <button class="close" id="btnHelpX" type="button" aria-label="Zamknij">✕</button>
+    <h2 id="helpTitle">ℹ️ Jak korzystać?</h2>
+
+    <h3>🖨️ Drukowanie kart</h3>
+    <ul>
+      <li>W <b>Generatorze</b> ustaw liczbę zadań i liczbę odpowiedzi (A–B … A–F). Poprawne odpowiedzi zaznaczasz literami albo wpisujesz szybko, np. <i>ABCDA</i>.</li>
+      <li>Zadania otwarte oznacz jako „Otwarte” — skaner je pominie, ocenisz je sam.</li>
+      <li>Drukuj na kartkach A4; wydruk czarno-biały wystarczy. Wpisz liczbę kopii, by wydrukować karty dla całej klasy.</li>
+      <li>Wydrukuj też <b>klucz</b> i zeskanuj go na próbę — skaner powinien pokazać 100%.</li>
+    </ul>
+
+    <h3>✏️ Wypełnianie przez uczniów</h3>
+    <ul>
+      <li>Zamalowujemy <b>całą kratkę</b> wybranej odpowiedzi; w każdym zadaniu tylko jedną.</li>
+      <li>Nie piszemy po czarnych kwadratach w rogach ani po kodzie QR i nie zaginamy kartki.</li>
+    </ul>
+
+    <h3>📷 Skanowanie</h3>
+    <ul>
+      <li><b>Skanuj aparatem na żywo</b> — wystarczy trzymać telefon nad kartą; gdy wszystkie 4 czarne kwadraty są w kadrze, wynik pojawi się sam. Potem „Zapisz i skanuj dalej” i kolejna karta.</li>
+      <li><b>Zrób zdjęcie</b> — otwiera zwykły aparat telefonu (najostrzejsze zdjęcia, dobre przy słabym świetle).</li>
+      <li><b>Wgraj zdjęcia</b> — możesz wybrać od razu zdjęcia całej klasy; nazwa pliku zostanie podpisem wyniku.</li>
+      <li>Dobre światło, bez cienia telefonu, kartka płasko — najlepiej na ciemniejszym blacie.</li>
+      <li>Zadania z kilkoma zaznaczeniami lub słabym śladem są oznaczone ⚠ — dotknij kafelka, aby poprawić odczyt.</li>
+    </ul>
+
+    <h3>📋 Wyniki</h3>
+    <ul>
+      <li>Zapisane wyniki zostają w tej przeglądarce. Możesz je skopiować do Excela/Arkuszy albo pobrać jako plik CSV.</li>
+      <li>Podgląd na żywo wymaga strony <b>https://</b>; zdjęcia i pliki działają zawsze.</li>
+    </ul>
+    <button class="ok" id="btnHelpOk" type="button">Rozumiem</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  var modal = document.getElementById('helpModal'), last = null;
+  function open(){ last = document.activeElement; modal.hidden = false; modal.querySelector('.box').scrollTop = 0; document.getElementById('btnHelpX').focus({ preventScroll: true }); }
+  function close(){ modal.hidden = true; if(last) last.focus(); }
+  document.getElementById('btnHelp').addEventListener('click', open);
+  document.getElementById('btnHelpX').addEventListener('click', close);
+  document.getElementById('btnHelpOk').addEventListener('click', close);
+  modal.addEventListener('click', function(e){ if(e.target === modal) close(); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !modal.hidden) close(); });
+})();
+</script>
+</body>
+</html>

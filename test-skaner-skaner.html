@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1e1f3f">
+<title>Skaner kart odpowiedzi — Test Skaner | Sowie Fiszki</title>
+<meta name="robots" content="noindex">
+<!-- 🔒 konto Sowie Fiszki (nauczyciel / opiekun / admin) — test-skaner-gate.js -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="test-skaner-gate.js"></script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='80' font-size='80'%3E%F0%9F%A6%89%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#1e1f3f; --bg2:#2a1a4f; --text:#e8e8ff; --muted:rgba(232,232,255,.66);
+    --accent:#ffd166; --violet:#7c4dff; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.13);
+    --ok:#3ddc97; --bad:#ff6b81; --warn:#ffb347;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;min-height:100%;background:linear-gradient(135deg,var(--bg1) 0%,var(--bg2) 100%) var(--bg1)}
+  body{margin:0;min-height:100vh;font-family:'Nunito',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:var(--text);
+       padding:max(12px,env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom))}
+  [hidden]{display:none !important}
+  a{color:var(--accent)}
+  .wrap{max-width:760px;margin:0 auto}
+  .top{max-width:760px;margin:0 auto 14px;display:flex;align-items:center;gap:10px}
+  .top h1{margin:0;font-size:1.25rem;font-weight:900;color:var(--accent);flex:1}
+  .back{display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:999px;background:rgba(255,255,255,.08);
+        border:1.5px solid var(--line);color:#fff;font-weight:800;font-size:.85rem;text-decoration:none;white-space:nowrap}
+  .back:hover{border-color:var(--accent);color:var(--accent)}
+  .badge{font-size:.8rem;font-weight:800;padding:6px 11px;border-radius:999px;background:rgba(255,209,102,.15);color:var(--accent);white-space:nowrap}
+  .card{background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:16px;margin:0 0 14px;
+        box-shadow:0 10px 30px rgba(0,0,0,.18)}
+  .card h2{margin:0 0 10px;font-size:1.05rem;font-weight:900;color:var(--accent)}
+  .lead{margin:2px 0 14px;font-size:1rem;line-height:1.45}
+  .muted{color:var(--muted);font-size:.9rem}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:12px 16px;border-radius:16px;
+       border:1.5px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-weight:800;font-size:1rem;
+       cursor:pointer;text-decoration:none;text-align:center;line-height:1.25;-webkit-tap-highlight-color:transparent;transition:transform .08s,background .2s,border-color .2s}
+  .btn:hover{border-color:rgba(255,209,102,.6)}
+  .btn:active{transform:scale(.98)}
+  .btn.primary{background:linear-gradient(135deg,#8a5cff,#6a3df0);border-color:transparent;box-shadow:0 6px 18px rgba(124,77,255,.35)}
+  .btn.gold{background:var(--accent);color:#2a1a4f;border-color:transparent}
+  .btn.big{min-height:60px;font-size:1.08rem}
+  .btn.small{min-height:40px;padding:8px 12px;font-size:.9rem;width:auto;border-radius:12px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .stack{display:grid;gap:10px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row > .btn{flex:1 1 140px;width:auto}
+  .sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+  .tips{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:7px;font-size:.92rem;color:var(--muted)}
+  .tips li{display:flex;gap:8px;align-items:flex-start}
+  .drop{margin-top:10px;border:2px dashed var(--line);border-radius:16px;padding:14px;text-align:center;color:var(--muted);font-weight:700;font-size:.9rem}
+  .drop.over{border-color:var(--accent);color:var(--accent);background:rgba(255,209,102,.07)}
+  @media (hover:none){ .drop{display:none} }
+  .notice{margin-top:12px;padding:11px 13px;border-radius:14px;background:rgba(255,179,71,.13);border:1.5px solid rgba(255,179,71,.45);font-size:.92rem;line-height:1.4}
+  .notice.err{background:rgba(255,107,129,.13);border-color:rgba(255,107,129,.5)}
+  /* kamera */
+  .cam{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:3/4;max-height:70vh;margin:0 auto 12px}
+  .cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  .cam-status{position:absolute;left:10px;right:10px;bottom:10px;padding:10px 12px;border-radius:14px;background:rgba(10,10,30,.72);
+              backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);font-weight:800;text-align:center;font-size:.98rem}
+  .cam-status.ok{background:rgba(29,150,95,.85)}
+  .cam-status.warn{background:rgba(180,110,20,.85)}
+  /* busy */
+  .center{text-align:center}
+  .spinner{width:54px;height:54px;border-radius:50%;border:5px solid rgba(255,255,255,.15);border-top-color:var(--accent);margin:10px auto 14px;animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  /* wynik */
+  .score{display:flex;align-items:center;gap:16px;margin-bottom:12px}
+  .ring{--p:0;flex:0 0 auto;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;
+        background:conic-gradient(var(--rc,var(--ok)) calc(var(--p)*1%),rgba(255,255,255,.1) 0)}
+  .ring > div{width:88px;height:88px;border-radius:50%;background:#251c4a;display:grid;place-items:center;font-weight:900;font-size:1.55rem}
+  .score .pts{font-size:1.6rem;font-weight:900;line-height:1.1}
+  .score .pts small{font-size:1rem;color:var(--muted);font-weight:700}
+  .score .sub{color:var(--muted);font-size:.9rem;margin-top:4px}
+  .field{display:block;margin:4px 0 12px}
+  .field span{display:block;font-size:.85rem;color:var(--muted);font-weight:700;margin-bottom:5px}
+  .field input{width:100%;font:inherit;font-size:1rem;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);
+               background:rgba(0,0,0,.2);color:#fff;outline:none}
+  .field input:focus{border-color:var(--accent)}
+  .qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px;margin:4px 0 12px}
+  .q{position:relative;border-radius:13px;padding:7px 6px 6px;text-align:center;border:1.5px solid transparent;min-height:70px}
+  .q .n{position:absolute;left:7px;top:5px;font-size:.75rem;font-weight:800;opacity:.85}
+  .q .a{font-size:1.45rem;font-weight:900;margin-top:8px;line-height:1.1}
+  .q .c{font-size:.72rem;font-weight:700;opacity:.9;margin-top:2px}
+  .q.ok{background:rgba(61,220,151,.16);border-color:rgba(61,220,151,.55)}
+  .q.bad{background:rgba(255,107,129,.15);border-color:rgba(255,107,129,.55)}
+  .q.flag{background:rgba(255,179,71,.16);border-color:rgba(255,179,71,.7)}
+  .q.open{background:rgba(255,255,255,.05);border-color:var(--line);color:var(--muted)}
+  .q.manual::after{content:"✎";position:absolute;right:7px;top:4px;font-size:.75rem}
+  .q.unsure::after{content:"⚠";position:absolute;right:6px;top:3px;font-size:.8rem}
+  .q.unsure{border-style:dashed}
+  .q select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.78rem;color:var(--muted);margin:-4px 0 12px}
+  details.prev summary,details.diag summary{cursor:pointer;font-weight:800;padding:6px 0;list-style:none}
+  details summary::-webkit-details-marker{display:none}
+  details.prev summary::before,details.diag summary::before{content:"▸ ";}
+  details[open].prev summary::before,details[open].diag summary::before{content:"▾ ";}
+  canvas.preview{width:100%;height:auto;border-radius:12px;background:#fff;display:block;margin-top:8px}
+  .actions{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:10px;margin-top:12px;
+           padding:8px;border-radius:20px;background:rgba(30,25,70,.92);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .actions .btn{flex:1}
+  .actions .btn.primary{flex:2}
+  /* sesja */
+  table.sess{width:100%;border-collapse:collapse;font-size:.92rem;margin:4px 0 12px}
+  table.sess th{text-align:left;font-size:.78rem;color:var(--muted);font-weight:800;padding:6px 6px;border-bottom:1.5px solid var(--line)}
+  table.sess td{padding:9px 6px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  table.sess td.num{text-align:right;white-space:nowrap;font-weight:800}
+  table.sess tr.det td{font-family:ui-monospace,Consolas,monospace;font-size:.78rem;color:var(--muted);word-break:break-word}
+  table.sess .x{background:none;border:0;color:var(--muted);font-size:1rem;cursor:pointer;padding:0 4px}
+  table.sess tr.main{cursor:pointer}
+  .empty{color:var(--muted);font-size:.92rem;padding:4px 0 10px}
+  .diag pre{white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Consolas,monospace;font-size:.75rem;
+            background:rgba(0,0,0,.25);border-radius:12px;padding:10px;max-height:300px;overflow:auto;color:#cfd3ff}
+  .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111433;color:#fff;
+         padding:11px 18px;border-radius:999px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:50;font-size:.95rem}
+  .foot{text-align:center;color:var(--muted);font-size:.78rem;margin-top:18px}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="back" href="test-skaner.html">← Test Skaner</a>
+  <h1>📷 Skaner kart</h1>
+  <span class="badge" id="countBadge">0 kart</span>
+</header>
+
+<main class="wrap">
+  <!-- START -->
+  <section class="card" id="viewStart">
+    <p class="lead">Zeskanuj kartę ucznia — wynik policzy się sam. Klucz odpowiedzi jest zapisany w kodzie QR na każdej karcie.</p>
+    <div class="stack">
+      <button class="btn primary big" id="btnLive" type="button">📷 Skanuj aparatem na żywo</button>
+      <label class="btn big" for="filePhoto" id="lblPhoto">📸 Zrób zdjęcie karty</label>
+      <label class="btn big" for="fileMany">🖼️ Wgraj zdjęcia z galerii</label>
+    </div>
+    <input class="sr" id="filePhoto" type="file" accept="image/*" capture="environment">
+    <input class="sr" id="fileMany" type="file" accept="image/*" multiple>
+    <div class="drop" id="dropZone">…albo upuść tutaj pliki ze zdjęciami kart</div>
+    <ul class="tips">
+      <li>✅ <span>Cała kartka w kadrze — muszą być widoczne <b>4 czarne kwadraty</b> w rogach.</span></li>
+      <li>💡 <span>Dobre światło, bez cienia telefonu. Najlepiej kartka na ciemniejszym blacie.</span></li>
+      <li>📐 <span>Telefon nad kartką, równolegle do niej. Kartka może być lekko obrócona.</span></li>
+      <li>🗂️ <span>Możesz wgrać od razu zdjęcia całej klasy — nazwa pliku zostanie podpisem wyniku.</span></li>
+    </ul>
+    <div class="notice" id="envNotice" hidden></div>
+  </section>
+
+  <!-- KAMERA NA ŻYWO -->
+  <section class="card" id="viewLive" hidden>
+    <div class="cam" id="camBox">
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="overlay"></canvas>
+      <div class="cam-status" id="camStatus">Uruchamiam aparat…</div>
+    </div>
+    <div class="row">
+      <button class="btn" id="btnStop" type="button">✖ Zakończ</button>
+      <button class="btn" id="btnTorch" type="button" hidden>💡 Latarka</button>
+      <button class="btn primary" id="btnNow" type="button">📸 Skanuj teraz</button>
+    </div>
+  </section>
+
+  <!-- PRACA -->
+  <section class="card center" id="viewBusy" hidden>
+    <div class="spinner"></div>
+    <div id="busyText" style="font-weight:800">Analizuję zdjęcie…</div>
+  </section>
+
+  <!-- BŁĄD -->
+  <section class="card" id="viewError" hidden>
+    <h2 id="errTitle">Nie udało się odczytać karty</h2>
+    <p id="errMsg" class="lead" style="margin-bottom:8px"></p>
+    <ul class="tips" id="errTips" style="margin-bottom:14px"></ul>
+    <div class="row">
+      <button class="btn" id="btnErrBack" type="button">← Wróć</button>
+      <button class="btn primary" id="btnErrRetry" type="button">↻ Spróbuj ponownie</button>
+    </div>
+  </section>
+
+  <!-- WYNIK -->
+  <section class="card" id="viewResult" hidden>
+    <div class="score">
+      <div class="ring" id="resRing"><div id="resPct">0%</div></div>
+      <div>
+        <div class="pts" id="resPts">0 <small>/ 0 pkt</small></div>
+        <div class="sub" id="resSub"></div>
+      </div>
+    </div>
+    <div class="notice" id="resWarn" hidden></div>
+    <label class="field" style="margin-top:12px"><span>Uczeń (opcjonalnie — do listy wyników)</span>
+      <input id="studentName" type="text" maxlength="60" autocomplete="off" placeholder="np. Jan Kowalski"></label>
+    <div class="legend"><span>🟩 dobrze</span><span>🟥 źle lub brak (—)</span><span>🟧 ⚠ do sprawdzenia</span><span>Dotknij zadania, aby poprawić odczyt.</span></div>
+    <div class="qgrid" id="qGrid"></div>
+    <details class="prev" id="prevBox"><summary>Pokaż zeskanowaną kartę</summary><canvas class="preview" id="previewCanvas"></canvas></details>
+    <div class="actions">
+      <button class="btn" id="btnDiscard" type="button">↺ Odrzuć</button>
+      <button class="btn primary" id="btnSaveNext" type="button">✔ Zapisz i skanuj dalej</button>
+    </div>
+  </section>
+
+  <!-- WYNIKI SESJI -->
+  <section class="card" id="sessionCard">
+    <h2>📋 Wyniki <span id="sessCount" class="muted"></span></h2>
+    <div id="sessEmpty" class="empty">Zapisane wyniki pojawią się tutaj. Zostają w tej przeglądarce do wyczyszczenia listy.</div>
+    <table class="sess" id="sessTable" hidden>
+      <thead><tr><th>#</th><th>Uczeń</th><th style="text-align:right">Wynik</th><th style="text-align:right">%</th><th></th></tr></thead>
+      <tbody id="sessBody"></tbody>
+    </table>
+    <div class="row" id="sessActions" hidden>
+      <button class="btn small" id="btnCopy" type="button" title="Kopiuj tabelę do wklejenia w Excelu lub Arkuszach">📋 Kopiuj</button>
+      <button class="btn small" id="btnCsv" type="button" title="Pobierz plik CSV (Excel)">⬇️ CSV</button>
+      <button class="btn small" id="btnClear" type="button">🗑️ Wyczyść</button>
+    </div>
+  </section>
+
+  <!-- DIAGNOSTYKA (zwinięta) -->
+  <details class="card diag" id="diagBox">
+    <summary>🔧 Diagnostyka</summary>
+    <p class="muted">Informacje techniczne do zgłaszania problemów. Zdjęcia są analizowane wyłącznie na tym urządzeniu.</p>
+    <pre id="diagEnv"></pre>
+    <pre id="diagLast">Brak skanu.</pre>
+    <canvas class="preview" id="diagCanvas" hidden></canvas>
+  </details>
+  <div class="foot">© 2026 Sowie Fiszki · Test Skaner · <a href="app.html" style="color:inherit">← Wróć do Sowie Fiszki</a></div>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" integrity="sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx" crossorigin="anonymous"></script>
+<script src="test-skaner-core.js"></script>
+<script>
+(function(){
+  'use strict';
+  var TS = window.TSCore, L = TS.LETTERS;
+  var $ = function(id){ return document.getElementById(id); };
+  var views = ['viewStart','viewLive','viewBusy','viewError','viewResult'];
+  var SESSION_KEY = 'ts_scanner_results_v1';
+
+  var state = {
+    current: null,      // wynik na ekranie
+    source: 'upload',   // live | photo | upload
+    lastKey: null,      // klucz z ostatniej poprawnie odczytanej karty (gdy QR na kolejnej nieczytelny)
+    retry: null
+  };
+
+  function show(id){
+    views.forEach(function(v){ $(v).hidden = v !== id; });
+    document.body.dataset.view = id;
+    if(id !== 'viewStart') window.scrollTo({top:0, behavior:'smooth'});
+  }
+  function toast(msg){
+    var t = $('toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(function(){ t.hidden = true; }, 2200);
+  }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function nextFrame(){ return new Promise(function(r){ requestAnimationFrame(function(){ setTimeout(r, 20); }); }); }
+
+  /* ---------- środowisko ---------- */
+  var hasCamApi = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  var secure = window.isSecureContext !== false;
+  (function env(){
+    var lines = [
+      'Adres: ' + location.protocol + '//' + location.host + location.pathname,
+      'Bezpieczny kontekst (HTTPS/localhost): ' + (secure ? 'tak' : 'NIE'),
+      'API aparatu (getUserMedia): ' + (hasCamApi ? 'tak' : 'NIE'),
+      'Biblioteka QR (jsQR): ' + (typeof window.jsQR === 'function' ? 'wczytana' : 'NIE WCZYTANA'),
+      'Przeglądarka: ' + navigator.userAgent
+    ];
+    $('diagEnv').textContent = lines.join('\n');
+    var n = $('envNotice'), msgs = [];
+    if(typeof window.jsQR !== 'function') msgs.push('⚠️ Nie wczytano biblioteki do odczytu kodów QR. Sprawdź połączenie z internetem i odśwież stronę.');
+    if(!secure) msgs.push('📷 Podgląd na żywo działa tylko na stronie <b>https://</b> (lub localhost). Użyj „Zrób zdjęcie” — to działa zawsze.');
+    else if(!hasCamApi) msgs.push('📷 Ta przeglądarka nie udostępnia aparatu stronom (np. przeglądarka w aplikacji Facebook/Messenger). Otwórz stronę w Chrome lub Safari albo użyj „Zrób zdjęcie”.');
+    if(msgs.length){ n.innerHTML = msgs.join('<br>'); n.hidden = false; }
+    if(!secure || !hasCamApi) $('btnLive').disabled = true;
+    // Na komputerze „Zrób zdjęcie” i tak otwiera wybór pliku
+    if(!matchMedia('(pointer:coarse)').matches) $('lblPhoto').textContent = '📸 Wybierz zdjęcie karty';
+  })();
+
+  /* ---------- wczytanie pliku (EXIF, duże zdjęcia) ---------- */
+  var MAX_SIDE = 2600;
+  function loadFile(file){
+    return new Promise(function(resolve, reject){
+      function draw(src, w0, h0){
+        var k = Math.min(1, MAX_SIDE / Math.max(w0, h0));
+        var w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        var g = c.getContext('2d', { willReadFrequently: true });
+        g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+        g.drawImage(src, 0, 0, w, h);
+        var data = g.getImageData(0, 0, w, h);
+        c.width = c.height = 0; // zwolnij pamięć (iOS)
+        return data;
+      }
+      function viaImg(){
+        var url = URL.createObjectURL(file), img = new Image();
+        img.onload = function(){ try { resolve(draw(img, img.naturalWidth, img.naturalHeight)); } catch(e){ reject(e); } finally { URL.revokeObjectURL(url); } };
+        img.onerror = function(){ URL.revokeObjectURL(url); reject(Object.assign(new Error('Nie mogę otworzyć tego pliku. Użyj zdjęcia JPG lub PNG (np. HEIC trzeba najpierw zapisać jako JPG).'), { code: 'LOAD' })); };
+        img.src = url;
+      }
+      if(window.createImageBitmap){
+        // imageOrientation: 'from-image' = obrót wg EXIF (zdjęcia z telefonu)
+        createImageBitmap(file, { imageOrientation: 'from-image' }).then(function(bmp){
+          try { resolve(draw(bmp, bmp.width, bmp.height)); } catch(e){ reject(e); } finally { if(bmp.close) bmp.close(); }
+        }, viaImg);
+      } else viaImg();
+    });
+  }
+
+  /* ---------- analiza ---------- */
+  function analyze(imageData, opts){
+    var res = TS.scan(imageData, Object.assign({ knownKey: state.lastKey }, opts || {}));
+    res.prevKeyText = state.lastKey ? state.lastKey.text : null;
+    if(res.keySource === 'qr') state.lastKey = res.key;
+    return res;
+  }
+
+  async function handleFiles(files, source){
+    files = Array.prototype.slice.call(files || []).filter(function(f){ return f && (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|bmp|gif)$/i.test(f.name)); });
+    if(!files.length) return;
+    state.source = source;
+    show('viewBusy');
+    if(files.length === 1){
+      $('busyText').textContent = 'Analizuję zdjęcie…';
+      await nextFrame();
+      try {
+        var img = await loadFile(files[0]);
+        var res = analyze(img);
+        res.fileName = files[0].name;
+        showResult(res);
+      } catch(e){ showError(e, function(){ show('viewStart'); }); }
+      return;
+    }
+    // wiele plików: każdy zapisujemy od razu na liście (nazwa pliku = podpis)
+    var ok = 0, bad = [];
+    for(var i = 0; i < files.length; i++){
+      $('busyText').textContent = 'Analizuję zdjęcie ' + (i + 1) + ' z ' + files.length + '…';
+      await nextFrame();
+      try {
+        var r = analyze(await loadFile(files[i]));
+        saveEntry(r, files[i].name.replace(/\.[^.]+$/, ''));
+        ok++;
+      } catch(e){ bad.push(files[i].name + ': ' + (e.message || e)); }
+    }
+    show('viewStart');
+    var n = $('envNotice');
+    n.className = 'notice' + (bad.length ? ' err' : '');
+    n.innerHTML = '✅ Zapisano wyników: <b>' + ok + '</b> z ' + files.length + '.' + (bad.length ? '<br>Nie udało się odczytać:<br>' + bad.map(esc).join('<br>') : '');
+    n.hidden = false;
+    $('sessionCard').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  $('filePhoto').addEventListener('change', function(e){ var f = e.target.files; handleFiles(f, 'photo'); e.target.value = ''; });
+  $('fileMany').addEventListener('change', function(e){ var f = e.target.files; handleFiles(f, 'upload'); e.target.value = ''; });
+  (function dnd(){
+    var dz = $('dropZone');
+    ['dragenter','dragover'].forEach(function(t){ document.addEventListener(t, function(e){ e.preventDefault(); dz.classList.add('over'); }); });
+    ['dragleave','drop'].forEach(function(t){ document.addEventListener(t, function(e){ e.preventDefault(); if(t === 'drop' || e.target === document.documentElement) dz.classList.remove('over'); }); });
+    document.addEventListener('drop', function(e){ if(e.dataTransfer && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files, 'upload'); });
+  })();
+
+  /* ---------- błędy ---------- */
+  var TIPS = {
+    NO_MARKERS: ['Wszystkie 4 czarne kwadraty w rogach muszą być widoczne na zdjęciu.', 'Połóż kartę na ciemniejszym tle i fotografuj z góry.', 'Unikaj cienia telefonu i odblasków lampy.'],
+    NO_QR: ['Podejdź trochę bliżej — kartka powinna wypełniać większość kadru.', 'Zdjęcie musi być ostre: przytrzymaj telefon nieruchomo, stuknij ekran, by ustawić ostrość.', 'Kod QR (prawy górny róg) nie może być zagięty ani zamazany.'],
+    ALIGN: ['Wyprostuj kartkę (bez zagięć) i połóż ją płasko.', 'Zrób ostrzejsze zdjęcie z góry.'],
+    FOREIGN_QR: ['Skanuj karty wydrukowane z generatora Test Skaner.'],
+    BAD_QR: ['Wydrukuj kartę ponownie z generatora.'],
+    LOAD: ['Użyj zdjęcia w formacie JPG lub PNG.'],
+    NO_JSQR: ['Sprawdź połączenie z internetem i odśwież stronę.']
+  };
+  var TITLES = { NO_MARKERS: 'Nie widzę karty', NO_QR: 'Nie mogę odczytać kodu QR', ALIGN: 'Karta niewyraźna', FOREIGN_QR: 'To nie jest karta Test Skaner', BAD_QR: 'Uszkodzony kod QR', LOAD: 'Nie mogę otworzyć pliku', NO_JSQR: 'Brak biblioteki QR' };
+  function showError(e, back){
+    var code = e && e.code || 'ERR';
+    $('errTitle').textContent = TITLES[code] || 'Nie udało się odczytać karty';
+    $('errMsg').textContent = (e && e.message) || String(e);
+    $('errTips').innerHTML = (TIPS[code] || ['Spróbuj zrobić zdjęcie jeszcze raz.']).map(function(t){ return '<li>👉 <span>' + esc(t) + '</span></li>'; }).join('');
+    diagError(e);
+    state.retry = back;
+    show('viewError');
+  }
+  $('btnErrBack').addEventListener('click', function(){ show('viewStart'); });
+  $('btnErrRetry').addEventListener('click', function(){
+    if(state.source === 'live') startLive();
+    else if(state.source === 'photo') { show('viewStart'); $('filePhoto').click(); }
+    else { show('viewStart'); $('fileMany').click(); }
+  });
+
+  /* ---------- wynik ---------- */
+  function renderScore(res){
+    var s = TS.grade(res.key, res.answers);
+    res.score = s;
+    var ring = $('resRing');
+    ring.style.setProperty('--p', s.pct);
+    ring.style.setProperty('--rc', s.pct >= 75 ? 'var(--ok)' : s.pct >= 50 ? 'var(--accent)' : 'var(--bad)');
+    $('resPct').textContent = (Math.round(s.pct)) + '%';
+    $('resPts').innerHTML = s.got + ' <small>/ ' + s.max + ' pkt</small>';
+    var open = res.key.tasks.filter(function(t){ return t.type === 'open'; }).length;
+    $('resSub').textContent = 'Zadań: ' + res.key.tasks.length + (open ? ' · otwarte (ocenia nauczyciel): ' + open : '');
+  }
+
+  function tileHtml(a, i){
+    if(a.type === 'open') return '<div class="q open"><span class="n">' + a.nr + '.</span><div class="a" style="font-size:1rem;margin-top:14px">✍️</div><div class="c">ocenia nauczyciel</div></div>';
+    var cls, sub, label = TS.answerLabel(a);
+    if(a.status === 'multi'){ cls = 'flag'; sub = 'kilka zazn.'; }
+    else if(a.status === 'blank'){ cls = 'bad'; sub = '✗ popr. ' + L[a.correct]; }
+    else if(a.ok){ cls = 'ok'; sub = '✓ dobrze'; }
+    else { cls = 'bad'; sub = '✗ popr. ' + L[a.correct]; }
+    if(a.uncertain && a.status === 'ok') cls += ' unsure';
+    if(a.manual) cls += ' manual';
+    var opts = '<option value="-"' + (a.status === 'blank' ? ' selected' : '') + '>— brak odpowiedzi</option>';
+    for(var k = 0; k < a.options; k++) opts += '<option value="' + k + '"' + (a.status === 'ok' && a.marked === k ? ' selected' : '') + '>' + L[k] + (k === a.correct ? ' (poprawna)' : '') + '</option>';
+    if(a.status === 'multi') opts = '<option value="" selected>' + label + ' — wybierz</option>' + opts;
+    return '<div class="q ' + cls + '"><span class="n">' + a.nr + '.</span><div class="a">' + esc(label) + '</div><div class="c">' + sub + '</div>' +
+           '<select data-i="' + i + '" aria-label="Popraw odpowiedź w zadaniu ' + a.nr + '">' + opts + '</select></div>';
+  }
+
+  function renderTiles(res){
+    $('qGrid').innerHTML = res.answers.map(tileHtml).join('');
+  }
+  $('qGrid').addEventListener('change', function(e){
+    var sel = e.target; if(sel.tagName !== 'SELECT' || !state.current) return;
+    var a = state.current.answers[+sel.dataset.i];
+    if(sel.value === '') return;
+    if(sel.value === '-'){ a.status = 'blank'; a.marked = null; a.marks = []; }
+    else { a.status = 'ok'; a.marked = +sel.value; a.marks = [a.marked]; }
+    a.manual = true; a.uncertain = false;
+    renderScore(state.current); renderTiles(state.current); renderWarn(state.current);
+  });
+
+  function renderWarn(res){
+    var w = [];
+    if(res.keySource === 'session') w.push('Kod QR na tej karcie był nieczytelny — użyłem klucza z poprzedniej karty. Upewnij się, że to ten sam test.');
+    else if(res.prevKeyText && res.prevKeyText !== res.key.text) w.push('Ta karta ma <b>inny klucz</b> niż poprzednia (inny test lub inna grupa).');
+    var flagged = res.answers.filter(function(a){ return !a.manual && (a.status === 'multi' || (a.status === 'ok' && a.uncertain)); });
+    if(flagged.length) w.push('Sprawdź zadania: <b>' + flagged.map(function(a){ return a.nr; }).join(', ') + '</b> (kilka zaznaczeń albo słaby ślad). Dotknij kafelka, aby poprawić.');
+    if(res.version === 2) w.push('To karta w starym formacie — odczytuję ją, ale nowe karty z generatora skanują się pewniej.');
+    var n = $('resWarn'); n.innerHTML = w.map(function(x){ return '⚠️ ' + x; }).join('<br>'); n.hidden = !w.length;
+  }
+
+  function drawSheet(canvas, res){
+    var sh = res.sheet, maxW = 900, k = Math.min(1, maxW / sh.w);
+    canvas.width = Math.round(sh.w * k); canvas.height = Math.round(sh.h * k);
+    var g = canvas.getContext('2d');
+    var tmp = document.createElement('canvas'); tmp.width = sh.w; tmp.height = sh.h;
+    var id = tmp.getContext('2d').createImageData(sh.w, sh.h), d = id.data;
+    for(var i = 0, j = 0; i < sh.gray.length; i++, j += 4){ d[j] = d[j+1] = d[j+2] = sh.gray[i]; d[j+3] = 255; }
+    tmp.getContext('2d').putImageData(id, 0, 0);
+    g.drawImage(tmp, 0, 0, canvas.width, canvas.height);
+    g.lineWidth = Math.max(2, 3 * k);
+    var half = sh.half * k + 2;
+    res.answers.forEach(function(a, qi){
+      var cells = sh.cells[qi]; if(!cells) return;
+      cells.forEach(function(c, j){
+        var marked = a.marks && a.marks.indexOf(j) >= 0, isC = j === a.correct;
+        if(!marked && !isC) return;
+        g.strokeStyle = marked ? (a.status === 'multi' ? '#ff9f1a' : (isC ? '#16a34a' : '#e11d48')) : '#2563eb';
+        g.setLineDash(marked ? [] : [5, 4]);
+        g.strokeRect(c.x * k - half, c.y * k - half, half * 2, half * 2);
+      });
+    });
+    g.setLineDash([]);
+  }
+
+  function showResult(res){
+    state.current = res;
+    renderScore(res); renderTiles(res); renderWarn(res);
+    $('studentName').value = res.fileName && state.source === 'upload' ? res.fileName.replace(/\.[^.]+$/, '') : '';
+    $('prevBox').open = false;
+    drawSheet($('previewCanvas'), res);
+    diagResult(res);
+    show('viewResult');
+    if(navigator.vibrate) try { navigator.vibrate(60); } catch(_){}
+  }
+
+  $('btnDiscard').addEventListener('click', function(){ state.current = null; nextScan(); });
+  $('btnSaveNext').addEventListener('click', function(){
+    if(state.current){
+      saveEntry(state.current, $('studentName').value.trim()); toast('✔ Zapisano wynik');
+      // ta sama karta zwykle dalej leży pod aparatem — nie zapisuj jej drugi raz, dopóki nie zniknie z kadru
+      if(state.source === 'live') live.savedSig = state.current.sig || null;
+    }
+    state.current = null;
+    nextScan();
+  });
+  function nextScan(){
+    if(state.source === 'live') startLive();
+    else if(state.source === 'photo'){ show('viewStart'); $('filePhoto').click(); }
+    else show('viewStart');
+  }
+
+  /* ---------- lista wyników ---------- */
+  function loadSession(){ try { return JSON.parse(localStorage.getItem(SESSION_KEY)) || []; } catch(e){ return []; } }
+  function storeSession(list){ try { localStorage.setItem(SESSION_KEY, JSON.stringify(list)); } catch(e){} }
+  function saveEntry(res, name){
+    var s = TS.grade(res.key, res.answers);
+    var list = loadSession();
+    list.push({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      name: name || '', at: new Date().toISOString(), got: s.got, max: s.max, pct: s.pct,
+      ans: res.answers.map(function(a){ return a.type === 'open' ? 'otw.' : TS.answerLabel(a); }),
+      ok: res.answers.map(function(a){ return a.type === 'open' ? null : !!a.ok; }),
+      flags: res.answers.filter(function(a){ return !a.manual && (a.status === 'multi' || a.uncertain); }).length,
+      manual: res.answers.filter(function(a){ return a.manual; }).length,
+      key: res.key.text, keySource: res.keySource
+    });
+    storeSession(list); renderSession();
+  }
+  function renderSession(){
+    var list = loadSession(), tb = $('sessBody');
+    $('countBadge').textContent = list.length + (list.length === 1 ? ' karta' : (list.length % 10 >= 2 && list.length % 10 <= 4 && (list.length % 100 < 10 || list.length % 100 >= 20)) ? ' karty' : ' kart');
+    $('sessCount').textContent = list.length ? '(' + list.length + ')' : '';
+    $('sessEmpty').hidden = !!list.length; $('sessTable').hidden = !list.length; $('sessActions').hidden = !list.length;
+    tb.innerHTML = list.map(function(e, i){
+      var det = e.ans.map(function(a, k){ return (k + 1) + ':' + a + (e.ok[k] === true ? '✓' : e.ok[k] === false ? '✗' : ''); }).join('  ');
+      return '<tr class="main" data-i="' + i + '"><td>' + (i + 1) + '</td><td>' + (esc(e.name) || '<span class="muted">bez nazwy</span>') + (e.flags ? ' ⚠️' : '') + (e.manual ? ' ✎' : '') + '</td>' +
+             '<td class="num">' + e.got + '/' + e.max + '</td><td class="num">' + Math.round(e.pct) + '%</td>' +
+             '<td><button class="x" data-del="' + i + '" title="Usuń wpis" aria-label="Usuń wpis">✕</button></td></tr>' +
+             '<tr class="det" data-d="' + i + '" hidden><td></td><td colspan="4">' + esc(det) + '</td></tr>';
+    }).join('');
+  }
+  $('sessBody').addEventListener('click', function(e){
+    var del = e.target.closest('[data-del]');
+    if(del){
+      var list = loadSession(), i = +del.dataset.del;
+      if(confirm('Usunąć wynik ' + (list[i].name || '#' + (i + 1)) + '?')){ list.splice(i, 1); storeSession(list); renderSession(); }
+      return;
+    }
+    var tr = e.target.closest('tr.main'); if(!tr) return;
+    var d = $('sessBody').querySelector('tr[data-d="' + tr.dataset.i + '"]'); if(d) d.hidden = !d.hidden;
+  });
+  function table(sep){
+    var list = loadSession(), n = 0;
+    list.forEach(function(e){ n = Math.max(n, e.ans.length); });
+    var head = ['Lp', 'Uczeń', 'Punkty', 'Maks', 'Procent', 'Data'];
+    for(var k = 1; k <= n; k++) head.push('Z' + k);
+    var rows = [head];
+    list.forEach(function(e, i){
+      var r = [i + 1, e.name, e.got, e.max, String(e.pct).replace('.', ','), new Date(e.at).toLocaleString('pl-PL')];
+      for(var k = 0; k < n; k++) r.push(e.ans[k] == null ? '' : e.ans[k]);
+      rows.push(r);
+    });
+    return rows.map(function(r){ return r.map(function(c){ c = String(c); return /["\n;\t]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(sep); }).join('\r\n');
+  }
+  $('btnCopy').addEventListener('click', function(){
+    var txt = table('\t');
+    (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(
+      function(){ toast('📋 Skopiowano — wklej w Excelu lub Arkuszach'); },
+      function(){ var ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('📋 Skopiowano'); } catch(e){ toast('Nie udało się skopiować'); } ta.remove(); });
+  });
+  $('btnCsv').addEventListener('click', function(){
+    var blob = new Blob(['﻿' + table(';')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'wyniki-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+  });
+  $('btnClear').addEventListener('click', function(){
+    if(confirm('Wyczyścić całą listę wyników? Tego nie da się cofnąć.')){ storeSession([]); state.lastKey = null; renderSession(); }
+  });
+
+  /* ---------- aparat na żywo ---------- */
+  var video = $('video'), overlay = $('overlay'), live = { stream: null, running: false, timer: 0, busy: false, sig: null, sigAt: 0, noQr: 0, force: false, savedSig: null, wake: null };
+  var grab = document.createElement('canvas'), grabCtx = grab.getContext('2d', { willReadFrequently: true });
+
+  function camStatus(text, kind){ var s = $('camStatus'); s.textContent = text; s.className = 'cam-status' + (kind ? ' ' + kind : ''); }
+
+  async function startLive(){
+    state.source = 'live';
+    show('viewLive');
+    if(!secure || !hasCamApi){ showError(Object.assign(new Error(!secure ? 'Aparat działa tylko na stronie https:// (albo localhost).' : 'Ta przeglądarka nie udostępnia aparatu.'), { code: 'CAM' }), null); return; }
+    if(live.stream && live.stream.active){ resumeLoop(); return; }
+    camStatus('Uruchamiam aparat…');
+    try {
+      var stream;
+      try {
+        // resizeMode 'none' = pełna klatka z matrycy. Bez tego Chrome potrafi przyciąć obraz do żądanych proporcji
+        // (np. pionowy podgląd → kwadrat) i odciąć górę/dół karty razem z kodem QR.
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, resizeMode: { ideal: 'none' } } });
+      } catch(e1){
+        if(e1 && (e1.name === 'OverconstrainedError' || e1.name === 'ConstraintNotSatisfiedError')) stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+        else throw e1;
+      }
+      live.stream = stream;
+      video.setAttribute('playsinline', ''); video.muted = true;
+      video.srcObject = stream;
+      try { await video.play(); } catch(_){ /* iOS: autoplay+muted+playsinline wystarczy */ }
+      var track = stream.getVideoTracks()[0], caps = track && track.getCapabilities ? track.getCapabilities() : {};
+      $('btnTorch').hidden = !(caps && caps.torch);
+      if(caps && caps.focusMode && caps.focusMode.indexOf('continuous') >= 0) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function(){});
+      try { if(navigator.wakeLock) live.wake = await navigator.wakeLock.request('screen'); } catch(_){}
+      resumeLoop();
+    } catch(e){
+      var msg;
+      var name = e && e.name;
+      if(name === 'NotAllowedError' || name === 'SecurityError') msg = 'Brak zgody na użycie aparatu. Zezwól na aparat w ustawieniach przeglądarki (ikona 🔒 obok adresu strony) i spróbuj ponownie — albo użyj „Zrób zdjęcie”.';
+      else if(name === 'NotFoundError' || name === 'OverconstrainedError') msg = 'Nie znaleziono aparatu w tym urządzeniu. Użyj „Wgraj zdjęcia”.';
+      else if(name === 'NotReadableError' || name === 'AbortError') msg = 'Aparat jest zajęty przez inną aplikację lub kartę przeglądarki. Zamknij ją i spróbuj ponownie.';
+      else msg = 'Nie udało się włączyć aparatu: ' + ((e && e.message) || e);
+      stopLive();
+      showError(Object.assign(new Error(msg), { code: 'CAM' }), null);
+    }
+  }
+  TIPS.CAM = ['Możesz zawsze użyć „Zrób zdjęcie” — otwiera zwykły aparat telefonu.'];
+  TITLES.CAM = 'Aparat niedostępny';
+
+  function resumeLoop(){
+    live.running = true; live.sig = null; live.noQr = 0; live.force = false;
+    camStatus('Skieruj aparat na kartę — 4 czarne kwadraty w kadrze');
+    clearTimeout(live.timer); live.timer = setTimeout(tick, 150);
+  }
+  function stopLive(){
+    live.running = false; clearTimeout(live.timer);
+    if(live.stream){ live.stream.getTracks().forEach(function(t){ t.stop(); }); live.stream = null; }
+    video.srcObject = null;
+    if(live.wake){ try { live.wake.release(); } catch(_){} live.wake = null; }
+    var g = overlay.getContext('2d'); g.clearRect(0, 0, overlay.width, overlay.height);
+  }
+  $('btnLive').addEventListener('click', startLive);
+  $('btnStop').addEventListener('click', function(){ stopLive(); show('viewStart'); });
+  $('btnNow').addEventListener('click', function(){ live.force = true; camStatus('Szukam karty…'); });
+  var torchOn = false;
+  $('btnTorch').addEventListener('click', function(){
+    var t = live.stream && live.stream.getVideoTracks()[0]; if(!t) return;
+    t.applyConstraints({ advanced: [{ torch: !torchOn }] }).then(function(){ torchOn = !torchOn; $('btnTorch').textContent = torchOn ? '💡 Latarka: wł.' : '💡 Latarka'; }, function(){ toast('Latarka niedostępna'); });
+  });
+
+  function grabFrame(){
+    var vw = video.videoWidth, vh = video.videoHeight; if(!vw || !vh) return null;
+    var k = Math.min(1, 1920 / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
+    if(grab.width !== w || grab.height !== h){ grab.width = w; grab.height = h; }
+    grabCtx.drawImage(video, 0, 0, w, h);
+    return grabCtx.getImageData(0, 0, w, h);
+  }
+
+  function drawOverlay(quad, frameW, frameH, ok){
+    var box = $('camBox').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    var W = Math.round(box.width * dpr), H = Math.round(box.height * dpr);
+    if(overlay.width !== W || overlay.height !== H){ overlay.width = W; overlay.height = H; }
+    var g = overlay.getContext('2d'); g.clearRect(0, 0, W, H);
+    if(!quad || !frameW) return;
+    var k = Math.min(W / frameW, H / frameH), ox = (W - frameW * k) / 2, oy = (H - frameH * k) / 2; // object-fit: contain
+    g.lineWidth = 4 * dpr; g.strokeStyle = ok ? '#3ddc97' : '#ffd166'; g.fillStyle = ok ? 'rgba(61,220,151,.15)' : 'rgba(255,209,102,.10)';
+    g.beginPath();
+    quad.forEach(function(p, i){ var x = ox + p.x * k, y = oy + p.y * k; if(i) g.lineTo(x, y); else g.moveTo(x, y); });
+    g.closePath(); g.fill(); g.stroke();
+  }
+
+  async function tick(){
+    if(!live.running) return;
+    if(document.hidden || live.busy || video.readyState < 2){ live.timer = setTimeout(tick, 200); return; }
+    live.busy = true;
+    var frame = grabFrame();
+    if(frame){
+      try {
+        var useKey = live.noQr >= 6 || live.force ? state.lastKey : null;
+        var res = TS.scan(frame, { knownKey: useKey, fast: true });
+        drawOverlay(res.quad, frame.width, frame.height, true);
+        var sig = res.key.text + '|' + res.answers.map(TS.answerLabel).join(',');
+        var t = Date.now();
+        if(sig === live.savedSig && !live.force){
+          camStatus('Ta karta jest już zapisana — połóż następną', 'ok');
+          live.busy = false; live.timer = setTimeout(tick, 150); return;
+        }
+        if(live.force || (live.sig === sig && t - live.sigAt < 3000)){
+          res.sig = sig;
+          live.running = false; live.force = false;
+          res.prevKeyText = state.lastKey ? state.lastKey.text : null;
+          if(res.keySource === 'qr') state.lastKey = res.key;
+          live.busy = false;
+          showResult(res);   // aparat zostaje włączony — „Zapisz i skanuj dalej” wraca od razu do podglądu
+          return;
+        }
+        live.sig = sig; live.sigAt = t;
+        camStatus('Karta wykryta — nie ruszaj telefonu…', 'ok');
+      } catch(e){
+        live.sig = null;
+        drawOverlay(e.quad || null, frame.width, frame.height, false);
+        if(e.code === 'NO_QR'){ live.noQr++; camStatus('Widzę kartę — podejdź bliżej, by odczytać kod QR', 'warn'); }
+        else if(e.code === 'ALIGN') camStatus('Trzymaj nieruchomo, kartka płasko…', 'warn');
+        else if(e.code === 'FOREIGN_QR' || e.code === 'BAD_QR') camStatus(e.message, 'warn');
+        else if(e.code === 'NO_JSQR'){ live.busy = false; stopLive(); showError(e, null); return; }
+        else { live.noQr = 0; live.savedSig = null; camStatus('Szukam karty — 4 czarne kwadraty w kadrze'); }
+        diagError(e);
+      }
+    }
+    live.busy = false;
+    live.timer = setTimeout(tick, 90);
+  }
+
+  document.addEventListener('visibilitychange', function(){
+    // iOS/Android zatrzymują aparat w tle — po powrocie włącz go ponownie
+    if(!document.hidden && document.body.dataset.view === 'viewLive' && (!live.stream || !live.stream.active)){ live.stream = null; startLive(); }
+  });
+  window.addEventListener('pagehide', stopLive);
+
+  /* ---------- diagnostyka ---------- */
+  function diagResult(res){
+    var lines = [
+      'Wersja karty: v' + res.version + (res.version === 2 ? ' (stary format)' : ''),
+      'Klucz (QR): ' + res.qrText + (res.keySource === 'session' ? '  [QR nieczytelny — klucz z poprzedniej karty]' : ''),
+      'Zdjęcie: ' + res.image.w + '×' + res.image.h + ' px · dopasowanie kratek: ' + res.align + ' · progowanie znaczników: ' + res.markerStrategy,
+      'Czas [ms]: ' + JSON.stringify(res.timing),
+      'Znaczniki (px): ' + res.quad.map(function(p){ return '(' + Math.round(p.x) + ',' + Math.round(p.y) + ')'; }).join(' '),
+      '',
+      'Zad. | odczyt | ciemność kratek ponad tło (A, B, C…)'
+    ];
+    res.answers.forEach(function(a){
+      if(a.type === 'open') lines.push(pad(a.nr) + ' | otwarte');
+      else lines.push(pad(a.nr) + ' | ' + (TS.answerLabel(a) + '     ').slice(0, 6) + ' | ' + a.e.map(function(x){ return x.toFixed(2); }).join('  ') + (a.uncertain ? '  ⚠' : ''));
+    });
+    $('diagLast').textContent = lines.join('\n');
+    var c = $('diagCanvas'); drawSheet(c, res); c.hidden = false;
+    window.__tsLastResult = { ok: true, version: res.version, answers: res.answers.map(TS.answerLabel), status: res.answers.map(function(a){ return a.status; }),
+      e: res.answers.map(function(a){ return a.e || null; }), score: res.score, keySource: res.keySource, align: res.align, timing: res.timing, qr: res.qrText };
+  }
+  function diagError(e){
+    $('diagLast').textContent = 'Ostatni błąd: [' + (e && e.code || '?') + '] ' + ((e && e.message) || e) + (e && e.timing ? '\nCzas [ms]: ' + JSON.stringify(e.timing) : '') + (e && e.candidates != null ? '\nKandydaci na znaczniki: ' + e.candidates : '');
+    window.__tsLastResult = { ok: false, code: e && e.code, message: e && e.message };
+  }
+  function pad(n){ return ('  ' + n).slice(-3); }
+
+  renderSession();
+  show('viewStart');
+})();
+</script>
+</body>
+</html>
