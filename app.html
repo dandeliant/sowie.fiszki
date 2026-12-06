@@ -12552,7 +12552,7 @@ function onQuiz(btn, ok, correct) {
   _recordAnswerLogged(good);
   document.getElementById('qSpeak').style.display = 'block';
   spkForeign(correct);
-  if (good) { fxRunNote(true); setTimeout(() => rate(_gradeGood()), 1500); }
+  if (good) { fxRunNote(true); afterSpeech(() => rate(_gradeGood()), 1500); }   // 🔊 nowe słówko po wymowie odpowiedzi
   else { fxFixShow('quizArea', true); fxLater(() => rate('hard'), 1500, 'quizArea'); }   // 💡 po błędzie: odpowiedź + zdanie (klik / Enter — dalej)
 }
 
@@ -12920,7 +12920,7 @@ function checkType() {
     spkForeign(hit);
     // połowa liter = duża podpowiedź → słówko wraca za chwilę (bez XP); 🔊 / pierwsza litera → Trudne
     if (hint >= 3) { trackMissed(); sessErrorCount++; }
-    setTimeout(() => rate(good ? _gradeGood() : (hint >= 3 ? 'again' : 'hard')), 1500);
+    afterSpeech(() => rate(good ? _gradeGood() : (hint >= 3 ? 'again' : 'hard')), 1500);   // 🔊 po wymowie
     return;
   }
   // Zle wpisanie
@@ -13284,7 +13284,7 @@ function checkMissing() {
     playOk(); bounce('missingArea'); particles(true); owlR(good ? 'easy' : 'hard');
     _recordAnswerLogged(good);
     spkForeign(cor);
-    setTimeout(() => rate(good ? _gradeGood() : 'hard'), 1500);
+    afterSpeech(() => rate(good ? _gradeGood() : 'hard'), 1500);   // 🔊 po wymowie
     return;
   }
   typeAttempts++;
@@ -13295,7 +13295,7 @@ function checkMissing() {
     r.className = 'type-result err';
     r.innerHTML = '✗ Poprawna odpowiedź: <span class="ar">' + esc(cor) + '</span>' + (junkEnd ? '' : '<br>Twoja: ' + letterDiffHtml(u, cor));
     spkForeign(cor);
-    setTimeout(() => rate('again'), 1600);
+    afterSpeech(() => rate('again'), 1600);   // 🔊 po wymowie
   } else {
     r.className = 'type-result err';
     r.innerHTML = '✗ Prawie! Popraw litery i spróbuj jeszcze raz:<br>' + letterDiffHtml(u, cor);
@@ -13380,7 +13380,7 @@ function checkTF(userSaysTrue) {
   }
   spkForeign(getA(curIdx));
   fxRunNote(ok);   // 🔥 seria
-  if (ok) setTimeout(() => rate(_gradeGood()), 1500);
+  if (ok) afterSpeech(() => rate(_gradeGood()), 1500);   // 🔊 po wymowie
   else { fxFixShow('tfArea', false); fxLater(() => rate('again'), 1500, 'tfArea'); }   // 💡 po błędzie: zdanie (klik / Enter — dalej)
 }
 
@@ -14085,7 +14085,7 @@ function _tryCustomAudio(text, lang) {
   const wordField = (lang === 'pl') ? 0 : 1;
   const playUrl = (url) => {
     if (!url) return false;
-    try { const a = new Audio(url); a.play().catch(() => {}); return true; }
+    try { const a = new Audio(url); window._sfSpkAudio = a; a.play().catch(() => {}); return true; }
     catch(e) { return false; }
   };
   for (const uk of Object.keys(book.units)) {
@@ -14225,7 +14225,7 @@ function _speakTargetCurr(){
           const url = DB.getWordAudioUrl(currentBookId, uk, wordPl, 'en');
           if (url) {
             try {
-              const a = new Audio(url);
+              const a = new Audio(url); window._sfSpkAudio = a;
               a.play().catch(() => spk(wordTarget, getBookLang()));
               return;
             } catch(e) { /* fallback do TTS */ }
@@ -16290,7 +16290,28 @@ function fxFixShow(areaId, withAnswer) {
   el.classList.add('on');
   return true;
 }
-// Przejście dalej po `ms` (jak dotąd), które uczeń może przyspieszyć kliknięciem w obszar trybu albo Enterem.
+// 🔊 Lektor kończy wymowę odpowiedzi, zanim pokaże się nowe słówko (auto-lektor nowej karty woła
+// speechSynthesis.cancel() i urywał poprzednią wymowę). Mówi: TTS (speaking / pending) albo nagranie (_sfSpkAudio).
+function _spkBusy() {
+  try { if (typeof speechSynthesis !== 'undefined' && (speechSynthesis.speaking || speechSynthesis.pending)) return true; } catch(e) {}
+  const a = window._sfSpkAudio;
+  return !!(a && !a.paused && !a.ended);
+}
+// fn po `ms` (jak dotąd), ale nie w trakcie wymowy: czeka na jej koniec (+ ok. 0,25 s ciszy), najwyżej ms + SPK_WAIT_MAX.
+// Nie przechodzi, gdy karta już się zmieniła (np. zmiana trybu / kierunku w międzyczasie).
+const SPK_WAIT_MAX = 6000;
+function afterSpeech(fn, ms) {
+  const shown = _cardShownAt, t0 = Date.now();
+  let idle = 0;
+  const tick = () => {
+    if (_cardShownAt !== shown) return;
+    if (Date.now() - t0 < ms + SPK_WAIT_MAX && _spkBusy()) { idle = 0; setTimeout(tick, 120); return; }
+    if (++idle < 2 && Date.now() - t0 < ms + SPK_WAIT_MAX) { setTimeout(tick, 120); return; }   // drugi odczyt — przerwa między słowami
+    fn();
+  };
+  setTimeout(() => { if (_spkBusy()) tick(); else if (_cardShownAt === shown) fn(); }, ms);
+}
+// Przejście dalej po `ms` (jak dotąd, a gdy lektor jeszcze czyta odpowiedź — po jej końcu), które uczeń może przyspieszyć kliknięciem w obszar trybu albo Enterem.
 function fxLater(fn, ms, areaId) {
   const o = { done: false, area: document.getElementById(areaId) };
   o.off = () => {
@@ -16301,7 +16322,14 @@ function fxLater(fn, ms, areaId) {
   o.fire = () => { if (o.done) return; o.done = true; o.off(); fn(); };
   o.key = e => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); e.stopPropagation(); o.fire(); } };
   o.click = e => { if (e.target && e.target.closest && e.target.closest('.btn-speak, .btn-speak-xs')) return; o.fire(); };
-  o.t = setTimeout(o.fire, ms);
+  o.wait = () => {   // 🔊 nie urywaj wymowy odpowiedzi
+    if (o.done) return;
+    if (_spkBusy() && Date.now() - o.t0 < ms + SPK_WAIT_MAX) { o.idle = 0; o.t = setTimeout(o.wait, 120); return; }
+    if (o.spoke && ++o.idle < 2) { o.t = setTimeout(o.wait, 120); return; }
+    o.fire();
+  };
+  o.t0 = Date.now(); o.idle = 0;
+  o.t = setTimeout(() => { o.spoke = _spkBusy(); o.wait(); }, ms);
   o.arm = setTimeout(() => {   // dopiero po kliknięciu, które dało odpowiedź
     if (o.done) return;
     document.addEventListener('keydown', o.key, true);
@@ -25747,7 +25775,7 @@ function wgEnd(won, v) {
     res.innerHTML = (won ? (first ? '✓ Brawo! ' : '✓ Dobrze! ') : '✗ Poprawna odpowiedź: ')
       + '<span class="ar">' + escHtml(getQ(curIdx)) + ' → ' + escHtml(getA(curIdx)) + '</span>';
   }
-  if (first) { fxRunNote(true); setTimeout(() => rate(_gradeGood()), 1500); }
+  if (first) { fxRunNote(true); afterSpeech(() => rate(_gradeGood()), 1500); }   // 🔊 po wymowie
   else { fxFixShow('wgArea', false); fxLater(() => rate(won ? 'hard' : 'again'), won ? 1700 : 2600, 'wgArea'); }   // 💡 zdanie ze słówkiem (klik / Enter — dalej)
 }
 function wgGiveUp() {
