@@ -70,6 +70,7 @@ export default async function scriptView(root, params) {
     h('div', { class: 'card row' },
       btn(t('script.exportRole'), () => exportRole(script), { cls: 'btn-sm', icon: 'download', disabled: !script.myRoles.length }),
       btn(t('script.printRole'), () => navigate('#/learn/read?print=1'), { cls: 'btn-sm', icon: 'file', disabled: !script.myRoles.length }),
+      linkBtn(t('pcards.title'), '#/learn/print', { cls: 'btn-sm', icon: 'scissors' }),
       btn(t('script.exportText'), () => downloadBlob(new Blob([itemsToText(script)], { type: 'text/plain;charset=utf-8' }), safeFileName(script.title) + '.txt'), { cls: 'btn-sm', icon: 'download' }),
       btn(t('script.exportJson'), () => downloadBlob(new Blob([JSON.stringify({ app: 'ActoMind', version: 1, scripts: [script], progress: [p] }, null, 2)], { type: 'application/json' }), safeFileName(script.title) + '.actomind.json'), { cls: 'btn-sm', icon: 'download' }),
       linkBtn(t('rehearse.studio'), '#/studio', { cls: 'btn-sm', icon: 'headphones' })),

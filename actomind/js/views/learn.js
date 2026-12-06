@@ -30,6 +30,7 @@ export default async function learnView(root) {
       modeTile('#/learn/listen', 'headphones', t('modes.listen.title'), t('modes.listen.desc')),
       modeTile('#/learn/chunks', 'split', t('modes.chunks.title'), t('modes.chunks.desc')),
       modeTile('#/learn/exercises', 'puzzle', t('modes.exercises.title'), t('modes.exercises.desc')),
+      modeTile('#/learn/print', 'scissors', t('pcards.title'), t('pcards.tile')),
       modeTile('#/learn/mentor', 'feather', t('modes.mentor.title'), t('modes.mentor.desc'), true)),
     h('p', { class: 'hint', style: { marginTop: '14px' } }, tn('learn.statusLine', st.total, { mastered: st.mastered, hard: st.hard })),
   );
