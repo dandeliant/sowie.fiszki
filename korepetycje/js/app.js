@@ -600,6 +600,12 @@ window.TF = window.TF || {};
     items.push({ label: 'Profil ucznia', icon: 'user', onClick: () => R().go('#/students/' + l.studentId) });
     items.push({ label: series ? 'Edytuj zajęcia / serię' : 'Edytuj zajęcia', icon: 'edit', onClick: () => F().lesson({ id: l.id }) });
     items.push({ label: '📄 Kopiuj zajęcia', onClick: () => F().copyLesson(l.id) });
+    if (!c.isCancelled(l) && l.status !== 'rescheduled') {
+      items.push({ label: '📅 Dodaj do Kalendarza Google', onClick: () => {
+        const st = S().settings().icalExport || {};
+        window.open(window.TF.ICal.googleUrl(l, { names: st.names || 'full', details: st.details !== false }), '_blank', 'noopener');
+      } });
+    }
     // lekcja z serii: okno zapyta „Tylko ta lekcja / Ta i następne / Wszystkie w serii”
     items.push({ label: series ? 'Usuń zajęcia / serię…' : 'Usuń zajęcia', icon: 'trash', danger: true, onClick: () => F().deleteLesson(l.id) });
 
@@ -681,6 +687,7 @@ window.TF = window.TF || {};
       studentId: el.getAttribute('data-student') || undefined
     }));
     ui.action('addBlock', (el) => F().block({ date: el.getAttribute('data-date') || undefined }));
+    ui.action('exportCalendar', (el) => F().exportCalendar({ date: el.getAttribute('data-date') || '', range: el.getAttribute('data-range') || '' }));
     ui.action('cancelPeriod', (el) => F().cancelPeriod({
       from: el.getAttribute('data-from') || el.getAttribute('data-date') || undefined,
       to: el.getAttribute('data-to') || undefined,

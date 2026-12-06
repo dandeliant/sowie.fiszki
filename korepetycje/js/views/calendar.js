@@ -63,6 +63,7 @@
         '<button class="' + (mode() === m[0] ? 'is-active' : '') + '" data-action="calMode" data-mode="' + m[0] + '">' + m[1] + '</button>').join('') + '</div>' +
       '<button class="btn btn--sm" data-action="go" data-route="#/print?week=' + U.startOfWeek(anchor()) + '" data-tip="Wydrukuj szablon tygodnia">' +
         icon('printer', 15) + '</button>' +
+      '<button class="btn btn--sm" data-action="exportCalendar" data-date="' + (mode() === 'day' ? anchor() : '') + '" data-tip="Eksport zajęć do Kalendarza Google (plik .ics albo pojedyncze zajęcia)">📤 Do Google</button>' +
       '<button class="btn btn--sm" data-action="cancelPeriod" data-date="' + (mode() === 'day' ? anchor() : '') + '" data-tip="Odwołaj wszystkie zajęcia w dniu albo okresie (święta, ferie)">🗓️ Odwołaj dzień / okres</button>' +
       '<button class="btn btn--sm" data-action="addBlock" data-date="' + (mode() === 'day' ? anchor() : '') + '" data-tip="Praca w innej szkole, zajęty czas, odpoczynek — na czerwono">⛔ Niedostępność</button>' +
       '<button class="btn btn--brand btn--sm" data-action="addLesson"><span class="plus">+</span> Dodaj zajęcia</button>' +

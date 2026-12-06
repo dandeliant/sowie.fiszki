@@ -2171,6 +2171,121 @@ window.TF = window.TF || {};
      ODWOŁANIE DNIA / OKRESU — święta, ferie, dzień wolny (przyczyny niezależne)
      draft: { from, to, reason }
      ============================================================ */
+  /* ============================================================
+     📤 EKSPORT DO KALENDARZA (Google / telefon / Outlook):
+     plik .ics z zakresu albo „➕ Google” przy pojedynczych zajęciach
+     draft: { range: future|thisWeek|nextWeek|day|custom, date }
+     ============================================================ */
+  F.exportCalendar = function (draft) {
+    draft = draft || {};
+    const IC = window.TF.ICal;
+    const saved = S().settings().icalExport || {};
+    const o = { names: ['full', 'first', 'none'].indexOf(saved.names) !== -1 ? saved.names : 'full' };
+    let kind = draft.range || (draft.date ? 'day' : 'nextWeek');
+    const RANGES = [['future', 'Wszystkie przyszłe'], ['thisWeek', 'Ten tydzień'], ['nextWeek', 'Następny tydzień'], ['day', 'Wybrany dzień'], ['custom', 'Od – do']];
+    const NAMES = [['full', 'Imię i nazwisko'], ['first', 'Tylko imię'], ['none', 'Bez danych ucznia']];
+    const ALARMS = [[0, 'bez przypomnienia'], [10, '10 min przed'], [30, '30 min przed'], [60, '1 godz. przed'], [1440, '1 dzień przed']];
+    const alarm0 = saved.alarm === undefined ? 30 : Number(saved.alarm) || 0;
+    const seg = (id, list, val) => '<div class="segmented" id="' + id + '" style="flex-wrap:wrap">' + list.map((x) =>
+      '<button type="button" data-v="' + x[0] + '"' + (String(x[0]) === String(val) ? ' class="is-active"' : '') + '>' + U.esc(x[1]) + '</button>').join('') + '</div>';
+    const d0 = draft.date || U.today();
+    const body =
+      '<form id="icForm">' +
+        '<div class="field"><label>Które zajęcia?</label>' + seg('icRange', RANGES, kind) + '</div>' +
+        '<div class="row gap-2 mt-3" id="icDates" style="flex-wrap:wrap;align-items:center">' +
+          '<input class="input" type="date" name="from" value="' + d0 + '" style="width:auto">' +
+          '<span class="dim" id="icSep">–</span><input class="input" type="date" name="to" value="' + U.addDays(d0, 6) + '" style="width:auto">' +
+        '</div>' +
+        '<div class="field mt-4"><label>Co widać w tytule wydarzenia?</label>' + seg('icNames', NAMES, o.names) +
+          '<span class="hint">Kalendarz Google to usługa zewnętrzna — jeśli udostępniasz go innym osobom, wybierz „Bez danych ucznia”.</span></div>' +
+        '<div class="row gap-3 mt-3" style="flex-wrap:wrap;align-items:center">' +
+          '<label class="switch"><input type="checkbox" name="details"' + (saved.details !== false ? ' checked' : '') + '>' +
+            '<span class="switch__track"></span><span>Szczegóły: temat, link do lekcji online, adres</span></label>' +
+          '<select class="select select--sm" name="alarm" style="width:auto">' + ALARMS.map((a) =>
+            '<option value="' + a[0] + '"' + (a[0] === alarm0 ? ' selected' : '') + '>🔔 ' + a[1] + '</option>').join('') + '</select>' +
+        '</div>' +
+        '<div id="icList" class="mt-4"></div>' +
+        '<details class="mt-3"><summary class="small"><b>Jak dodać plik do Kalendarza Google?</b></summary>' +
+          '<ol class="small mt-2" style="padding-left:18px;line-height:1.6">' +
+            '<li>Kliknij <b>„Pobierz plik .ics”</b>.</li>' +
+            '<li>Na komputerze otwórz <a href="' + IC.GOOGLE_IMPORT + '" target="_blank" rel="noopener">Kalendarz Google → Ustawienia → Importuj i eksportuj</a>.</li>' +
+            '<li>„Wybierz plik z komputera” → wskaż pobrany plik → wybierz kalendarz (np. osobny „Korepetycje”) → <b>Importuj</b>.</li>' +
+            '<li>Na telefonie najprościej użyć przycisków <b>➕ Google</b> przy zajęciach — otwierają Kalendarz Google z gotowym wydarzeniem.</li>' +
+          '</ol>' +
+          '<p class="tiny dim">Ponowny import nie dubluje zajęć — każde ma stały identyfikator, więc kalendarz zaktualizuje np. przełożoną godzinę. ' +
+          'Zajęć odwołanych już po imporcie kalendarz sam nie usunie — usuń je tam ręcznie. Plik .ics otworzysz też w Kalendarzu Apple i w Outlooku.</p>' +
+        '</details>' +
+      '</form>';
+    const modal = UI().modal({
+      key: 'export-calendar',
+      title: '📤 Eksport do kalendarza Google',
+      subtitle: 'Plik .ics z wybranymi zajęciami albo „➕ Google” przy pojedynczych zajęciach',
+      size: 'wide',
+      body: body,
+      footer: '<div class="grow"></div><button class="btn" data-modal-close>Zamknij</button>' +
+        '<button class="btn btn--brand" data-ic-go>⬇️ Pobierz plik .ics</button>',
+      noAutofocus: true
+    });
+    const form = modal.el.querySelector('#icForm');
+    const listEl = modal.el.querySelector('#icList');
+    const datesEl = modal.el.querySelector('#icDates');
+    const goBtn = modal.el.querySelector('[data-ic-go]');
+
+    const opts = () => ({ names: o.names, details: form.elements.details.checked, alarm: Number(form.elements.alarm.value) || 0 });
+    const range = () => IC.range(kind, form.elements.from.value, form.elements.to.value);
+    function save() { S().setSetting({ icalExport: opts() }); }
+    function render() {
+      datesEl.hidden = kind !== 'day' && kind !== 'custom';
+      form.elements.to.hidden = kind !== 'custom';
+      modal.el.querySelector('#icSep').hidden = kind !== 'custom';
+      const r = range(), x = opts(), ls = IC.lessons(r);
+      const show = kind === 'day' ? 60 : 12;
+      listEl.innerHTML =
+        '<div class="insight insight--' + (ls.length ? 'info' : 'warn') + '"><span class="insight__ico">📅</span><div class="insight__body">' +
+          '<strong>' + (ls.length ? U.lessonsLabel(ls.length) : 'Brak zajęć') + '</strong> · ' + U.esc(IC.rangeLabel(r)) +
+          (ls.length ? '' : '<p>W tym zakresie nie ma zaplanowanych zajęć.</p>') + '</div></div>' +
+        (ls.length ? '<div class="mt-2">' + ls.slice(0, show).map((l) =>
+          '<div class="row gap-2 small" style="padding:5px 0;border-bottom:1px solid var(--border);align-items:center">' +
+            '<span class="dim" style="min-width:150px">' + U.esc(U.fmtDate(l.date, 'dow')) + ', ' + U.esc(U.fmtTime(l.start)) + '</span>' +
+            '<span class="grow">' + U.esc(IC.title(l, x)) + '</span>' +
+            '<a class="btn btn--xs" target="_blank" rel="noopener" href="' + U.esc(IC.googleUrl(l, x)) + '" title="Otwórz Kalendarz Google z tym wydarzeniem">➕ Google</a>' +
+          '</div>').join('') +
+          (ls.length > show ? '<div class="tiny dim mt-1">… i ' + U.lessonsLabel(ls.length - show) + ' więcej — wszystkie są w pliku .ics</div>' : '') + '</div>' : '');
+      goBtn.disabled = !ls.length;
+      goBtn.textContent = ls.length ? '⬇️ Pobierz plik .ics (' + U.lessonsLabel(ls.length) + ')' : '⬇️ Pobierz plik .ics';
+    }
+    function segClick(id, fn) {
+      const el = modal.el.querySelector('#' + id);
+      el.addEventListener('click', function (e) {
+        const b = e.target.closest('[data-v]');
+        if (!b) return;
+        Array.prototype.forEach.call(el.children, (x) => x.classList.toggle('is-active', x === b));
+        fn(b.getAttribute('data-v'));
+        render();
+      });
+    }
+    segClick('icRange', (v) => { kind = v; });
+    segClick('icNames', (v) => { o.names = v; save(); });
+    form.addEventListener('change', function (e) {
+      if (e.target.name === 'from' && form.elements.to.value < e.target.value) form.elements.to.value = U.addDays(e.target.value, 6);
+      if (e.target.name === 'details' || e.target.name === 'alarm') save();
+      render();
+    });
+    goBtn.addEventListener('click', function () {
+      const r = range(), ls = IC.lessons(r);
+      if (!ls.length) return;
+      IC.download(ls, r, opts());
+      UI().toast('Pobrano plik kalendarza', {
+        type: 'ok', duration: 9000,
+        desc: IC.fileName(r) + ' · ' + U.lessonsLabel(ls.length) + '. Zaimportuj go w Kalendarzu Google: Ustawienia → Importuj i eksportuj.',
+        actionLabel: 'Otwórz import',
+        onAction: function () { window.open(IC.GOOGLE_IMPORT, '_blank', 'noopener'); }
+      });
+    });
+    render();
+    return modal;
+  };
+
   const PERIOD_REASONS = ['Święto', 'Ferie', 'Wakacje', 'Dzień wolny w szkole', 'Choroba', 'Wyjazd'];
   F.cancelPeriod = function (draft) {
     draft = draft || {};

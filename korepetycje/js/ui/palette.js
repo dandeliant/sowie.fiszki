@@ -52,7 +52,8 @@ window.TF = window.TF || {};
       { group: 'Dane', label: 'Eksportuj zajęcia do CSV', icon: 'file', run: () => window.TF.App.exportCsv('lessons') },
       { group: 'Dane', label: 'Eksportuj płatności do CSV', icon: 'file', run: () => window.TF.App.exportCsv('payments') },
       { group: 'Dane', label: 'Kopiuj wolne terminy', icon: 'copy', run: () => window.TF.App.copyFreeSlots() },
-      { group: 'Dane', label: 'Drukuj listę uczniów (tabela)', icon: 'printer', run: () => window.TF.Router.go('#/print?tab=list') }
+      { group: 'Dane', label: 'Drukuj listę uczniów (tabela)', icon: 'printer', run: () => window.TF.Router.go('#/print?tab=list') },
+      { group: 'Dane', label: 'Eksport do Kalendarza Google (.ics)', icon: 'calendar', run: () => window.TF.Forms.exportCalendar({}) }
     ];
   }
 

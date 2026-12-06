@@ -343,10 +343,21 @@
     });
   }
 
+  function calendarExportCard() {
+    return UI.card('📤 Kalendarz Google',
+      '<p class="muted small">Wyeksportuj zaplanowane zajęcia do Kalendarza Google (albo Apple / Outlook): plik <code>.ics</code> ' +
+      'z wybranym zakresem — wszystkie przyszłe, ten albo następny tydzień, wybrany dzień — albo pojedyncze zajęcia przyciskiem ➕ Google.</p>' +
+      '<div class="row gap-2 mt-3" style="flex-wrap:wrap">' +
+        '<button class="btn btn--brand btn--sm" data-action="exportCalendar" data-range="future">Wszystkie przyszłe</button>' +
+        '<button class="btn btn--sm" data-action="exportCalendar" data-range="nextWeek">Następny tydzień</button>' +
+        '<button class="btn btn--sm" data-action="exportCalendar" data-range="day">Wybrany dzień</button>' +
+      '</div>');
+  }
+
   function integrationsCard() {
     const planned = [
       ['Logowanie korepetytora', 'user'], ['Konto ucznia i rodzica', 'users'],
-      ['Rezerwacja terminów online', 'calendar'], ['Synchronizacja z Google Calendar', 'refresh'],
+      ['Rezerwacja terminów online', 'calendar'], ['Automatyczna synchronizacja z Google Calendar', 'refresh'],
       ['Automatyczne e-maile i SMS', 'mail'], ['Płatności online (Stripe, Przelewy24)', 'card'],
       ['Faktury', 'file'], ['AI: notatki i analiza postępów', 'sparkles']
     ];
@@ -365,7 +376,7 @@
       const st = S().settings();
       return '<div class="grid grid-2">' +
         '<div class="col gap-4">' + profileCard(st) + workHoursCard(st) + holidaysCard(st) + blocksCard() + bookingCard() + policyCard(st) + '</div>' +
-        '<div class="col gap-4">' + defaultsCard(st) + appearanceCard(st) + appCard() + transferCard() + dataCard(st) + integrationsCard() + '</div>' +
+        '<div class="col gap-4">' + defaultsCard(st) + appearanceCard(st) + appCard() + transferCard() + calendarExportCard() + dataCard(st) + integrationsCard() + '</div>' +
         '</div>';
     },
     mount: function (host) {
