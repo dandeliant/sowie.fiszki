@@ -4516,9 +4516,14 @@ szkoła	school"></textarea>
   <div class="gap-area" id="gapArea">
     <div class="gap-hint" id="gapHint"></div>
     <div class="gap-sentence" id="gapSentence"></div>
+    <div id="gapLadder" class="t-ladder" style="display:none;margin:0 0 8px"></div>
     <div class="type-row" style="margin-top:10px">
       <input type="text" class="type-input" id="gapInp" placeholder="Wpisz brakujące słowo…" autocomplete="off" autocorrect="off" spellcheck="false">
+      <button class="btn-sm accent" id="btnGapNext" onclick="typeNextNow()" style="display:none;background:var(--ok,#22a06b)">Dalej ▶</button>
       <button class="btn-sm accent" id="btnGapChk" onclick="checkGap()">Sprawdź</button>
+    </div>
+    <div style="text-align:center;margin-top:8px">
+      <button id="btnGapReveal" onclick="typeRevealAnswer()" style="background:none;border:1.5px dashed var(--border);color:var(--muted,#8a8f98);padding:7px 14px;border-radius:9px;font-size:.9rem;font-weight:700;cursor:pointer">🙈 Nie wiem — 🔊 posłuchaj słowa</button>
     </div>
     <div class="type-result" id="gapRes" style="margin-top:8px"></div>
     <div class="alpha-keys" data-for="gapInp"></div>
@@ -12823,12 +12828,27 @@ function _typeAnsHtml(shown) {
 // 1) 🔊 posłuchaj słowa → 2) pierwsza litera i kreski „p _ _ _ _ _” → 3) połowa liter → 4) odpowiedź.
 // Trafienie z podpowiedzią nie jest „za 1. razem”: po 🔊 / pierwszej literze — „Trudne” (+5 XP),
 // po połowie liter — jak błąd (słówko wróci za chwilę, bez XP). Po pokazaniu odpowiedzi można ją przepisać (✍️).
+// Ta sama drabinka działa w 📝 Luka (także etap 📝 w 🦉 Sowie): _tlEls() wybiera pole / przyciski bieżącego trybu.
 let _tl = { step: 0, target: '', vis: null };
 let _typeCopyOn = false;
 const TL_LABELS = ['', '🙈 Nie wiem — 🔊 posłuchaj słowa', '🙈 Nadal nie wiem — pokaż pierwszą literę', '🙈 Nadal nie wiem — pokaż połowę liter', '🙈 Nadal nie wiem — pokaż odpowiedź'];
-// Słowo, o które pytamy w podpowiedziach: pierwszy wariant odpowiedzi, bez nawiasów („rubber / eraser” → „rubber”)
+// Drabinka i ✍️ przepisanie działają w ✏️ Wpisz i w 📝 Luka (także w 🦉 Sowie) — elementy bieżącego trybu
+function _tlEls() {
+  const g = mode === 'gap', $ = id => document.getElementById(id);
+  return { inp: $(g ? 'gapInp' : 'tInp'), lad: $(g ? 'gapLadder' : 'tLadder'), rv: $(g ? 'btnGapReveal' : 'btnTypeReveal'),
+    ck: $(g ? 'btnGapChk' : 'btnChk'), nx: $(g ? 'btnGapNext' : 'btnTypeNext'), res: $(g ? 'gapRes' : 'tRes'), cm: g ? 'gapCopyMsg' : 'tCopyMsg' };
+}
+// Wpis pasuje do zaliczanej odpowiedzi (bez literówek) / najbliższa odpowiedź — do podkreślenia liter
+function _tlMatch(u) { return mode === 'gap' ? _gapMatch(u) : !!typeMatch(u); }
+function _tlClosest(u) {
+  if (mode !== 'gap') return _typeClosest(u);
+  const o = _gapOther(), un = norm(u);
+  return (o && lev(un, norm(o)) < lev(un, norm(gapAnswer))) ? o : gapAnswer;
+}
+// Słowo, o które pytamy w podpowiedziach: pierwszy wariant odpowiedzi, bez nawiasów („rubber / eraser” → „rubber”);
+// w 📝 Luce — słowo z luki
 function _tlTarget() {
-  const raw = String(ctxAnswer() || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const raw = String((mode === 'gap' ? gapAnswer : ctxAnswer()) || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
   if (/[.!?…]\s*$/.test(raw)) return raw;   // zwrot / zdanie — całość
   const v = raw.split(/[,;/]|\blub\b|\balbo\b/i).map(x => x.trim()).filter(Boolean);
   return v[0] || raw;
@@ -12875,7 +12895,7 @@ function _tlPatternHtml(t, vis) {
   return out.join('');
 }
 function _tlRender() {
-  const el = document.getElementById('tLadder'), btn = document.getElementById('btnTypeReveal');
+  const E = _tlEls(), el = E.lad, btn = E.rv;
   if (btn) btn.textContent = TL_LABELS[_tlNext(_tl.step)] || TL_LABELS[4];
   if (!el) return;
   if (!_tl.step) { el.innerHTML = ''; el.style.display = 'none'; return; }
@@ -12892,22 +12912,22 @@ function _typeLadderReset() {
 function _tlSpeak() {
   if (curIdx === null || !_tl.target) return;
   const t = _tl.target;
-  if (studyDir === 'pl_en') { if (!_tryCustomAudio(t, 'en')) spk(t, getBookLang(), 0.8); }
+  if (studyDir === 'pl_en' || mode === 'gap') { if (!_tryCustomAudio(t, 'en')) spk(t, getBookLang(), 0.8); }   // 📝 Luka — zawsze słowo obce
   else spkPl(t);
-  try { document.getElementById('tInp').focus(); } catch(e) {}
+  try { _tlEls().inp.focus(); } catch(e) {}
 }
-// Kliknięcie „🙈 Nie wiem…” — kolejny krok drabinki albo (na końcu) odpowiedź
+// Kliknięcie „🙈 Nie wiem…” (✏️ Wpisz / 📝 Luka) — kolejny krok drabinki albo (na końcu) odpowiedź
 function typeRevealAnswer() {
-  if (mode !== 'type' || revealed || curIdx === null) return;
+  if ((mode !== 'type' && mode !== 'gap') || revealed || curIdx === null) return;
   if (!_tl.target) _tl.target = _tlTarget();
   const next = _tlNext(_tl.step);
-  if (next >= 4) { _typeRevealNow(); return; }
+  if (next >= 4) { if (mode === 'gap') _gapRevealNow(); else _typeRevealNow(); return; }
   _tl.step = next;
   if (next === 1) _tlSpeak();
   else _tl.vis = _tlVisible(_tl.target, next === 3);
   _actCard('hint', { n: next });   // 📜 podpowiedź (1 = 🔊, 2 = pierwsza litera, 3 = połowa liter)
   _tlRender();
-  const inp = document.getElementById('tInp');
+  const inp = _tlEls().inp;
   setTimeout(() => { try { inp.focus(); } catch(e) {} }, 60);
 }
 
@@ -13001,19 +13021,18 @@ function _typeRevealNow() {
 
 // Trzymaj poprawna odpowiedz (10 s, dłużej, gdy uczeń ją przepisuje); „Dalej" pozwala przejsc od razu.
 // ✍️ Pole zostaje otwarte — uczeń może od razu przepisać odpowiedź (bez XP, ocena już zapisana).
+// ✏️ Wpisz i 📝 Luka (_tlEls — elementy bieżącego trybu).
 function _typeHoldAndAdvance() {
-  const nx = document.getElementById('btnTypeNext');
-  const ck = document.getElementById('btnChk');
-  const rv = document.getElementById('btnTypeReveal');
+  const E = _tlEls(), nx = E.nx, ck = E.ck, rv = E.rv;
   if (rv) rv.style.display = 'none';
   if (ck) ck.style.display = 'none';
   if (nx) nx.style.display = '';
-  const inp = document.getElementById('tInp'), r = document.getElementById('tRes');
+  const inp = E.inp, r = E.res;
   if (inp && r) {
     _typeCopyOn = true;
     inp.value = ''; inp.disabled = false; inp.className = 'type-input';
     inp.placeholder = '✍️ Przepisz odpowiedź…';
-    r.insertAdjacentHTML('beforeend', '<span class="tr-copy" id="tCopyMsg">✍️ Przepisz ją teraz — szybciej zapamiętasz.</span>');
+    r.insertAdjacentHTML('beforeend', '<span class="tr-copy" id="' + E.cm + '">✍️ Przepisz ją teraz — szybciej zapamiętasz.</span>');
     setTimeout(() => { try { inp.focus(); } catch(e) {} }, 60);
   }
   clearTimeout(_typeHoldTimer);
@@ -13021,15 +13040,15 @@ function _typeHoldAndAdvance() {
 }
 // ✍️ przepisywanie: każde naciśnięcie klawisza wydłuża czas, poprawne przepisanie → dalej
 function _typeCopyInput() {
-  const inp = document.getElementById('tInp'), u = inp.value.trim();
+  const E = _tlEls(), inp = E.inp, u = inp.value.trim();
   clearTimeout(_typeHoldTimer);
   _typeHoldTimer = setTimeout(_typeAdvance, 15000);
   inp.classList.remove('wrong-inp');
-  if (!u || !typeMatch(u)) return;
+  if (!u || !_tlMatch(u)) return;
   _typeCopyOn = false;
   inp.disabled = true; inp.classList.add('correct-inp');
   _actCard('copy', { v: u });   // 📜 przepisana odpowiedź
-  const m = document.getElementById('tCopyMsg');
+  const m = document.getElementById(E.cm);
   if (m) { m.textContent = '✍️ Brawo — przepisane! Zapamiętaj je.'; m.style.color = 'var(--success)'; }
   try { playOk(); } catch(e) {}
   clearTimeout(_typeHoldTimer);
@@ -13037,17 +13056,17 @@ function _typeCopyInput() {
 }
 // Enter przy przepisywaniu: puste pole = „Dalej”, inaczej podkreśl litery do poprawienia
 function _typeCopyEnter() {
-  const inp = document.getElementById('tInp'), u = inp.value.trim();
+  const E = _tlEls(), inp = E.inp, u = inp.value.trim();
   if (!u) { typeNextNow(); return; }
-  if (typeMatch(u)) { _typeCopyInput(); return; }
+  if (_tlMatch(u)) { _typeCopyInput(); return; }
   inp.classList.add('wrong-inp');
-  const m = document.getElementById('tCopyMsg');
-  if (m) m.innerHTML = '✍️ Popraw litery: ' + letterDiffHtml(u, _typeClosest(u));
+  const m = document.getElementById(E.cm);
+  if (m) m.innerHTML = '✍️ Popraw litery: ' + letterDiffHtml(u, _tlClosest(u));
 }
 function _typeAdvance() {
   clearTimeout(_typeHoldTimer); _typeHoldTimer = null;
   _typeCopyOn = false;
-  const nx = document.getElementById('btnTypeNext'); if (nx) nx.style.display = 'none';
+  const nx = _tlEls().nx; if (nx) nx.style.display = 'none';
   if (!pool.length) { showDone(); return; }
   generate();
 }
@@ -16089,9 +16108,9 @@ document.addEventListener('keydown', e => {
   if (!active) return;
   // 🐢 przytrzymany klawisz (auto-powtarzanie) nie odwraca ani nie ocenia kart
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && mode==='card'&&!revealed) flipCard(); }
-  // „Dalej" w trybie Wpisz podczas 10-sekundowego pokazania poprawnej odpowiedzi.
-  if (mode==='type' && e.key==='Enter') {
-    const nx = document.getElementById('btnTypeNext');
+  // „Dalej" w trybie Wpisz / Luka podczas 10-sekundowego pokazania poprawnej odpowiedzi.
+  if ((mode==='type' || mode==='gap') && e.key==='Enter') {
+    const nx = _tlEls().nx;
     if (nx && nx.style.display !== 'none') { e.preventDefault(); typeNextNow(); return; }
   }
   // Strzalki oceniaja tylko w trybie Fiszki (nie w trybach z auto-ocena).
@@ -16411,6 +16430,7 @@ function fxScrSnap(ok) {   // 🔀 Rozsypanka: dobrze — litery wskakują na sw
 }
 
 // ── 📝 Luka / 📜 Zdanie / ✏️ Wpisz zd.: lektor czyta całe zdanie — nie blokuje przejścia dalej ──
+// (📝 Luka od 07.12.2026 przechodzi dalej przez afterSpeech — nowa karta po końcu zdania, także w 🦉 Sowie)
 var _fxSay = null, _fxSayCut = 0;
 function fxSaySentence(txt) {
   _fxSay = null;
@@ -25110,8 +25130,13 @@ function buildGapMode() {
   const hintEl = document.getElementById('gapHint');
   const inp = document.getElementById('gapInp');
   const res = document.getElementById('gapRes');
+  clearTimeout(_typeHoldTimer);
   inp.value = ''; inp.className = 'type-input'; inp.disabled = false;
-  document.getElementById('btnGapChk').disabled = false;
+  inp.oninput = _gapAutoCheck;   // auto-zalicz, gdy uczeń wpisze poprawnie (jak ✏️ Wpisz)
+  const ck = document.getElementById('btnGapChk');
+  ck.disabled = false; ck.style.display = '';
+  document.getElementById('btnGapNext').style.display = 'none';
+  document.getElementById('btnGapReveal').style.display = '';
   res.className = 'type-result'; res.innerHTML = '';
 
   if (!s || !s.sentence_target) {
@@ -25119,6 +25144,7 @@ function buildGapMode() {
     hintEl.textContent = wordPl + ' → ' + wordTarget;
     gapAnswer = wordTarget;
     inp.placeholder = 'Wpisz tłumaczenie: ' + wordPl;
+    _typeLadderReset();   // 💡 drabinka „🙈 Nie wiem…” (jak ✏️ Wpisz) — słowo z luki
     buildAlphaKeys('gapInp', wordTarget);
     setTimeout(() => inp.focus(), 120);
     return;
@@ -25133,6 +25159,7 @@ function buildGapMode() {
   hintEl.textContent = '🇵🇱 ' + (s.sentence_pl || wordPl);
   sentenceEl.innerHTML = gapped;
   inp.placeholder = 'Wpisz brakujące słowo…';
+  _typeLadderReset();   // 💡 drabinka „🙈 Nie wiem…” (jak ✏️ Wpisz) — słowo z luki
   buildAlphaKeys('gapInp', gapAnswer);
   setTimeout(() => inp.focus(), 120);
 }
@@ -25179,33 +25206,55 @@ function _gapCoreHit(sentence, wordTarget) {
   }
   return null;
 }
+// Zalicza formę z luki (np. „admitted”) i słownikową ze słówka („admit”) — tę drugą bez tolerancji literówek.
+// Forma słownikowa ('' = taka sama jak w luce):
+function _gapOther() {
+  const base = (curIdx !== null && activeWords[curIdx]) ? activeWords[curIdx][1] : '';
+  return (base && norm(base) !== norm(gapAnswer)) ? base : '';
+}
+function _gapFormsHtml(other) { return other ? '<span class="tr-forms">forma słownikowa: <b>' + esc(other) + '</b></span>' : ''; }
+// Wpis zaliczany bez „Sprawdź” (auto) i przy ✍️ przepisywaniu — dokładnie, bez tolerancji literówek
+// (w trakcie pisania „smilin” nie może się zaliczyć jako „smiling”); zawsze podzbiór `ok` z checkGap.
+function _gapMatch(u) {
+  const un = norm(u), o = _gapOther();
+  return !!un && (un === norm(gapAnswer) || (!!o && wordMatchStrict(u, o)));
+}
+// Auto-zaliczanie: uczeń wpisał poprawną odpowiedź — system sam „klika Sprawdź” (jak ✏️ Wpisz, _typeAutoCheck)
+function _gapAutoCheck() {
+  if (mode !== 'gap' || curIdx === null) return;
+  if (revealed) { if (_typeCopyOn) _typeCopyInput(); return; }
+  const u = document.getElementById('gapInp').value.trim();
+  if (u && _gapMatch(u)) checkGap();
+}
 function checkGap() {
-  if (revealed) return;
+  if (revealed) { if (_typeCopyOn) _typeCopyEnter(); return; }   // ✍️ przepisywanie po „pokaż odpowiedź”
   const inp = document.getElementById('gapInp'), u = inp.value.trim();
   if (!u) return;
   revealed = true; inp.disabled = true; document.getElementById('btnGapChk').disabled = true;
-  const cor = gapAnswer;
-  // Zalicza formę z luki (np. „admitted”) i słownikową ze słówka („admit”) — tę drugą bez tolerancji literówek
-  const base = curIdx !== null ? activeWords[curIdx][1] : '';
-  const other = (base && norm(base) !== norm(cor)) ? base : '';
+  document.getElementById('btnGapReveal').style.display = 'none';
+  const cor = gapAnswer, other = _gapOther();
   const ok = fuzzy(u, cor) || (!!other && wordMatchStrict(u, other));
-  const formsHtml = other ? '<span class="tr-forms">forma słownikowa: <b>' + esc(other) + '</b></span>' : '';
+  // 💡 trafienie z podpowiedzią (drabinka „🙈 Nie wiem…”) nie jest „za 1. razem” — jak w ✏️ Wpisz:
+  // po 🔊 / pierwszej literze — „Trudne”, po połowie liter — jak błąd (słówko wróci za chwilę); bez XP
+  const hint = _tl.step, good = ok && !hint;
+  const formsHtml = _gapFormsHtml(other);
   const r = document.getElementById('gapRes');
   // 🦉 Sowa prowadzi: luka to ostatni etap — wpis liczy się do zaliczenia dnia jak ✏️ Wpisz (byle co — nie)
   if (owlLead) {
     const junk = !ok && [cor, other].filter(Boolean).every(c => _isJunkAttempt(u, c));
-    _actCard('try', { v: u, ok: ok ? 1 : 0, j: junk ? 1 : undefined });   // 📜
+    _actCard('try', { v: u, ok: ok ? 1 : 0, j: junk ? 1 : undefined, h: hint || undefined });   // 📜
     if (!junk) {
       _typedDayEntry();
-      _logTypedAns(u, ok, ok, (document.getElementById('gapSentence').textContent || '').slice(0, 400), cor);
-      _typedDayProgress(ok);
+      _logTypedAns(u, ok, good, (document.getElementById('gapSentence').textContent || '').slice(0, 400), cor);
+      _typedDayProgress(good);
     }
   }
   if (ok) {
     inp.classList.add('correct-inp'); r.className = 'type-result ok';
-    r.innerHTML = '✓ Poprawnie! <span class="ar">' + esc(cor) + '</span>' + formsHtml;
-    playOk(); bounce('gapArea'); particles(true); owlR('easy');
-    _recordAnswerLogged(true);
+    r.innerHTML = '✓ Poprawnie' + (hint ? ' — z podpowiedzią' : '') + '! <span class="ar">' + esc(cor) + '</span>' + formsHtml;
+    playOk(); bounce('gapArea'); particles(true); owlR(good ? 'easy' : 'hard');
+    _recordAnswerLogged(good);
+    if (hint >= 3) { trackMissed(); sessErrorCount++; }
   } else {
     inp.classList.add('wrong-inp'); r.className = 'type-result err';
     r.innerHTML = '✗ Odpowiedź: <span class="ar">' + esc(cor) + '</span>' + formsHtml;
@@ -25213,9 +25262,29 @@ function checkGap() {
     _recordAnswerLogged(false);
     trackMissed(); sessErrorCount++;
   }
+  // ocena z chwili odpowiedzi (szybko = Łatwe) — przejście czeka jeszcze na lektora
+  const grade = !ok ? 'again' : good ? _gradeGood() : (hint >= 3 ? 'again' : 'hard');
   if (ok) fxSaySentence(fxSentTarget() || cor);   // 🔊 dobrze — lektor czyta całe zdanie (bez zdania: słówko)
   else spkForeign(cor);
-  setTimeout(() => rate(ok ? _gradeGood() : 'again'), 1500);
+  afterSpeech(() => rate(grade), 1500);   // 🔊 nowa karta dopiero po wymowie (jak ✏️ Wpisz)
+}
+// 📝 Luka: koniec drabinki „🙈 Nie wiem…” — odpowiedź = „Nie wiem” (bez XP), ✍️ przepisanie i „Dalej” jak w ✏️ Wpisz
+function _gapRevealNow() {
+  if (mode !== 'gap' || revealed || curIdx === null) return;
+  const inp = document.getElementById('gapInp'), u = (inp.value || '').trim(), cor = gapAnswer;
+  revealed = true; inp.disabled = true;
+  document.getElementById('btnGapChk').disabled = true;
+  document.getElementById('btnGapReveal').style.display = 'none';
+  owlR('hard'); _recordAnswerLogged(false); trackMissed(); sessErrorCount++;
+  _actCard('reveal', { v: u, h: _tl.step || undefined });   // 📜 „Nie wiem — pokaż odpowiedź”
+  const gl = document.getElementById('gapLadder'); if (gl) gl.style.display = 'none';   // kreski już niepotrzebne
+  if (owlLead) _logTypedAns(u || '(pokazano odpowiedź)', false, false, (document.getElementById('gapSentence').textContent || '').slice(0, 400), cor);   // 🦉 jak ✏️ Wpisz
+  const r = document.getElementById('gapRes');
+  r.className = 'type-result err';
+  r.innerHTML = '💡 Poprawna odpowiedź: <span class="ar">' + esc(cor) + '</span>' + _gapFormsHtml(_gapOther());
+  spkForeign(cor);
+  rate('again', true);      // „Nie wiem” — słówko wróci wg algorytmu (🦉: krok wstecz)
+  _typeHoldAndAdvance();
 }
 
 // Obsługa Enter w polu gap
