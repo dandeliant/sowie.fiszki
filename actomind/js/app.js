@@ -15,6 +15,7 @@ const ROUTES = [
   { re: /^\/script\/([^/]+)$/, view: () => import('./views/script.js'), nav: 'scripts', params: ['id'] },
   { re: /^\/script\/([^/]+)\/edit$/, view: () => import('./views/editor.js'), nav: 'scripts', params: ['id'] },
   { re: /^\/script\/([^/]+)\/roles$/, view: () => import('./views/roles.js'), nav: 'scripts', params: ['id'] },
+  { re: /^\/script\/([^/]+)\/print$/, view: () => import('./views/printscript.js'), nav: 'scripts', params: ['id'] },
   { re: /^\/learn$/, view: () => import('./views/learn.js'), nav: 'learn' },
   { re: /^\/learn\/read$/, view: () => import('./views/reader.js'), nav: 'learn' },
   { re: /^\/learn\/print$/, view: () => import('./views/printcards.js'), nav: 'learn' },

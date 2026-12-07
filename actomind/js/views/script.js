@@ -69,6 +69,7 @@ export default async function scriptView(root, params) {
     h('div', { class: 'section-title' }, t('script.exportTitle')),
     h('div', { class: 'card row' },
       btn(t('script.exportRole'), () => exportRole(script), { cls: 'btn-sm', icon: 'download', disabled: !script.myRoles.length }),
+      linkBtn(t('pscript.open'), `#/script/${script.id}/print`, { cls: 'btn-sm', icon: 'file' }),
       btn(t('script.printRole'), () => navigate('#/learn/read?print=1'), { cls: 'btn-sm', icon: 'file', disabled: !script.myRoles.length }),
       linkBtn(t('pcards.title'), '#/learn/print', { cls: 'btn-sm', icon: 'scissors' }),
       btn(t('script.exportText'), () => downloadBlob(new Blob([itemsToText(script)], { type: 'text/plain;charset=utf-8' }), safeFileName(script.title) + '.txt'), { cls: 'btn-sm', icon: 'download' }),
