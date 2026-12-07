@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <script src="data.js"></script>
+<script src="distractors.js"></script>
 <script src="game-stats.js"></script>
 <style>
 /* ═══ Gra planszowa — kolorowa kartonowa plansza na drewnianym stole: kręta droga (SVG), drabiny i zjeżdżalnie,
@@ -1412,6 +1413,36 @@ function moveBack(pl, from, done) {
 
 // ═══ Pytanie ═══
 const ansText = i => cfg.dir === 'pl2fx' ? pool[i].fx : pool[i].pl;
+// Złe odpowiedzi podobne do dobrej (distractors.js): najpierw ze słówek rozdziału (pula gry), a gdy brak
+// podobnych — z całego podręcznika. Synonimy (wpisy z tym samym pytaniem) nigdy nie są „złe”.
+// Zwraca numery odpowiedzi: słówko z puli gry = jego indeks (≥ 0); słówko spoza puli (inny rozdział albo
+// „literówka”) = numer ujemny -2, -3… — jego tekst jest w extra[-o - 2] (Q.extra).
+let pgPairs = null, pgPairsOf = null, pgWide = [], pgWideOf = '';
+function pgWrongOpts(wi, extra) {
+  const out = [];
+  try {
+    if (typeof generateDistractors !== 'function') return out;
+    if (pgPairsOf !== pool) { pgPairsOf = pool; pgPairs = pool.map(p => [p.pl, p.fx]); }
+    const wideKey = bookId + '|' + unitKey;
+    if (pgWideOf !== wideKey) {
+      pgWideOf = wideKey; pgWide = [];
+      if (unitKey !== 'all' && typeof sfBookPool === 'function') {
+        pgWide = sfBookPool(bookId) || [];
+      }
+    }
+    const fld = cfg.dir === 'pl2fx' ? 1 : 0, w = pool[wi];
+    const correct = fld ? w.fx : w.pl, prompt = fld ? w.pl : w.fx, ck = normKey(correct);
+    const idxOf = new Map();
+    pool.forEach((p, i) => { const k = normKey(fld ? p.fx : p.pl); if (k && !idxOf.has(k)) idxOf.set(k, i); });
+    (generateDistractors(correct, pgPairs, 3, fld, { wide: pgWide, prompt }) || []).forEach(t => {
+      const k = normKey(t);
+      if (!k || k === ck) return;
+      if (idxOf.has(k)) { const i = idxOf.get(k); if (i !== wi && !out.includes(i)) out.push(i); }
+      else if (!extra.some(x => normKey(x) === k)) { extra.push(String(t)); out.push(-1 - extra.length); }
+    });
+  } catch (e) { extra.length = 0; return []; }
+  return out;
+}
 // via = 'ladder' — pytanie na górze drabiny (źle — pionek schodzi z drabiny na pole `from`)
 function ask(pl, idx, from, via) {
   phase = 'ask'; updTurnUI();
@@ -1427,12 +1458,18 @@ function ask(pl, idx, from, via) {
     body += '<form class="pq-type" id="pqForm" autocomplete="off"><input id="pqIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Twoja odpowiedź" placeholder="'
       + (pl2fx ? 'wpisz ' + esc(langPo()) + '…' : 'wpisz po polsku…') + '"' + (pl.cpu ? ' readonly' : '') + '><button type="submit" id="pqGo"' + (pl.cpu ? ' disabled' : '') + '>Sprawdź</button></form>';
   } else {
-    const board1 = shuffle([...new Set(board.filter(x => x.type === 'word' && x.word !== c.word).map(x => x.word))]);
-    const rest = shuffle(range(pool.length).filter(i => i !== c.word && !board1.includes(i)));
-    const opts = shuffle([c.word].concat(board1.concat(rest).slice(0, 3)));
-    Q.opts = opts;
+    // 3 złe odpowiedzi podobne do dobrej (distractors.js); gdy ich za mało — jak dawniej: słówka z planszy, potem reszta puli
+    const extra = [];
+    const wrong = pgWrongOpts(c.word, extra);
+    if (wrong.length < 3) {
+      const board1 = shuffle([...new Set(board.filter(x => x.type === 'word' && x.word !== c.word).map(x => x.word))]);
+      const rest = shuffle(range(pool.length).filter(i => i !== c.word && !board1.includes(i)));
+      board1.concat(rest).forEach(i => { if (wrong.length < 3 && !wrong.includes(i)) wrong.push(i); });
+    }
+    const opts = shuffle([c.word].concat(wrong.slice(0, 3)));
+    Q.opts = opts; Q.extra = extra;
     body += '<div class="pq-opts' + (pl.cpu ? ' locked' : '') + '" id="pqOpts">' + opts.map((o, k) => {
-      const t = ansText(o);
+      const t = o >= 0 ? ansText(o) : (extra[-o - 2] || '?');
       return '<button type="button" class="pq-opt' + (t.length > 18 ? ' long' : '') + '" data-o="' + o + '"><span class="k">' + (k + 1) + '</span>' + esc(t) + '</button>';
     }).join('') + '</div>';
   }

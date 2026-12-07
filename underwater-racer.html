@@ -7,6 +7,7 @@
 <link rel="icon" href="/icon.svg">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
 <script src="data.js"></script>
+<script src="distractors.js"></script>
 <script src="game-stats.js"></script>
 <style>
 :root{
@@ -1821,17 +1822,41 @@ function newRound(){
   spawnWave(roundId);
   pingT=0;pingSound();
 }
+/* ── Złe odpowiedzi podobne do dobrej (distractors.js) ──
+   Prośba właściciela: złe odpowiedzi mają być PODOBNE do dobrej — najpierw ze słówek rozdziału, a gdy w nim
+   brak podobnych, z całego podręcznika (WIDE — liczone raz na start gry). Nigdy dobra odpowiedź ani synonim
+   (inne tłumaczenie tego samego słowa). Gdy distractors.js się nie wczyta — dawne losowanie z rozdziału. */
+let WIDE=[];
+function wideFor(bookId){
+  try{
+    if(typeof sfBookPool!=='function')return [];
+    if(!window.BOOKS&&typeof BOOKS!=='undefined')window.BOOKS=BOOKS;          // „const BOOKS” z data.js nie trafia do window, a sfBookPool czyta window.BOOKS
+    return sfBookPool(bookId)||[];
+  }catch(e){return []}
+}
+// Podobne złe odpowiedzi (napisy); field: 1 = odpowiedź w języku podręcznika, 0 = po polsku; prompt = pytanie (synonimy)
+function similarWrong(correct,prompt,field,n){
+  try{return typeof generateDistractors==='function'?(generateDistractors(correct,WORDS,n,field,{wide:WIDE,prompt})||[]):[]}catch(e){return []}
+}
+// n złych odpowiedzi do słówka w=[polski, obcy] (pytanie po polsku): najpierw podobne, potem dawne losowanie
+// z rozdziału bez drugiego tłumaczenia tego samego słowa; synonim tylko, gdy w rozdziale nie ma nic innego (jak dawniej)
+function wrongFor(w,n,pool=WORDS){
+  const pl=normAns(w[0]),used=new Set([normAns(w[1])]),out=[];
+  const add=(x,syn)=>{const a=normAns(x[1]);if(out.length<n&&a&&!used.has(a)&&(syn||normAns(x[0])!==pl)){used.add(a);out.push(x[1])}};
+  similarWrong(w[1],w[0],1,n).forEach(a=>add([null,a]));
+  if(out.length<n)for(const x of shuffle(pool))add(x);
+  if(out.length<n)for(const x of shuffle(pool))add(x,true);
+  return out;
+}
 function spawnWave(id){
   const lanes=shuffle([0,1,2,3,4]).slice(0,3);
-  let opts=shuffle(WORDS).slice(0,3);
-  if(!opts.some(x=>x[1]==cur[1]))opts[Math.floor(Math.random()*3)]=cur;
-  opts=shuffle(opts);
+  const opts=shuffle([cur[1],...wrongFor(cur,2)]);                           // dobra + 2 złe podobne do dobrej (distractors.js)
   const w={id,z:-RING_DIST,resolved:false,nitro:false,rings:[]};
   const cols=shuffle(RING_COLORS);                                         // każda bańka innego koloru — losowo, niezależnie od odpowiedzi
   opts.forEach((o,i)=>{
     const r=ringPool.pop();if(!r)return;
-    r.ans=o[1];r.x=laneX(lanes[i]);r.state='in';r.t=0;r.lop=0;r.sc=.3;
-    tintRing(r,cols[i%cols.length]);relabel(r,o[1],'');r.label.style.opacity=0;
+    r.ans=o;r.x=laneX(lanes[i]);r.state='in';r.t=0;r.lop=0;r.sc=.3;
+    tintRing(r,cols[i%cols.length]);relabel(r,o,'');r.label.style.opacity=0;
     r.g.position.set(r.x,0,-RING_DIST);r.body.scale.setScalar(.3);r.g.visible=true;
     w.rings.push(r);
   });
@@ -2003,10 +2028,7 @@ function buildQuiz(){
   while(list.length<QZ_N&&rest.length)list.push(rest.shift());                 // …potem losowe z rozdziału
   while(list.length<QZ_N){const w=pick(pool);if(w!==list[list.length-1]||pool.length<2)list.push(w)}
   return list.map(w=>{
-    const k=key(w),pl=normAns(w[0]);
-    let ds=shuffle(pool.filter(x=>key(x)!==k&&normAns(x[0])!==pl));            // bez drugiego tłumaczenia tego samego słowa
-    if(ds.length<2)ds=shuffle(pool.filter(x=>key(x)!==k));
-    const opts=shuffle([w,...ds.slice(0,2)]).map(x=>x[1]);
+    const opts=shuffle([w[1],...wrongFor(w,2,pool)]);                        // dobra + 2 złe podobne do dobrej (bez drugiego tłumaczenia tego samego słowa)
     return {w,opts,ans:opts.indexOf(w[1])};
   });
 }
@@ -2372,6 +2394,8 @@ function collectWords(bookId, unitKey){
 function startGame(bookId, unitKey){
   WORDS=collectWords(bookId, unitKey);
   if(WORDS.length<3){ alert('Ten rozdział ma za mało słówek (potrzeba min. 3).'); return false; }
+  WIDE=unitKey&&unitKey!=='all'?wideFor(bookId):[];                            // cały podręcznik — gdy w rozdziale brak podobnych („Wszystkie rozdziały” to już cały podręcznik)
+  similarWrong(WORDS[0][1],WORDS[0][0],1,1);                                   // rozgrzewka: indeks słówek liczony teraz, a nie w trakcie jazdy
   const lang=(BOOKS[bookId] && BOOKS[bookId].language) || 'en';
   TARGET_LANG = LANG_TTS[lang] || 'en-GB';
   LANG_NAME = LANG_PL[lang] || 'w języku podręcznika';

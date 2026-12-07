@@ -690,7 +690,7 @@
       });
     });
     var un = units.map(function (k) { return b.units[k].name || k; });
-    return { words: out, lang: b.language || 'en', name: b.name + (un.length && un.length <= 3 ? ' — ' + un.join(', ') : '') };
+    return { words: out, lang: b.language || 'en', name: b.name + (un.length && un.length <= 3 ? ' — ' + un.join(', ') : ''), bookId: $('wBook').value };
   }
   function wStat() {
     var p = pickedWords(), n = p.words.length;
@@ -723,7 +723,8 @@
   function quick() {
     var p = pickedWords(), k = +$('wK').value || 4;
     if (p.words.length < k) { wErr(p.words.length ? 'Za mało słówek — potrzeba co najmniej ' + k + '.' : 'Wybierz rozdziały albo wklej słówka.'); return null; }
-    try { return K.quickVocab(p.words, { count: Math.max(4, Math.min(60, +$('wCount').value || 20)), options: k, lang: p.lang, title: p.name ? 'Test: ' + p.name : 'Test ze słówek' }).test; }
+    var wide = p.bookId && typeof sfBookPool === 'function' ? sfBookPool(p.bookId) : [];   // 🎯 podobne złe odpowiedzi także z całego podręcznika
+    try { return K.quickVocab(p.words, { count: Math.max(4, Math.min(60, +$('wCount').value || 20)), options: k, lang: p.lang, wide: wide, title: p.name ? 'Test: ' + p.name : 'Test ze słówek' }).test; }
     catch (e) { wErr(e.message); return null; }
   }
   $('wNew').addEventListener('click', function () { var t = quick(); if (t) { closeModal('mWords'); openNew(t); } });

@@ -440,6 +440,15 @@ const FOODS = [
 ];
 
 let pool = [];
+// 📚 Pula całego podręcznika dla distractors.js — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+let SF_WIDE = [];
+function sfWidePool(bId, uKey){
+  try {
+    if (typeof sfBookPool !== 'function' || !bId) return [];
+    if (uKey === '__all__' || uKey === 'all') return [];   // w puli gry i tak jest cały podręcznik
+    return sfBookPool(bId) || [];
+  } catch(e) { return []; }
+}
 let bookLang = 'en';
 let dir = 'pl_en';
 let currentChar = null;       // bieżący przyjaciel (obiekt z FRIENDS)
@@ -681,6 +690,7 @@ function startGame(){
   const valid = allWords.filter(w => String(w[0]).trim() && String(w[1]).trim());
   if (valid.length < 4) { alert('Za mało słówek (potrzeba minimum 4).'); return; }
   pool = valid;
+  SF_WIDE = sfWidePool(bId, uKey);
 
   score = 0;
   if (window.SF_LIVE) window.SF_LIVE.start(() => score);
@@ -736,9 +746,10 @@ function newQuestion(){
   const correctIdx = (dir === 'pl_en') ? 1 : 0;
   const promptIdx = 1 - correctIdx;
   currentCorrect = word[correctIdx];
-  let distractors;
-  if (typeof generateDistractors === 'function') distractors = generateDistractors(currentCorrect, pool, 3, correctIdx);
-  else distractors = shuffle(pool.filter(w => w[correctIdx] !== currentCorrect).map(w => w[correctIdx])).slice(0, 3);
+  // złe odpowiedzi podobne do dobrej: z rozdziału, a gdy brak podobnych — z całego podręcznika (bez synonimów)
+  let distractors = null;
+  try { if (typeof generateDistractors === 'function') distractors = generateDistractors(currentCorrect, pool, 3, correctIdx, { wide: SF_WIDE, prompt: word[promptIdx] }); } catch(e) { distractors = null; }
+  if (!Array.isArray(distractors)) distractors = shuffle(pool.filter(w => w[correctIdx] !== currentCorrect).map(w => w[correctIdx])).slice(0, 3);
   const foods = shuffle(FOODS.slice());
   currentOptions = shuffle([currentCorrect, ...distractors.filter(d => d && d !== currentCorrect)]).map((t, i) => ({ text: t, food: foods[i] }));
   setBubble('', 'Chcę zjeść…', word[promptIdx], true);

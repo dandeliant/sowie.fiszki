@@ -519,6 +519,15 @@ function sndWin(){ [523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>tone(f,
    STATE
 ============================================================ */
 let pool = [];
+// 📚 Pula całego podręcznika dla distractors.js — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+let SF_WIDE = [];
+function sfWidePool(bId, uKey){
+  try {
+    if (typeof sfBookPool !== 'function' || !bId) return [];
+    if (uKey === '__all__' || uKey === 'all') return [];   // w puli gry i tak jest cały podręcznik
+    return sfBookPool(bId) || [];
+  } catch(e) { return []; }
+}
 let direction = 'pl_en';
 let bookLang = 'en';
 function langToBcp(l){ return l === 'fr' ? 'fr-FR' : 'en-GB'; }
@@ -617,6 +626,7 @@ function startGame(){
     alert('Ten unit ma za mało słówek (potrzeba min. 4).');
     return;
   }
+  SF_WIDE = sfWidePool(bId, uKey);
 
   casts = 15; score = 0; correct = 0; wrong = 0; gold = 0; boots = 0; catches = 0;
   if (window.SF_LIVE) window.SF_LIVE.start(() => score);
@@ -786,17 +796,20 @@ function doCatch(x, y){
   if (direction === 'en_pl') { qWord = en; aWord = pl; qLang = langToBcp(bookLang); aLang = 'pl-PL'; }
   else                       { qWord = pl; aWord = en; qLang = 'pl-PL'; aLang = langToBcp(bookLang); }
 
-  // Pula 3 zlych — zblizone do prawidlowej (Levenshtein + literowki)
+  // Pula 3 zlych — zblizone do prawidlowej (Levenshtein + literowki): z rozdzialu, a gdy brak podobnych — z calego podrecznika
   const fieldIdx = direction === 'en_pl' ? 0 : 1;
-  let wrongs = (typeof generateDistractors === 'function')
-    ? generateDistractors(aWord, pool, 3, fieldIdx) : [];
+  const nk = s => String(s == null ? '' : s).trim().toLowerCase();
+  let wrongs = [];
+  try { if (typeof generateDistractors === 'function') wrongs = generateDistractors(aWord, pool, 3, fieldIdx, { wide: SF_WIDE, prompt: qWord }) || []; } catch(e) { wrongs = []; }
+  wrongs = wrongs.filter(x => x && nk(x) !== nk(aWord));
   if (wrongs.length < 3) {
-    const seen = new Set([aWord, ...wrongs]);
+    // dopelnienie losowe: bez dobrej odpowiedzi i bez synonimow (wpisy z tym samym pytaniem)
+    const seen = new Set([nk(aWord), ...wrongs.map(nk)]);
     let attempts = 0;
     while (wrongs.length < 3 && attempts < 100) {
       const idx = Math.floor(Math.random() * pool.length);
-      const cand = direction === 'en_pl' ? pool[idx][0] : pool[idx][1];
-      if (cand && !seen.has(cand)) { wrongs.push(cand); seen.add(cand); }
+      const cand = pool[idx][fieldIdx];
+      if (cand && !seen.has(nk(cand)) && nk(pool[idx][1 - fieldIdx]) !== nk(qWord)) { wrongs.push(cand); seen.add(nk(cand)); }
       attempts++;
     }
   }

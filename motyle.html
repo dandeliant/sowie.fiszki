@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <script src="data.js"></script>
+<script src="distractors.js"></script>
 <script src="game-stats.js"></script>
 <style>
 /* ═══ Łap motyle — łąka o poranku. Scena 3D (three.js) z zapasowym widokiem 2D (SVG + canvas). ═══ */
@@ -631,6 +632,15 @@ const BF_TIME = 45;          // czas gry solo (s)
 const BF_GRACE = 0.4;        // czas ochronny po zmianie słowa (s) — siatka nic nie łapie
 let activeWords = [];
 let activeAllWords = [];
+// 📚 Pula całego podręcznika dla distractors.js — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+let SF_WIDE = [];
+function sfWidePool(bId, uKey){
+  try {
+    if (typeof sfBookPool !== 'function' || !bId) return [];
+    if (uKey === '__all__' || uKey === 'all') return [];   // w puli gry i tak jest cały podręcznik
+    return sfBookPool(bId) || [];
+  } catch(e) { return []; }
+}
 let bookLang = 'en';
 let autoVoice = bfSound;
 
@@ -1005,6 +1015,8 @@ function startGameFromSelector(){
 
   activeWords = words;
   activeAllWords = words;
+  // pula całego podręcznika — tylko napisy, które zmieszczą się przy motylu (jak w bfPrepWords)
+  SF_WIDE = sfWidePool(bId, uKey).filter(w => String(w[1]).trim().length <= 28 && String(w[0]).trim().length <= 36);
 
   document.body.classList.add('in-game');
   document.getElementById('gameScreen').style.display = 'block';
@@ -1098,7 +1110,20 @@ function bfNewWord() {
   bfLastIdx = idx;
   const [pl, en] = activeWords[idx];
   const enK = bfNorm(en), plK = bfNorm(pl), seen = new Set([enK]), wrong = [];
-  shuffle(activeAllWords).forEach(w => {
+  // synonimy (inne wpisy z tym samym polskim słowem) nigdy nie są „złe”
+  activeAllWords.forEach(w => { if (bfNorm(w[0]) === plK) seen.add(bfNorm(w[1])); });
+  // najpierw złe napisy podobne do dobrego (distractors.js): z rozdziału, a gdy brak podobnych — z całego podręcznika
+  try {
+    if (typeof generateDistractors === 'function') {
+      (generateDistractors(en, activeAllWords, 5, 1, { wide: SF_WIDE, prompt: pl }) || []).forEach(d => {
+        const k = bfNorm(d);
+        if (!k || seen.has(k)) return;
+        seen.add(k); wrong.push(d);
+      });
+    }
+  } catch(e) {}
+  // dopełnienie losowe (gdy podobnych za mało albo distractors.js się nie wczytał)
+  if (wrong.length < 5) shuffle(activeAllWords).forEach(w => {
     const k = bfNorm(w[1]);
     if (seen.has(k) || bfNorm(w[0]) === plK) return;     // bez synonimów tego samego polskiego słowa
     seen.add(k); wrong.push(w[1]);

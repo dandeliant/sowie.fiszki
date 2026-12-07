@@ -6507,6 +6507,56 @@ function getBookAllWordsCustom(bId) {
     .flatMap(k => [...(BOOKS[bId].units[k].words || []), ...getCustomWords(bId, k)]);
 }
 
+// 🎯 PODOBNE ZŁE ODPOWIEDZI (prośba właściciela 7.12.2026, distractors.js)
+// W pytaniach zamkniętych złe odpowiedzi mają być podobne do dobrej: najpierw słówka bieżącego
+// rozdziału (ten sam temat), a gdy brakuje podobnych — całego podręcznika (activeAllWords).
+// Nigdy dobra odpowiedź ani synonim (inny wpis z tym samym pytaniem). Nowe pytanie zamknięte → sfWrongs.
+let _sfUnitPoolMemo = null;
+function sfUnitPool(bId, uKey) {
+  bId = bId || currentBookId; uKey = uKey || currentUnitKey;
+  const u = bId && BOOKS[bId] && BOOKS[bId].units && BOOKS[bId].units[uKey];
+  if (!u || uKey === 'all') return activeAllWords || [];
+  const custom = getCustomWords(bId, uKey), n = (u.words || []).length + custom.length;
+  const m = _sfUnitPoolMemo;
+  if (m && m.b === bId && m.u === uKey && m.n === n) return m.pool;   // ta sama tablica → distractors.js liczy cechy raz
+  const pool = [...(u.words || []), ...custom];
+  _sfUnitPoolMemo = { b: bId, u: uKey, n, pool };
+  return pool;
+}
+// rozdział, z którego pochodzi słówko (gdy pytania idą z całego podręcznika, np. ⚡ Szybka runda)
+let _sfUnitOfMemo = { b: null, map: null };
+function sfPoolOfWord(w, bId) {
+  bId = bId || currentBookId;
+  const B = bId && BOOKS[bId];
+  if (!B || !B.units || !Array.isArray(w)) return activeAllWords || [];
+  if (_sfUnitOfMemo.b !== bId) {
+    const map = new Map();
+    Object.keys(B.units).forEach(k => { if (k !== 'all') (B.units[k].words || []).forEach(x => { if (!map.has(x)) map.set(x, k); }); });
+    _sfUnitOfMemo = { b: bId, map };
+  }
+  const k = _sfUnitOfMemo.map.get(w);
+  return k ? sfUnitPool(bId, k) : (activeAllWords || []);
+}
+function sfWrongs(ans, field, n, prompt, o) {
+  o = o || {};
+  const unit = o.pool || sfUnitPool(), wide = o.wide || activeAllWords || [];
+  const lc = s => String(s == null ? '' : s).trim().toLowerCase();
+  let out = [];
+  try {
+    if (typeof generateDistractors === 'function')
+      out = generateDistractors(ans, unit, n, field, { wide: wide === unit ? [] : wide, prompt, typos: o.typos, exclude: o.exclude }) || [];
+  } catch (e) { out = []; }
+  if (out.length < n) {   // za mała pula — dopełnij losowo, ale bez dobrej odpowiedzi i synonimów
+    const bad = new Set([lc(ans)].concat(out.map(lc)).concat((o.exclude || []).map(lc)));
+    unit.concat(wide).forEach(w => { if (Array.isArray(w) && prompt != null && lc(w[1 - field]) === lc(prompt)) bad.add(lc(w[field])); });
+    shuffle(unit.concat(wide).slice()).forEach(w => {
+      const t = Array.isArray(w) ? w[field] : w;
+      if (out.length < n && t && !bad.has(lc(t))) { bad.add(lc(t)); out.push(t); }
+    });
+  }
+  return out.slice(0, n);
+}
+
 // ══════════════════════════════════════════════
 //  🛟 POSTĘP SŁÓWEK A ZMIANY LISTY (SW v1.262, razem z migracją #100)
 //  Stan słówka (word_states) jest zapisany pod NUMEREM słówka w rozdziale. Gdy lista się zmienia
@@ -11425,14 +11475,10 @@ function renderCard() {
       displayQ = q; displayA = a;
     } else {
       displayQ = q;
-      // weź losowe INNE słowo z puli
-      const others = activeAllWords.filter(w => w[0] !== activeWords[curIdx][0] && w[1] !== activeWords[curIdx][1]);
-      if (others.length) {
-        const rand = others[Math.floor(Math.random() * others.length)];
-        displayA = studyDir === 'pl_en' ? rand[1] : rand[0];
-      } else {
-        tfIsCorrectPair = true; displayA = a; // fallback
-      }
+      // 🎯 „fałszywa” odpowiedź podobna do dobrej (rozdział → podręcznik), prawdziwe słowo, nie synonim
+      const fake = sfWrongs(a, studyDir === 'pl_en' ? 1 : 0, 1, q, { typos: false })[0];
+      if (fake) displayA = fake;
+      else { tfIsCorrectPair = true; displayA = a; } // fallback
     }
     document.getElementById('tfPair').innerHTML =
       `<span>${esc(displayQ)}</span><span class="tf-sep">▼</span><span>${esc(displayA)}</span>`;
@@ -12532,15 +12578,9 @@ function _bulkAudioEditWord(wordIdx, lang) {
 // ══════════════════════════════════════════════
 function buildQuiz(ci) {
   const ans = (ci === curIdx && currentCtx) ? currentCtx.answer : getA(ci);
-  // Dystraktory zblizone do prawidlowej odpowiedzi (Levenshtein + literowki)
+  // 🎯 złe odpowiedzi podobne do dobrej — z rozdziału, a gdy trzeba z całego podręcznika (sfWrongs)
   const fieldIdx = studyDir === 'pl_en' ? 1 : 0;
-  let wrongs = (typeof generateDistractors === 'function')
-    ? generateDistractors(ans, activeAllWords, 3, fieldIdx) : [];
-  if (wrongs.length < 3) {
-    const pool2 = activeAllWords.map(w => studyDir === 'pl_en' ? w[1] : w[0]).filter(a => a !== ans && !wrongs.includes(a));
-    shuffle(pool2);
-    while (wrongs.length < 3 && pool2.length) wrongs.push(pool2.shift());
-  }
+  const wrongs = sfWrongs(ans, fieldIdx, 3, (ci === curIdx && currentCtx) ? null : getQ(ci));
   const opts = shuffle([ans, ...wrongs]);
   const c = document.getElementById('qOpts'); c.innerHTML = '';
   opts.forEach(o => {
@@ -13639,11 +13679,9 @@ function _easyQuizOpen(qs) {
   const qz = qs.map(q => {
     const enpl = q.d === 'en_pl';
     const ans = enpl ? q.f.w[0] : q.f.w[1];
-    const pool2 = q.f.words.map(w => enpl ? w[0] : w[1]).filter(x => x && x !== ans);
-    if (pool2.length < 3) {   // mały rozdział — dobierz z całego podręcznika
-      Object.values((BOOKS[q.b] && BOOKS[q.b].units) || {}).forEach(u => (u.words || []).forEach(w => { const x = enpl ? w[0] : w[1]; if (x && x !== ans && !pool2.includes(x)) pool2.push(x); }));
-    }
-    const opts = shuffle([ans].concat(shuffle(Array.from(new Set(pool2))).slice(0, 3)));
+    // 🎯 podobne złe odpowiedzi: rozdział, a gdy trzeba — cały podręcznik
+    const wide = (typeof sfBookPool === 'function' ? sfBookPool(q.b) : null) || getBookAllWordsCustom(q.b);
+    const opts = shuffle([ans].concat(sfWrongs(ans, enpl ? 0 : 1, 3, enpl ? q.f.w[1] : q.f.w[0], { pool: q.f.words || [], wide })));
     return { q, prompt: enpl ? q.f.w[1] : q.f.w[0], ans, opts, dir: enpl ? 'EN → PL' : 'PL → EN' };
   });
   let i = 0, good = 0;
@@ -15709,10 +15747,8 @@ function nextSpeedQuestion() {
   // Auto-lektor: odczytaj słowo do przetłumaczenia (prompt).
   if (autoVoice) { try { spk(q, studyDir === 'pl_en' ? 'pl' : 'en'); } catch(e){} }
 
-  // Opcje
-  const others = words.map(w => studyDir === 'pl_en' ? w[1] : w[0]).filter(a => a !== ans);
-  shuffle(others);
-  const opts = shuffle([ans, ...others.slice(0, 3)]);
+  // Opcje — 🎯 złe odpowiedzi podobne do dobrej (rozdział tego słówka, a gdy trzeba cały podręcznik)
+  const opts = shuffle([ans, ...sfWrongs(ans, studyDir === 'pl_en' ? 1 : 0, 3, q, { pool: sfPoolOfWord(words[wi]), wide: words })]);
   const c = document.getElementById('spOpts'); c.innerHTML = '';
   opts.forEach(o => {
     const b = document.createElement('button');
@@ -15794,9 +15830,8 @@ function renderSpeedCard() {
   document.getElementById('speedStudyRes').innerHTML = '';
 
   // Opcje quizowe
-  const others = activeAllWords.map(w => studyDir === 'pl_en' ? w[1] : w[0]).filter(o => o !== a);
-  shuffle(others);
-  const opts = shuffle([a, ...others.slice(0, 3)]);
+  // 🎯 złe odpowiedzi podobne do dobrej (rozdział, a gdy trzeba cały podręcznik)
+  const opts = shuffle([a, ...sfWrongs(a, studyDir === 'pl_en' ? 1 : 0, 3, q)]);
   const c = document.getElementById('speedStudyOpts'); c.innerHTML = '';
   opts.forEach(o => {
     const b = document.createElement('button');
@@ -19407,9 +19442,7 @@ function brNextQuestion() {
   if (autoVoice) setTimeout(() => spkPl(pl), 100);
 
   // 3 opcje — dystraktory zblizone do prawidlowej (Levenshtein + literowki)
-  const wrong = (typeof generateDistractors === 'function')
-    ? generateDistractors(en, activeAllWords, 2, 1)
-    : shuffle(activeAllWords.filter(w => w[1] !== en)).slice(0, 2).map(w => w[1]);
+  const wrong = sfWrongs(en, 1, 2, pl);   // 🎯 podobne złe odpowiedzi (rozdział → podręcznik)
   const options = shuffle([{text: en, correct: true}, {text: wrong[0] || '?', correct: false}, {text: wrong[1] || '??', correct: false}]);
 
   const optsEl = document.getElementById('brOptions');
@@ -19542,9 +19575,7 @@ function jpNextRound() {
   document.getElementById('jumpGuy').style.fontSize = '2.8rem';
 
   // 2 złe + 1 dobra — dystraktory zblizone do prawidlowej (Levenshtein + literowki)
-  const wrong = (typeof generateDistractors === 'function')
-    ? generateDistractors(en, activeAllWords, 2, 1)
-    : shuffle(activeAllWords.filter(w => w[1] !== en)).slice(0, 2).map(w => w[1]);
+  const wrong = sfWrongs(en, 1, 2, pl);   // 🎯 podobne złe odpowiedzi (rozdział → podręcznik)
   const options = shuffle([{text: en, correct: true}, {text: wrong[0] || 'cat', correct: false}, {text: wrong[1] || 'dog', correct: false}]);
 
   const blocksEl = document.getElementById('jumpBlocks');
@@ -19754,8 +19785,7 @@ function bfNewWord() {
   const idx = Math.floor(Math.random() * activeWords.length);
   const [pl, en] = activeWords[idx];
   // 3 losowe złe odpowiedzi
-  const others = activeAllWords.filter(w => w[1] !== en);
-  const wrong = shuffle(others).slice(0, 3).map(w => w[1]);
+  const wrong = sfWrongs(en, 1, 3, pl);   // 🎯 podobne złe odpowiedzi (rozdział → podręcznik)
   bfCurrent = {pl, en, wrong};
   document.getElementById('bfWord').textContent = pl;
   // Polski lektor — ale poczekaj az skonczy sie poprzednie spkForeign
@@ -20331,8 +20361,9 @@ function _donBuildQuestions(words, n) {
     const field = toEn ? 1 : 0;
     const ans = String(w[field]);
     let opts = [];
-    try { opts = (typeof generateDistractors === 'function') ? generateDistractors(ans, pool, 3, field) : []; } catch(e) { opts = []; }
+    try { opts = (typeof generateDistractors === 'function') ? generateDistractors(ans, pool, 3, field, { prompt: String(w[1 - field]) }) : []; } catch(e) { opts = []; }
     const seen = new Set([ans.toLowerCase(), ...opts.map(o => String(o).toLowerCase())]);
+    pool.forEach(x => { if (String(x[1 - field]).toLowerCase() === String(w[1 - field]).toLowerCase()) seen.add(String(x[field]).toLowerCase()); });   // synonimy
     for (const x of shuffle(pool.slice())) {
       if (opts.length >= 3) break;
       const v = String(x[field]);
@@ -22219,9 +22250,9 @@ function duelRenderRound() {
     if (!duelTFCorrect) {
       // Para „fałszywa” nie może być innym poprawnym tłumaczeniem tego samego słowa (synonimy)
       const same = _duelSameMeaning(pl);
-      const allEn = [];
-      Object.values(BOOKS[currentBookId].units).forEach(u => u.words.forEach(w => { if (w[1] !== en && !same.has(w[1])) allEn.push(w[1]); }));
-      displayEn = allEn.length ? shuffle(allEn)[0] : en;
+      // 🎯 podobne słowo (rozdział → podręcznik) zamiast całkiem losowego
+      const wideTF = (typeof sfBookPool === 'function' && sfBookPool(currentBookId).length) ? sfBookPool(currentBookId) : getBookAllWordsCustom(currentBookId);
+      displayEn = sfWrongs(en, 1, 1, pl, { pool: sfPoolOfWord(duelWords[duelIdx]), wide: wideTF, exclude: [...same], typos: false })[0] || en;
       if (displayEn === en) duelTFCorrect = true;
     }
     document.getElementById('duelTFPl').textContent = pl;
@@ -22248,15 +22279,14 @@ function _renderQuizGrid(correct) {
   const grid = document.getElementById('duelPlayersGrid');
   grid.setAttribute('data-count', duelConfig.playerCount);
   grid.innerHTML = '';
-  // Pool blednych odpowiedzi — zblizone do prawidlowej (Levenshtein + literowki)
-  const bookPool = [];
-  Object.values(BOOKS[currentBookId].units).forEach(u => u.words.forEach(w => bookPool.push(w)));
+  // 🎯 Pool blednych odpowiedzi — podobne do prawidlowej: rozdzial slowka, a gdy trzeba caly podrecznik
+  const bookPool = (typeof sfBookPool === 'function' && sfBookPool(currentBookId).length) ? sfBookPool(currentBookId) : [];
+  if (!bookPool.length) Object.values(BOOKS[currentBookId].units).forEach(u => u.words.forEach(w => bookPool.push(w)));
   // Bez synonimów (inne poprawne tłumaczenie tego samego słowa) i bez powtórek
   const same = _duelSameMeaning((duelWords[duelIdx] || [])[0]);
   const lc = s => String(s || '').trim().toLowerCase();
   const okWrong = a => a && lc(a) !== lc(correct) && !same.has(a);
-  let wrong = (typeof generateDistractors === 'function')
-    ? generateDistractors(correct, bookPool, 4, 1) : [];
+  let wrong = sfWrongs(correct, 1, 4, (duelWords[duelIdx] || [])[0], { pool: sfPoolOfWord(duelWords[duelIdx]), wide: bookPool, exclude: [...same] });
   wrong = wrong.filter((a, i) => okWrong(a) && wrong.findIndex(b => lc(b) === lc(a)) === i);
   if (wrong.length < 4) {
     const allEn = bookPool.map(w => w[1]).filter(a => okWrong(a) && !wrong.some(b => lc(b) === lc(a)));
@@ -25030,11 +25060,9 @@ function renderDailyQ() {
   document.getElementById('dqRes').className = 'type-result';
   document.getElementById('dqRes').innerHTML = '';
 
-  // 4 opcje: poprawna + 3 losowe
-  const book = BOOKS[currentBookId];
-  const allEn = [];
-  Object.values(book.units).forEach(u => u.words.forEach(w => { if (w[1] !== en) allEn.push(w[1]); }));
-  const wrong = shuffle(allEn).slice(0, 3);
+  // 4 opcje: poprawna + 3 podobne (🎯 rozdział słówka, a gdy trzeba cały podręcznik)
+  const wide = (typeof sfBookPool === 'function' && sfBookPool(currentBookId).length) ? sfBookPool(currentBookId) : getBookAllWordsCustom(currentBookId);
+  const wrong = sfWrongs(en, 1, 3, pl, { pool: sfPoolOfWord(dqWords[dqIdx]), wide });
   const opts = shuffle([en, ...wrong]);
 
   const container = document.getElementById('dqOpts');
@@ -25820,13 +25848,8 @@ function wgOthers(k, maxLen) {
 // Poprawna odpowiedź + (n − 1) mylących (jak 🎯 Quiz), bez powtórzeń
 function wgOptions(n) {
   const ans = getA(curIdx), fi = studyDir === 'pl_en' ? 1 : 0;
-  let wr = (typeof generateDistractors === 'function') ? (generateDistractors(ans, activeAllWords, n - 1, fi) || []) : [];
-  wr = [...new Set(wr.filter(x => x && x !== ans))];
-  if (wr.length < n - 1) {
-    const p2 = shuffle(activeAllWords.map(w => w[fi]).filter(a => a && a !== ans && !wr.includes(a)));
-    while (wr.length < n - 1 && p2.length) { const x = p2.shift(); if (!wr.includes(x)) wr.push(x); }
-  }
-  return shuffle([ans, ...wr.slice(0, n - 1)]);
+  // 🎯 złe odpowiedzi podobne do dobrej (rozdział → podręcznik)
+  return shuffle([ans, ...sfWrongs(ans, fi, n - 1, getQ(curIdx))]);
 }
 function wgRender() {
   const area = document.getElementById('wgArea');
@@ -34242,10 +34265,15 @@ function buildAlphaKeys(inputId, answer) {
       { bg:'#f1c40f', ic:'🟨' },
       { bg:'#2ecc71', ic:'🟩' }
     ];
-    // Generuj 4 odpowiedzi: 1 prawidłowa + 3 dystraktory (z losowych innych słów)
+    // Generuj 4 odpowiedzi: 1 prawidłowa + 3 dystraktory — 🎯 podobne do dobrej (rozdział, a gdy trzeba podręcznik)
     const correct = w[1];
     const others = _lqWords.filter((x, i) => i !== wordIdx).map(x => x[1]);
     const distractors = [];
+    try {
+      const lbId = _liveGame && _liveGame.bookId;
+      const wide = (lbId && typeof sfBookPool === 'function') ? sfBookPool(lbId) : [];
+      sfWrongs(correct, 1, 3, w[0], { pool: _lqWords, wide }).forEach(x => { if (x !== correct && !distractors.includes(x)) distractors.push(x); });
+    } catch (e) {}
     while (distractors.length < 3 && others.length) {
       const j = Math.floor(Math.random() * others.length);
       const cand = others.splice(j, 1)[0];
@@ -38283,9 +38311,15 @@ function buildAlphaKeys(inputId, answer) {
       const keyItems = [];
       items.forEach((w, i) => {
         qNumGlobal++;
-        // 3 błędne opcje z pool (różne od poprawnej)
-        const distractors = pool.filter(x => x[1] !== w[1]).slice(0, 50);
+        // 3 błędne opcje — 🎯 podobne do poprawnej (rozdział, a gdy trzeba cały podręcznik; bez synonimów i literówek)
         const picked = [];
+        try {
+          if (typeof generateDistractors === 'function') {
+            const wide = (unitKey && unitKey !== '__all__' && typeof sfBookPool === 'function') ? sfBookPool(bookId) : [];
+            generateDistractors(w[1], words, 3, 1, { wide, prompt: w[0], typos: false }).forEach(t => picked.push([null, t]));
+          }
+        } catch (e) {}
+        const distractors = pool.filter(x => x[1] !== w[1] && x[0] !== w[0] && !picked.find(p => p[1] === x[1])).slice(0, 50);
         let sLoc = seed + i;
         while (picked.length < 3 && distractors.length) {
           sLoc = (sLoc * 9301 + 49297) % 233280;
@@ -39349,6 +39383,8 @@ function buildAlphaKeys(inputId, answer) {
     const LET=['A','B','C','D'];
     // wybor zblizonych dystraktorow z innych slow (ta sama pierwsza litera / podobna dlugosc)
     function pickSimilar(correct, count){
+      // 🎯 wspólny mechanizm podobnych odpowiedzi (distractors.js) — kształt, część mowy, pisownia, bez synonimów
+      try { if (typeof generateDistractors==='function') { const d=generateDistractors(correct, words, count, 1, { typos:false }); if (d.length>=Math.min(count, allEn.length-1)) return d; } } catch(e){}
       const c=correct.toLowerCase();
       const pool=allEn.filter(e=>e.toLowerCase()!==c);
       pool.sort((a,b)=>{
@@ -39424,7 +39460,8 @@ function buildAlphaKeys(inputId, answer) {
       let typo=wsTypoWord(correct), guard=0;
       while(has(opts,typo)&&guard++<8) typo=wsTypoWord(correct);
       if(!has(opts,typo)) opts.add(typo);
-      // zblizone slowa z zestawu
+      // zblizone slowa z zestawu — 🎯 wspólny mechanizm podobnych odpowiedzi (distractors.js)
+      try { if (typeof generateDistractors==='function') generateDistractors(correct, words, 3, dir==='pl2en'?1:0, { typos:false }).forEach(s=>{ if(opts.size<4 && !has(opts,s)) opts.add(s); }); } catch(e){}
       const c=correct.toLowerCase();
       const pool=allAns.filter(e=>e.toLowerCase()!==c);
       pool.sort((a,b)=>{

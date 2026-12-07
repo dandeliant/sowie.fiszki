@@ -7,6 +7,7 @@
 <link rel="icon" href="/icon.svg">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
 <script src="data.js"></script>
+<script src="distractors.js"></script>
 <script src="game-stats.js"></script>
 <style>
 :root{
@@ -619,12 +620,34 @@ function minWrong(it){
   const pool=MINERALS.filter(m=>m[1]!==it.a&&!NO_PAIR.some(p=>p.includes(m[1])&&p.includes(it.a)));
   return shuffle(pool).slice(0,2).map(m=>({a:m[1],sub:m[2]}));
 }
-function wordWrong(it){
-  const k=normAns(it.a),pl=normAns(it.pl);
-  let ds=shuffle(WORDS.filter(x=>normAns(x[1])!==k&&normAns(x[0])!==pl));          // bez drugiego tłumaczenia tego samego słowa
-  if(ds.length<2)ds=shuffle(WORDS.filter(x=>normAns(x[1])!==k));
-  return ds.slice(0,2).map(x=>({a:x[1],sub:''}));
+/* ── Złe odpowiedzi podobne do dobrej (distractors.js) ──
+   Prośba właściciela: złe odpowiedzi mają być PODOBNE do dobrej — najpierw ze słówek rozdziału, a gdy w nim
+   brak podobnych, z całego podręcznika (WIDE — liczone raz na start gry). Nigdy dobra odpowiedź ani synonim
+   (inne tłumaczenie tego samego słowa). Gdy distractors.js się nie wczyta — dawne losowanie z rozdziału. */
+let WIDE=[];
+function wideFor(bookId){
+  try{
+    if(typeof sfBookPool!=='function')return [];
+    if(!window.BOOKS&&typeof BOOKS!=='undefined')window.BOOKS=BOOKS;          // „const BOOKS” z data.js nie trafia do window, a sfBookPool czyta window.BOOKS
+    return sfBookPool(bookId)||[];
+  }catch(e){return []}
 }
+// Podobne złe odpowiedzi (napisy); field: 1 = odpowiedź w języku podręcznika, 0 = po polsku; prompt = pytanie (synonimy)
+function similarWrong(correct,prompt,field,n){
+  try{return typeof generateDistractors==='function'?(generateDistractors(correct,WORDS,n,field,{wide:WIDE,prompt})||[]):[]}catch(e){return []}
+}
+// n złych odpowiedzi do słówka w=[polski, obcy] (pytanie po polsku): najpierw podobne, potem dawne losowanie
+// z rozdziału bez drugiego tłumaczenia tego samego słowa; synonim tylko, gdy w rozdziale nie ma nic innego (jak dawniej)
+function wrongFor(w,n,pool=WORDS){
+  const pl=normAns(w[0]),used=new Set([normAns(w[1])]),out=[];
+  const add=(x,syn)=>{const a=normAns(x[1]);if(out.length<n&&a&&!used.has(a)&&(syn||normAns(x[0])!==pl)){used.add(a);out.push(x[1])}};
+  similarWrong(w[1],w[0],1,n).forEach(a=>add([null,a]));
+  if(out.length<n)for(const x of shuffle(pool))add(x);
+  if(out.length<n)for(const x of shuffle(pool))add(x,true);
+  return out;
+}
+// Słówka: 2 złe tłumaczenia podobne do dobrego (matematyka / daty / minerały — własne listy, bez zmian)
+function wordWrong(it){return wrongFor([it.pl,it.a],2).map(a=>({a,sub:''}))}
 function wrongOf(it){return MODE==='math'?mathWrong(it):MODE==='dates'?dateWrong(it):MODE==='minerals'?minWrong(it):wordWrong(it)}
 // „Worek” (shuffle-bag): wszystkie daty / minerały / słówka pojawiają się, zanim zaczną się powtarzać
 let bag=[],bagLast=-1;
@@ -2444,6 +2467,7 @@ function beginFromCard(){
     if(!b){err.textContent='Wybierz podręcznik 📚';document.getElementById('bookSel').focus();return}
     const W=collectWords(b,u);if(W.length<3){err.textContent='Ten rozdział ma za mało słówek (potrzeba min. 3).';return}
     WORDS=W;BOOK_ID=b;UNIT_KEY=u;syncBack();                                 // „📖 Powrót do podręcznika”
+    WIDE=u!=='all'?wideFor(b):[];similarWrong(W[0][1],W[0][0],1,1);          // złe odpowiedzi także z całego podręcznika + rozgrzewka indeksu słówek
     const lang=(BOOKS[b]&&BOOKS[b].language)||'en';TARGET_LANG=LANG_TTS[lang]||'en-GB';LANG_NAME=LANG_PL[lang]||'w języku podręcznika';
   }else if(MODE==='math')MATH_LV=document.getElementById('mathSel').value||'mul';
   savePrefs();restart();

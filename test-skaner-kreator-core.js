@@ -358,10 +358,23 @@
     var gapSet = shuffle(withSent, rand).slice(0, nGap);
     var rest = pick.filter(function (w) { return gapSet.indexOf(w) < 0; });
     var half = Math.ceil(rest.length / 2);
+    // 🎯 złe odpowiedzi podobne do dobrej (distractors.js, gdy jest na stronie): kształt, część mowy, pisownia —
+    // najpierw z wybranych rozdziałów, a gdy trzeba z całego podręcznika (opts.wide); bez synonimów i bez literówek
+    var G = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
+    var pairs = pool.map(function (w) { return [w.pl, w.t]; });
+    var low = function (v) { return String(v == null ? '' : v).trim().toLowerCase(); };
     var distract = function (w, field) {
-      var others = shuffle(pool.filter(function (x) { return x !== w && String(x[field]).toLowerCase() !== String(w[field]).toLowerCase(); }), rand), seen = {}, res = [];
-      seen[String(w[field]).toLowerCase()] = 1;
-      for (var i = 0; i < others.length && res.length < k - 1; i++) { var v = others[i][field], key = String(v).toLowerCase(); if (!seen[key]) { seen[key] = 1; res.push(v); } }
+      var pf = field === 'pl' ? 't' : 'pl', seen = {}, res = [];
+      seen[low(w[field])] = 1;
+      pool.forEach(function (x) { if (low(x[pf]) === low(w[pf])) seen[low(x[field])] = 1; });   // synonimy — też poprawne
+      if (typeof G.generateDistractors === 'function') {
+        try {
+          G.generateDistractors(w[field], pairs, k - 1, field === 'pl' ? 0 : 1, { wide: opts.wide || [], prompt: w[pf], typos: false })
+            .forEach(function (v) { var key = low(v); if (!seen[key] && res.length < k - 1) { seen[key] = 1; res.push(v); } });
+        } catch (e) { /* zostaje losowanie poniżej */ }
+      }
+      var others = shuffle(pool.filter(function (x) { return x !== w; }), rand);
+      for (var i = 0; i < others.length && res.length < k - 1; i++) { var v = others[i][field], key = low(v); if (!seen[key]) { seen[key] = 1; res.push(v); } }
       return res;
     };
     var mk = function (w, q, field) {

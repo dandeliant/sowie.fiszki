@@ -578,6 +578,15 @@ function hush(){ if (TTS_OK) { try { speechSynthesis.cancel(); } catch(e) {} } }
 
 /* ═══ STAN GRY (zmienne globalne — czyta je game-stats.js: wynik = correct × 10) ═══ */
 let pool = [];          // [[pl, obcy], ...]
+// 📚 Pula całego podręcznika dla distractors.js — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+let SF_WIDE = [];
+function sfWidePool(bId, uKey){
+  try {
+    if (typeof sfBookPool !== 'function' || !bId) return [];
+    if (uKey === '__all__' || uKey === 'all') return [];   // w puli gry i tak jest cały podręcznik
+    return sfBookPool(bId) || [];
+  } catch(e) { return []; }
+}
 let direction = 'pl_en';
 let bookLang = 'en';
 let fuel = 50;
@@ -837,6 +846,7 @@ function startGame(){
     if (a && b && !seen.has(k)) { seen.add(k); pool.push([a, b]); }
   }));
   if (pool.length < 4) { alert('Ten unit ma za mało słówek (potrzeba min. 4). Wybierz inny lub „Wszystkie słowa z podręcznika”.'); return; }
+  SF_WIDE = sfWidePool(bId, uKey || '__all__');
 
   if (window.SF_LIVE) window.SF_LIVE.start(() => correct * 10);
 
@@ -907,17 +917,19 @@ function nextQuestion(){
   const qWord = direction === 'pl_en' ? pl : en;
   const aWord = direction === 'pl_en' ? en : pl;
   const fieldIdx = direction === 'pl_en' ? 1 : 0;
-  // 3 błędne odpowiedzi — najpierw podobne (distractors.js), potem losowe z puli
+  // 3 błędne odpowiedzi — najpierw podobne (distractors.js: z rozdziału, a gdy brak podobnych — z całego podręcznika), potem losowe z puli
   const low = aWord.toLowerCase();
   const used = new Set([low]);
   let wrongs = [];
-  try { if (typeof generateDistractors === 'function') wrongs = generateDistractors(aWord, pool, 3, fieldIdx) || []; } catch(e) { wrongs = []; }
+  try { if (typeof generateDistractors === 'function') wrongs = generateDistractors(aWord, pool, 3, fieldIdx, { wide: SF_WIDE, prompt: qWord }) || []; } catch(e) { wrongs = []; }
   wrongs = wrongs.filter(w => { const l = String(w || '').toLowerCase(); if (!l || used.has(l)) return false; used.add(l); return true; });
+  // losowe dopełnienie bez synonimów (wpisy z tym samym pytaniem)
+  const qLow = String(qWord || '').trim().toLowerCase();
   let guard = 0;
   while (wrongs.length < 3 && guard++ < 200) {
-    const c = pool[Math.floor(Math.random() * pool.length)][fieldIdx];
+    const p = pool[Math.floor(Math.random() * pool.length)], c = p[fieldIdx];
     const l = String(c || '').toLowerCase();
-    if (c && !used.has(l)) { used.add(l); wrongs.push(c); }
+    if (c && !used.has(l) && String(p[1 - fieldIdx] || '').trim().toLowerCase() !== qLow) { used.add(l); wrongs.push(c); }
   }
   while (wrongs.length < 3) wrongs.push('—'.repeat(wrongs.length + 1));
   const options = shuffle([aWord, ...wrongs.slice(0, 3)]);

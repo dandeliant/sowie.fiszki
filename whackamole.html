@@ -488,6 +488,15 @@ const WM_FORCE_2D = (() => { try { return new URLSearchParams(location.search).g
 const $ = id => document.getElementById(id);
 
 let pool = [];
+// 📚 Pula całego podręcznika dla distractors.js — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+let SF_WIDE = [];
+function sfWidePool(bId, uKey){
+  try {
+    if (typeof sfBookPool !== 'function' || !bId) return [];
+    if (uKey === '__all__' || uKey === 'all') return [];   // w puli gry i tak jest cały podręcznik
+    return sfBookPool(bId) || [];
+  } catch(e) { return []; }
+}
 let bookLang = 'en';
 let dir = 'pl_en';
 let speed = 'medium';
@@ -747,6 +756,9 @@ function startGame(){
   const single = valid.filter(w => !/\s/.test(w[0].trim()) && !/\s/.test(w[1].trim()));
   pool = single.length >= 5 ? single : valid;
   if (pool.length < 4) { alert('Za mało słówek (potrzeba minimum 4).'); return; }
+  // pula całego podręcznika — przy krótkich tabliczkach też tylko pojedyncze słowa
+  SF_WIDE = sfWidePool(bId, uKey);
+  if (pool === single) SF_WIDE = SF_WIDE.filter(w => !/\s/.test(String(w[0]).trim()) && !/\s/.test(String(w[1]).trim()));
   saveSettings();
 
   score = 0; combo = 0; hits = 0; wrongs = 0; missed = 0; bestCombo = 0;
@@ -830,9 +842,10 @@ function newQuestion(){
   const correctIdx = (dir === 'pl_en') ? 1 : 0;      // pl→obcy: szukamy słowa obcego
   const promptIdx = 1 - correctIdx;
   correctText = word[correctIdx];
-  let distractors;
-  if (typeof generateDistractors === 'function') distractors = generateDistractors(correctText, pool, 3, correctIdx);
-  else distractors = shuffle(pool.filter(w => w[correctIdx] !== correctText).map(w => w[correctIdx])).slice(0, 3);
+  // złe odpowiedzi podobne do dobrej: z rozdziału, a gdy brak podobnych — z całego podręcznika (bez synonimów)
+  let distractors = null;
+  try { if (typeof generateDistractors === 'function') distractors = generateDistractors(correctText, pool, 3, correctIdx, { wide: SF_WIDE, prompt: word[promptIdx] }); } catch(e) { distractors = null; }
+  if (!Array.isArray(distractors)) distractors = shuffle(pool.filter(w => w[correctIdx] !== correctText).map(w => w[correctIdx])).slice(0, 3);
   currentOptions = shuffle([correctText, ...distractors.filter(d => d && d !== correctText)]);
   qState = 'live'; sinceCorrect = 1;
   nextSpawn = Math.max(nextSpawn, gT + 260);

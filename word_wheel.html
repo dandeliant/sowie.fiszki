@@ -571,6 +571,15 @@ function hush(){ if (TTS_OK) { try { speechSynthesis.cancel(); } catch(e) {} } }
 const SEGMENTS = 12;
 const SEG_DEG = 360 / SEGMENTS;
 let wordPool = [];           // [[pl, obcy], ...]
+// 📚 Pula całego podręcznika dla distractors.js — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+let SF_WIDE = [];
+function sfWidePool(bId, uKey){
+  try {
+    if (typeof sfBookPool !== 'function' || !bId) return [];
+    if (uKey === '__all__' || uKey === 'all') return [];   // w puli gry i tak jest cały podręcznik
+    return sfBookPool(bId) || [];
+  } catch(e) { return []; }
+}
 let bookLang = 'en';
 let lives = 3;
 let xp = 0;
@@ -777,6 +786,7 @@ function startGame(){
   }));
   if (pool.length < 4) { alert('Za mało słówek w wybranym unicie (potrzeba minimum 4).'); return; }
   wordPool = pool;
+  SF_WIDE = sfWidePool(bId, uKey || '__all__');
   // na kole wolimy pojedyncze słowa (krótkie napisy); gdy ich mało — wszystkie
   const single = wordPool.filter(w => !/\s/.test(w[0]) && !/\s/.test(w[1]));
   wwSrc = single.length >= 8 ? single : wordPool;
@@ -949,12 +959,15 @@ function showChallenge(seg){
   seg.q = q; seg.ans = ans;
   const used = new Set([ans.toLowerCase()]);
   let wrongs = [];
-  try { if (typeof generateDistractors === 'function') wrongs = generateDistractors(ans, wordPool, 3, field) || []; } catch(e) { wrongs = []; }
+  // podobne z rozdziału, a gdy ich brak — z całego podręcznika (prompt = synonimy nigdy jako „złe”)
+  try { if (typeof generateDistractors === 'function') wrongs = generateDistractors(ans, wordPool, 3, field, { wide: SF_WIDE, prompt: q }) || []; } catch(e) { wrongs = []; }
   wrongs = wrongs.filter(w => { const l = String(w || '').toLowerCase(); if (!l || used.has(l)) return false; used.add(l); return true; });
+  // losowe dopełnienie bez synonimów (wpisy z tym samym pytaniem)
+  const qLow = String(q || '').trim().toLowerCase();
   let guard = 0;
   while (wrongs.length < 3 && guard++ < 200) {
-    const c = wordPool[Math.floor(Math.random() * wordPool.length)][field], l = String(c || '').toLowerCase();
-    if (c && !used.has(l)) { used.add(l); wrongs.push(c); }
+    const p = wordPool[Math.floor(Math.random() * wordPool.length)], c = p[field], l = String(c || '').toLowerCase();
+    if (c && !used.has(l) && String(p[1 - field] || '').trim().toLowerCase() !== qLow) { used.add(l); wrongs.push(c); }
   }
   while (wrongs.length < 3) wrongs.push('—'.repeat(wrongs.length + 1));
   const options = shuffle([ans, ...wrongs.slice(0, 3)]);

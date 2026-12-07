@@ -60,6 +60,13 @@
   const groups = unitEntries.map(([k, u]) => ({ key: k, name: u.name || k, words: cleanWords(u.words) })).filter(g => g.words.length);
   const pool = groups.flatMap(g => g.words);   // pula dystraktorów = całe słownictwo
   if (pool.length < 4) { showError('Ten rozdział ma za mało słówek (min. 4).'); return; }
+  // 📚 Pula całego podręcznika (distractors.js) — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+  const widePool = (() => {
+    try {
+      if (unitKey === 'all' || typeof window.sfBookPool !== 'function') return [];
+      return (window.sfBookPool(bookId) || []).filter(w => String(w[1] || '').trim().length <= 80);
+    } catch (e) { return []; }
+  })();
   // Kontekst rozmów z mieszkańcami (AI, ai-chat.js): słówka i gramatyka tego rozdziału.
   const g = +(book.grade || 0);
   window.GC_CHAT_CTX = {
@@ -79,12 +86,16 @@
     const [pl, en] = w;
     const correct = dir === 'pl' ? en : pl;          // dir 'pl' = pytanie po polsku, odpowiedź obca
     const field = dir === 'pl' ? 1 : 0;
-    let wrongs = typeof window.generateDistractors === 'function' ? window.generateDistractors(correct, pool, 3, field) : [];
+    const prompt = dir === 'pl' ? pl : en;
+    // podobne z rozdziału, a gdy ich brak — z całego podręcznika (prompt = synonimy nigdy jako „złe”)
+    let wrongs = [];
+    try { if (typeof window.generateDistractors === 'function') wrongs = window.generateDistractors(correct, pool, 3, field, { wide: widePool, prompt }) || []; } catch (e) { wrongs = []; }
     const used = new Set([norm(correct)]);
-    wrongs = (wrongs || []).filter(x => { const k = norm(x); if (!k || used.has(k)) return false; used.add(k); return true; });
+    wrongs = wrongs.filter(x => { const k = norm(x); if (!k || used.has(k)) return false; used.add(k); return true; });
+    // losowe dopełnienie bez synonimów (wpisy z tym samym pytaniem)
     for (let guard = 0; wrongs.length < 3 && guard < 200; guard++) {
-      const v = pool[Math.floor(Math.random() * pool.length)][field], k = norm(v);
-      if (v && !used.has(k)) { wrongs.push(v); used.add(k); }
+      const p = pool[Math.floor(Math.random() * pool.length)], v = p[field], k = norm(v);
+      if (v && !used.has(k) && norm(p[1 - field]) !== norm(prompt)) { wrongs.push(v); used.add(k); }
     }
     while (wrongs.length < 3) wrongs.push('—');
     return {

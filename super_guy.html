@@ -537,6 +537,15 @@ const HOLD_DELAY = 220;       // po tylu ms przytrzymania rusza ruch ciągły
 const POWER_MS = 6000;        // kryształ: duszki uciekają
 
 let wordPool = [];     // [[pl, słowo], ...]
+// 📚 Pula całego podręcznika dla distractors.js — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+let SF_WIDE = [];
+function sfWidePool(bId, uKey){
+  try {
+    if (typeof sfBookPool !== 'function' || !bId) return [];
+    if (uKey === '__all__' || uKey === 'all') return [];   // w puli gry i tak jest cały podręcznik
+    return sfBookPool(bId) || [];
+  } catch(e) { return []; }
+}
 let bookLang = 'en';
 let dir = 'pl_en';
 try { const d = localStorage.getItem('sg_dir'); if (d === 'pl_en' || d === 'en_pl') dir = d; } catch(e) {}
@@ -779,6 +788,9 @@ function startGame(){
   const single = pool.filter(w => w[0] && w[1] && !/\s/.test(w[1].trim()) && !/\s/.test(w[0].trim()));
   wordPool = single.length >= 4 ? single : pool.filter(w => w[0] && w[1]);
   if (wordPool.length < 4) { alert('Za mało słówek (potrzeba minimum 4).'); return; }
+  // pula całego podręcznika — gdy gra bierze tylko pojedyncze słowa, z podręcznika też
+  SF_WIDE = sfWidePool(bId, uKey);
+  if (wordPool === single) SF_WIDE = SF_WIDE.filter(w => !/\s/.test(String(w[0]).trim()) && !/\s/.test(String(w[1]).trim()));
   if (window.SF_LIVE) window.SF_LIVE.start(() => (typeof score !== 'undefined' ? score : 0));
 
   lives = 3; score = 0; correctCount = 0; dotsEaten = 0; ghostsCaught = 0;
@@ -865,12 +877,15 @@ function newQuestion(){
   const correctIdx = (dir === 'pl_en') ? 1 : 0;
   const promptIdx = 1 - correctIdx;
   const correctText = word[correctIdx];
-  let distractors;
-  if (typeof generateDistractors === 'function') distractors = generateDistractors(correctText, wordPool, 3, correctIdx);
-  else distractors = shuffle(wordPool.filter(w => w[correctIdx] !== correctText).map(w => w[correctIdx])).slice(0, 3);
-  // uzupełnij, gdyby dystraktorów było za mało
-  const extra = shuffle(wordPool.map(w => w[correctIdx]).filter(t => t !== correctText && !distractors.includes(t)));
-  while (distractors.length < 3 && extra.length) distractors.push(extra.pop());
+  // złe odpowiedzi podobne do dobrej: z rozdziału, a gdy brak podobnych — z całego podręcznika (bez synonimów)
+  const nk = s => String(s == null ? '' : s).trim().toLowerCase();
+  let distractors = null;
+  try { if (typeof generateDistractors === 'function') distractors = generateDistractors(correctText, wordPool, 3, correctIdx, { wide: SF_WIDE, prompt: word[promptIdx] }); } catch(e) { distractors = null; }
+  if (!Array.isArray(distractors)) distractors = shuffle(wordPool.filter(w => w[correctIdx] !== correctText && nk(w[promptIdx]) !== nk(word[promptIdx])).map(w => w[correctIdx])).slice(0, 3);
+  // uzupełnij, gdyby dystraktorów było za mało — bez dobrej odpowiedzi i bez synonimów (wpisy z tym samym pytaniem)
+  const extra = shuffle(wordPool.filter(w => nk(w[promptIdx]) !== nk(word[promptIdx])).map(w => w[correctIdx])
+    .filter(t => t && nk(t) !== nk(correctText) && !distractors.some(d => nk(d) === nk(t))));
+  while (distractors.length < 3 && extra.length) { const t = extra.pop(); if (!distractors.some(d => nk(d) === nk(t))) distractors.push(t); }
   const opts = shuffle([correctText, ...distractors.slice(0, 3)]);
   const letters = ['A','B','C','D'];
   answerAssign = {};

@@ -563,6 +563,15 @@ const AU = (function(){
 const BH_CELLS = 12;
 const BH_FORCE_2D = (() => { try { return new URLSearchParams(location.search).get('2d') === '1'; } catch(e) { return false; } })();
 let pool = [];
+// 📚 Pula całego podręcznika dla distractors.js — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+let SF_WIDE = [];
+function sfWidePool(bId, uKey){
+  try {
+    if (typeof sfBookPool !== 'function' || !bId) return [];
+    if (uKey === '__all__' || uKey === 'all') return [];   // w puli gry i tak jest cały podręcznik
+    return sfBookPool(bId) || [];
+  } catch(e) { return []; }
+}
 let direction = 'pl_en';
 let bookLang = 'en';          // język podręcznika (lektor)
 let progress = 0;             // 0..12 wypełnionych komórek
@@ -679,6 +688,7 @@ function startGame(withIntro){
   }
   pool = pool.filter(w => String(w[0]).trim() && String(w[1]).trim());
   if (pool.length < 4) { alert('Ten unit ma za mało słówek (min. 4).'); return; }
+  SF_WIDE = sfWidePool(bId, uKey);
   const u = (uKey === '__all__' || uKey === 'all') ? null : BOOKS[bId].units[uKey];
   bookTitle = (BOOKS[bId].shortName || BOOKS[bId].name || '') + ' · ' + (u ? (u.name || uKey) : 'cały podręcznik');
 
@@ -720,14 +730,21 @@ function nextRound(){
   bhFitText($('pWord'), 14);
   sayPrompt();
 
-  // 4 kwiaty: 1 prawidłowy + 3 zbliżone (distractors.js)
+  // 4 kwiaty: 1 prawidłowy + 3 zbliżone (distractors.js) — z rozdziału, a gdy brak podobnych — z całego podręcznika
   const field = direction === 'pl_en' ? 1 : 0;
   const targetLabel = direction === 'pl_en' ? currentTarget.en : currentTarget.pl;
-  let wrong = (typeof generateDistractors === 'function') ? generateDistractors(targetLabel, pool, 3, field) : [];
-  wrong = (wrong || []).filter(x => x && x !== targetLabel);
+  const nk = s => String(s == null ? '' : s).trim().toLowerCase();
+  let wrong = [];
+  try { if (typeof generateDistractors === 'function') wrong = generateDistractors(targetLabel, pool, 3, field, { wide: SF_WIDE, prompt: promptWord }) || []; } catch(e) { wrong = []; }
+  wrong = wrong.filter(x => x && nk(x) !== nk(targetLabel));
   if (wrong.length < 3) {
-    const seen = new Set([targetLabel, ...wrong]);
-    for (const cand of shuffle(pool)) { const v = cand[field]; if (v && !seen.has(v)) { wrong.push(v); seen.add(v); } if (wrong.length >= 3) break; }
+    // dopełnienie losowe: bez dobrej odpowiedzi i bez synonimów (wpisy z tym samym pytaniem)
+    const seen = new Set([nk(targetLabel), ...wrong.map(nk)]);
+    for (const cand of shuffle(pool)) {
+      const v = cand[field];
+      if (v && !seen.has(nk(v)) && nk(cand[1 - field]) !== nk(promptWord)) { wrong.push(v); seen.add(nk(v)); }
+      if (wrong.length >= 3) break;
+    }
   }
   while (wrong.length < 3) wrong.push(targetLabel + ' ?');
   options = shuffle([{ label: targetLabel, isCorrect: true }, ...wrong.slice(0, 3).map(l => ({ label: l, isCorrect: false }))]);

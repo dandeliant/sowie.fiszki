@@ -687,6 +687,15 @@ let pool = [];              // [[pl, obce], …]
 let direction = 'pl_en';
 let bookLang = 'en';
 let curBook = '', curUnit = '';
+// 📚 Pula całego podręcznika dla distractors.js — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+let SF_WIDE = [];
+function sfWidePool(bId, uKey){
+  try {
+    if (typeof sfBookPool !== 'function' || !bId) return [];
+    if (uKey === '__all__' || uKey === 'all') return [];   // w puli gry i tak jest cały podręcznik
+    return sfBookPool(bId) || [];
+  } catch(e) { return []; }
+}
 let timeLeft = 60, score = 0, hits = 0, misses = 0, gold = 0, level = 1;
 let currentTarget = null;   // { prompt, answer, accept:Set, distr:[], field }
 let balloons = [];          // balony w powietrzu (stan logiczny, piksele planszy)
@@ -782,6 +791,7 @@ function startGame(fromUrl){
   pool = pool.filter(w => w[0] && w[1]);
   if (pool.length < 4) { alert('Ten unit ma za mało słówek (min. 4).'); return; }
   curBook = bId; curUnit = uKey;
+  SF_WIDE = sfWidePool(bId, uKey);
   enterGame();
   resetGame();
   if (fromUrl === true) {
@@ -896,7 +906,8 @@ function nextTarget(){
   const accept = new Set([norm(answer)]);
   pool.forEach(p => { if (norm(p[pf]) === norm(prompt)) accept.add(norm(p[field])); });
   let distr = [];
-  try { if (typeof generateDistractors === 'function') distr = generateDistractors(answer, pool, 8, field) || []; } catch(e) { distr = []; }
+  // podobne z rozdziału, a gdy ich brak — z całego podręcznika (prompt = synonimy nigdy jako „złe”)
+  try { if (typeof generateDistractors === 'function') distr = generateDistractors(answer, pool, 8, field, { wide: SF_WIDE, prompt }) || []; } catch(e) { distr = []; }
   distr = distr.filter(d => d && !accept.has(norm(d)));
   currentTarget = { prompt, answer, accept, distr, field, round: ++roundNo };
   const wEl = $('bpWord');

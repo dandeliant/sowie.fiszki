@@ -454,11 +454,29 @@ function openQuiz(){
   $('quizExit').onclick=()=>{$('quizModal').classList.remove('on');paused=false;};
   renderQuizQ(); $('quizModal').classList.add('on');
 }
+// Złe odpowiedzi w quizie misji — podobne do dobrej (../distractors.js): najpierw ze słówek tej misji (unitu),
+// a gdy brak podobnych — z całego podręcznika. Synonimy (inne wpisy z tym samym polskim słowem) nigdy nie są „złe”.
+function quizWrongs(q, correct){
+  const out=[]; const low=correct.toLowerCase();
+  try{
+    if(typeof generateDistractors!=='function') return out;
+    if(!book.pairs) book.pairs=book.words.map(w=>[w.pl,w.en]);
+    const unitPairs=mission.words.map(w=>[w.pl,w.en]);
+    (generateDistractors(correct, unitPairs, 3, 1, { wide:book.pairs, prompt:q.pl })||[]).forEach(d=>{
+      const w=cleanEN(d);
+      if(w&&w.toLowerCase()!==low&&!out.some(x=>x.toLowerCase()===w.toLowerCase())) out.push(w);
+    });
+  }catch(e){ return []; }
+  return out;
+}
 function renderQuizQ(){
   const q=quiz.list[quiz.i], pool=book.words, correct=cleanEN(q.en);
   $('quizWord').textContent=q.pl; $('quizHint').textContent='Po angielsku to…';
   const opts=new Set([correct]); let guard=0;
-  while(opts.size<4&&guard++<80){const w=cleanEN(pick(pool).en);if(w&&w.toLowerCase()!==correct.toLowerCase())opts.add(w);}
+  quizWrongs(q, correct).slice(0,3).forEach(w=>{ if(![...opts].some(o=>o.toLowerCase()===w.toLowerCase())) opts.add(w); });
+  // dopełnienie losowe (gdy podobnych za mało albo distractors.js się nie wczytał) — bez synonimów
+  const plLow=String(q.pl||'').trim().toLowerCase();
+  while(opts.size<4&&guard++<80){const p=pick(pool), w=cleanEN(p.en);if(w&&String(p.pl||'').trim().toLowerCase()!==plLow&&![...opts].some(o=>o.toLowerCase()===w.toLowerCase()))opts.add(w);}
   const arr=[...opts].sort(()=>Math.random()-0.5); const box=$('quizOpts'); box.innerHTML='';
   arr.forEach(o=>{const b=document.createElement('button');b.className='opt';b.textContent=o;b.onclick=()=>answerQuiz(b,o,correct);box.appendChild(b);});
   renderProg('quizProg',quiz.results,quiz.list.length);

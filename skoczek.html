@@ -649,12 +649,26 @@ function spkForeign(text){
 function particles(good){ /* no-op for standalone — można dodać confetti */ }
 function toast(msg, ms){ console.log('[toast]', msg); /* prosty fallback */ }
 
-// Distractor generator: jeśli distractors.js załadowany, użyj — inaczej fallback
-function _distractors(correct, all, count){
-  if (typeof generateDistractors === 'function') {
-    return generateDistractors(correct, all, count, 1);
-  }
-  return shuffle(all.filter(w => w[1] !== correct)).slice(0, count).map(w => w[1]);
+// 📚 Pula całego podręcznika dla distractors.js — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+let SF_WIDE = [];
+function sfWidePool(bId, uKey){
+  try {
+    if (typeof sfBookPool !== 'function' || !bId) return [];
+    if (uKey === '__all__' || uKey === 'all') return [];   // w puli gry i tak jest cały podręcznik
+    return sfBookPool(bId) || [];
+  } catch(e) { return []; }
+}
+// Distractor generator: jeśli distractors.js załadowany, użyj — inaczej fallback.
+// prompt = polskie słowo — jego synonimy (inne wpisy z tym samym słowem) nigdy nie są „złe”.
+function _distractors(correct, all, count, prompt){
+  try {
+    if (typeof generateDistractors === 'function') {
+      const r = generateDistractors(correct, all, count, 1, { wide: SF_WIDE, prompt });
+      if (Array.isArray(r)) return r;
+    }
+  } catch(e) {}
+  const pk = String(prompt == null ? '' : prompt).trim().toLowerCase();
+  return shuffle(all.filter(w => w[1] !== correct && String(w[0]).trim().toLowerCase() !== pk)).slice(0, count).map(w => w[1]);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -883,6 +897,8 @@ function startGameFromSelector(){
 
   activeWords = filtered;
   activeAllWords = filtered;
+  // pula całego podręcznika — jak w grze, tylko pojedyncze słowa
+  SF_WIDE = sfWidePool(bId, uKey).filter(w => !/\s/.test(String(w[0]).trim()) && !/\s/.test(String(w[1]).trim()));
 
   document.body.classList.add('in-game');
   document.getElementById('gameScreen').style.display = 'block';
@@ -963,7 +979,7 @@ function jpNextRound() {
   guyWrap.style.opacity = '1';
   document.getElementById('jumpGuy').style.fontSize = '2.8rem';
 
-  const wrong = _distractors(en, activeAllWords, 2);
+  const wrong = _distractors(en, activeAllWords, 2, pl);
   const options = shuffle([{text: en, correct: true}, {text: wrong[0] || 'cat', correct: false}, {text: wrong[1] || 'dog', correct: false}]);
 
   const blocksEl = document.getElementById('jumpBlocks');

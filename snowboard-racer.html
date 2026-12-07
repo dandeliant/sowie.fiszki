@@ -7,6 +7,7 @@
 <link rel="icon" href="/icon.svg">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
 <script src="data.js"></script>
+<script src="distractors.js"></script>
 <script src="game-stats.js"></script>
 <style>
 :root{
@@ -647,12 +648,44 @@ function nextItem(){
   if(bag[i]===lastItem&&bag.length>1){const t=bag[i];bag[i]=bag[0];bag[0]=t}
   const it=bag.pop();lastItem=it;return it;
 }
-// 3 odpowiedzi do wyboru: dobra + 2 inne (stolice — najlepiej z tego samego kontynentu)
+/* ── Złe odpowiedzi podobne do dobrej (distractors.js) ──
+   Prośba właściciela: złe odpowiedzi mają być PODOBNE do dobrej — najpierw ze słówek rozdziału, a gdy w nim
+   brak podobnych, z całego podręcznika (WIDE — liczone raz na start gry). Nigdy dobra odpowiedź ani synonim
+   (inne tłumaczenie tego samego słowa). Gdy distractors.js się nie wczyta — dawne losowanie z rozdziału. */
+let WIDE=[];
+function wideFor(bookId){
+  try{
+    if(typeof sfBookPool!=='function')return [];
+    if(!window.BOOKS&&typeof BOOKS!=='undefined')window.BOOKS=BOOKS;          // „const BOOKS” z data.js nie trafia do window, a sfBookPool czyta window.BOOKS
+    return sfBookPool(bookId)||[];
+  }catch(e){return []}
+}
+// Podobne złe odpowiedzi (napisy); field: 1 = odpowiedź w języku podręcznika, 0 = po polsku; prompt = pytanie (synonimy)
+function similarWrong(correct,prompt,field,n){
+  try{return typeof generateDistractors==='function'?(generateDistractors(correct,WORDS,n,field,{wide:WIDE,prompt})||[]):[]}catch(e){return []}
+}
+// Podobne złe odpowiedzi jako pozycje (słówka): z ITEMS, a słówko z innego rozdziału / literówka — nowa pozycja
+function similarItems(it){
+  return similarWrong(it.a,it.q,1,2).map(a=>{
+    const k=normAns(a),x=ITEMS.find(y=>normAns(y.a)===k);if(x)return x;
+    const p=WIDE.find(w=>normAns(w[1])===k),pl=p?String(p[0]):'';
+    return {q:pl,say:pl,a,en:a,sub:'',pl,grp:null};
+  });
+}
+// 3 odpowiedzi do wyboru: dobra + 2 inne. Słówka — najpierw podobne do dobrej (distractors.js), potem dawne losowanie
+// bez drugiego tłumaczenia tego samego słowa (synonim tylko, gdy w rozdziale nie ma nic innego — jak dawniej);
+// stolice — bez zmian, najlepiej z tego samego kontynentu
 function optionsFor(it,pool=ITEMS){
-  const k=normAns(it.a);
+  const k=normAns(it.a),ds=[];
+  if(MODE==='words'){
+    const q=normAns(it.q),used=new Set([k]);
+    const add=(x,syn)=>{const a=normAns(x.a);if(ds.length<2&&a&&!used.has(a)&&(syn||normAns(x.q)!==q)){used.add(a);ds.push(x)}};
+    similarItems(it).forEach(x=>add(x));
+    if(ds.length<2)for(const x of shuffle(pool))add(x);
+    if(ds.length<2)for(const x of shuffle(pool))add(x,true);
+    return shuffle([it,...ds]);
+  }
   let rest=pool.filter(x=>normAns(x.a)!==k);
-  if(MODE==='words'){const pl=normAns(it.q),r2=rest.filter(x=>normAns(x.q)!==pl);if(r2.length>=2)rest=r2}   // bez drugiego tłumaczenia tego samego słowa
-  const ds=[];
   const take=list=>{for(const x of shuffle(list)){if(ds.length>=2)break;if(!ds.includes(x)&&!ds.some(d=>normAns(d.a)===normAns(x.a)))ds.push(x)}};
   if(MODE==='capitals'&&it.grp){take(rest.filter(x=>x.grp===it.grp));for(const g of NEAR[it.grp]||[])take(rest.filter(x=>x.grp===g))}
   take(rest);
@@ -2498,6 +2531,8 @@ function chooseMode(m,fromOverlay){
 function startGame(bookId, unitKey){
   WORDS=collectWords(bookId, unitKey);
   if(WORDS.length<3){ alert('Ten rozdział ma za mało słówek (potrzeba min. 3).'); return false; }
+  WIDE=unitKey&&unitKey!=='all'?wideFor(bookId):[];                            // cały podręcznik — gdy w rozdziale brak podobnych („Wszystkie rozdziały” to już cały podręcznik)
+  similarWrong(WORDS[0][1],WORDS[0][0],1,1);                                   // rozgrzewka: indeks słówek liczony teraz, a nie w trakcie jazdy
   const b=BOOKS[bookId],lang=(b&&b.language)||'en';
   TARGET_LANG = LANG_TTS[lang] || 'en-GB';
   LANG_NAME = LANG_PL[lang] || 'w języku podręcznika';

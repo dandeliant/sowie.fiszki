@@ -652,6 +652,15 @@ const DIFF = { easy: 0.15, medium: 0.35, hard: 0.60 };
 
 let bookLang = 'en';
 let wordPool = [];
+// 📚 Pula całego podręcznika dla distractors.js — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+let SF_WIDE = [];
+function sfWidePool(bId, uKey){
+  try {
+    if (typeof sfBookPool !== 'function' || !bId) return [];
+    if (uKey === '__all__' || uKey === 'all') return [];   // w puli gry i tak jest cały podręcznik
+    return sfBookPool(bId) || [];
+  } catch(e) { return []; }
+}
 let difficulty = 'easy';
 let playerGrid = [];   // 10x10 of null or { ship }
 let aiGrid = [];
@@ -761,6 +770,7 @@ function startGame(){
     return;
   }
   wordPool = pool;
+  SF_WIDE = sfWidePool(bId, uKey);
 
   // Reset state
   playerGrid = Array.from({length:N}, () => Array(N).fill(null));
@@ -905,10 +915,10 @@ function showTranslateModal(word){
   speak(en, bookLang);
 
   // 4 opcje (1 PL poprawne + 3 PL dystraktory)
-  let distractors;
-  if (typeof generateDistractors === 'function') {
-    distractors = generateDistractors(pl, wordPool, 3, 0);
-  } else {
+  // złe odpowiedzi podobne do dobrej: z rozdziału, a gdy brak podobnych — z całego podręcznika (bez synonimów)
+  let distractors = null;
+  try { if (typeof generateDistractors === 'function') distractors = generateDistractors(pl, wordPool, 3, 0, { wide: SF_WIDE, prompt: en }); } catch(e) { distractors = null; }
+  if (!Array.isArray(distractors)) {
     distractors = wordPool.filter(w => w[0] !== pl).map(w => w[0]);
     shuffle(distractors); distractors = distractors.slice(0, 3);
   }

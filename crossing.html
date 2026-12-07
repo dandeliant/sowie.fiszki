@@ -686,6 +686,15 @@ const REACTIONS_GOOD = ['🎉','✨','🥳','😊','💚','⭐'];
 const REACTIONS_BAD = ['😱','😵','😖','💦','😢','🚨'];
 
 let pool = [];              // [[pl, obcy]]
+// 📚 Pula całego podręcznika dla distractors.js — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+let SF_WIDE = [];
+function sfWidePool(bId, uKey){
+  try {
+    if (typeof sfBookPool !== 'function' || !bId) return [];
+    if (uKey === '__all__' || uKey === 'all') return [];   // w puli gry i tak jest cały podręcznik
+    return sfBookPool(bId) || [];
+  } catch(e) { return []; }
+}
 let direction = 'pl_en';
 let bookLang = 'en';
 let timeLeft = 90, score = 0, helped = 0, mistakes = 0;   // score / helped → game-stats.js
@@ -887,6 +896,7 @@ function startGame(){
   if (p.length < 4) { alert('Ten unit ma za mało słówek (min. 4).'); return; }
   bookLang = BOOKS[bId].language || 'en';
   pool = p; bag = []; lastPick = -1;
+  SF_WIDE = sfWidePool(bId, uKey);
 
   clearLater(); clearInterval(clockInt); clockInt = null; TTS.stop();
   TOTAL = (LIVE && LIVE.timeLimit > 0) ? LIVE.timeLimit : 90;
@@ -963,7 +973,9 @@ function buildOptions(w){
   const seen = new Set(bad), wrong = [];
   const add = v => { const n = normTxt(v); if (v && !seen.has(n)) { seen.add(n); wrong.push(v); } };
   let gen = [];
-  try { gen = (typeof generateDistractors === 'function') ? generateDistractors(correct, pool, 6, af) : []; } catch(e) { gen = []; }
+  // podobne z rozdziału, a gdy ich brak — z całego podręcznika (prompt = synonimy nigdy jako „złe”);
+  // prosimy dokładnie o 3 — przy 6 wśród pokazanych 3 mogły być aż 2 „literówki”
+  try { gen = (typeof generateDistractors === 'function') ? generateDistractors(correct, pool, 3, af, { wide: SF_WIDE, prompt: w[qf] }) : []; } catch(e) { gen = []; }
   gen.forEach(add);
   if (wrong.length < 3) shuffle(pool).forEach(p => { if (wrong.length < 6) add(p[af]); });
   const opts = [{ label: correct, ok: true }];

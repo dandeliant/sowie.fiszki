@@ -785,6 +785,15 @@ function ddSkeletonSVG(spec, W, H, pad, cls){
 const DD_FORCE_2D = (() => { try { return new URLSearchParams(location.search).get('2d') === '1'; } catch(e) { return false; } })();
 const DD_BONES = 8;
 let pool = [];
+// 📚 Pula całego podręcznika dla distractors.js — złe odpowiedzi spoza rozdziału, gdy w nim brak podobnych.
+let SF_WIDE = [];
+function sfWidePool(bId, uKey){
+  try {
+    if (typeof sfBookPool !== 'function' || !bId) return [];
+    if (uKey === '__all__' || uKey === 'all') return [];   // w puli gry i tak jest cały podręcznik
+    return sfBookPool(bId) || [];
+  } catch(e) { return []; }
+}
 let bookLang = 'en';
 let dinoKey = 'trex';
 let inputMode = 'type';     // 'type' | 'choice'
@@ -889,6 +898,7 @@ function startGame(withIntro){
   else if (BOOKS[bId].units?.[uKey]) (BOOKS[bId].units[uKey].words || []).forEach(w => pool.push([w[0] || '', w[1] || '']));
   pool = pool.filter(w => String(w[0]).trim() && String(w[1]).trim());
   if (pool.length < 4) { alert('Ten unit ma za mało słówek (min. 4).'); return; }
+  SF_WIDE = sfWidePool(bId, uKey);
   const u = (uKey === '__all__' || uKey === 'all') ? null : BOOKS[bId].units[uKey];
   bookTitle = (BOOKS[bId].shortName || BOOKS[bId].name || '') + ' · ' + (u ? (u.name || uKey) : 'cały podręcznik');
 
@@ -1031,12 +1041,17 @@ function openTypeModal(){
 }
 function setHearts(n){ $('askHearts').innerHTML = [0, 1].map(k => '<span class="' + (k < n ? '' : 'lost') + '">❤️</span>').join(''); }
 function renderChoiceOptions(cur){
-  // 3 złe odpowiedzi — zbliżone do prawidłowej (distractors.js)
-  let wrongs = (typeof generateDistractors === 'function') ? generateDistractors(cur.en, pool, 3, 1) : [];
-  wrongs = (wrongs || []).filter(w => w && normalize(w) !== normalize(cur.en));
+  // 3 złe odpowiedzi — zbliżone do prawidłowej (distractors.js): z rozdziału, a gdy brak podobnych — z całego podręcznika
+  let wrongs = [];
+  try { if (typeof generateDistractors === 'function') wrongs = generateDistractors(cur.en, pool, 3, 1, { wide: SF_WIDE, prompt: cur.pl }) || []; } catch(e) { wrongs = []; }
+  wrongs = wrongs.filter(w => w && normalize(w) !== normalize(cur.en));
   if (wrongs.length < 3) {
+    // dopełnienie losowe: bez dobrej odpowiedzi i bez synonimów (wpisy z tym samym polskim słowem)
     const seen = new Set([normalize(cur.en), ...wrongs.map(normalize)]);
-    for (const cand of shuffle(pool)) { if (cand[1] && !seen.has(normalize(cand[1]))) { wrongs.push(cand[1]); seen.add(normalize(cand[1])); } if (wrongs.length >= 3) break; }
+    for (const cand of shuffle(pool)) {
+      if (cand[1] && !seen.has(normalize(cand[1])) && normalize(cand[0]) !== normalize(cur.pl)) { wrongs.push(cand[1]); seen.add(normalize(cand[1])); }
+      if (wrongs.length >= 3) break;
+    }
   }
   while (wrongs.length < 3) wrongs.push('—');
   const opts = shuffle([cur.en, ...wrongs.slice(0, 3)]);
