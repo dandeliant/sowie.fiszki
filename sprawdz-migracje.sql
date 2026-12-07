@@ -168,6 +168,7 @@ with c(nr, plik, ok) as (values
   ('108', 'teacher-unignore-words.sql',           pg_temp.fn('teacher_unignore_words')),
   ('109', 'student-books.sql',                    pg_temp.tab('public.my_books')),
   ('110', 'e8-english.sql',                       pg_temp.tab('public.e8_progress') and pg_temp.tab('public.e8_plans') and pg_temp.fn('e8_save')),
+  ('111', 'test-skaner-tests.sql',                pg_temp.tab('public.ts_tests') and pg_temp.fn('_ts_staff')),
   ('x2', 'add-live-games.sql',                    pg_temp.fn('create_live_game')),
   ('x3', 'add-live-time-limit-and-score-rpc.sql', pg_temp.fn('update_live_player_score')),
   ('x4', 'fix-live-join-token.sql + fix-live-join-ambiguous.sql', pg_temp.fn('join_live_game')),

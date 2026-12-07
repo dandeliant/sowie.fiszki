@@ -2,11 +2,23 @@
    Ładowany w <head> generatora i skanera PO supabase-js i supabase-config.js (window.supabase = klient).
    Do czasu sprawdzenia konta treść strony jest ukryta (klasa ts-locked na <html>).
    Rola zapamiętana na 12 h (localStorage 'fiszki_ts_ok') — bez zapytania do bazy przy każdym wejściu,
-   a w klasie bez internetu skaner działa dalej. Zdjęcia i wyniki nie trafiają do bazy. */
+   a w klasie bez internetu skaner działa dalej. Zdjęcia i wyniki nie trafiają do bazy.
+   window.TSGate.ready → Promise { uid, admin, teacher, parent, premium, ai, online } po odblokowaniu
+   (Kreator testów: zapis testów na koncie, AI — admin albo nauczyciel Premium; Premium jak db.js isPremium():
+   promocja do 31.01.2027 albo plan premium / teacher niewygasły). */
 (function () {
   'use strict';
   var html = document.documentElement;
   var OK_KEY = 'fiszki_ts_ok', TTL = 12 * 3600 * 1000;
+  var PROMO_END = new Date('2027-02-01T00:00:00').getTime();   // jak db.js isPromoActive()
+  var resolveReady;
+  window.TSGate = { info: null, ready: new Promise(function (res) { resolveReady = res; }) };
+  function roleInfo(uid, p, online) {
+    p = p || {};
+    var exp = p.exp ? new Date(p.exp).getTime() : 0;
+    var premium = !!(p.a || Date.now() < PROMO_END || ((p.plan === 'premium' || p.plan === 'teacher') && (!exp || exp > Date.now())));
+    return { uid: uid, admin: !!p.a, teacher: !!p.t, parent: !!p.p, premium: premium, ai: !!(p.a || (p.t && premium)), online: !!online };
+  }
   html.classList.add('ts-locked');
 
   var css = document.createElement('style');
@@ -29,11 +41,13 @@
     return /^[a-z0-9_-]+\.html$/.test(p) ? p : 'test-skaner.html';
   }
   function readOk() { try { return JSON.parse(localStorage.getItem(OK_KEY) || 'null'); } catch (e) { return null; } }
-  function writeOk(uid) { try { if (uid) localStorage.setItem(OK_KEY, JSON.stringify({ uid: uid, at: Date.now() })); else localStorage.removeItem(OK_KEY); } catch (e) { /* tryb prywatny */ } }
+  function writeOk(uid, r) { try { if (uid) localStorage.setItem(OK_KEY, JSON.stringify({ uid: uid, at: Date.now(), r: r })); else localStorage.removeItem(OK_KEY); } catch (e) { /* tryb prywatny */ } }
 
   var unlocked = false;
-  function unlock() {
+  function unlock(info) {
     unlocked = true;
+    window.TSGate.info = info || null;
+    resolveReady(info || null);
     html.classList.remove('ts-locked');
     var g = document.getElementById('tsGate'); if (g) g.remove();
   }
@@ -66,22 +80,26 @@
     var sb = window.supabase;
     var cached = readOk();
     if (!sb || typeof sb.from !== 'function' || !sb.auth) {   // biblioteka z CDN się nie wczytała
-      if (cached && cached.uid) return unlock();
+      if (cached && cached.uid) return unlock(roleInfo(cached.uid, cached.r, false));
       return show('offline');
     }
     var session = null;
     try { session = (await sb.auth.getSession()).data.session; } catch (e) { session = null; }
     if (!session || !session.user) { writeOk(null); return show('login'); }
     var uid = session.user.id;
-    if (cached && cached.uid === uid && Date.now() - (cached.at || 0) < TTL) return unlock();
+    if (cached && cached.uid === uid && cached.r && Date.now() - (cached.at || 0) < TTL) return unlock(roleInfo(uid, cached.r, true));
     try {
-      var r = await sb.from('profiles').select('is_admin,is_teacher,is_parent').eq('id', uid).maybeSingle();
+      var r = await sb.from('profiles').select('is_admin,is_teacher,is_parent,plan,plan_expires_at').eq('id', uid).maybeSingle();
+      if (r.error && /plan/.test(r.error.message || '')) r = await sb.from('profiles').select('is_admin,is_teacher,is_parent').eq('id', uid).maybeSingle();
       if (r.error) throw r.error;
       var p = r.data || {};
-      if (p.is_admin || p.is_teacher || p.is_parent) { writeOk(uid); return unlock(); }
+      if (p.is_admin || p.is_teacher || p.is_parent) {
+        var rr = { a: !!p.is_admin, t: !!p.is_teacher, p: !!p.is_parent, plan: p.plan || null, exp: p.plan_expires_at || null };
+        writeOk(uid, rr); return unlock(roleInfo(uid, rr, true));
+      }
       writeOk(null); return show('role');
     } catch (e) {
-      if (cached && cached.uid === uid) return unlock();   // offline w klasie — rola sprawdzona wcześniej
+      if (cached && cached.uid === uid) return unlock(roleInfo(uid, cached.r, false));   // offline w klasie — rola sprawdzona wcześniej
       return show('offline');
     }
   }

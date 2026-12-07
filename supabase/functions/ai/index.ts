@@ -17,6 +17,10 @@
 //    voice_status    (każdy zalogowany)  — czy konto może używać naturalnego głosu (bez limitu, bez OpenAI)
 //    tts             (naturalny głos)    — odpowiedź rozmówcy czytana głosem OpenAI (mp3 w base64)
 //    stt             (naturalny głos)    — rozpoznanie wypowiedzi ucznia z nagrania (tekst)
+//    test            (admin / nauczyciel Premium) — 📷 Test Skaner, Kreator testów:
+//                      mode 'make'    — nowy test ze słówek / gramatyki / tematu (pytania A–F, prawda-fałsz, otwarte)
+//                      mode 'convert' — gotowy test (tekst z PDF/DOCX albo zdjęcia stron) + klucz → pytania z odpowiedziami
+//      Premium = jak w aplikacji: promocja do 31.01.2027 (PROMO_END) albo plan premium / teacher (niewygasły).
 //      Naturalny głos: zawsze administrator; konta Premium tylko gdy admin włączy
 //      ai_settings.voice = {"premium": true} (panel kosztów AI). Premium = prawdziwy plan
 //      (premium / teacher, niewygasły) — promocja z kodu aplikacji się nie liczy.
@@ -49,8 +53,17 @@ const LIMITS: Record<string, [number, number]> = {
   chat: [200, 50],
   tts: [300, 150],
   stt: [200, 100],
+  test: [30, 0],
 };
 const VOICE_ACTIONS = ['tts', 'stt'];
+// Promocja Premium Sowich Fiszek (jak db.js isPromoActive(); po tej dacie liczy się tylko prawdziwy plan).
+const PROMO_END = Date.parse('2027-02-01T00:00:00+01:00');
+function premiumActive(prof: any): boolean {
+  if (!prof) return false;
+  if (prof.is_admin || Date.now() < PROMO_END) return true;
+  const exp = prof.plan_expires_at ? Date.parse(prof.plan_expires_at) : 0;
+  return (prof.plan === 'premium' || prof.plan === 'teacher') && (!exp || exp > Date.now());
+}
 const LANGS: Record<string, string> = { en: 'British English', fr: 'French', de: 'German', es: 'Spanish', it: 'Italian', ru: 'Russian' };
 
 const json = (body: unknown, status = 200) =>
@@ -305,6 +318,126 @@ async function doCheck(b: any, acc: Usage) {
   };
 }
 
+// ── test (📷 Test Skaner — Kreator testów) ──
+const TEST_LANGS: Record<string, string> = { ...LANGS, pl: 'Polish' };
+// Czyszczenie odpowiedzi AI: sekcje → pytania abc (2–6 odpowiedzi, jedna poprawna) albo otwarte; max 120 pytań.
+function cleanTest(out: any, lang: string) {
+  const tf = lang === 'pl' ? ['Prawda', 'Fałsz'] : ['True', 'False'];
+  const ml = (v: unknown, max: number) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+  let total = 0;
+  const sections = (Array.isArray(out?.sections) ? out.sections : []).slice(0, 30).map((sec: any) => {
+    const items = (Array.isArray(sec?.items) ? sec.items : []).map((x: any) => {
+      if (total >= 120 || !x || typeof x !== 'object') return null;
+      const q = ml(x.q, 600), e = str(x.e, 300), src = x.src === 'ai' ? 'ai' : x.src === 'key' ? 'key' : '';
+      if (x.type === 'tf') {
+        const a = Number(x.a) === 1 || x.a === false || /^(f|false|fałsz|n)/i.test(String(x.a)) ? 1 : 0;
+        if (!q) return null;
+        total++; return { type: 'abc', q, o: tf.slice(), a, e, src };
+      }
+      if (x.type === 'abc') {
+        const o = (Array.isArray(x.o) ? x.o : []).map((v: unknown) => ml(v, 200)).filter(Boolean);
+        const a = Number(x.a);
+        if (o.length >= 2 && o.length <= 6 && a >= 0 && a < o.length && Number.isInteger(a)) { total++; return { type: 'abc', q, o, a, e, src }; }
+        if (!q && !o.length) return null;
+        // nie da się zamienić na kratki A–F → pytanie otwarte do sprawdzenia przez nauczyciela
+        total++; return { type: 'open', q: [q, o.length ? o.map((v: string, i: number) => String.fromCharCode(97 + i) + ') ' + v).join('   ') : ''].filter(Boolean).join('\n'), ans: o[a] ? ml(o[a], 400) : '', lines: 1, e, src, check: true };
+      }
+      if (x.type === 'open') {
+        if (!q) return null;
+        total++; return { type: 'open', q, ans: ml(x.ans ?? x.a, 400), lines: Math.max(1, Math.min(8, Number(x.lines) || 2)), e, src };
+      }
+      return null;
+    }).filter(Boolean);
+    return { instr: ml(sec?.instr, 600), text: ml(sec?.text, 8000), items };
+  }).filter((s: any) => s.items.length);
+  return { title: str(out?.title, 160), lang, sections };
+}
+async function chatParts(acc: Usage, system: string, parts: any[], maxTokens: number): Promise<any> {
+  const r = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${OPENAI_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: MODEL, max_completion_tokens: maxTokens, response_format: { type: 'json_object' },
+      messages: [{ role: 'system', content: system }, { role: 'user', content: parts }],
+    }),
+  });
+  if (!r.ok) throw new Error(`OpenAI ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  const j = await r.json();
+  addUsage(acc, j);
+  if (j?.choices?.[0]?.finish_reason === 'length') throw new Error('Test jest za długi dla AI naraz — podziel plik na części (np. po kilka zadań) i dodawaj je kolejno.');
+  return JSON.parse(j?.choices?.[0]?.message?.content || '{}');
+}
+const TEST_JSON = `{"title":"…","sections":[{"instr":"…","text":"","items":[` +
+  `{"type":"abc","q":"…","o":["…","…"],"a":0,"e":"…","src":"key|ai"},` +
+  `{"type":"tf","q":"…","a":0,"e":"…","src":"key|ai"},` +
+  `{"type":"open","q":"…","ans":"…","lines":2,"src":"key|ai"}]}]}`;
+async function doTest(b: any, acc: Usage) {
+  const langKey = TEST_LANGS[str(b.lang, 5)] ? str(b.lang, 5) : 'en';
+  const lang = TEST_LANGS[langKey];
+  const notes = notesOf(b.notes);
+  const level = str(b.level, 40) || 'A2';
+  if (b.mode === 'convert') {
+    const text = String(b.text ?? '').replace(/\r/g, '').slice(0, 40000).trim();
+    const key = String(b.key ?? '').replace(/\r/g, '').slice(0, 10000).trim();
+    const images = (Array.isArray(b.images) ? b.images : []).filter((u: unknown) => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(u as string)).slice(0, 8) as string[];
+    if (images.reduce((n, u) => n + u.length, 0) > 9_000_000) throw new Error('Za duże zdjęcia stron — wybierz mniej stron albo mniejsze pliki.');
+    if (!text && !images.length) throw new Error('Brak treści testu — wgraj plik PDF / DOCX albo zdjęcia stron.');
+    const prompt =
+      `Below is an existing school test (text extracted from a PDF/DOCX file and/or photos of its pages)${key ? ' and its answer key' : ''}. ` +
+      `Convert it into JSON so the teacher can print it and mark it automatically with an answer sheet (boxes A–F).\n` +
+      `Rules:\n` +
+      `- Keep the original wording, order and language of the test (do not translate or simplify). Fix only obvious text-extraction errors (broken words, stray characters). Drop question numbers and option letters from the texts.\n` +
+      `- Each task of the test becomes one section: "instr" = the task instruction exactly as in the test (with its number, e.g. "Zadanie 1. …"); "text" = the reading text / dialogue / word bank of the task, if any (keep paragraphs with \\n), otherwise "".\n` +
+      `- A question with answer options → {"type":"abc","q":question,"o":[options],"a":index of the correct option}. At most 6 options.\n` +
+      `- True/false statements → "abc" with the options used in the test (e.g. ["True","False"], ["T","F"], ["P","F"]).\n` +
+      `- Matching tasks (match items 1–n with options A–F): one "abc" item per element to match, every item with the same "o" list (the options in the original order), "a" = the matching option.\n` +
+      `- Gap-fill with given options for each gap: one "abc" item per gap, "q" = the sentence with the gap shown as "___" (for gaps in a longer text put the text in the section "text" with numbered gaps and use "q" like "Gap 1").\n` +
+      `- Questions answered in writing (write, translate, complete without options, answer a question) → {"type":"open","q":…,"ans":correct or model answer,"lines":number of answer lines 1–6}.\n` +
+      `- Correct answers: take them from the answer key${key ? '' : ' or from marks in the test (bold, underline, **…**)'} and set "src":"key". If an answer is not given, solve the question yourself and set "src":"ai".\n` +
+      `- Ignore page headers and footers, points, the name/class/date lines and copyright notes.\n` +
+      `- "title" = the title of the test (or a short descriptive title in the test's language).\n` +
+      `- "e" (optional) = a short explanation in Polish why the answer is correct.\n` +
+      notesPart(notes) +
+      `Return ONLY JSON: ${TEST_JSON}\n\n` +
+      (text ? `=== TEST ===\n${text}\n` : '=== TEST: see the page images ===\n') +
+      (key ? `\n=== ANSWER KEY ===\n${key}\n` : '');
+    const parts: any[] = [{ type: 'text', text: prompt }, ...images.map(url => ({ type: 'image_url', image_url: { url, detail: 'high' } }))];
+    const out = await chatParts(acc, 'You convert school tests into structured JSON. Polish text must keep Polish diacritics. Answer ONLY with valid JSON.', parts, 14000);
+    const t = cleanTest(out, TEST_LANGS[str(out?.lang, 5)] ? str(out.lang, 5) : langKey);
+    if (!t.sections.length) throw new Error('AI nie znalazło pytań w tym pliku. Sprawdź, czy to test z pytaniami (albo wgraj zdjęcia stron).');
+    return t;
+  }
+  // ── mode 'make': nowy test ──
+  const words = (Array.isArray(b.words) ? b.words : []).slice(0, 150)
+    .map((w: any) => w && w.t ? `${str(w.t, 80)}${w.pl ? ' (' + str(w.pl, 80) + ')' : ''}` : '').filter((s: string) => s.length > 1);
+  const grammar = str(b.grammar, 300), topic = str(b.topic, 160), grade = str(b.grade, 40);
+  if (!words.length && !grammar && !topic) throw new Error('Podaj słówka, zagadnienie gramatyczne albo temat testu.');
+  const count = Math.max(5, Math.min(40, Number(b.count) || 15));
+  const k = Math.max(2, Math.min(6, Number(b.options) || 4));
+  const types: string[] = (Array.isArray(b.types) ? b.types : ['abc']).filter((t: string) => t === 'abc' || t === 'tf');
+  if (!types.length) types.push('abc');
+  const nOpen = Math.max(0, Math.min(count - 1, Number(b.open) || 0));
+  const prompt =
+    `Create a written test in ${lang} for Polish students` + (grade ? ` (${grade})` : '') + `, CEFR level ${level}.` + advancedPart(level) +
+    (topic ? ` Topic: ${topic}.` : '') +
+    (grammar ? ` Test this grammar: ${grammar}.` : '') +
+    (words.length ? ` Test this vocabulary (target word (Polish meaning)): ${words.join(', ')}.${words.length > count ? ' Choose the most important words.' : ''}` : '') +
+    ` Exactly ${count} questions in total` + (nOpen ? `, of which exactly ${nOpen} are open questions (short written answer: translate a sentence or phrase, write the correct form, answer a question)` : ', all closed (no open questions)') + '.' +
+    ` Closed question types: ${types.map(t => t === 'abc' ? `"abc" = multiple choice with exactly ${k} options and exactly one correct option` : '"tf" = a statement to mark true or false ("a": 0 = true, 1 = false)').join('; ')}.` +
+    ` Group the questions into 1–4 sections by task type; each section has a short instruction in Polish in "instr" (e.g. "Wybierz poprawną odpowiedź.", "Uzupełnij zdania.", "Przetłumacz na język ${lang === 'British English' ? 'angielski' : 'obcy'}.").` +
+    (words.length ? ' For vocabulary use varied tasks: choose the translation, complete the sentence with the right word, choose the word that fits the definition.' : '') +
+    (grammar ? ' For grammar use sentences with one gap "___" and options with different forms.' : '') +
+    ` Wrong options must be plausible but clearly wrong; never use options like "all of the above" or "both A and B". Do not repeat questions. The correct option must be in a different position in different questions.` +
+    ` For every question add "e": a short explanation in Polish (1 sentence). For open questions give the model answer in "ans" and "lines" (1–3). Set "src":"ai".` +
+    ` Give the test a short title in Polish in "title".` +
+    notesPart(notes) +
+    ` Return ONLY JSON: ${TEST_JSON}`;
+  const out = await chatJSON(acc, RULES, prompt, 9000);
+  const t = cleanTest(out, langKey);
+  if (!t.sections.length) throw new Error('AI nie przygotowało pytań — spróbuj ponownie albo zmień ustawienia.');
+  return t;
+}
+
 // ── naturalny głos (OpenAI audio) ──
 async function voiceAllowed(svc: any, prof: any): Promise<boolean> {
   if (!prof) return false;
@@ -382,6 +515,8 @@ Deno.serve(async (req) => {
     if (VOICE_ACTIONS.includes(action) && !(await voiceAllowed(svc, prof)))
       return fail('VOICE_OFF', 'Naturalny głos jest na razie dostępny tylko dla wybranych kont.', 403);
     const staff = !!(prof && (prof.is_admin || prof.is_teacher));
+    if (action === 'test' && staff && !prof.is_admin && !premiumActive(prof))
+      return fail('PREMIUM', 'Tworzenie testów z AI jest dostępne dla nauczycieli z planem Premium.', 403);
     // Ustawienia admina (migracja #79): wyłącznik AI i limity z bazy; bez migracji — wartości domyślne z kodu.
     const roleKey = staff ? 'staff' : 'student';
     let max = staff ? lim[0] : lim[1];
@@ -408,6 +543,7 @@ Deno.serve(async (req) => {
       : action === 'chat' ? await doChat(body, acc)
       : action === 'tts' ? await doTts(body)
       : action === 'stt' ? await doStt(body)
+      : action === 'test' ? await doTest(body, acc)
       : await doCheck(body, acc);
     if (acc.in || acc.out) {
       try { await svc.rpc('ai_usage_tokens', { p_user: user.id, p_action: action, p_in: acc.in, p_out: acc.out }); } catch { /* bez migracji #79 */ }
