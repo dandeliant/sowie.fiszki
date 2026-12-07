@@ -558,6 +558,7 @@ body.print-bw .pc-ico,body.print-bw .pc-emo{filter:grayscale(1) contrast(1.1);}
   <div class="pg-unit" id="pgUnit"></div>
   <div class="pg-controls">
     <button type="button" class="pg-btn gd" onclick="newGame()">🔄 Nowa gra</button>
+    <button type="button" class="pg-btn dk" id="pgQuitBtn" onclick="pgQuit(true)">🏁 Zakończ grę</button>
     <button type="button" class="pg-btn dk" onclick="pgPrintMenu(true)">🖨️ Drukuj planszę</button>
     <button type="button" class="pg-btn dk" onclick="goSetup()">⚙️ Ustawienia</button>
     <button type="button" class="pg-btn dk" id="sfxBtn" onclick="toggleSfx()">🎵 Dźwięki</button>
@@ -572,6 +573,17 @@ body.print-bw .pc-ico,body.print-bw .pc-emo{filter:grayscale(1) contrast(1.1);}
 </div>
 <!-- koniec gry -->
 <div class="pg-end" id="pgEnd" hidden></div>
+<!-- 🏁 zakończ grę przed metą -->
+<div class="pg-modal" id="pgQuit" hidden onclick="if(event.target===this)pgQuit(false)">
+  <div class="pq-box ppm-box" role="dialog" aria-modal="true" aria-labelledby="pgQuitTitle" style="padding:18px 16px 16px;text-align:center">
+    <h3 id="pgQuitTitle">🏁 Zakończyć grę?</h3>
+    <p id="pgQuitText">Gra skończy się teraz i zobaczysz podium oraz wyniki. Wygrywa ten, kto jest najbliżej mety.</p>
+    <div class="ov-btns">
+      <button type="button" class="pg-btn gd" id="pgQuitYes" onclick="endGameNow()">🏆 Tak, pokaż wyniki</button>
+      <button type="button" class="pg-btn dk" onclick="pgQuit(false)">▶️ Graj dalej</button>
+    </div>
+  </div>
+</div>
 <!-- 🖨️ druk planszy -->
 <div class="pg-modal" id="pgPrintMenu" hidden onclick="if(event.target===this)pgPrintMenu(false)">
   <div class="pq-box ppm-box" role="dialog" aria-modal="true" aria-labelledby="ppmTitle" style="padding:18px 16px 16px;text-align:center">
@@ -598,6 +610,7 @@ body.print-bw .pc-ico,body.print-bw .pc-emo{filter:grayscale(1) contrast(1.1);}
       <li>Na polu ze <strong>słówkiem</strong> przetłumacz je. <strong>Dobrze</strong> — zostajesz na polu, dostajesz <strong>+10 punktów</strong>, a lektor czyta słówko. <strong>Źle</strong> — wracasz na poprzednie pole i widzisz poprawną odpowiedź.</li>
       <li>Pola specjalne: <strong>⭐</strong> rzucasz jeszcze raz · <strong>🪜</strong> drabina — wchodzisz w górę na pole z numerem i tłumaczysz słówko z tego pola (źle — schodzisz z drabiny) · <strong>🛝</strong> zjeżdżalnia — zjeżdżasz w dół · <strong>❄️</strong> lód — czekasz jedną kolejkę.</li>
       <li>Kto pierwszy dotrze do <strong>mety 🏁</strong>, wygrywa (+30 punktów)! Na koniec zobaczysz <strong>podium</strong> i kto ile odpowiedzi miał dobrze.</li>
+      <li>Chcesz skończyć wcześniej? Kliknij <strong>🏁 Zakończ grę</strong> pod planszą — wygrywa ten, kto jest najbliżej mety.</li>
       <li>Grasz w pojedynkę? Zmierz się z <strong>Mądrą Sową 🦉</strong> (komputer sam rzuca i odpowiada) albo graj <strong>na czas ⏱️</strong> i pobij swój rekord.</li>
       <li><strong>🖨️ Drukuj planszę</strong> — wydrukuj rozłożoną planszę i grajcie na papierze (kostka + pionki, np. guziki): <strong>🎨 w kolorze</strong> albo <strong>⚫ czarno-białą</strong> na białym tle (oszczędza tusz). Na 2. stronie może być <strong>🔑 klucz odpowiedzi</strong>.</li>
     </ol>
@@ -1016,7 +1029,7 @@ function enterGame(bId, uKey) {
 }
 function goSetup() {
   seq++; phase = 'idle'; timerStop(); tPaused = false;
-  closeQ(); $('pgEnd').hidden = true;
+  closeQ(); $('pgEnd').hidden = true; $('pgQuit').hidden = true;
   ttsQ.length = 0; try { speechSynthesis.cancel(); } catch (e) {}
   fx.parts = [];
   document.body.classList.remove('in-game');
@@ -1033,7 +1046,7 @@ function backUrl() {
 function newGame() {
   if (!bookId || pool.length < 2) return;
   seq++;
-  closeQ(); $('pgEnd').hidden = true; $('pgBanner').classList.remove('on');
+  closeQ(); $('pgEnd').hidden = true; $('pgQuit').hidden = true; $('pgBanner').classList.remove('on');
   N = (LENGTHS[cfg.len] || LENGTHS.mid).n;
   const hostW = $('pgBoardHost').clientWidth || window.innerWidth;
   cols = hostW < 480 ? 5 : (hostW < 700 ? 6 : 8);
@@ -1577,17 +1590,55 @@ function finish(pl) {
   const mySeq = seq;
   setTimeout(() => { if (mySeq === seq) showEnd(pl); }, 1500);
 }
+// 🏁 Zakończ grę na każdym etapie (przycisk pod planszą): po potwierdzeniu gra kończy się od razu — anuluje
+// trwające ruchy, pytanie i turę sowy (seq++) — i pokazuje podium: wygrywa ten, kto jest najbliżej mety
+// (remis: punkty, potem dobre odpowiedzi). Bez premii +30 za metę i bez rekordu czasu.
+function pgQuit(on) {
+  const m = $('pgQuit'); if (!m) return;
+  if (on && (!inGame() || phase === 'end' || !players.length)) return;
+  m.hidden = !on;
+  if (on) {
+    $('pgQuitText').textContent = players.length === 1
+      ? 'Gra skończy się teraz i zobaczysz swoje wyniki: pole, punkty i dobre odpowiedzi.'
+      : 'Gra skończy się teraz i zobaczysz podium oraz wyniki. Wygrywa ten, kto jest najbliżej mety.';
+    try { $('pgQuitYes').focus({ preventScroll: true }); } catch (e) {}
+  }
+}
+function endGameNow() {
+  pgQuit(false);
+  if (!inGame() || phase === 'end' || !players.length) return;
+  seq++;
+  closeQ();
+  phase = 'end';
+  timerStop();
+  ttsQ.length = 0; try { speechSynthesis.cancel(); } catch (e) {}
+  players.forEach(p => { if (p.el) p.el.classList.remove('fly', 'glide'); });
+  placePawns(); updPlayers(); updTurnUI();
+  log('🏁 Gra zakończona przed metą');
+  const lead = players.slice().sort(rankCmp)[0];
+  if (players.length > 1) { if (lead && lead.cpu) SFX.lose(); else { SFX.win(); confetti(); } }
+  showEnd(null);
+}
+const rankCmp = (a, b) => (b.pos - a.pos) || (b.pts - a.pts) || (b.ok - a.ok);
+const sameRank = (a, b) => !!a && !!b && a.pos === b.pos && a.pts === b.pts && a.ok === b.ok;
+const posLabel = p => p.pos >= N - 1 ? 'META' : (p.pos === 0 ? 'START' : String(p.pos));
+const andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' i ' + a[a.length - 1];
 const starsOf = (ok, ans) => !ans ? 3 : (ok / ans >= 0.9 ? 3 : (ok / ans >= 0.65 ? 2 : 1));
 const starsHtml = n => '<div class="stars" aria-label="Gwiazdki: ' + n + ' z 3">' + [1, 2, 3].map(k => '<i class="' + (n >= k ? 'on' : '') + '" style="animation-delay:' + ((k - 1) * 0.18) + 's">⭐</i>').join('') + '</div>';
+// winner = gracz na mecie; null = gra zakończona przed metą (🏁 Zakończ grę)
 function showEnd(winner) {
   const sec = timerVal();
-  const rank = [winner].concat(players.filter(p => p !== winner).sort((a, b) => (b.pos - a.pos) || (b.pts - a.pts) || (b.ok - a.ok)));
+  const early = !winner;
+  const rank = early ? players.slice().sort(rankCmp) : [winner].concat(players.filter(p => p !== winner).sort(rankCmp));
+  const place = []; rank.forEach((p, k) => { place[k] = k && sameRank(p, rank[k - 1]) ? place[k - 1] : k + 1; });
+  const lead = rank[0];
+  const tied = early ? rank.filter(p => sameRank(p, lead)) : [winner];
   const humans = players.filter(p => !p.cpu);
   const hOk = humans.reduce((s, p) => s + p.ok, 0), hAns = humans.reduce((s, p) => s + p.answered, 0);
   const stars = starsOf(hOk, hAns);
   const solo = players.length === 1, vsOwl = players.some(p => p.cpu);
   let rec = '';
-  if (solo) {
+  if (solo && !early) {
     try {
       const all = JSON.parse(localStorage.getItem(BEST_KEY) || '{}') || {};
       const key = bookId + '|' + unitKey + '|' + cfg.len + '|' + cfg.dir + '|' + cfg.answer;
@@ -1600,20 +1651,26 @@ function showEnd(winner) {
     } catch (e) {}
   }
   let title, emo, msg;
-  if (solo) { emo = '🏁'; title = 'Meta!'; msg = stars === 3 ? 'Brawo! Szybko i prawie bez pomyłek!' : 'Brawo, meta zdobyta! Zagraj jeszcze raz i pobij swój czas.'; }
+  if (early) {
+    emo = '🏁';
+    if (solo) { title = 'Koniec gry'; msg = 'Gra zakończona przed metą — pole ' + lead.pos + ' z ' + (N - 1) + '. Zagraj jeszcze raz i dojdź do mety!'; }
+    else if (tied.length > 1) { emo = '🤝'; title = 'Remis!'; msg = 'Gra zakończona przed metą — ' + andList(tied.map(p => p.name)) + ' są tak samo blisko mety. Brawo!'; }
+    else if (lead.cpu) { emo = '🦉'; title = 'Mądra Sowa wygrywa!'; msg = 'Gra zakończona przed metą — sowa była najbliżej mety. Zagraj jeszcze raz i ją pokonaj!'; }
+    else { emo = '🏆'; title = lead.name + ' wygrywa!'; msg = 'Gra zakończona przed metą — ' + lead.name + ' jest najbliżej mety. Gratulacje!'; }
+  } else if (solo) { emo = '🏁'; title = 'Meta!'; msg = stars === 3 ? 'Brawo! Szybko i prawie bez pomyłek!' : 'Brawo, meta zdobyta! Zagraj jeszcze raz i pobij swój czas.'; }
   else if (winner.cpu) { emo = '🦉'; title = 'Mądra Sowa wygrywa!'; msg = 'Tym razem sowa była szybsza. Zagraj jeszcze raz — na pewno ją pokonasz!'; }
   else { emo = '🏆'; title = winner.name + ' wygrywa!'; msg = vsOwl ? 'Brawo! Mądra Sowa pokonana!' : 'Brawo! Gratulacje dla zwycięzcy i dla wszystkich graczy!'; }
   const podOrder = rank.length >= 3 ? [1, 0, 2] : (rank.length === 2 ? [1, 0] : [0]);
-  const podium = solo ? '' : '<div class="podium">' + podOrder.map(k => { const p = rank[k]; return '<div class="pod p' + (k + 1) + '" style="--pc:' + p.color + '"><div class="pe">' + p.pawn + '</div><div class="pn">' + esc(p.name) + '</div><div class="pb">' + (k + 1) + '</div></div>'; }).join('') + '</div>';
-  const table = '<div class="rt">' + rank.map((p, k) => '<div class="rt-row" style="--pc:' + p.color + '"><span class="no">' + (k + 1) + '.</span><span class="e">' + p.pawn + '</span><span class="n">' + esc(p.name) + '</span>'
-    + '<span class="a">✅ ' + p.ok + '/' + p.answered + '</span><span class="s">' + p.pts + ' pkt' + (p.cpu ? '' : ' · ' + '⭐'.repeat(starsOf(p.ok, p.answered))) + '</span></div>').join('') + '</div>';
+  const podium = solo ? '' : '<div class="podium">' + podOrder.map(k => { const p = rank[k]; return '<div class="pod p' + (k + 1) + '" style="--pc:' + p.color + '"><div class="pe">' + p.pawn + '</div><div class="pn">' + esc(p.name) + '</div><div class="pb">' + place[k] + '</div></div>'; }).join('') + '</div>';
+  const table = '<div class="rt">' + rank.map((p, k) => '<div class="rt-row" style="--pc:' + p.color + '"><span class="no">' + place[k] + '.</span><span class="e">' + p.pawn + '</span><span class="n">' + esc(p.name) + '</span>'
+    + '<span class="a">' + (early ? '📍 ' + posLabel(p) + ' · ' : '') + '✅ ' + p.ok + '/' + p.answered + '</span><span class="s">' + p.pts + ' pkt' + (p.cpu || !p.answered ? '' : ' · ' + '⭐'.repeat(starsOf(p.ok, p.answered))) + '</span></div>').join('') + '</div>';
   const miss = missed.map(i => pool[i]).filter(Boolean).map(w => '<button type="button" data-say="' + esc(w.fx) + '" title="Posłuchaj">' + (w.emoji ? esc(w.emoji) + ' ' : '') + esc(w.pl) + ' — <em>' + esc(w.fx) + '</em> 🔊</button>').join('');
   const end = $('pgEnd');
   end.innerHTML = '<div class="ov-box sf">'
     + '<div class="ov-emoji">' + emo + '</div><div class="ov-title">' + esc(title) + '</div>'
     + '<div class="owl-say"><b>🦉</b><span>' + esc(msg) + '</span></div>'
-    + podium + starsHtml(stars) + table
-    + '<div class="res-line">⏱️ ' + fmtTime(sec) + ' · 🔄 ' + rounds + ' ' + (rounds === 1 ? 'runda' : (rounds % 10 >= 2 && rounds % 10 <= 4 && (rounds % 100 < 12 || rounds % 100 > 14) ? 'rundy' : 'rund')) + '</div>' + rec
+    + podium + (hAns ? starsHtml(stars) : '') + table
+    + '<div class="res-line">' + (early ? '🏁 zakończona przed metą · ' : '') + '⏱️ ' + fmtTime(sec) + ' · 🔄 ' + rounds + ' ' + (rounds === 1 ? 'runda' : (rounds % 10 >= 2 && rounds % 10 <= 4 && (rounds % 100 < 12 || rounds % 100 > 14) ? 'rundy' : 'rund')) + '</div>' + rec
     + (miss ? '<div class="wl-h">📝 Do powtórki</div><div class="wl">' + miss + '</div>' : '')
     + '<div class="ov-btns"><button type="button" class="btn-start" onclick="newGame()">🔄 Zagraj jeszcze raz</button>'
     + '<button type="button" class="btn-ghost" onclick="goSetup()">📚 Inne słówka</button>'
@@ -1747,8 +1804,8 @@ document.addEventListener('change', e => {
 
 // ═══ Klawiatura: Spacja / Enter — rzut kostką; 1–4 — odpowiedź; Enter — dalej; Esc — zamknij pomoc ═══
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { pgHelp(false); return; }
-  if (!inGame() || e.ctrlKey || e.metaKey || e.altKey || $('htpModal').classList.contains('open')) return;
+  if (e.key === 'Escape') { pgHelp(false); pgQuit(false); return; }
+  if (!inGame() || e.ctrlKey || e.metaKey || e.altKey || $('htpModal').classList.contains('open') || !$('pgQuit').hidden) return;
   const tag = (e.target && e.target.tagName) || '';
   if (!$('pgQ').hidden) {
     if (Q && Q.done && Q.next && (e.key === 'Enter' || e.key === ' ') && tag !== 'BUTTON') { e.preventDefault(); Q.next(); return; }
