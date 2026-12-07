@@ -478,6 +478,7 @@
     $('verRow').hidden = !two || pvTab === 'key';
     document.querySelectorAll('[data-ver]').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-ver') === pvVer)); });
     $('printHint').hidden = !two;
+    packHint();
     err.hidden = true;
     var vt = K.makeVersion(cur, two ? pvVer : '');
     try {
@@ -517,6 +518,28 @@
     $('printArea').innerHTML = html;
     setTimeout(function () { window.print(); }, 60);
   }
+  // strona nazwana „tkcard” (bez marginesów) — Chrome, Edge, Firefox; gdzie jej nie ma, karta mieści się w marginesach (Skaner czyta ją tak samo)
+  function namedPages() { try { return !!(window.CSS && CSS.supports && CSS.supports('page', 'tkcard')); } catch (e) { return false; } }
+  function packHint() {
+    var card = !cur || cur.answerOn !== 'sheet';
+    $('packHint').textContent = card ? 'Każdy uczeń dostaje komplet: 📝 test, a za nim 🗂️ kartę odpowiedzi na osobnej stronie. Drukuj jednostronnie — karta będzie osobną kartką.'
+      : 'Odpowiedzi uczniowie zaznaczają w teście — drukuje się sam test (bez karty).';
+    $('btnPrintTests').parentNode.hidden = !card;   // „Osobno: same testy / same karty” — tylko gdy jest karta
+  }
+  // 🖨️ komplet dla ucznia: test (wersja A/B), a za nim jego karta odpowiedzi na osobnej stronie
+  $('btnPrintPack').addEventListener('click', function () {
+    if (!cur || !okToPrint()) return;
+    saveNow();
+    try {
+      var vs = versionsOf(cur), n = copies(), card = cur.answerOn !== 'sheet', named = namedPages(), part = {}, out = [];
+      vs.forEach(function (v) {
+        var vt = K.makeVersion(cur, v);
+        part[v] = K.sheetHTML(vt) + (card ? '<div class="sheet' + (named ? '' : ' fit') + '">' + cardOf(vt).student + '</div>' : '');
+      });
+      for (var i = 0; i < n; i++) out.push('<div class="tk-pack">' + part[vs[i % vs.length]] + '</div>');
+      doPrint(out.join(''), '@page{size:A4 portrait;margin:12mm 12mm 13mm}' + (named ? '@page tkcard{size:A4 portrait;margin:0}' : ''));
+    } catch (e) { toast(e.message || String(e)); }
+  });
   $('btnPrintTests').addEventListener('click', function () {
     if (!cur || !okToPrint()) return;
     saveNow();
