@@ -38,6 +38,9 @@ window.TF = window.TF || {};
       if (l.status === 'planned') {
         actions +=
           '<button class="icon-btn icon-btn--sm" data-tip="Oznacz jako odbytą" data-action="lessonDone" data-id="' + l.id + '">' + icon('check', 15) + '</button>' +
+          // jak pozycja „Oznacz jako odbytą i opłaconą” w menu lekcji (app.js) — tylko „Do zapłaty” z ceną
+          (l.paymentStatus === 'unpaid' && Number(l.price) > 0
+            ? '<button class="icon-btn icon-btn--sm" data-tip="Odbyta i opłacona" data-action="lessonDonePaid" data-id="' + l.id + '">' + icon('walletCheck', 15) + '</button>' : '') +
           '<button class="icon-btn icon-btn--sm" data-tip="Notatka po lekcji" data-action="lessonSummary" data-id="' + l.id + '">' + icon('note', 15) + '</button>' +
           '<button class="icon-btn icon-btn--sm" data-tip="Odwołaj" data-action="lessonCancel" data-id="' + l.id + '">' + icon('ban', 15) + '</button>';
       } else if (c.isBillable(l) && l.paymentStatus === 'unpaid') {

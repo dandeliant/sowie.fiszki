@@ -581,7 +581,7 @@ window.TF = window.TF || {};
       items.push({ label: 'Zakończ lekcję (z notatką)', icon: 'play', onClick: () => F().lessonSummary(l.id) });
       items.push({ label: 'Oznacz jako odbytą', icon: 'check', onClick: () => { S().ops.setStatus(l.id, 'done'); UI().toast('Lekcja oznaczona jako odbyta', { type: 'ok' }); R().refresh(); } });
       if (l.paymentStatus === 'unpaid' && Number(l.price) > 0) {
-        items.push({ label: 'Oznacz jako odbytą i opłaconą', icon: 'wallet', onClick: () => lessonDonePaid(l.id) });
+        items.push({ label: 'Oznacz jako odbytą i opłaconą', icon: 'walletCheck', onClick: () => lessonDonePaid(l.id) });
       }
       items.push({ label: 'Uczeń nie przyszedł', icon: 'ban', onClick: () => { S().ops.setStatus(l.id, 'no_show'); UI().toast('Zapisano nieobecność', { type: 'warn' }); R().refresh(); } });
       items.push({ label: 'Odwołaj / przełóż', icon: 'refresh', onClick: () => F().cancelLesson(l.id) });
@@ -828,6 +828,7 @@ window.TF = window.TF || {};
       });
       R().refresh();
     });
+    ui.action('lessonDonePaid', (el) => lessonDonePaid(el.getAttribute('data-id')));
     ui.action('lessonCancel', (el) => F().cancelLesson(el.getAttribute('data-id')));
     ui.action('lessonSummary', (el) => F().lessonSummary(el.getAttribute('data-id')));
     ui.action('lessonPay', (el) => {
