@@ -580,6 +580,9 @@ window.TF = window.TF || {};
     if (l.status === 'planned') {
       items.push({ label: 'Zakończ lekcję (z notatką)', icon: 'play', onClick: () => F().lessonSummary(l.id) });
       items.push({ label: 'Oznacz jako odbytą', icon: 'check', onClick: () => { S().ops.setStatus(l.id, 'done'); UI().toast('Lekcja oznaczona jako odbyta', { type: 'ok' }); R().refresh(); } });
+      if (l.paymentStatus === 'unpaid' && Number(l.price) > 0) {
+        items.push({ label: 'Oznacz jako odbytą i opłaconą', icon: 'wallet', onClick: () => lessonDonePaid(l.id) });
+      }
       items.push({ label: 'Uczeń nie przyszedł', icon: 'ban', onClick: () => { S().ops.setStatus(l.id, 'no_show'); UI().toast('Zapisano nieobecność', { type: 'warn' }); R().refresh(); } });
       items.push({ label: 'Odwołaj / przełóż', icon: 'refresh', onClick: () => F().cancelLesson(l.id) });
       items.push({ label: 'Przenieś na inny termin', icon: 'calendar', onClick: () => F().reschedule(l.id) });
@@ -610,6 +613,23 @@ window.TF = window.TF || {};
     items.push({ label: series ? 'Usuń zajęcia / serię…' : 'Usuń zajęcia', icon: 'trash', danger: true, onClick: () => F().deleteLesson(l.id) });
 
     UI().menu(el, items);
+  }
+
+  /** „Oznacz jako odbytą i opłaconą”: płatność z metodą ostatniej wpłaty ucznia (jak „Oznacz jako opłaconą”);
+   *  uczeń z aktywnym pakietem — lekcja rozliczona z pakietu, bez osobnej płatności. */
+  function lessonDonePaid(id) {
+    const r = S().ops.doneAndPay(id);
+    if (!r) return;
+    const l = r.lesson, p = r.payment;
+    let desc = S().studentName(l.studentId) + ' · ';
+    if (p) {
+      const pm = M.PAYMENT_METHOD[p.method] || { icon: '', label: '' };
+      desc += U.money(p.amount) + ' · ' + pm.icon + ' ' + pm.label + ' (zmienisz ✏️ w płatnościach)';
+    } else desc += l.paymentStatus === 'package' ? 'rozliczona z pakietu' : U.money(l.price);
+    UI().toast(p ? 'Lekcja odbyta i opłacona' : 'Lekcja oznaczona jako odbyta', {
+      type: 'ok', desc: desc, actionLabel: 'Dodaj notatkę', onAction: () => F().lessonSummary(id)
+    });
+    R().refresh();
   }
 
   function studentMenu(el, id) {

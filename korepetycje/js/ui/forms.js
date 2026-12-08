@@ -1629,7 +1629,8 @@ window.TF = window.TF || {};
         topic: v.topic, done: v.done, performance: v.performance,
         improve: v.improve, homework: v.homework, next: v.next
       });
-      if (v.markPaid && l.paymentStatus !== 'paid') S().ops.payLesson(l.id);   // metoda jak ostatnia wpłata ucznia
+      // metoda jak ostatnia wpłata ucznia; lekcja z pakietu (setStatus) albo bezpłatna — bez osobnej płatności
+      if (v.markPaid && C().isDue(l)) S().ops.payLesson(l.id);
       afterSave(modal, 'Lekcja zakończona', v.topic || 'Zapisano notatkę i postęp');
     });
     return modal;

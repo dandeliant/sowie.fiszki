@@ -1052,6 +1052,14 @@ window.TF = window.TF || {};
     return p;
   };
 
+  /** „Odbyta i opłacona” jednym kliknięciem (menu lekcji): status „done”, potem płatność jak w payLesson —
+   *  tylko gdy lekcja nadal czeka na zapłatę (aktywny pakiet ucznia rozlicza ją już w setStatus). */
+  ops.doneAndPay = function (id, method) {
+    const l = ops.setStatus(id, 'done');
+    if (!l) return null;
+    return { lesson: l, payment: window.TF.Compute.isDue(l) ? ops.payLesson(id, method) : null };
+  };
+
   /**
    * Rejestruje wpłatę i rozlicza ją z nieopłaconymi lekcjami
    * (od najstarszej). Nadwyżka zostaje jako nadpłata (saldo ujemne).
