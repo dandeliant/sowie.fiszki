@@ -91,23 +91,37 @@
 
   function fail(html) { app.innerHTML = '<div class="card"><h1>Rezerwacja niedostępna</h1><p class="intro">' + html + '</p></div>'; }
 
-  /** Wolne godziny rozpoczęcia w dniu: okna − zajęte prośby (także „co tydzień” z wcześniejszych tygodni) − wyprzedzenie */
+  /** Wolne godziny rozpoczęcia w dniu: okna − zajęte prośby (także „co tydzień” z wcześniejszych tygodni) − wyprzedzenie.
+   *  Każde wolne okno dzielimy na zajęcia „jedne po drugich” (8.12.2026, prośba właściciela): pierwsze o pełnej
+   *  godzinie albo wpół do (zaokrąglenie w górę do STEP, np. 12:55 → 13:00), kolejne co `dur` minut (13:30, 14:30…)
+   *  — bez propozycji nachodzących na siebie. Gdy „okrągła” godzina się nie mieści, zostaje początek okna. */
   function startsOn(slot) {
     var d = slot.d, out = [];
     var limit = Date.now() + (page.min_notice_h || 0) * 3600 * 1000;
     var dow = parse(d).getDay();
-    var taken = (page.taken || []).filter(function (t) {
+    var busy = (page.taken || []).filter(function (t) {
       return t[0] === d || (t[3] && t[0] < d && parse(t[0]).getDay() === dow);
-    });
+    }).map(function (t) { return [t[1], t[1] + t[2]]; });
     slot.w.forEach(function (w) {
-      var cands = [w[0]];
-      for (var t = Math.ceil(w[0] / STEP) * STEP; t < w[1]; t += STEP) if (t !== w[0]) cands.push(t);
-      cands.forEach(function (s) {
-        if (s + dur > w[1]) return;
-        var dt = parse(d); dt.setHours(0, s, 0, 0);
-        if (dt.getTime() < limit) return;
-        if (taken.some(function (t) { return s < t[1] + t[2] && t[1] < s + dur; })) return;
-        if (out.indexOf(s) === -1) out.push(s);
+      // okno − zajęte prośby → wolne kawałki
+      var parts = [[w[0], w[1]]];
+      busy.forEach(function (b) {
+        var next = [];
+        parts.forEach(function (p) {
+          if (b[1] <= p[0] || b[0] >= p[1]) { next.push(p); return; }
+          if (b[0] > p[0]) next.push([p[0], b[0]]);
+          if (b[1] < p[1]) next.push([b[1], p[1]]);
+        });
+        parts = next;
+      });
+      parts.forEach(function (p) {
+        var first = Math.ceil(p[0] / STEP) * STEP;
+        if (first + dur > p[1]) first = p[0];
+        for (var s = first; s + dur <= p[1]; s += dur) {
+          var dt = parse(d); dt.setHours(0, s, 0, 0);
+          if (dt.getTime() < limit) continue;
+          if (out.indexOf(s) === -1) out.push(s);
+        }
       });
     });
     return out.sort(function (a, b) { return a - b; });
