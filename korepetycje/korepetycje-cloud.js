@@ -34,7 +34,7 @@ window.TF = window.TF || {};
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
   const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) {} };
   const meta = () => { try { return JSON.parse(lsGet(KM()) || '{}') || {}; } catch (e) { return {}; } };
-  const saveMeta = () => lsSet(KM(), JSON.stringify({ version: version, dirty: dirty, ok: true, at: Date.now() }));
+  const saveMeta = () => lsSet(KM(), JSON.stringify({ version: version, dirty: dirty, ok: true, at: Date.now(), admin: !!(profile && profile.is_admin) }));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ── Premium / dostęp ────────────────────────────────────────────
@@ -46,7 +46,10 @@ window.TF = window.TF || {};
     if (p.plan !== 'premium') return false;
     return !p.plan_expires_at || new Date(p.plan_expires_at).getTime() > Date.now();
   }
-  function canUse(p) { return !!p && (!!p.is_admin || (!!p.is_teacher && hasPremium(p))); }
+  // 8.12.2026: Korepetycje (i 📅 Rezerwacja zajęć) na razie tylko dla administratora — właściciel rozważy później
+  // Premium dla nauczycieli; ADMIN_ONLY = false przywraca dostęp: admin + nauczyciel z Premium.
+  const ADMIN_ONLY = true;
+  function canUse(p) { return !!p && (!!p.is_admin || (!ADMIN_ONLY && !!p.is_teacher && hasPremium(p))); }
 
   // ── wskaźnik zapisu w nagłówku ──────────────────────────────────
   function status(kind, text, title) {
@@ -232,13 +235,16 @@ window.TF = window.TF || {};
     } catch (e) { perr = e; }
     const m0 = meta();
     if (!p && perr) {   // brak połączenia — dawniej zalogowany i z dostępem → praca na kopii roboczej
-      if (m0.ok && lsGet(K())) { return startOffline(start, m0); }
+      if (m0.ok && (!ADMIN_ONLY || m0.admin) && lsGet(K())) { return startOffline(start, m0); }
       gate('Brak połączenia z Sowimi Fiszkami. Sprawdź internet i odśwież stronę.', [{ label: '↻ Odśwież', href: 'korepetycje.html', primary: true }]);
       return;
     }
     profile = p;
     if (!canUse(p)) {
-      if (p && p.is_teacher) {
+      if (ADMIN_ONLY) {
+        gate('<b>Korepetycje</b> są na razie dostępne tylko dla administratora Sowich Fiszek.',
+          [{ label: p && p.is_teacher ? '← Panel nauczyciela' : '← Sowie Fiszki', href: p && p.is_teacher ? 'teacher.html' : 'app.html', primary: true }]);
+      } else if (p && p.is_teacher) {
         gate('<b>Korepetycje</b> to narzędzie z <b>Premium dla nauczycieli</b>: uczniowie, kalendarz zajęć, płatności, zarobki, prognozy i raporty — zapisywane na Twoim koncie.',
           [{ label: '⭐ Zobacz Premium', href: 'app.html?go=premium', primary: true }, { label: '← Panel nauczyciela', href: 'teacher.html' }]);
       } else {

@@ -23,6 +23,9 @@ window.AMCloud = (function () {
   'use strict';
 
   const PROMO_END = Date.parse('2027-02-01T00:00:00');   // ⚠️ jak db.js isPromoActive() i _actomind_premium (#105)
+  // 8.12.2026: ActoMind na razie tylko dla administratora — właściciel rozważy później Premium.
+  // ADMIN_ONLY = false przywraca Premium + 30 dni gratis od pierwszego wejścia (actomind_status).
+  const ADMIN_ONLY = true;
   const KEYPATH = { scripts: 'id', progress: 'id', sessions: 'id', rehearsals: 'id', meta: 'key' };   // magazyny na koncie
   const DEVICE_SETTINGS = ['backendUrl', 'accessCode', 'cloudConsent', 'micConsent', 'sttConsent'];   // jak store.js
   const SETTINGS = 'settings';
@@ -134,7 +137,7 @@ window.AMCloud = (function () {
   function gateLogin() {
     gate('<p><b>ActoMind</b> pomaga nauczyć się roli na pamięć: czytanie i słuchanie scenariusza, ćwiczenia z pierwszymi literami i znikającymi słowami, próba z wirtualnym partnerem i plan do premiery.</p>' +
       '<p>Zaloguj się na konto Sowie Fiszki — scenariusze, postępy i ustawienia zapiszą się na Twoim koncie i zobaczysz je na każdym urządzeniu.</p>' +
-      '<p class="am-gate__note">⭐ Premium · pierwszy miesiąc za darmo</p>',
+      '<p class="am-gate__note">' + (ADMIN_ONLY ? '🛡️ Na razie tylko dla administratora' : '⭐ Premium · pierwszy miesiąc za darmo') + '</p>',
       [{ label: '🔑 Zaloguj się', href: 'index.html?redirect=actomind.html', primary: true },
         { label: '✨ Załóż konto', href: 'index.html?redirect=actomind.html' },
         { label: '← Sowie Fiszki', href: 'home.html' }]);
@@ -147,6 +150,10 @@ window.AMCloud = (function () {
         { label: '📥 Pobierz kopię moich danych', onClick: downloadCopy },
         BACK]);
   }
+  // konto bez uprawnień administratora (ADMIN_ONLY) — kopia danych, gdyby ktoś zaczął pracę przed 8.12.2026
+  const gateAdminOnly = () => gate('<p><b>ActoMind</b> jest na razie dostępny tylko dla administratora Sowich Fiszek.</p>' +
+    '<p>Scenariusze zapisane tu wcześniej są bezpieczne na koncie — możesz pobrać ich kopię.</p>',
+    [BACK, { label: '📥 Pobierz kopię moich danych', onClick: downloadCopy }]);
   const gateNoConnection = () => gate('<p>Nie udało się połączyć z Sowimi Fiszkami. Sprawdź internet i odśwież stronę.</p>', [RELOAD, BACK]);
   const gateMigration = () => gate('<p>ActoMind wymaga uruchomienia migracji <b>#105</b> (<code>actomind-data.sql</code>) w Supabase.</p>', [BACK]);
 
@@ -188,6 +195,7 @@ window.AMCloud = (function () {
   function offlineAllowed(m) {
     const s = m && m.status;
     if (!m || !m.ok || !s || !s.allowed) return false;
+    if (ADMIN_ONLY && s.reason !== 'admin') return false;
     const now = Date.now();
     if (now - (s.at || 0) > OFFLINE_DAYS * 864e5) return false;
     if (s.premium) return !(s.reason === 'promo' && now >= PROMO_END);
@@ -569,6 +577,12 @@ window.AMCloud = (function () {
     user = { id: session.user.id };
     setUid(user.id);
 
+    // ADMIN_ONLY: najpierw rola z profilu — actomind_status u konta bez Premium uruchomiłby darmowy miesiąc
+    if (ADMIN_ONLY) {
+      let adm = null;
+      try { const r = await sb.from('profiles').select('is_admin').eq('id', user.id).maybeSingle(); if (!r.error) adm = !!(r.data && r.data.is_admin); } catch (e) {}
+      if (adm === false) return gateAdminOnly();
+    }
     let s = null, err = null;
     try { s = await fetchStatus(); } catch (e) { err = e; }
     if (err) {
@@ -576,6 +590,7 @@ window.AMCloud = (function () {
       if (offlineAllowed(meta)) return startOffline(start, user.id);
       return gateNoConnection();
     }
+    if (ADMIN_ONLY && s.reason !== 'admin') return gateAdminOnly();
     if (!s.allowed) return gateTrialOver();
 
     try {
