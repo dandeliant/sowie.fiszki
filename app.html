@@ -27121,7 +27121,19 @@ function _planBadgeHtml(p) {
     teacher: ['👩‍🏫 Teacher', 'var(--purple)', 'rgba(162,155,254,.12)', 'Stary typ konta „Teacher”'],
     free:    ['Free', 'var(--muted)', 'var(--surface2)', 'Konto Free']
   };
-  const m = map[st] || map.free;
+  let m = map[st] || map.free;
+  // 🎁 Promocja (do 31.01.2027 każdy zalogowany ma Premium — isPromoActive w db.js): plakietka pokazuje,
+  // co konto ma TERAZ; zapisany plan (np. 30 dni gratis z activate_trial) — w podpowiedzi.
+  // Premium na stałe, stary typ „Teacher” i 30 dni gratis kończące się po promocji — bez zmian.
+  if (DB.isPromoActive && DB.isPromoActive() && (st === 'free' || st === 'expired'
+      || (st === 'trial' && DB.getPromoEndDate && new Date(p.plan_expires_at) <= DB.getPromoEndDate()))) {
+    const end = DB.getPromoEndDate ? DB.getPromoEndDate() : null;
+    const last = end ? new Date(end.getTime() - 86400000).toLocaleDateString('pl-PL') : '31.01.2027';
+    const after = st === 'trial' ? '30 dni gratis tego konta kończy się ' + d + ', więc po promocji konto przejdzie na Free.'
+      : st === 'expired' ? 'Zapisane Premium wygasło ' + d + ' — po promocji konto będzie Free.'
+      : 'Konto ma plan Free — po promocji zostanie na Free.';
+    m = ['🎁 Premium do ' + last, 'var(--accent)', 'rgba(255,209,102,.08)', 'Promocja: do ' + last + ' każdy zalogowany ma Premium. ' + after];
+  }
   const hide = p.hide_premium_banners === true
     ? ' <span title="Bannery Premium ukryte" style="font-size:.6rem">🔕</span>' : '';
   return ` <span title="${escHtml(m[3])}" style="font-size:.58rem;font-weight:700;color:${m[1]};background:${m[2]};padding:1px 6px;border-radius:100px;margin-left:4px;white-space:nowrap;vertical-align:middle">${esc(m[0])}</span>${hide}`;
