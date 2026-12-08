@@ -12,13 +12,13 @@
 - **Hosting:** Vercel → **https://sowiefiszki.com** (custom domain, od 29.04.2026; wcześniej GitHub Pages)
 - **Backend:** Supabase (auth + Postgres + RLS), projekt `kofenaaeleyhwhbkytcz`
 - **Charakter:** osoba fizyczna prowadząca Platformę; **model freemium** (30-dniowy trial Premium → Free / Premium po opłacie). Wcześniej projekt był non-commercial — od ~2026-04-29 przygotowywany do monetyzacji.
-- **Service Worker:** aktualnie `v1.296` (`CACHE_NAME` w `sw.js`). Format `vMAJOR.NNN` (3-cyfrowy minor z zerami wiodącymi): `v1.263` → `v1.264` … `v1.999` → `v2.000`.
+- **Service Worker:** aktualnie `v1.297` (`CACHE_NAME` w `sw.js`). Format `vMAJOR.NNN` (3-cyfrowy minor z zerami wiodącymi): `v1.263` → `v1.264` … `v1.999` → `v2.000`.
 - **Promocja Premium:** **wszyscy zalogowani użytkownicy mają Premium za darmo do 31.01.2027** (override po stronie kodu w `db.js isPremium()` — `isPromoActive()` zwraca `true` gdy `Date.now() < 2027-02-01 00:00`; ta sama data w `notesownik/notesownik-cloud.js`, `sowiemysli/sowiemysli-cloud.js`, `korepetycje/korepetycje-cloud.js`, `actomind/actomind-cloud.js`, `test-skaner-gate.js`, Edge Function `supabase/functions/ai/index.ts` (AI w Kreatorze testów) i `teacher.html` (kafelki Premium) — `PROMO_END`, a dla ActoMind także w bazie: `_actomind_premium` w `actomind-data.sql`, #105). Po 31.01.2027 promocja (przedłużona 25.10.2026 z 31.10, potem 17.11.2026 z 30.11.2026) samoczynnie wygasa — wraca normalna logika: nowi użytkownicy mają 30-dniowy trial gratis, reszta przechodzi na Free.
 
 ## 📚 Dokumentacja szczegółowa (`docs/`)
 
 Ten plik to skrót. Szczegóły funkcji są w `docs/` — **przed zmianą danej funkcji znajdź jej opis Grepem** (np. nazwę funkcji JS, tabeli lub pliku) i przeczytaj tylko ten fragment:
-- `docs/MIGRACJE.md` — migracje #1–#104: tabele, RPC, RLS, API db.js, UI.
+- `docs/MIGRACJE.md` — migracje #1–#112: tabele, RPC, RLS, API db.js, UI.
 - `docs/FUNKCJE.md` — Fiszki/FSRS i „Opanowane”, XP, Ignoruj, oceny, tryb skupienia, nakładki świąteczne (🎃 Halloween, 🇵🇱 11 listopada), AI (OpenAI, rozmowy, głos), pupil, rankingi, statystyki, SEO, koszty i terminy, status funkcji, skrypty (sync, kopia zapasowa).
 - `docs/GRAMMAR-CITY.md` — Grammar City 3D (silnik, auta, mapy, sklep, policja, pory roku…).
 - `docs/GRY-INNE.md` — gry i losowanki z INNE, Wyścig słówek 3D, blokada gier, gry z listy unitów, nazwa „Karty do gry”.
@@ -46,7 +46,7 @@ Po dodaniu funkcji dopisz jej opis do właściwego pliku w `docs/` (nie do CLAUD
 
 ## 🗄️ Migracje SQL do Supabase
 
-- Ostatnia: **#111** (`test-skaner-tests.sql`). Pełna lista z opisami: `docs/MIGRACJE.md`.
+- Ostatnia: **#112** (`demo-account-lock.sql`). Pełna lista z opisami: `docs/MIGRACJE.md`.
 - Nowa migracja: sprawdź wolny numer na świeżym `origin/main`, plik idempotentny (`if not exists`, `create or replace`, `drop … if exists`), dopisz wiersz w `sprawdz-migracje.sql` i opis w `docs/MIGRACJE.md`, testuj na PGlite.
 - Kod klienta działa bez nowej migracji (fail-soft: `null` = brak migracji → UI chowa funkcję).
 - **Zawsze przypominaj użytkownikowi** o uruchomieniu nowej migracji w Supabase, kiedy tworzysz nową.
@@ -126,6 +126,7 @@ Po dodaniu funkcji dopisz jej opis do właściwego pliku w `docs/` (nie do CLAUD
 - **📝 Kreator testów (`test-skaner-kreator.html`, #111, SW v1.294)** — logika w `test-skaner-kreator-core.js` (bez DOM, test: `node .claude/sftest/tk-unit.js .`), karta odpowiedzi tylko przez wspólny `test-skaner-card.js` (generator i Kreator — układ karty z `test-skaner-core.js`, inaczej skaner jej nie przeczyta). Wersja B = te same pytania z inną kolejnością odpowiedzi; każda wersja ma własny klucz w QR. Nowe pole pytania → `normItem` (inaczej zniknie przy zapisie) i `cleanTest` w Edge Function `ai` (akcja `test`, admin + nauczyciel Premium). Testy w tabeli `ts_tests` widzi tylko właściciel (admin też nie). Opis: docs/GRY-INNE.md „📷 Test Skaner”.
 - **🎯 Złe odpowiedzi w pytaniach zamkniętych (SW v1.295)** — zawsze przez wspólny `distractors.js`: w app.html `sfWrongs(ans, field, n, prompt)` (rozdział → cały podręcznik, bez synonimów), w osobnych plikach `generateDistractors(correct, słówkaRozdziału, n, field, { wide: sfBookPool(bookId), prompt })`. Nie losuj złych odpowiedzi z całej listy — uczniowie zgadywali po wyglądzie. Opis: docs/FUNKCJE.md „🎯 Podobne złe odpowiedzi”.
 - **🛡️ Tylko admin (decyzja właściciela z 8.12.2026, „kiedyś rozważę Premium”)** — 📒 Korepetycje i 📅 Rezerwacja zajęć (`ADMIN_ONLY` w `korepetycje/korepetycje-cloud.js`; publiczna `rezerwacja.html` dla rodziców działa dalej), 🎭 ActoMind (`ADMIN_ONLY` w `actomind/actomind-cloud.js` — rola z profilu PRZED `actomind_status`, żeby nie uruchomić darmowego miesiąca; nie-admin ma „📥 Pobierz kopię moich danych”), 🟢 Teraz online (`ONLINE_ADMIN_ONLY` w app.html — podgląd; sygnały obecności wysyłają nadal wszyscy). Kafelki: `.tile.admin` w teacher.html, `data-admin-tile` w INNE (`applyAppsLock`), `#ppOnlineTile` w panelu opiekuna. Baza (#104/#105) nadal pozwala nauczycielom Premium — tylko bramki w aplikacji. Powrót do Premium = flagi `false` + klasy kafelków + opisy. Testy: harness Korepetycji domyślnie admin (`?role=teacher` — bramka, `kor-t-adminonly.js`), ActoMind `am-t-gate.js?case=adminonly&user=T|S|A`, testy funkcji ActoMind z `user=A`, app: `app-t-adminonly.js`.
+- **🔒 Konto demonstracyjne `uczen` (#112, SW v1.297)** — login i hasło `uczen123` są publiczne na ekranie logowania. Konto się uczy, zbiera XP i jest w rankingach, ale nie zmienia ksywki / grafiki / tła / imienia pupila, nie usuwa się i nie pisze do admina. Nowa funkcja, w której uczeń zapisuje coś widocznego dla innych albo wysyłanego do admina → w db.js `_demoGuard()`, w app.html `if (sfDemoBlock(msgEl)) return;`, w bazie trigger `_demo_no_write` / warunek `_is_demo_account()`. Hasła baza nie blokuje (Supabase Auth) — nie dodawaj uczniom zmiany hasła bez wyjątku dla demo. Opis: docs/MIGRACJE.md #112.
 - **CRLF/LF warnings przy commicie na Windows** — normalne, ignoruj.
 - **RLS zwraca pustą listę** — brak polityki. Zawsze dodawaj `.select()` po UPDATE żeby wykryć ciche blokady.
 - **Polskie znaki w tytule commita** — HEREDOC ich nie escape'uje. Używaj ASCII w tytule.

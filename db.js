@@ -109,6 +109,20 @@ const DB = (() => {
     };
   }
 
+  // ─── 🔒 Konto demonstracyjne „uczen” (#112) ─────────────────
+  //  Login i hasło są podane publicznie na ekranie logowania. Nauka, XP, rankingi
+  //  i gry działają, ale konto nie zmienia ksywki, grafiki, tła, imienia pupila,
+  //  nie usuwa się i nie pisze do admina. Baza blokuje to samo (demo-account-lock.sql);
+  //  bez migracji wystarcza ta blokada w aplikacji (fail-soft).
+  const DEMO_LOGIN = 'uczen';
+  const DEMO_MSG = 'To konto demonstracyjne — załóż własne konto, żeby to zmienić.';
+  function isDemoAccount() {
+    return !!(_profile && _userId && String(_profile.username || '').trim().toLowerCase() === DEMO_LOGIN);
+  }
+  function _demoGuard() {
+    if (isDemoAccount()) throw Object.assign(new Error(DEMO_MSG), { code: 'demo' });
+  }
+
   // ─── Budowanie payloadu profilu ──────────────────────────────
   function _profilePayload() {
     const payload = {
@@ -1634,6 +1648,7 @@ const DB = (() => {
 
   async function requestBookAccess({ book_id, school_type, grade, student_name, message }) {
     if (!_userId) throw new Error('Musisz być zalogowany.');
+    _demoGuard();
     if (!student_name || !student_name.trim()) {
       throw new Error('Podaj swoje imię i nazwisko — jest wymagane, aby administrator mógł Cię zidentyfikować.');
     }
@@ -1743,6 +1758,7 @@ const DB = (() => {
   // ═══════════════════════════════════════════════════════════════
   async function createWordErrorReport({ bookId, unitKey, wordPl, wordTarget, description }) {
     if (!_userId) throw new Error('Musisz być zalogowany, aby zgłosić błąd.');
+    _demoGuard();
     if (!description || !description.trim()) throw new Error('Brak opisu błędu.');
     const payload = {
       reporter_id: _userId,
@@ -2577,6 +2593,11 @@ const DB = (() => {
   let _petSaveTimer = null;
   function savePetServer(obj) {
     if (!_hasPet || !_userId || !obj) return;
+    // 🔒 konto demo (#112): imię pupila widzą koledzy — nie wysyłamy go
+    if (isDemoAccount() && obj.pet && typeof obj.pet === 'object' && 'name' in obj.pet) {
+      const pet = Object.assign({}, obj.pet); delete pet.name;
+      obj = Object.assign({}, obj, { pet });
+    }
     _petServer = obj;
     clearTimeout(_petSaveTimer);
     _petSaveTimer = setTimeout(() => {
@@ -3272,6 +3293,7 @@ const DB = (() => {
   // Ustawia własną ksywkę (pusta = usuń). Walidacja i filtr słów w bazie.
   async function setMyNickname(nick) {
     if (!_userId) throw new Error('Musisz być zalogowany.');
+    _demoGuard();
     const { data, error } = await supabase.rpc('set_my_nickname', { p_nickname: nick || '' });
     if (error) throw new Error(_niceRpcError(error));
     if (_profile) _profile.nickname = data || null;
@@ -3442,6 +3464,7 @@ const DB = (() => {
   // blob — gotowy (skompresowany) obraz JPEG.
   async function uploadMyAvatar(blob) {
     if (!_userId) throw new Error('Musisz być zalogowany.');
+    _demoGuard();
     if (!blob || blob.size > 300 * 1024) throw new Error('Obrazek jest za duży (max 300 KB po kompresji).');
     const path = _userId + '/' + Date.now() + '.jpg';
     const { error: upErr } = await supabase.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
@@ -3464,6 +3487,7 @@ const DB = (() => {
   }
   async function removeMyAvatar() {
     if (!_userId) return;
+    _demoGuard();
     await clearUserAvatar(_userId);
   }
   // Usunięcie zdjęcia: własnego albo (admin / nauczyciel) ucznia — np. nieodpowiedniego.
@@ -3521,6 +3545,7 @@ const DB = (() => {
   // full / thumb — gotowe obrazy JPEG (Blob), meta: { width, height }. → wiersz tła.
   async function addMyBackground(full, thumb, meta) {
     if (!_userId) throw new Error('Musisz być zalogowany.');
+    _demoGuard();
     if (!full || !thumb) throw new Error('Brak obrazka.');
     if (full.size > 400 * 1024 || thumb.size > 400 * 1024) throw new Error('Obrazek jest za duży (najwyżej 400 KB po zmniejszeniu).');
     const { data: row, error } = await supabase.from('user_backgrounds')
@@ -3546,6 +3571,7 @@ const DB = (() => {
   // (baza odpina aktywne tło i — gdy usuwa ktoś inny — zapisuje bg_removed_at).
   async function deleteBackground(row) {
     if (!row || !row.id) return;
+    _demoGuard();
     const paths = [row.path, row.thumb_path].filter(Boolean);
     let filesOk = false;
     try {
@@ -3572,6 +3598,7 @@ const DB = (() => {
   // Aktywne tło (null = bez tła).
   async function setMyBackground(id) {
     if (!_userId) throw new Error('Musisz być zalogowany.');
+    _demoGuard();
     const { error } = await supabase.rpc('set_my_background', { p_id: id || null });
     if (error) throw new Error(_ubgErr(error));
     if (_profile) _profile.bgActive = id || null;
@@ -3878,6 +3905,7 @@ const DB = (() => {
   // ═══════════════════════════════════════════════════════════
   async function createConversation(subject, body) {
     if (!_userId) throw new Error('Musisz byc zalogowany.');
+    _demoGuard();
     if (!subject || !subject.trim()) throw new Error('Brak tematu.');
     if (!body || !body.trim()) throw new Error('Brak tresci wiadomosci.');
     const { data: conv, error } = await supabase
@@ -3928,6 +3956,7 @@ const DB = (() => {
 
   async function replyToConversation(convId, body) {
     if (!_userId) throw new Error('Nie zalogowany.');
+    _demoGuard();
     if (!body || !body.trim()) throw new Error('Pusta wiadomosc.');
     const isAdminSender = !!_profile?.isAdmin;
     const { error } = await supabase
@@ -4890,6 +4919,7 @@ const DB = (() => {
   // Po tej operacji sesja przestaje być ważna — klient powinien wylogować użytkownika.
   async function deleteOwnAccount() {
     if (!_userId) throw new Error('Nie jesteś zalogowany.');
+    _demoGuard();   // przed kasowaniem grafiki i teł (#112)
     // Zdjęcie profilowe kasujemy ze Storage, zanim zniknie konto (#62).
     try { await removeMyAvatar(); } catch(e) {}
     // 🖼️ Własne tła (#103) — tak samo (resztę sprzątnie kolejka admina).
@@ -6272,6 +6302,8 @@ const DB = (() => {
     getSpeedBest,
     // admin
     isAdmin,
+    isDemoAccount,          // 🔒 konto demonstracyjne „uczen” (#112)
+    demoMessage: DEMO_MSG,
     isTeacher,
     getUserPlan,
     getHidePremiumBanners,

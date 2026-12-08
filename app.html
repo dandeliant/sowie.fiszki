@@ -21287,10 +21287,30 @@ window.tmSend = async function() {
   } finally { btn.disabled = false; }
 };
 
+// ── 🔒 Konto demonstracyjne „uczen” (#112) ──
+// Login i hasło są publiczne (ekran logowania). Nauka, XP, rankingi i gry działają,
+// ale konto nie zmienia ksywki, grafiki, tła, imienia pupila, nie usuwa się i nie pisze
+// do admina (prośby o dostęp, zgłoszenia błędów, wiadomości). Blokada także w db.js i w bazie.
+const SF_DEMO_MSG = 'To konto demonstracyjne — załóż własne konto, żeby to zmienić.';
+function sfIsDemo() {
+  try { return !isGuest && !!(window.DB && DB.isDemoAccount && DB.isDemoAccount()); } catch(e) { return false; }
+}
+// true = zablokowane (pokazuje komunikat) — wywołuj na początku akcji: if (sfDemoBlock()) return;
+function sfDemoBlock(msgEl) {
+  if (!sfIsDemo()) return false;
+  if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = '🔒 ' + SF_DEMO_MSG; }
+  else if (typeof toast === 'function') toast('🔒 ' + SF_DEMO_MSG, 4000);
+  else alert(SF_DEMO_MSG);
+  return true;
+}
+window.sfIsDemo = sfIsDemo;
+window.sfDemoBlock = sfDemoBlock;
+
 // ── Ksywka (Moje konto) ──
 window.saveMyNickname = async function() {
   const inp = document.getElementById('nicknameInput'), msg = document.getElementById('nicknameMsg');
   if (isGuest) { msg.style.color = 'var(--danger)'; msg.textContent = 'Ksywka jest dostępna po zalogowaniu.'; return; }
+  if (sfDemoBlock(msg)) return;
   msg.style.color = 'var(--muted)'; msg.textContent = 'Zapisuję…';
   try {
     const v = await DB.setMyNickname(inp.value.trim());
@@ -21350,6 +21370,7 @@ window.onAvatarFilePicked = async function(input) {
   const msg = document.getElementById('avatarMsg');
   if (!file) return;
   if (isGuest) { msg.style.color = 'var(--danger)'; msg.textContent = 'Grafika profilowa jest dostępna po zalogowaniu.'; return; }
+  if (sfDemoBlock(msg)) return;
   if (!/^image\//.test(file.type)) { msg.style.color = 'var(--danger)'; msg.textContent = 'Wybierz plik graficzny (JPG, PNG, WEBP).'; return; }
   if (file.size > 15 * 1024 * 1024) { msg.style.color = 'var(--danger)'; msg.textContent = 'Plik jest za duży (max 15 MB).'; return; }
   msg.style.color = 'var(--muted)'; msg.textContent = 'Wysyłam…';
@@ -21363,6 +21384,7 @@ window.onAvatarFilePicked = async function(input) {
   }
 };
 window.removeMyAvatarUi = async function() {
+  if (sfDemoBlock(document.getElementById('avatarMsg'))) return;
   if (!confirm('Usunąć grafikę profilową?')) return;
   const msg = document.getElementById('avatarMsg');
   try {
@@ -30755,6 +30777,10 @@ function buildAlphaKeys(inputId, answer) {
         + '<button type="button" class="btn-sm accent" style="margin-top:8px" onclick="showPremiumModal&&showPremiumModal()">⭐ Zobacz Premium</button>';
       return;
     }
+    if (typeof sfIsDemo === 'function' && sfIsDemo()) {   // 🔒 konto demonstracyjne (#112)
+      body.innerHTML = '<div class="ubg-lock">🔒 ' + escHtml(SF_DEMO_MSG) + '</div>';
+      return;
+    }
     freeThumbs();
     const opt = (cls, inner, attrs) => '<button type="button" class="ubg-opt' + cls + '"' + (attrs || '') + '>' + inner + '</button>';
     let html = '<div class="ubg-grid">' + opt(_sel ? '' : ' active', '<span class="ubg-ico">🚫</span><span class="ubg-lbl">Bez tła</span>', ' data-ubg=""');
@@ -30851,6 +30877,7 @@ function buildAlphaKeys(inputId, answer) {
       if (!has() || !hasPremiumAccess()) return;
       freeThumbs();
       if (_sel === _prev) { applyActive(); return; }
+      if (typeof sfDemoBlock === 'function' && sfDemoBlock()) { _sel = _prev; applyActive(); return; }
       try { await DB.setMyBackground(_sel); toast(_sel ? '🖼️ Tło ustawione!' : '🖼️ Tło wyłączone.', 2200); }
       catch(err) { toast('❌ ' + (err.message || err), 4000); }
       applyActive();
@@ -31244,6 +31271,11 @@ function buildAlphaKeys(inputId, answer) {
       <button class="btn-modal-cancel" onclick="closeAccountModal()" style="padding:5px 11px;font-size:.72rem">✕</button>
     </div>
 
+    <!-- 🔒 Konto demonstracyjne „uczen” (#112) — pokazuje openAccountModal -->
+    <div id="demoAccountNote" style="display:none;background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.45);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:.74rem;color:var(--text);font-weight:600;line-height:1.5">
+      🔒 <b>To konto demonstracyjne.</b> Możesz się uczyć, grać i zbierać XP, ale ksywki, grafiki, tła ani hasła nie zmienisz, konta nie usuniesz i nie napiszesz do administratora. <b>Załóż własne konto</b> (wyloguj się → „Rejestracja”), żeby to zmienić.
+    </div>
+
     <div id="accountInfo" style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin-bottom:14px">
       <div style="font-size:.65rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px">Login</div>
       <div id="accountUsername" style="font-size:.95rem;font-weight:800;color:var(--text)">—</div>
@@ -31273,8 +31305,8 @@ function buildAlphaKeys(inputId, answer) {
       <div style="display:flex;align-items:center;gap:14px">
         <div id="avatarPreview" style="width:72px;height:72px;border-radius:50%;flex-shrink:0;background:var(--surface);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:2rem;overflow:hidden">👤</div>
         <div style="flex:1;min-width:0">
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="btn-sm accent" onclick="document.getElementById('avatarFileInput').click()" style="font-size:.72rem">📷 Wybierz obrazek</button>
+          <div id="avatarBtns" style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn-sm accent" onclick="if(!sfDemoBlock(document.getElementById('avatarMsg')))document.getElementById('avatarFileInput').click()" style="font-size:.72rem">📷 Wybierz obrazek</button>
             <button class="btn-sm" id="avatarRemoveBtn" onclick="removeMyAvatarUi()" style="font-size:.72rem;display:none">🗑️ Usuń</button>
           </div>
           <input type="file" id="avatarFileInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none" onchange="onAvatarFilePicked(this)">
@@ -31290,7 +31322,7 @@ function buildAlphaKeys(inputId, answer) {
       <div style="font-size:.68rem;color:var(--muted);font-weight:600;line-height:1.45;margin-bottom:8px">Widzą ją inni uczniowie w rankingu i rywalizacji zamiast loginu. 3–20 znaków. Nauczyciel lub admin może usunąć ksywkę obraźliwą.</div>
       <div style="display:flex;gap:6px">
         <input type="text" id="nicknameInput" maxlength="20" placeholder="np. Szybka Sowa" autocomplete="off" style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.85rem;font-weight:600;outline:none;font-family:inherit">
-        <button class="btn-sm accent" onclick="saveMyNickname()" style="font-size:.72rem">💾 Zapisz</button>
+        <button class="btn-sm accent" id="nicknameSaveBtn" onclick="saveMyNickname()" style="font-size:.72rem">💾 Zapisz</button>
       </div>
       <div id="nicknameMsg" style="font-size:.7rem;font-weight:700;margin-top:6px;min-height:14px"></div>
     </div>
@@ -31400,7 +31432,7 @@ function buildAlphaKeys(inputId, answer) {
     </div>
 
     <!-- Strefa niebezpieczna: usuwanie konta -->
-    <div style="border:1.5px solid rgba(255,118,117,.3);border-radius:12px;padding:12px 14px;background:rgba(255,118,117,.05)">
+    <div id="dangerZone" style="border:1.5px solid rgba(255,118,117,.3);border-radius:12px;padding:12px 14px;background:rgba(255,118,117,.05)">
       <div style="font-size:.78rem;font-weight:800;color:var(--danger);margin-bottom:5px">⚠️ Strefa niebezpieczna</div>
       <div style="font-size:.72rem;color:var(--muted);font-weight:600;line-height:1.45;margin-bottom:10px">
         Usunięcie konta jest <strong style="color:var(--text)">nieodwracalne</strong>. Znikną wszystkie Twoje postępy, punkty XP, odznaki i przynależność do klas. Jeśli jesteś nauczycielem — Twoje klasy zostaną zamknięte (uczniowie pozostają).
@@ -32074,6 +32106,20 @@ function buildAlphaKeys(inputId, answer) {
     document.getElementById('btnDeleteAccountInit').style.display = '';
     document.getElementById('deleteConfirmInput').value = '';
     document.getElementById('deleteAccountMsg').textContent = '';
+    // 🔒 Konto demonstracyjne (#112): bez zmian ksywki, grafiki i bez usuwania konta
+    try {
+      const demo = typeof sfIsDemo === 'function' && sfIsDemo();
+      const lockMsg = '🔒 ' + SF_DEMO_MSG;
+      const dn = document.getElementById('demoAccountNote'); if (dn) dn.style.display = demo ? '' : 'none';
+      const ni = document.getElementById('nicknameInput'); if (ni) ni.disabled = demo;
+      const nb = document.getElementById('nicknameSaveBtn'); if (nb) nb.disabled = demo;
+      const ab = document.getElementById('avatarBtns'); if (ab) ab.style.display = demo ? 'none' : 'flex';
+      const dz = document.getElementById('dangerZone'); if (dz) dz.style.display = demo ? 'none' : '';
+      if (demo) {
+        const nm = document.getElementById('nicknameMsg'); if (nm) { nm.style.color = 'var(--muted)'; nm.textContent = lockMsg; }
+        const am = document.getElementById('avatarMsg'); if (am) { am.style.color = 'var(--muted)'; am.textContent = lockMsg; }
+      }
+    } catch(e) {}
     // Uzupelnij selektor glosow lektora
     populateVoicePrefSelect();
     // Uzupelnij sekcje brandingu (Premium: nauczyciel/opiekun)
@@ -33386,6 +33432,7 @@ function buildAlphaKeys(inputId, answer) {
   };
 
   window.initDeleteAccount = function(){
+    if (typeof sfDemoBlock === 'function' && sfDemoBlock()) return;
     document.getElementById('btnDeleteAccountInit').style.display = 'none';
     document.getElementById('deleteAccountConfirm').style.display = 'block';
     setTimeout(()=>document.getElementById('deleteConfirmInput').focus(), 50);
@@ -33400,6 +33447,7 @@ function buildAlphaKeys(inputId, answer) {
     const typed = document.getElementById('deleteConfirmInput').value.trim();
     const msgEl = document.getElementById('deleteAccountMsg');
     const btn = document.getElementById('btnDeleteAccountConfirm');
+    if (typeof sfDemoBlock === 'function' && sfDemoBlock(msgEl)) return;
     if (typed !== expected) {
       msgEl.textContent = '⚠️ Login nie zgadza się — wpisz dokładnie „' + expected + '".';
       return;
@@ -35528,6 +35576,7 @@ function buildAlphaKeys(inputId, answer) {
 
   // ── Zgłoś błąd w słówku ──
   window.openWordErrorModal = function(){
+    if (typeof sfDemoBlock === 'function' && sfDemoBlock()) return;   // 🔒 konto demo (#112)
     let ctx = '—';
     try {
       const word = (typeof curIdx !== 'undefined' && curIdx !== null && typeof activeWords !== 'undefined' && activeWords[curIdx]) ? activeWords[curIdx] : null;
@@ -35558,6 +35607,7 @@ function buildAlphaKeys(inputId, answer) {
     if (typeof isGuest !== 'undefined' && isGuest) {
       alert('Zgłaszać błędy mogą tylko zalogowani użytkownicy.'); return;
     }
+    if (typeof sfDemoBlock === 'function' && sfDemoBlock()) return;
 
     // Kontekst ze stanu aplikacji
     let bookId = null, unitKey = null, wordPl = null, wordTarget = null;
@@ -36082,6 +36132,7 @@ function buildAlphaKeys(inputId, answer) {
   // ═══════════════════════════════════════════════
 
   window.openRequestAccessModal = function(){
+    if (typeof sfDemoBlock === 'function' && sfDemoBlock()) return;   // 🔒 konto demo (#112)
     const sc = document.getElementById('reqAccessSchool');
     const gr = document.getElementById('reqAccessGrade');
     const msg = document.getElementById('reqAccessMsg');
@@ -36109,6 +36160,7 @@ function buildAlphaKeys(inputId, answer) {
     const message = document.getElementById('reqAccessMessage').value.trim();
     const msgEl = document.getElementById('reqAccessMsg');
     const btn = document.getElementById('btnSubmitReqAccess');
+    if (typeof sfDemoBlock === 'function' && sfDemoBlock(msgEl)) return;
     if (!studentName || studentName.length < 3) {
       msgEl.style.color='var(--danger)'; msgEl.textContent='⚠️ Podaj imię i nazwisko.'; return;
     }
@@ -37168,6 +37220,7 @@ function buildAlphaKeys(inputId, answer) {
       openPremiumLockModal({ title: '💬 Wiadomości', text: 'Wysyłanie wiadomości wymaga darmowego konta.', showMessageBtn: false });
       return;
     }
+    if (typeof sfDemoBlock === 'function' && sfDemoBlock()) return;   // 🔒 konto demo (#112)
     document.getElementById('newMsgSubject').value = prefillSubject || '';
     document.getElementById('newMsgBody').value    = prefillBody    || '';
     document.getElementById('newMessageModal').style.display = 'flex';
@@ -37180,6 +37233,7 @@ function buildAlphaKeys(inputId, answer) {
     const body    = document.getElementById('newMsgBody').value.trim();
     if (!subject) { alert('Podaj temat wiadomości.'); return; }
     if (!body)    { alert('Wpisz treść wiadomości.'); return; }
+    if (typeof sfDemoBlock === 'function' && sfDemoBlock()) return;
     try {
       await DB.createConversation(subject, body);
       closeNewMessageModal();
@@ -37295,6 +37349,7 @@ function buildAlphaKeys(inputId, answer) {
   window.sendConversationReply = async function(){
     const body = document.getElementById('convReplyBody').value.trim();
     if (!body) return;
+    if (typeof sfDemoBlock === 'function' && sfDemoBlock()) return;   // 🔒 konto demo (#112)
     try {
       await DB.replyToConversation(_currentConvId, body);
       document.getElementById('convReplyBody').value = '';
@@ -42376,6 +42431,7 @@ function buildAlphaKeys(inputId, answer) {
   // Okno „Imię pupila”: w polu tylko imię nadane wcześniej przez ucznia (inaczej puste) —
   // bez podpowiadania gatunku, żeby nie zdradzić, kto wykluje się z jajka.
   function openPetNameEditor(s0){
+    if(typeof window.sfDemoBlock==='function' && window.sfDemoBlock()) return;   // 🔒 konto demo (#112) — imię widzą koledzy
     const cur=petLoad()||s0; if(!cur || !cur.type) return;
     const egg=isEgg(cur);
     const o=modal('sfPetNameModal'); const box=$('sfPetNameModal_box');
