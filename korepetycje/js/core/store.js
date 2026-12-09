@@ -1188,6 +1188,7 @@ window.TF = window.TF || {};
     if (summary.performance) parts.push('Uczeń: ' + summary.performance);
     if (summary.improve) parts.push('Do poprawy: ' + summary.improve);
     if (summary.next) parts.push('Następnym razem: ' + summary.next);
+    if (summary.grade) parts.push('Ocena: ' + String(summary.grade).replace('-', '−'));
     if (parts.length || summary.topic) {
       Store.repo('notes').add(M.Note({
         studentId: l.studentId, lessonId: l.id, date: l.date, kind: 'lesson',

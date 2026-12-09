@@ -700,6 +700,7 @@ window.TF = window.TF || {};
     ui.action('closePalette', () => window.TF.Palette.hide());
     ui.action('openQuickAdd', (el) => F().quickAdd(window.innerWidth > 760 ? el : null));
     ui.action('privacyOn', () => { if (window.TF.Privacy) window.TF.Privacy.enable(); });
+    ui.action('shareStudent', (el) => { if (window.TF.Share) window.TF.Share.dialog(el.getAttribute('data-id')); });
     ui.change('privacySetting', (el) => {
       const patch = {}; patch[el.name] = !!el.checked;
       S().setSetting(patch);

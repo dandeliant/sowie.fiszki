@@ -211,7 +211,8 @@
       return '<div class="cr-hist__item">' +
         '<div class="row-between"><b>' + U.esc(U.fmtDate(l.date, 'dow')) + ' · ' + U.fmtTime(l.start) + '</b>' +
           '<button class="icon-btn icon-btn--sm" data-cr="summary" data-id="' + l.id + '" title="Edytuj podsumowanie">' + icon('edit', 14) + '</button></div>' +
-        '<div class="cr-hist__topic">' + U.esc(sm.topic || l.topic || l.subject || 'Zajęcia') + '</div>' +
+        '<div class="cr-hist__topic">' + U.esc(sm.topic || l.topic || l.subject || 'Zajęcia') +
+          (sm.grade ? ' <span class="badge badge--brand">Ocena: ' + U.esc(String(sm.grade).replace('-', '−')) + '</span>' : '') + '</div>' +
         f('done', 'Co zrobiliśmy', sm.done) + f('perf', 'Jak poszło', sm.performance) + f('imp', 'Do poprawy', sm.improve) +
         f('hw', 'Praca domowa', sm.homework) + f('next', 'Następnym razem', sm.next) +
         '</div>';

@@ -31,6 +31,9 @@ window.TF = window.TF || {};
     return out;
   }
 
+  const GRADES = () => (window.TF.Share && window.TF.Share.GRADES) || ['6', '6-', '5+', '5', '5-', '4+', '4', '4-', '3+', '3', '3-', '2+', '2', '2-', '1+', '1'];
+  const gradeLabel = (g) => String(g || '').replace('-', '−');
+
   function studentOptions(selected, opts) {
     opts = opts || {};
     let list = U.sortBy(S().repo('students').all().filter((s) => opts.all ? true : s.status !== 'ended'),
@@ -1612,6 +1615,10 @@ window.TF = window.TF || {};
           '<div class="field"><label>Co poprawić?</label><input class="input" name="improve" value="' + U.esc(sum.improve || '') + '"></div>' +
           '<div class="field"><label>Praca domowa</label><input class="input" name="homework" value="' + U.esc(sum.homework || '') + '"></div>' +
           '<div class="field"><label>Co następnym razem?</label><input class="input" name="next" value="' + U.esc(sum.next || '') + '"></div>' +
+          // 📝 ocena z lekcji (1–6) — widać ją w 🔗 profilu dla rodziców (core/share.js)
+          '<div class="field"><label>Ocena z lekcji (opcjonalnie)</label><select class="select" name="grade"><option value="">— bez oceny —</option>' +
+            GRADES().map((g) => '<option value="' + g + '"' + (String(sum.grade || '') === g ? ' selected' : '') + '>' + U.esc(gradeLabel(g)) + '</option>').join('') +
+          '</select></div>' +
         '</div>' +
         (safe ? '' : '<div class="mt-4"><label class="check"><input type="checkbox" name="markPaid"' + (l.paymentStatus === 'paid' ? ' checked disabled' : '') + '>' +
           '<span class="check__box">' + icon('check', 12) + '</span>' +
@@ -1631,7 +1638,7 @@ window.TF = window.TF || {};
       S().ops.setStatus(l.id, 'done');
       S().ops.saveLessonSummary(l.id, {
         topic: v.topic, done: v.done, performance: v.performance,
-        improve: v.improve, homework: v.homework, next: v.next
+        improve: v.improve, homework: v.homework, next: v.next, grade: v.grade || ''
       });
       // metoda jak ostatnia wpłata ucznia; lekcja z pakietu (setStatus) albo bezpłatna — bez osobnej płatności
       if (!safe && v.markPaid && C().isDue(l)) S().ops.payLesson(l.id);

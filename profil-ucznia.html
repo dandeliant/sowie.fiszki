@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f4f1ea">
+<title>Raport postępów — Sowie Fiszki</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<!--
+  🔗 Profil ucznia dla rodziców — sowiefiszki.com/nauka/uczen/<kod> (vercel.json → ta strona; lokalnie: profil-ucznia.html?t=<kod>)
+  Dane: RPC student_share_get (migracja #114) — kopia publikowana przez Korepetycje (korepetycje/js/core/share.js).
+  Wszystkie ścieżki bezwzględne (/…) — strona działa pod adresem /nauka/uczen/….
+-->
+<style>
+  :root {
+    --bg: #f4f1ea; --paper: #fffdf9; --ink: #1c2330; --ink-2: #4a5263; --muted: #7a8090; --rule: #e6e1d6; --rule-2: #d6cfbf;
+    --accent: #1f3a5f; --accent-2: #2f5687; --gold: #a07a2c;
+    --ok: #1d6b45; --ok-bg: #e5f2ea; --warn: #8a5a0b; --warn-bg: #fbf0d9; --bad: #9b2c2c; --bad-bg: #f8e4e1; --info: #2a4f7c; --info-bg: #e6edf6;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); }
+  a { color: var(--accent-2); }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 28px 18px 40px; }
+  .paper { background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; box-shadow: 0 1px 0 rgba(0,0,0,.02), 0 18px 50px -28px rgba(31,58,95,.35); padding: 40px 44px 34px; }
+  .state { text-align: center; padding: 70px 10px; color: var(--ink-2); }
+  .state h1 { font: 600 1.6rem/1.25 var(--serif); color: var(--ink); margin: 10px 0 8px; }
+  .state .owl { font-size: 2.6rem; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; font: 600 .86rem var(--sans); padding: 8px 14px; border-radius: 4px; border: 1px solid var(--rule-2); background: #fff; color: var(--ink); cursor: pointer; text-decoration: none; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* nagłówek raportu */
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; border-bottom: 2px solid var(--accent); padding-bottom: 18px; }
+  .kicker { font: 700 .72rem/1 var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+  .name { font: 600 2.3rem/1.1 var(--serif); margin: 10px 0 8px; letter-spacing: -.01em; color: var(--accent); }
+  .meta { color: var(--ink-2); font-size: .93rem; }
+  .meta span + span::before { content: "·"; margin: 0 8px; color: var(--muted); }
+  .head__side { text-align: right; flex: none; display: grid; gap: 10px; justify-items: end; }
+  .asof { font-size: .8rem; color: var(--muted); }
+  .period { display: flex; align-items: center; gap: 8px; margin-top: 18px; font-size: .88rem; color: var(--ink-2); }
+  .period select { font: 600 .88rem var(--sans); color: var(--ink); padding: 6px 28px 6px 10px; border: 1px solid var(--rule-2); border-radius: 4px; background: #fff; }
+
+  /* liczby */
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--rule); border-radius: 4px; margin-top: 18px; }
+  .stat { padding: 14px 16px; border-left: 1px solid var(--rule); }
+  .stat:first-child { border-left: 0; }
+  .stat small { display: block; font: 700 .68rem/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .stat b { display: block; font: 600 1.7rem/1.2 var(--serif); margin-top: 6px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat em { font-style: normal; font-size: .8rem; color: var(--muted); }
+  .recent { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .84rem; color: var(--ink-2); }
+
+  /* sekcje */
+  section { margin-top: 34px; }
+  h2 { font: 600 1.25rem/1.3 var(--serif); margin: 0 0 4px; color: var(--ink); display: flex; align-items: baseline; gap: 10px; }
+  h2 small { font: 500 .8rem var(--sans); color: var(--muted); }
+  .rule { height: 1px; background: var(--rule); margin: 10px 0 4px; }
+  .empty { color: var(--muted); font-size: .9rem; font-style: italic; padding: 10px 0; }
+
+  /* oceny */
+  .g { display: inline-flex; align-items: center; justify-content: center; min-width: 2.1em; height: 1.75em; padding: 0 .45em; border-radius: 3px; font: 700 .92rem/1 var(--serif); border: 1px solid transparent; font-variant-numeric: tabular-nums; }
+  .g--5 { background: var(--ok-bg); color: var(--ok); border-color: #c4e2cf; }
+  .g--4 { background: var(--info-bg); color: var(--info); border-color: #cbd9ea; }
+  .g--3 { background: var(--warn-bg); color: var(--warn); border-color: #efdcae; }
+  .g--1 { background: var(--bad-bg); color: var(--bad); border-color: #efc9c3; }
+
+  /* dziennik lekcji */
+  .log { width: 100%; border-collapse: collapse; }
+  .log th { text-align: left; font: 700 .68rem/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 10px 8px; border-bottom: 1px solid var(--rule-2); }
+  .log td { padding: 12px 8px 4px; vertical-align: top; }
+  .log tr.l td { border-top: 1px solid var(--rule); }
+  .log tr.l:first-of-type td { border-top: 0; }
+  .log .date { white-space: nowrap; color: var(--ink-2); font-variant-numeric: tabular-nums; width: 112px; }
+  .log .date small { display: block; color: var(--muted); font-size: .76rem; }
+  .log .topic { font-weight: 600; }
+  .log .grade { width: 70px; text-align: right; }
+  .log tr.n td { padding: 0 8px 14px; }
+  .notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 22px; font-size: .9rem; color: var(--ink-2); }
+  .notes div { overflow-wrap: anywhere; }
+  .notes b { display: block; font: 700 .66rem/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .notes .wide { grid-column: 1 / -1; }
+  .notes .imp b { color: var(--bad); }
+
+  /* prace domowe */
+  .hw { width: 100%; border-collapse: collapse; font-size: .93rem; }
+  .hw th { text-align: left; font: 700 .68rem/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 8px; border-bottom: 1px solid var(--rule-2); }
+  .hw td { padding: 9px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; overflow-wrap: anywhere; }
+  .hw tr:last-child td { border-bottom: 0; }
+  .hw .due { white-space: nowrap; color: var(--ink-2); width: 120px; font-variant-numeric: tabular-nums; }
+  .hw .st { width: 130px; text-align: right; }
+  .tag { display: inline-block; font: 700 .7rem/1 var(--sans); letter-spacing: .04em; padding: 5px 8px; border-radius: 3px; white-space: nowrap; }
+  .tag--ok { background: var(--ok-bg); color: var(--ok); }
+  .tag--bad { background: var(--bad-bg); color: var(--bad); }
+  .tag--info { background: var(--info-bg); color: var(--info); }
+  .tag--warn { background: var(--warn-bg); color: var(--warn); }
+  .todo { border: 1px solid var(--rule-2); border-left: 4px solid var(--gold); border-radius: 4px; padding: 6px 14px; background: #fffaf0; }
+
+  /* cele */
+  .goal { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .goal:last-child { border-bottom: 0; }
+  .goal__top { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+  .goal__top span { font: 600 .95rem var(--serif); color: var(--accent); font-variant-numeric: tabular-nums; }
+  .bar { height: 7px; background: #ece7dc; border-radius: 4px; margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 4px; }
+  .goal--done .bar i { background: var(--ok); }
+  .goal small { color: var(--muted); font-size: .8rem; }
+
+  /* materiały */
+  .mats { list-style: none; margin: 0; padding: 0; }
+  .mats li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  .mats li:last-child { border-bottom: 0; }
+  .mats .ico { flex: none; width: 1.6em; text-align: center; }
+  .mats .t { font-weight: 600; overflow-wrap: anywhere; }
+  .mats small { display: block; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+
+  footer { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 22px; line-height: 1.7; }
+  footer b { color: var(--ink-2); font-weight: 600; }
+
+  @media (max-width: 680px) {
+    .wrap { padding: 12px 10px 28px; }
+    .paper { padding: 24px 18px 22px; }
+    .head { flex-direction: column; gap: 12px; }
+    .head__side { text-align: left; justify-items: start; }
+    .name { font-size: 1.9rem; }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat:nth-child(3) { border-left: 0; }
+    .stat:nth-child(n+3) { border-top: 1px solid var(--rule); }
+    .notes { grid-template-columns: 1fr; }
+    .log thead { display: none; }
+    .log, .log tbody, .log tr, .log td { display: block; width: auto !important; }
+    .log tr.l { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; border-top: 1px solid var(--rule); padding-top: 12px; }
+    .log tr.l:first-of-type { border-top: 0; }
+    .log tr.l td { padding: 0; border: 0; }
+    .log tr.l .topic { order: 3; flex-basis: 100%; }
+    .log tr.l .grade { margin-left: auto; }
+    .log tr.n td { padding: 6px 0 12px; }
+    .hw .due { width: auto; }
+    .hw .st { width: auto; }
+  }
+  @media print {
+    body { background: #fff; font-size: 12px; }
+    .wrap { max-width: none; padding: 0; }
+    .paper { border: 0; box-shadow: none; padding: 0; }
+    .no-print { display: none !important; }
+    section { break-inside: auto; }
+    .log tr, .goal, .mats li { break-inside: avoid; }
+    a { color: inherit; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main class="paper" id="root" aria-live="polite"><div class="state"><div class="owl">🦉</div><p>Wczytuję raport…</p></div></main>
+  <footer>
+    Raport udostępniony przez nauczyciela w <b>🦉 Sowich Fiszkach</b>. Link jest prywatny — nie udostępniaj go publicznie.<br>
+    © 2026 Sowie Fiszki
+  </footer>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/supabase-config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var root = document.getElementById('root');
+  var MONTHS = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+  var MONTHS_GEN = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+  var DOW = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
+  var MAT_ICON = { pdf: '📄', link: '🔗', youtube: '▶️', exercise: '✏️', exam: '📋', note: '🗒️', homework: '🎒' };
+  var MAT_LABEL = { pdf: 'PDF', link: 'Link', youtube: 'YouTube', exercise: 'Ćwiczenia', exam: 'Arkusz egzaminacyjny', note: 'Notatka', homework: 'Praca domowa' };
+  var data = null, publishedAt = null, period = '';
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function arr(x) { return Array.isArray(x) ? x : []; }
+  function parse(d) { var p = String(d || '').split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function fmtLong(d) { var x = parse(d); return x ? x.getDate() + ' ' + MONTHS_GEN[x.getMonth()] + ' ' + x.getFullYear() : ''; }
+  function fmtShort(d) { var x = parse(d); return x ? ('0' + x.getDate()).slice(-2) + '.' + ('0' + (x.getMonth() + 1)).slice(-2) + '.' + x.getFullYear() : '—'; }
+  function fmtDow(d) { var x = parse(d); return x ? DOW[x.getDay()] : ''; }
+  function gradeVal(g) { var m = /^([1-6])([+-]?)$/.exec(String(g || '')); return m ? Number(m[1]) + (m[2] === '+' ? 0.5 : m[2] === '-' ? -0.25 : 0) : null; }
+  function gradeHtml(g) {
+    var v = gradeVal(g); if (v === null) return '';
+    var cls = v >= 4.75 ? 5 : v >= 3.75 ? 4 : v >= 2.75 ? 3 : 1;
+    return '<span class="g g--' + cls + '" title="Ocena z lekcji">' + esc(String(g).replace('-', '−')) + '</span>';
+  }
+  function safeUrl(u) { u = String(u || '').trim(); return /^https:\/\/[^\s"'<>`]+$/i.test(u) ? u : ''; }
+  function num(n) { return n.toFixed(2).replace('.', ','); }
+  function plural(n, one, few, many) {
+    if (n === 1) return one;
+    var d = n % 10, h = n % 100;
+    return (d >= 2 && d <= 4 && (h < 12 || h > 14)) ? few : many;
+  }
+  function asOf() {
+    var d = publishedAt ? new Date(publishedAt) : null;
+    if (!d || isNaN(d)) return '';
+    return d.getDate() + ' ' + MONTHS_GEN[d.getMonth()] + ' ' + d.getFullYear() + ', ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function inPeriod(d) { return !period || String(d || '').slice(0, 7) === period; }
+
+  function state(owl, title, text, retry) {
+    document.title = 'Raport postępów — Sowie Fiszki';
+    root.innerHTML = '<div class="state"><div class="owl">' + owl + '</div><h1>' + esc(title) + '</h1><p>' + esc(text) + '</p>' +
+      (retry ? '<p><button class="btn" id="retry">↻ Spróbuj ponownie</button></p>' : '') + '</div>';
+    var b = document.getElementById('retry'); if (b) b.addEventListener('click', function () { location.reload(); });
+  }
+
+  function months() {
+    var set = {};
+    arr(data.ls).forEach(function (l) { if (l.d) set[l.d.slice(0, 7)] = 1; });
+    arr(data.hw).forEach(function (h) { var d = h.due || h.d; if (d) set[d.slice(0, 7)] = 1; });
+    return Object.keys(set).sort().reverse();
+  }
+
+  function render() {
+    var ls = arr(data.ls).filter(function (l) { return inPeriod(l.d); });
+    var hwAll = arr(data.hw);
+    var hw = hwAll.filter(function (h) { return inPeriod(h.due || h.d); });
+    var t = today();
+    var grades = ls.map(function (l) { return gradeVal(l.g); }).filter(function (v) { return v !== null; });
+    var avg = grades.length ? grades.reduce(function (a, b) { return a + b; }, 0) / grades.length : null;
+    var done = hw.filter(function (h) { return h.st === 'done'; }).length;
+    // do „wykonanych X / Y” liczą się prace rozliczone i po terminie — nie te, na które jest jeszcze czas
+    var due = hw.filter(function (h) { return h.st !== 'assigned' || (h.due && h.due < t); }).length;
+    var todo = hwAll.filter(function (h) { return h.st === 'assigned'; });
+    var meta = [data.subject, data.level ? 'poziom ' + data.level : '', data.klasa ? 'klasa ' + data.klasa : ''].filter(Boolean);
+    var ms = months();
+    var recent = arr(data.ls).filter(function (l) { return gradeVal(l.g) !== null; }).slice(0, 12).reverse();
+
+    var h = '';
+    h += '<header class="head"><div><div class="kicker">Raport postępów</div>' +
+      '<h1 class="name">' + esc(data.name || 'Uczeń') + '</h1>' +
+      '<div class="meta">' + meta.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') + '</div>' +
+      (data.tutor ? '<div class="meta" style="margin-top:4px"><span>Nauczyciel: ' + esc(data.tutor) + '</span></div>' : '') +
+      '</div><div class="head__side">' +
+      '<button class="btn no-print" id="print">🖨️ Drukuj / PDF</button>' +
+      (asOf() ? '<div class="asof">Stan na ' + esc(asOf()) + '</div>' : '') +
+      '</div></header>';
+
+    if (ms.length > 1) {
+      h += '<div class="period no-print"><label for="per">Okres:</label><select id="per"><option value="">Cały okres</option>' +
+        ms.map(function (m) { var p = m.split('-'); return '<option value="' + m + '"' + (m === period ? ' selected' : '') + '>' + MONTHS[+p[1] - 1] + ' ' + p[0] + '</option>'; }).join('') +
+        '</select></div>';
+    }
+    if (period) { var pp = period.split('-'); h += '<div class="asof" style="margin-top:10px">Podsumowanie: <b>' + MONTHS[+pp[1] - 1] + ' ' + pp[0] + '</b></div>'; }
+
+    h += '<div class="stats">' +
+      '<div class="stat"><small>Lekcje</small><b>' + ls.length + '</b><em>' + plural(ls.length, 'odbyta', 'odbyte', 'odbytych') + '</em></div>' +
+      '<div class="stat"><small>Średnia ocen</small><b>' + (avg === null ? '—' : num(avg)) + '</b><em>' + (grades.length ? grades.length + ' ' + plural(grades.length, 'ocena', 'oceny', 'ocen') : 'brak ocen') + '</em></div>' +
+      '<div class="stat"><small>Prace domowe</small><b>' + done + '<span style="font-size:.6em;color:var(--muted)"> / ' + due + '</span></b><em>wykonanych</em></div>' +
+      '<div class="stat"><small>Do zrobienia</small><b>' + todo.length + '</b><em>' + plural(todo.length, 'zadanie', 'zadania', 'zadań') + '</em></div>' +
+      '</div>';
+    if (recent.length && !period) h += '<div class="recent">Ostatnie oceny:&nbsp;' + recent.map(function (l) { return gradeHtml(l.g); }).join('') + '</div>';
+
+    // do zrobienia
+    if (todo.length) {
+      h += '<section><h2>Do zrobienia</h2><div class="todo"><table class="hw"><tbody>' +
+        todo.slice().sort(function (a, b) { return String(a.due || '9').localeCompare(String(b.due || '9')); }).map(function (x) {
+          var late = x.due && x.due < t;
+          return '<tr><td>' + esc(x.t) + '</td><td class="due">' + (x.due ? 'do ' + fmtShort(x.due) : '') + '</td>' +
+            '<td class="st">' + (late ? '<span class="tag tag--bad">po terminie</span>' : x.due === t ? '<span class="tag tag--warn">na dziś</span>' : '<span class="tag tag--info">zadane</span>') + '</td></tr>';
+        }).join('') + '</tbody></table></div></section>';
+    }
+
+    // dziennik lekcji
+    h += '<section><h2>Dziennik lekcji <small>' + ls.length + ' ' + plural(ls.length, 'lekcja', 'lekcje', 'lekcji') + '</small></h2><div class="rule"></div>';
+    if (!ls.length) h += '<div class="empty">Brak lekcji w tym okresie.</div>';
+    else {
+      h += '<table class="log"><thead><tr><th>Data</th><th>Temat i notatki</th><th style="text-align:right">Ocena</th></tr></thead><tbody>';
+      ls.forEach(function (l) {
+        var f = function (label, v, cls) { return v ? '<div class="' + (cls || '') + '"><b>' + label + '</b>' + esc(v) + '</div>' : ''; };
+        var notes = f('Co zrobiliśmy', l.done, 'wide') + f('Jak poszło', l.perf) + f('Do poprawy', l.imp, 'imp') + f('Praca domowa', l.hw) + f('Następnym razem', l.next);
+        h += '<tr class="l"><td class="date">' + fmtShort(l.d) + '<small>' + esc(fmtDow(l.d)) + '</small></td>' +
+          '<td class="topic">' + esc(l.t || 'Zajęcia') + '</td><td class="grade">' + gradeHtml(l.g) + '</td></tr>' +
+          (notes ? '<tr class="n"><td class="date"></td><td colspan="2"><div class="notes">' + notes + '</div></td></tr>' : '');
+      });
+      h += '</tbody></table>';
+    }
+    h += '</section>';
+
+    // prace domowe
+    var hist = hw.filter(function (x) { return x.st !== 'assigned'; });
+    h += '<section><h2>Prace domowe <small>' + done + ' z ' + due + ' wykonanych</small></h2><div class="rule"></div>';
+    if (!hist.length) h += '<div class="empty">' + (hw.length ? 'Wszystkie prace z tego okresu są jeszcze do zrobienia.' : 'Brak prac domowych w tym okresie.') + '</div>';
+    else {
+      h += '<table class="hw"><thead><tr><th>Zadanie</th><th>Termin</th><th style="text-align:right">Status</th></tr></thead><tbody>' +
+        hist.map(function (x) {
+          return '<tr><td>' + esc(x.t) + '</td><td class="due">' + fmtShort(x.due || x.d) + '</td><td class="st">' +
+            (x.st === 'done' ? '<span class="tag tag--ok">✓ wykonana</span>' : '<span class="tag tag--bad">niewykonana</span>') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    }
+    h += '</section>';
+
+    // cele
+    var goals = arr(data.goals);
+    if (goals.length) {
+      h += '<section><h2>Cele</h2><div class="rule"></div>' + goals.map(function (g) {
+        var p = Math.max(0, Math.min(100, Number(g.p) || 0));
+        return '<div class="goal' + (g.ok ? ' goal--done' : '') + '"><div class="goal__top">' + esc(g.t) + (g.ok ? ' ✓' : '') + '<span>' + p + '%</span></div>' +
+          '<div class="bar"><i style="width:' + p + '%"></i></div>' +
+          (g.ok ? '<small>Cel osiągnięty</small>' : g.dl ? '<small>Termin: ' + esc(fmtLong(g.dl)) + '</small>' : '') + '</div>';
+      }).join('') + '</section>';
+    }
+
+    // materiały
+    var mats = arr(data.mats);
+    if (mats.length) {
+      h += '<section><h2>Materiały</h2><div class="rule"></div><ul class="mats">' + mats.map(function (m) {
+        var u = safeUrl(m.u);
+        return '<li><span class="ico" aria-hidden="true">' + (MAT_ICON[m.ty] || '📄') + '</span><div>' +
+          (u ? '<a class="t" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(m.t) + '</a>' : '<span class="t">' + esc(m.t) + '</span>') +
+          '<small>' + esc(MAT_LABEL[m.ty] || '') + (m.d ? ' · ' + fmtShort(m.d) : '') + (m.n ? ' — ' + esc(m.n) : '') + '</small></div></li>';
+      }).join('') + '</ul></section>';
+    }
+
+    root.innerHTML = h;
+    document.title = (data.name ? data.name + ' — ' : '') + 'Raport postępów · Sowie Fiszki';
+    var pr = document.getElementById('print'); if (pr) pr.addEventListener('click', function () { window.print(); });
+    var sel = document.getElementById('per'); if (sel) sel.addEventListener('change', function () { period = sel.value; render(); });
+  }
+
+  function token() {
+    var m = /\/nauka\/uczen\/([0-9a-f]{20})\/?$/i.exec(location.pathname);
+    if (m) return m[1].toLowerCase();
+    var q = new URLSearchParams(location.search).get('t');
+    return q && /^[0-9a-f]{20}$/i.test(q) ? q.toLowerCase() : '';
+  }
+
+  async function start() {
+    var tok = token();
+    if (!tok) { state('🦉', 'Nieprawidłowy link', 'Sprawdź, czy link został skopiowany w całości, albo poproś nauczyciela o nowy.'); return; }
+    if (!window.supabase || !window.supabase.rpc) { state('📡', 'Brak połączenia', 'Nie udało się połączyć z Sowimi Fiszkami. Sprawdź internet i odśwież stronę.', true); return; }
+    var r;
+    try { r = await window.supabase.rpc('student_share_get', { p_token: tok }); }
+    catch (e) { state('📡', 'Brak połączenia', 'Nie udało się wczytać raportu. Sprawdź internet i spróbuj ponownie.', true); return; }
+    if (r.error) {
+      var msg = (r.error.message || '') + ' ' + (r.error.code || '');
+      if (/student_share_get|PGRST202|42883/.test(msg)) state('🦉', 'Raport chwilowo niedostępny', 'Spróbuj ponownie później.');
+      else state('📡', 'Nie udało się wczytać raportu', 'Spróbuj ponownie za chwilę.', true);
+      return;
+    }
+    var row = Array.isArray(r.data) ? r.data[0] : r.data;
+    if (!row || !row.o_data) { state('🔒', 'Ten link jest nieaktywny', 'Nauczyciel mógł wyłączyć profil albo utworzyć nowy link. Poproś o aktualny link.'); return; }
+    data = row.o_data; publishedAt = row.o_published_at || null;
+    render();
+  }
+  start();
+})();
+</script>
+</body>
+</html>

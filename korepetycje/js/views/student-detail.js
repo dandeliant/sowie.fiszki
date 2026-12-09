@@ -60,6 +60,9 @@
         '<button class="btn btn--sm" data-action="addPayment" data-student="' + s.id + '">' + icon('wallet', 14) + ' Płatność</button>' +
         '<button class="btn btn--sm" data-action="addNote" data-student="' + s.id + '">' + icon('note', 14) + ' Notatka</button>' +
         '<button class="btn btn--sm" data-action="addPackage" data-student="' + s.id + '">' + icon('card', 14) + ' Pakiet</button>' +
+        (window.TF.Share && window.TF.Share.state.available
+          ? '<button class="btn btn--sm' + (window.TF.Share.isShared(s.id) ? ' btn--soft' : '') + '" data-action="shareStudent" data-id="' + s.id + '" title="Prywatny link dla ucznia i rodziców: prace domowe, notatki z lekcji, oceny, cele, materiały">🔗 ' +
+            (window.TF.Share.isShared(s.id) ? 'Profil udostępniony' : 'Profil dla rodziców') + '</button>' : '') +
         '<div class="grow"></div>' +
         '<button class="btn btn--sm" data-action="editStudent" data-id="' + s.id + '">' + icon('edit', 14) + ' Edytuj</button>' +
         '<button class="btn btn--sm" data-action="copyStudent" data-id="' + s.id + '" title="Nowy uczeń z tymi samymi danymi (np. rodzeństwo) — bez lekcji i płatności">📄 Kopiuj</button>' +
@@ -230,6 +233,7 @@
       ? '<div class="timeline">' + lessonsWithSummary.map((l) =>
           '<div class="timeline__item"><div class="timeline__date">' + U.fmtDate(l.date, 'long') + '</div>' +
           '<div class="timeline__body"><span class="timeline__title">' + U.esc(l.summary.topic || l.topic || 'Zajęcia') + '</span>' +
+          (l.summary.grade ? ' <span class="badge badge--brand">Ocena: ' + U.esc(String(l.summary.grade).replace('-', '−')) + '</span>' : '') +
           (l.summary.done ? '<br>' + U.esc(l.summary.done) : '') +
           (l.summary.performance ? '<br><span class="dim">Uczeń: ' + U.esc(l.summary.performance) + '</span>' : '') +
           (l.summary.improve ? '<br><span class="dim">Do poprawy: ' + U.esc(l.summary.improve) + '</span>' : '') +
