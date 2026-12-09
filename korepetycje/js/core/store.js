@@ -1152,7 +1152,7 @@ window.TF = window.TF || {};
     const s = Store.student(id);
     if (!s) return null;
     const c = U.clone(s);
-    delete c.id; delete c.createdAt;
+    delete c.id; delete c.createdAt; delete c.parentNote;   // 📌 notatka dla rodziców — tylko tego ucznia
     if (c.lastName) c.lastName = c.lastName + ops.COPY_SUFFIX;
     else c.lastName = ops.COPY_SUFFIX.trim();
     c.startDate = U.today();

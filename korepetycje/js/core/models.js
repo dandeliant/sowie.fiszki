@@ -193,6 +193,7 @@ window.TF = window.TF || {};
       mode: p.mode || st.defaultMode || 'onsite',   // onsite | online
       location: p.location || '',
       meetUrl: p.meetUrl || '',     // link do lekcji online (Meet / Zoom / Teams) — przycisk „🎥 Dołącz”
+      parentNote: p.parentNote || '',   // 📌 notatka ogólna w „Dzienniku nauki” dla rodziców (core/share.js)
       group: !!p.group,
       status: p.status || 'active',                  // active | paused | ended
       defaultDuration: p.defaultDuration || st.defaultDuration || 60,

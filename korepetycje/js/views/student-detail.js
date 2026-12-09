@@ -61,8 +61,8 @@
         '<button class="btn btn--sm" data-action="addNote" data-student="' + s.id + '">' + icon('note', 14) + ' Notatka</button>' +
         '<button class="btn btn--sm" data-action="addPackage" data-student="' + s.id + '">' + icon('card', 14) + ' Pakiet</button>' +
         (window.TF.Share && window.TF.Share.state.available
-          ? '<button class="btn btn--sm' + (window.TF.Share.isShared(s.id) ? ' btn--soft' : '') + '" data-action="shareStudent" data-id="' + s.id + '" title="Prywatny link dla ucznia i rodziców: prace domowe, notatki z lekcji, oceny, cele, materiały">🔗 ' +
-            (window.TF.Share.isShared(s.id) ? 'Profil udostępniony' : 'Profil dla rodziców') + '</button>' : '') +
+          ? '<button class="btn btn--sm' + (window.TF.Share.isShared(s.id) ? ' btn--soft' : '') + '" data-action="shareStudent" data-id="' + s.id + '" title="📒 Dziennik nauki — prywatny link dla ucznia i rodziców: notatka ogólna, ostatnia lekcja, oceny, materiały">🔗 ' +
+            (window.TF.Share.isShared(s.id) ? 'Dziennik udostępniony' : 'Dziennik dla rodziców') + '</button>' : '') +
         '<div class="grow"></div>' +
         '<button class="btn btn--sm" data-action="editStudent" data-id="' + s.id + '">' + icon('edit', 14) + ' Edytuj</button>' +
         '<button class="btn btn--sm" data-action="copyStudent" data-id="' + s.id + '" title="Nowy uczeń z tymi samymi danymi (np. rodzeństwo) — bez lekcji i płatności">📄 Kopiuj</button>' +
