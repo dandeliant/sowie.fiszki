@@ -699,6 +699,12 @@ window.TF = window.TF || {};
     ui.action('openPalette', () => window.TF.Palette.show());
     ui.action('closePalette', () => window.TF.Palette.hide());
     ui.action('openQuickAdd', (el) => F().quickAdd(window.innerWidth > 760 ? el : null));
+    ui.action('privacyOn', () => { if (window.TF.Privacy) window.TF.Privacy.enable(); });
+    ui.change('privacySetting', (el) => {
+      const patch = {}; patch[el.name] = !!el.checked;
+      S().setSetting(patch);
+      UI().toast('Zapisano', { type: 'ok', desc: 'Tryb przy uczniu: ' + (el.checked ? 'włączone' : 'wyłączone') });
+    });
 
     /* --- formularze --- */
     ui.action('addLesson', (el) => F().lesson({
@@ -1072,6 +1078,7 @@ window.TF = window.TF || {};
       if (!hasFiles(e)) return;
       e.preventDefault();
       if (e.target.closest && e.target.closest('#importDrop')) return; // obsłużone lokalnie
+      if (window.TF.Privacy && window.TF.Privacy.on()) return;        // 👁️ tryb przy uczniu
       const file = e.dataTransfer.files[0];
       if (!file) return;
       if (!/\.json$/i.test(file.name) && file.type !== 'application/json') {
@@ -1089,8 +1096,10 @@ window.TF = window.TF || {};
     document.addEventListener('keydown', function (e) {
       const inField = !!(e.target && e.target.matches && e.target.matches('input, textarea, select, [contenteditable]'));
 
+      const privacy = !!(window.TF.Privacy && window.TF.Privacy.on());   // 👁️ tryb przy uczniu — bez skrótów
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        if (privacy) return;
         window.TF.Palette.open ? window.TF.Palette.hide() : window.TF.Palette.show();
         return;
       }
@@ -1102,7 +1111,7 @@ window.TF = window.TF || {};
         document.getElementById('app').classList.remove('is-sidebar-open');
         return;
       }
-      if (inField || UI().hasModal() || window.TF.Palette.open) return;
+      if (inField || UI().hasModal() || window.TF.Palette.open || privacy) return;
 
       if (e.key === 'n' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); F().lesson({}); }
       else if (e.key === 'u' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); F().student(); }
@@ -1133,6 +1142,8 @@ window.TF = window.TF || {};
   App.afterBoot = function () {
     App.refreshChrome();
     App.applyTheme();
+    // 👁️ tryb przy uczniu (ui/privacy.js) — włącza się przed pierwszym ekranem
+    if (window.TF.Privacy) window.TF.Privacy.init();
     R().start();
 
     S().on('change', function (ev) {
@@ -1151,6 +1162,8 @@ window.TF = window.TF || {};
     setInterval(function () {
       const v = R().current;
       if (v === 'today' || v === 'dashboard') R().refresh();
+      // „Przy uczniu” — tylko gdy lekcja się zaczęła / skończyła (bez skakania strony co minutę)
+      else if (v === 'classroom') { if (window.TF.Classroom && window.TF.Classroom.stale()) R().refresh(); }
       else { try { R().renderNav(); } catch (e) {} }
     }, 60000);
 

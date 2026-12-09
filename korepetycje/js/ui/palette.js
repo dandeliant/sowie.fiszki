@@ -170,6 +170,7 @@ window.TF = window.TF || {};
   }
 
   P.show = function () {
+    if (window.TF.Privacy && window.TF.Privacy.on()) return;   // 👁️ tryb przy uczniu — bez wyszukiwarki
     const el = document.getElementById('palette');
     el.hidden = false;
     P.open = true;

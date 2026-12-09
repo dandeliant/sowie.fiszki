@@ -188,6 +188,19 @@
       '<p class="tiny dim mt-3">Wybór zapisuje się automatycznie i zostaje po odświeżeniu strony.</p>');
   }
 
+  /* ---------- 👁️ Tryb przy uczniu (ui/privacy.js) ---------- */
+  function privacyCard(st) {
+    const sw = (name, on, label) => '<div class="mt-3"><label class="switch"><input type="checkbox" name="' + name + '" data-change="privacySetting"' +
+      (on ? ' checked' : '') + '><span class="switch__track"></span><span>' + label + '</span></label></div>';
+    return UI.card('👁️ Tryb przy uczniu',
+      '<p class="small">Bezpieczny widok, gdy uczeń siedzi obok: lekcja, temat, prace domowe, cele, materiały, historia lekcji i tydzień ' +
+        '(inni uczniowie tylko jako „zajęte”). <b>Bez płatności, kwot i zarobków.</b> Pełna wersja — przytrzymaj 🔒 przez 2 sekundy.</p>' +
+      sw('privacyOnOpen', st.privacyOnOpen !== false, 'Włączaj przy każdym otwarciu Korepetycji') +
+      sw('privacyOnLessonStart', st.privacyOnLessonStart !== false, 'Włączaj sam, gdy zaczyna się zaplanowana lekcja') +
+      '<div class="row gap-2 wrap mt-4"><button class="btn" data-action="privacyOn">👁️ Włącz teraz</button></div>',
+      { subtitle: 'Bez płatności i zarobków przy uczniu' });
+  }
+
   const COLLECTION_LABELS = {
     students: 'Uczniowie', lessons: 'Zajęcia', payments: 'Płatności', packages: 'Pakiety',
     expenses: 'Wydatki', tasks: 'Zadania', notes: 'Notatki', materials: 'Materiały',
@@ -376,7 +389,7 @@
       const st = S().settings();
       return '<div class="grid grid-2">' +
         '<div class="col gap-4">' + profileCard(st) + workHoursCard(st) + holidaysCard(st) + blocksCard() + bookingCard() + policyCard(st) + '</div>' +
-        '<div class="col gap-4">' + defaultsCard(st) + appearanceCard(st) + appCard() + transferCard() + calendarExportCard() + dataCard(st) + integrationsCard() + '</div>' +
+        '<div class="col gap-4">' + defaultsCard(st) + privacyCard(st) + appearanceCard(st) + appCard() + transferCard() + calendarExportCard() + dataCard(st) + integrationsCard() + '</div>' +
         '</div>';
     },
     mount: function (host) {

@@ -136,7 +136,14 @@ window.TF.Views = window.TF.Views || {};
   R.refresh = U.debounce(function () { R.render(); }, 60);
 
   R.render = function () {
-    const p = parse();
+    let p = parse();
+    /* 👁️ Tryb przy uczniu (ui/privacy.js): działa tylko ekran „Przy uczniu” —
+       każdy inny adres (wstecz w przeglądarce, link, skrót) wraca na niego */
+    const PV = window.TF.Privacy;
+    if (PV && PV.on() && !PV.allowed(p.view)) {
+      history.replaceState(null, '', location.pathname + location.search + '#/classroom');
+      p = parse();
+    }
     const view = window.TF.Views[p.view] || window.TF.Views.dashboard;
     R.current = window.TF.Views[p.view] ? p.view : 'dashboard';
     R.params = { id: p.id };

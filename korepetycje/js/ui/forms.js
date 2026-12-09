@@ -33,8 +33,10 @@ window.TF = window.TF || {};
 
   function studentOptions(selected, opts) {
     opts = opts || {};
-    const list = U.sortBy(S().repo('students').all().filter((s) => opts.all ? true : s.status !== 'ended'),
+    let list = U.sortBy(S().repo('students').all().filter((s) => opts.all ? true : s.status !== 'ended'),
       (s) => s.lastName + s.firstName);
+    // 👁️ tryb przy uczniu — bez listy innych uczniów, tylko ten z formularza
+    if (window.TF.Privacy && window.TF.Privacy.on()) list = S().repo('students').all().filter((s) => s.id === selected);
     return (opts.emptyLabel ? '<option value="">' + U.esc(opts.emptyLabel) + '</option>' : '') +
       list.map((s) => '<option value="' + s.id + '"' + (s.id === selected ? ' selected' : '') + '>' +
         U.esc(s.firstName + ' ' + s.lastName) + (s.level ? ' · ' + U.esc(s.level) : '') + '</option>').join('');
@@ -1593,9 +1595,11 @@ window.TF = window.TF || {};
   /* ============================================================
      PODSUMOWANIE PO LEKCJI
      ============================================================ */
-  F.lessonSummary = function (lessonId) {
+  F.lessonSummary = function (lessonId, opts) {
     const l = S().repo('lessons').byId(lessonId);
     if (!l) return;
+    // 👁️ tryb przy uczniu — bez kwoty i bez „Oznacz jako opłacone”
+    const safe = !!((opts && opts.safe) || (window.TF.Privacy && window.TF.Privacy.on()));
     const s = S().student(l.studentId);
     const sum = l.summary || {};
     const body =
@@ -1609,9 +1613,9 @@ window.TF = window.TF || {};
           '<div class="field"><label>Praca domowa</label><input class="input" name="homework" value="' + U.esc(sum.homework || '') + '"></div>' +
           '<div class="field"><label>Co następnym razem?</label><input class="input" name="next" value="' + U.esc(sum.next || '') + '"></div>' +
         '</div>' +
-        '<div class="mt-4"><label class="check"><input type="checkbox" name="markPaid"' + (l.paymentStatus === 'paid' ? ' checked disabled' : '') + '>' +
+        (safe ? '' : '<div class="mt-4"><label class="check"><input type="checkbox" name="markPaid"' + (l.paymentStatus === 'paid' ? ' checked disabled' : '') + '>' +
           '<span class="check__box">' + icon('check', 12) + '</span>' +
-          '<span class="small">Oznacz jako opłacone (' + U.money(l.price) + ')</span></label></div>' +
+          '<span class="small">Oznacz jako opłacone (' + U.money(l.price) + ')</span></label></div>') +
       '</form>';
 
     const modal = UI().modal({
@@ -1630,7 +1634,7 @@ window.TF = window.TF || {};
         improve: v.improve, homework: v.homework, next: v.next
       });
       // metoda jak ostatnia wpłata ucznia; lekcja z pakietu (setStatus) albo bezpłatna — bez osobnej płatności
-      if (v.markPaid && C().isDue(l)) S().ops.payLesson(l.id);
+      if (!safe && v.markPaid && C().isDue(l)) S().ops.payLesson(l.id);
       afterSave(modal, 'Lekcja zakończona', v.topic || 'Zapisano notatkę i postęp');
     });
     return modal;

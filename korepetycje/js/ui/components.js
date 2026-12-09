@@ -30,6 +30,9 @@ window.TF = window.TF || {};
       const name = el.getAttribute('data-action');
       const fn = UI.actions[name];
       if (!fn) return;
+      // 👁️ tryb przy uczniu: tylko bezpieczne akcje (ui/privacy.js — SAFE_ACTIONS)
+      const PV = window.TF.Privacy;
+      if (PV && PV.on() && !PV.actionAllowed(name)) { e.preventDefault(); e.stopPropagation(); return; }
       e.preventDefault();
       e.stopPropagation();
       fn(el, e);
