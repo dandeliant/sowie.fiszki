@@ -365,6 +365,16 @@ header{width:100%;display:flex;align-items:flex-start;justify-content:space-betw
 .focus-title{flex:1;min-width:0;text-align:center;font-weight:800;font-size:.95rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .focus-title #focusUnit{font-weight:600;color:var(--muted);font-size:.75rem;margin-left:6px;}
 body.sf-focus-on{overflow:hidden;}
+/* ⌨️ Klawiatura ekranowa w trybach nauki (9.12.2026, sfKbFit): pole z kursorem → ekran nauki tylko na widocznej części,
+   bez sowy i liczników, ćwiczenie przewinięte pod pasek; zapas na dole, żeby dało się przewinąć ćwiczenie do góry */
+html.sf-kb #sStudy.sf-focus > .owl-wrap, html.sf-kb #sStudy.sf-focus > .stats{display:none !important;}
+html.sf-kb #sStudy.sf-focus{padding-bottom:45vh;}
+html.sf-kb #sStudy.sf-focus > .focus-bar{padding:8px 0 6px;}
+html.sf-kb #sStudy.sf-focus .type-question{padding:12px 16px;}
+html.sf-kb #sStudy.sf-focus .dictate-icon{font-size:1.8rem;margin:2px 0 4px;}
+html.sf-kb #sStudy.sf-focus #tEmoji, html.sf-kb #sStudy.sf-focus #wrEmoji{font-size:2rem !important;}
+/* iPhone powiększa stronę po dotknięciu pola z czcionką < 16 px (i przesuwa widok) */
+@media (max-width:600px),(pointer:coarse){html .type-input{font-size:16px;}}
 
 /* ── STATS BAR ── */
 .stats{display:flex;gap:13px;margin-bottom:11px;font-size:.71rem;color:var(--muted);font-weight:600;}
@@ -14038,6 +14048,7 @@ function setStudyPick() {
   document.body.classList.remove('sf-focus-on');
   s.querySelectorAll('.mode-btn.active').forEach(b => b.classList.remove('active'));
   seSyncPick();   // 📊 podsumowanie tej nauki (po „← Wróć”; nowa sesja — schowane)
+  try { window.sfKbFit && window.sfKbFit(true); } catch(e) {}   // ⌨️ wyjście z trybu — zwykły układ
 }
 function enterStudyFocus(m) {
   const s = document.getElementById('sStudy');
@@ -14059,6 +14070,94 @@ function enterStudyFocus(m) {
     } catch(e) {}
   }
 }
+// ── ⌨️ Klawiatura ekranowa w trybach nauki (9.12.2026) ──
+// Na telefonie klawiatura zasłania dół ekranu: Chrome (Android) i Safari (iPhone) zmniejszają wtedy tylko „widoczny
+// obszar” (window.visualViewport), a ekran nauki #sStudy.sf-focus ma position:fixed na całą wysokość — pole do
+// wpisywania lądowało pod klawiaturą (zwłaszcza w trybie pełnoekranowym). Gdy w trybie nauki pole ma kursor:
+// html.sf-kb (bez sowy i liczników), #sStudy tylko na widocznej części ekranu, ćwiczenie przewinięte tak, żeby było
+// widać pytanie, pole i wynik. Okna (.modal-overlay) bez zmian. window.sfKbFit(force) — przelicz (force: zamknij od razu).
+(function () {
+  const TXT = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=hidden]):not([type=file]), textarea';
+  const AREA = '.type-area, .missing-area, .dictate-area, .quiz-area, [id$="Area"]';
+  const coarse = window.matchMedia ? matchMedia('(pointer: coarse)') : { matches: false };
+  let on = false, maxH = 0, maxW = 0, closeT = null, raf = 0, mo = null;
+  const study = () => document.getElementById('sStudy');
+  function field() {
+    const a = document.activeElement, s = study();
+    if (!a || !s || !s.classList.contains('sf-focus') || !s.classList.contains('active') || !s.contains(a)) return null;
+    if (!a.matches || !a.matches(TXT) || a.closest('.modal-overlay') || a.offsetParent === null) return null;
+    return a;
+  }
+  function view() {
+    const vv = window.visualViewport, lh = document.documentElement.clientHeight || innerHeight;
+    if (innerWidth !== maxW) { maxW = innerWidth; maxH = 0; }   // obrót ekranu — nowa „pełna” wysokość
+    const top = vv ? Math.max(0, vv.offsetTop) : 0, h = vv ? vv.height : lh, scale = vv ? vv.scale || 1 : 1;
+    // klawiatura: zasłonięty dół (visualViewport) albo — w przeglądarkach, które zmniejszają całą stronę — spadek wysokości
+    return { lh, top, h, scale, kb: Math.max(lh - (top + h), maxH ? maxH - lh : 0) };
+  }
+  function close() {
+    clearTimeout(closeT); closeT = null;
+    if (!on) return;
+    on = false;
+    document.documentElement.classList.remove('sf-kb');
+    const s = study(); if (s) { s.style.top = ''; s.style.height = ''; s.style.bottom = ''; }
+    if (mo) mo.disconnect();
+  }
+  function fit(f, v) {
+    const s = study(), bar = document.getElementById('focusBar');
+    const sb = s.getBoundingClientRect();
+    const lo = Math.max(sb.top, v.top, bar && bar.offsetParent ? bar.getBoundingClientRect().bottom : 0) + 6;
+    const hi = Math.min(sb.bottom, v.top + v.h) - 8;
+    const area = f.closest(AREA) || f.parentElement;
+    const A = area.getBoundingClientRect(), I = (f.closest('.type-row') || f).getBoundingClientRect();
+    let end = I.bottom, endK = I.bottom;   // pod polem: wynik sprawdzenia (end) i litery specjalne (endK), jeśli są
+    area.querySelectorAll('.type-result, [id$="Res"], .alpha-keys').forEach(el => {
+      if (el.offsetParent === null || !el.textContent.trim()) return;
+      const b = el.getBoundingClientRect(); if (b.height <= 4 || b.top < I.bottom - 2) return;
+      endK = Math.max(endK, b.bottom); if (!el.classList.contains('alpha-keys')) end = Math.max(end, b.bottom);
+    });
+    const room = hi - lo;
+    let d = 0;
+    if (v.kb < 100) { if (A.top > lo + 1) d = A.top - lo; }   // wysokość klawiatury nieznana — ćwiczenie jak najwyżej
+    else if (endK - A.top <= room || end - A.top <= room) { if (A.top < lo - 1 || end > hi + 1 || (endK - A.top <= room && endK > hi + 1)) d = A.top - lo; }   // pytanie + pole + wynik
+    else if (end - I.top <= room) d = end - hi;   // pole + wynik
+    else d = I.bottom - hi;   // samo pole
+    if (Math.abs(d) > 1) s.scrollTop += d;
+  }
+  function update(force) {
+    const f = field(), v = view();
+    if (!f || v.kb < 100) maxH = Math.max(maxH, v.lh);
+    if (!f) {
+      if (force === true) close();
+      else if (on && !closeT) closeT = setTimeout(() => { closeT = null; if (!field()) close(); }, 350);   // np. „Sprawdź” → kursor wraca
+      return;
+    }
+    if (v.scale > 1.1) return;   // powiększenie palcami — nie ruszamy
+    if (v.kb < 100 && !coarse.matches) { close(); return; }   // komputer — bez klawiatury ekranowej
+    clearTimeout(closeT); closeT = null;
+    const s = study();
+    if (!on) {
+      on = true; document.documentElement.classList.add('sf-kb');
+      if (window.MutationObserver) {   // nowe słówko / wynik sprawdzenia — dopasuj jeszcze raz
+        mo = mo || new MutationObserver(list => { if (list.some(r => r.target !== s)) later(); });
+        mo.observe(s, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'class'] });
+      }
+    }
+    // ekran nauki = widoczna część ekranu (nad klawiaturą)
+    const cut = v.top > 0 || v.h < v.lh - 1;
+    const T = cut ? v.top + 'px' : '', Hh = cut ? v.h + 'px' : '';
+    if (s.style.top !== T) s.style.top = T;
+    if (s.style.height !== Hh) { s.style.height = Hh; s.style.bottom = cut ? 'auto' : ''; }
+    fit(f, v);
+  }
+  function later() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; update(); }); }
+  window.sfKbFit = update;
+  const vv = window.visualViewport;
+  if (vv) { vv.addEventListener('resize', later); vv.addEventListener('scroll', later); }
+  addEventListener('resize', later);
+  document.addEventListener('focusin', () => { later(); setTimeout(later, 350); }, true);   // klawiatura wysuwa się ~0,3 s
+  document.addEventListener('focusout', () => setTimeout(later, 0), true);
+})();
 function _leaveBrowserFullscreen() {
   try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch(e) {}
 }
