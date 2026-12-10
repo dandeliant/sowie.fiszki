@@ -606,7 +606,7 @@ body.print-bw .pc-ico,body.print-bw .pc-emo{filter:grayscale(1) contrast(1.1);}
     <ol>
       <li>Wybierz <strong>podręcznik</strong>, <strong>rozdział</strong>, <strong>kierunek</strong>, długość <strong>planszy</strong> i sposób odpowiadania: <strong>wybór z 4</strong> albo <strong>wpisywanie</strong> (dla starszych).</li>
       <li>Dodaj <strong>od 1 do 10 graczy</strong>: wpisz imiona i wybierz pionki 🦉 🐸 🦊 🐼 🐱 🐶 … Gracie po kolei przy jednym ekranie.</li>
-      <li>Rzuć kostką — przycisk <strong>🎲 Rzuć kostką</strong>, kliknięcie kostki albo klawisz <strong>Spacja</strong>. Pionek idzie o tyle pól, ile wypadło oczek.</li>
+      <li>Rzuć kostką — przycisk <strong>🎲 Rzuć kostką</strong>, kliknięcie kostki albo klawisz <strong>Spacja</strong>. Pionek idzie o tyle pól, ile wypadło oczek. Na <strong>metę 🏁</strong> trzeba wyrzucić <strong>dokładną</strong> liczbę oczek — przy większej pionek dochodzi do mety i <strong>cofa się</strong> o nadmiar (brakują 3 pola, wypadło 5 → stajesz 2 pola przed metą).</li>
       <li>Na polu ze <strong>słówkiem</strong> przetłumacz je. <strong>Dobrze</strong> — zostajesz na polu, dostajesz <strong>+10 punktów</strong>, a lektor czyta słówko. <strong>Źle</strong> — wracasz na poprzednie pole i widzisz poprawną odpowiedź.</li>
       <li>Pola specjalne: <strong>⭐</strong> rzucasz jeszcze raz · <strong>🪜</strong> drabina — wchodzisz w górę na pole z numerem i tłumaczysz słówko z tego pola (źle — schodzisz z drabiny) · <strong>🛝</strong> zjeżdżalnia — zjeżdżasz w dół · <strong>❄️</strong> lód — czekasz jedną kolejkę.</li>
       <li>Kto pierwszy dotrze do <strong>mety 🏁</strong>, wygrywa (+30 punktów)! Na koniec zobaczysz <strong>podium</strong> i kto ile odpowiedzi miał dobrze.</li>
@@ -1342,15 +1342,28 @@ function roll() {
     moveBy(pl, v);
   }, 1050);
 }
+// Na metę trzeba wejść dokładną liczbą oczek: nadmiar = pionek dochodzi do mety i cofa się o tyle pól,
+// ile oczek zostało (brakują 3 pola, wypadło 5 → 2 pola przed metą; brakuje 1, wypadło 6 → 5 pól przed metą).
 function moveBy(pl, v) {
-  const from = pl.pos, to = Math.min(N - 1, from + v), mySeq = seq;
+  const from = pl.pos, last = N - 1, mySeq = seq;
+  const over = Math.max(0, from + v - last);
+  const to = over ? Math.max(0, last - over) : from + v;
   phase = 'move'; updTurnUI();
-  let cur = from;
+  if (over) log('↩️ ' + pl.name + ': do mety brakowało ' + (last - from) + ' — cofa się o ' + over);
+  let cur = from, dir = 1;
   const step = () => {
     if (mySeq !== seq) return;
-    if (cur >= to) { setTimeout(() => { if (mySeq === seq) land(pl, from, to); }, 200); return; }
-    cur++; pl.pos = cur; placePawns(); hopPawn(pl); SFX.hop(cur);
-    setTimeout(step, 270);
+    if (dir === 1 && cur >= from + v - over) {
+      if (!over) { setTimeout(() => { if (mySeq === seq) land(pl, from, to); }, 200); return; }
+      // odbicie od mety
+      dir = -1; lightCell(last); SFX.thunk();
+      banner('↩️ Za dużo oczek! Do mety trzeba ' + (last - from) + ' — cofasz się o ' + over, '#e8590c');
+      setTimeout(step, 650);
+      return;
+    }
+    if (dir === -1 && cur <= to) { setTimeout(() => { if (mySeq === seq) land(pl, from, to); }, 200); return; }
+    cur += dir; pl.pos = cur; placePawns(); hopPawn(pl); SFX.hop(cur);
+    setTimeout(step, dir === 1 ? 270 : 230);
   };
   setTimeout(step, 120);
 }
@@ -1844,7 +1857,7 @@ function pgPrint(mode) {
   $('pgPrintHead').innerHTML = '<h1>🏁 Gra planszowa</h1>'
     + '<div class="pp-sub">' + esc(unitLabel) + ' · przetłumacz słówko ' + esc(pl2fx ? langPo() : 'po polsku') + '</div>'
     + '<div class="pp-rules">🎲 Rzucajcie po kolei kostką. Na polu ze słówkiem przetłumacz je: dobrze — zostajesz, źle — wracasz na poprzednie pole.<br>'
-    + '⭐ rzut jeszcze raz · 🪜 drabina w górę (słówko z pola na górze; źle — schodzisz) · 🛝 zjeżdżalnia w dół · ❄️ czekasz jedną kolejkę · kto pierwszy na mecie 🏁, wygrywa!</div>';
+    + '⭐ rzut jeszcze raz · 🪜 drabina w górę (słówko z pola na górze; źle — schodzisz) · 🛝 zjeżdżalnia w dół · ❄️ czekasz jedną kolejkę · na metę 🏁 dokładną liczbą oczek (za dużo — cofasz się o nadmiar) · kto pierwszy na mecie, wygrywa!</div>';
   const words = board.map((c, i) => ({ c, i })).filter(x => x.c.type === 'word' && pool[x.c.word]);
   $('pgPrintFoot').innerHTML = '<div class="pp-need">Potrzebne: kostka do gry i pionki (np. guziki). Grają 2–10 osób.</div>'
     + (key && words.length ? '<div class="pp-key"><h2>🔑 Klucz odpowiedzi</h2><ol>' + words.map(x => {
