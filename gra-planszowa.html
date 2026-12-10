@@ -183,6 +183,15 @@ body.in-game #gameScreen{display:block;}
 .pg-roll:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;}
 .pg-roll:not(:disabled){animation:pgReady 1.6s ease-in-out infinite;}
 @keyframes pgReady{0%,100%{box-shadow:0 0 12px rgba(255,170,60,.4),inset 0 1px 0 rgba(255,255,255,.5)}50%{box-shadow:0 0 26px rgba(255,190,80,.85),inset 0 1px 0 rgba(255,255,255,.5)}}
+/* 🎲 prawdziwa kostka: gracz klika, ile oczek wyrzucił */
+.pg-pips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;}
+.pg-pip{aspect-ratio:1;min-height:38px;max-height:54px;padding:13%;border-radius:22%;cursor:pointer;border:2px solid #fff;background:linear-gradient(145deg,#fff,#efe6d6);
+  box-shadow:0 3px 0 #b8a283,0 0 10px rgba(255,190,80,.35);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center;transition:transform .12s;}
+.pg-pip i{width:72%;aspect-ratio:1;border-radius:50%;background:#2b2117;}
+.pg-pip i.e{visibility:hidden;}
+.pg-pip:hover:not(:disabled){transform:translateY(-2px) scale(1.06);}
+.pg-pip:disabled{opacity:.4;cursor:not-allowed;box-shadow:none;}
+.pg-pips:not(.off) .pg-pip:not(:disabled){animation:pgReady 1.6s ease-in-out infinite;}
 .pg-keyhint{font-size:.7rem;color:var(--muted);font-weight:700;text-align:center;margin-top:5px;}
 .pg-keyhint kbd{font-family:inherit;font-weight:800;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-radius:4px;padding:0 5px;}
 @media (min-width:861px){ .pg-top{flex-direction:column;align-items:stretch;text-align:center;} .pg-turnwho{justify-content:center;} .pg-dicewrap{align-self:center;} }
@@ -544,6 +553,8 @@ body.print-bw .pc-ico,body.print-bw .pc-emo{filter:grayscale(1) contrast(1.1);}
     <div class="lv-row" id="lenRow"></div>
     <div class="fl">✍️ Odpowiedzi</div>
     <div class="lv-row two" id="ansRow"></div>
+    <div class="fl">🎲 Kostka</div>
+    <div class="lv-row two" id="diceRow"></div>
 
     <div class="fl">👥 Gracze</div>
     <div class="lv-row np" id="npRow"></div>
@@ -586,7 +597,8 @@ body.print-bw .pc-ico,body.print-bw .pc-emo{filter:grayscale(1) contrast(1.1);}
         <div class="pg-turnwho"><span class="tp" id="pgTurnPawn">🦉</span><span class="tn" id="pgTurnName">Gracz 1</span></div>
         <div class="pg-turnmsg" id="pgTurnMsg" aria-live="polite"></div>
         <button type="button" class="pg-roll" id="pgRollBtn" onclick="humanRoll()">🎲 Rzuć kostką</button>
-        <div class="pg-keyhint">albo naciśnij <kbd>Spacja</kbd></div>
+        <div class="pg-pips" id="pgPips" hidden role="group" aria-label="Ile oczek wyrzuciłeś prawdziwą kostką?"></div>
+        <div class="pg-keyhint" id="pgKeyHint">albo naciśnij <kbd>Spacja</kbd></div>
       </div>
     </div>
     <div id="pgBoardHost">
@@ -612,6 +624,7 @@ body.print-bw .pc-ico,body.print-bw .pc-emo{filter:grayscale(1) contrast(1.1);}
     <button type="button" class="pg-btn dk" id="pgQuitBtn" onclick="pgQuit(true)">🏁 Zakończ grę</button>
     <button type="button" class="pg-btn dk" onclick="pgPrintMenu(true)">🖨️ Drukuj planszę</button>
     <button type="button" class="pg-btn dk" onclick="goSetup()">⚙️ Ustawienia</button>
+    <button type="button" class="pg-btn dk" id="diceBtn" onclick="toggleDice()">🎲 Kostka</button>
     <button type="button" class="pg-btn dk" id="sfxBtn" onclick="toggleSfx()">🎵 Dźwięki</button>
     <button type="button" class="pg-btn dk" id="voiceBtn" onclick="toggleVoice()">🗣️ Lektor</button>
   </div>
@@ -667,7 +680,7 @@ body.print-bw .pc-ico,body.print-bw .pc-emo{filter:grayscale(1) contrast(1.1);}
     <ol>
       <li>Wybierz <strong>podręcznik</strong>, <strong>rozdział</strong>, <strong>kierunek</strong>, długość <strong>planszy</strong> i sposób odpowiadania: <strong>wybór z 4</strong> albo <strong>wpisywanie</strong> (dla starszych).</li>
       <li>Dodaj <strong>od 1 do 10 graczy</strong>: wpisz imiona i wybierz pionki 🦉 🐸 🦊 🐼 🐱 🐶 … Gracie po kolei przy jednym ekranie. W trakcie gry możesz w każdej chwili <strong>dodać albo usunąć gracza</strong> — przycisk <strong>👥 Gracze</strong> (nowy gracz zaczyna od STARTU).</li>
-      <li>Rzuć kostką — przycisk <strong>🎲 Rzuć kostką</strong>, kliknięcie kostki albo klawisz <strong>Spacja</strong>. Pionek idzie o tyle pól, ile wypadło oczek. Na <strong>metę 🏁</strong> trzeba wyrzucić <strong>dokładną</strong> liczbę oczek — przy większej pionek dochodzi do mety i <strong>cofa się</strong> o nadmiar (brakują 3 pola, wypadło 5 → stajesz 2 pola przed metą).</li>
+      <li>Rzuć kostką — przycisk <strong>🎲 Rzuć kostką</strong>, kliknięcie kostki albo klawisz <strong>Spacja</strong>. Pionek idzie o tyle pól, ile wypadło oczek. Macie <strong>prawdziwą kostkę</strong>? Wybierz <strong>🎲 Kostka: prawdziwa</strong> (w ustawieniach albo przyciskiem pod planszą) — rzucasz swoją kostką i klikasz, <strong>ile wypadło oczek</strong> (albo klawisz 1–6); Mądra Sowa rzuca kostką w grze. Na <strong>metę 🏁</strong> trzeba wyrzucić <strong>dokładną</strong> liczbę oczek — przy większej pionek dochodzi do mety i <strong>cofa się</strong> o nadmiar (brakują 3 pola, wypadło 5 → stajesz 2 pola przed metą).</li>
       <li>Na polu ze <strong>słówkiem</strong> przetłumacz je. <strong>Dobrze</strong> — zostajesz na polu, dostajesz <strong>+10 punktów</strong>, a lektor czyta słówko. <strong>Źle</strong> — wracasz na poprzednie pole i widzisz poprawną odpowiedź.</li>
       <li>Pola specjalne: <strong>⭐</strong> rzucasz jeszcze raz · <strong>🪜</strong> drabina — wchodzisz w górę na pole z numerem i tłumaczysz słówko z tego pola (źle — schodzisz z drabiny) · <strong>🛝</strong> zjeżdżalnia — zjeżdżasz w dół · <strong>❄️</strong> lód — czekasz jedną kolejkę.</li>
       <li><strong>⚡ Super moce</strong> — masz <strong>5 dobrych odpowiedzi z rzędu</strong>? Pionek zaczyna świecić! Z super mocą <strong>🛝 zjeżdżalnia działa jak drabina</strong>: zamiast w dół wynosi Cię <strong>w górę o tyle samo pól</strong> (na górze tłumaczysz słówko). Moce trwają do pierwszej złej odpowiedzi.</li>
@@ -707,12 +720,13 @@ const CPU = { name: 'Mądra Sowa', pawn: '🦉', color: '#7950f2' };
 const CFG_KEY = 'fiszki_planszowa_cfg';     // { dir, len, answer, np, players, solo, owl, sfx, voice }
 const BEST_KEY = 'fiszki_planszowa_best';   // gra na czas: { "book|unit|len|dir|answer": { time, ok, answered } }
 const cfg = (() => {
-  const d = { dir: 'pl2fx', len: 'mid', answer: 'pick', np: 2, players: PAWNS.map(p => ({ name: '', pawn: p })), solo: 'owl', owl: 'normal', sfx: true, voice: true };
+  const d = { dir: 'pl2fx', len: 'mid', answer: 'pick', dice: 'screen', np: 2, players: PAWNS.map(p => ({ name: '', pawn: p })), solo: 'owl', owl: 'normal', sfx: true, voice: true };
   try { const s = JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}; return Object.assign(d, s); } catch (e) { return d; }
 })();
 if (cfg.dir !== 'fx2pl') cfg.dir = 'pl2fx';
 if (!LENGTHS[cfg.len]) cfg.len = 'mid';
 if (cfg.answer !== 'type') cfg.answer = 'pick';
+if (cfg.dice !== 'real') cfg.dice = 'screen';
 cfg.np = Math.max(1, Math.min(MAX_P, parseInt(cfg.np, 10) || 2));
 if (cfg.solo !== 'time') cfg.solo = 'owl';
 if (!OWLS[cfg.owl]) cfg.owl = 'normal';
@@ -1000,6 +1014,9 @@ function renderSetup() {
   const ar = $('ansRow'); ar.innerHTML = '';
   ar.appendChild(optBtn(cfg.answer === 'pick', '🔘', 'Wybieram', '4 odpowiedzi do wyboru', () => setOpt('answer', 'pick')));
   ar.appendChild(optBtn(cfg.answer === 'type', '⌨️', 'Wpisuję', 'dla starszych', () => setOpt('answer', 'type')));
+  const dk = $('diceRow'); dk.innerHTML = '';
+  dk.appendChild(optBtn(cfg.dice !== 'real', '📱', 'Na ekranie', 'kostka rzuca się w grze', () => setOpt('dice', 'screen')));
+  dk.appendChild(optBtn(cfg.dice === 'real', '🎲', 'Prawdziwa', 'rzucasz swoją kostką i klikasz, ile wypadło', () => setOpt('dice', 'real')));
   const nr = $('npRow'); nr.innerHTML = '';
   for (let k = 1; k <= MAX_P; k++) nr.appendChild(optBtn(cfg.np === k, String(k), k === 1 ? 'gracz' : 'graczy', '', () => setOpt('np', k)));
   $('soloBox').style.display = cfg.np === 1 ? '' : 'none';
@@ -1375,7 +1392,7 @@ function beginTurn() {
   phase = 'roll'; updTurnUI(); placePawns();
   if (players.length > 1) SFX.turn();
   if (pl.cpu) setTimeout(() => { if (mySeq === seq && phase === 'roll') roll(); }, 1000);
-  else if (!isTouch()) { try { $('pgRollBtn').focus({ preventScroll: true }); } catch (e) {} }
+  else focusRoll();
 }
 function endTurn() {
   if (phase === 'end') return;
@@ -1386,6 +1403,7 @@ function endTurn() {
 function humanRoll() {
   const pl = players[turn];
   if (!inGame() || !pl || pl.cpu || phase !== 'roll' || !$('pgQ').hidden || !$('pgEnd').hidden || !$('pgPl').hidden) return;
+  if (realDice()) { banner('🎲 Rzuć swoją kostką i kliknij, ile wypadło oczek', '#ff922b'); focusRoll(); return; }
   roll();
 }
 const FACE_ROT = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
@@ -1397,19 +1415,41 @@ function spinDice(v) {
   $('dice').style.transform = 'rotateX(' + diceRot.x + 'deg) rotateY(' + diceRot.y + 'deg)';
   const sc = $('diceScene'); sc.classList.remove('toss'); void sc.offsetWidth; sc.classList.add('toss');
 }
-function roll() {
+// given = oczka z prawdziwej kostki (gracz je klika) — bez losowania i bez długiej animacji
+function roll(given) {
   if (phase !== 'roll') return;
-  const pl = players[turn], mySeq = seq, v = 1 + Math.floor(Math.random() * 6);
+  const pl = players[turn], mySeq = seq, v = given || 1 + Math.floor(Math.random() * 6);
   phase = 'rolling'; updTurnUI();
   $('diceRes').classList.remove('on');
-  SFX.dice(); spinDice(v);
+  if (!given) SFX.dice();
+  spinDice(v);
   setTimeout(() => {
     if (mySeq !== seq) return;
     SFX.thunk();
     const r = $('diceRes'); r.textContent = v; r.classList.add('on');
-    log(pl.pawn + ' ' + pl.name + ' wyrzuca ' + v);
+    log(pl.pawn + ' ' + pl.name + (given ? ' — prawdziwa kostka: ' : ' wyrzuca ') + v);
     moveBy(pl, v);
-  }, 1050);
+  }, given ? 450 : 1050);
+}
+// 🎲 prawdziwa kostka: przyciski 1–6 (oczka jak na kostce) zamiast losowania
+const PIP_DOTS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const realDice = () => cfg.dice === 'real' && players[turn] && !players[turn].cpu;
+function buildPips() {
+  const box = $('pgPips'); if (!box || box.childElementCount) return;
+  box.innerHTML = [1, 2, 3, 4, 5, 6].map(n => '<button type="button" class="pg-pip" data-n="' + n + '" aria-label="' + n + ' ' + (n === 1 ? 'oczko' : n < 5 ? 'oczka' : 'oczek') + '" title="Wyrzuciłem ' + n + '">'
+    + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => '<i' + (PIP_DOTS[n].includes(k) ? '' : ' class="e"') + '></i>').join('') + '</button>').join('');
+  box.querySelectorAll('.pg-pip').forEach(b => b.addEventListener('click', () => pipRoll(+b.dataset.n)));
+}
+function pipRoll(n) {
+  const pl = players[turn];
+  if (!inGame() || !pl || pl.cpu || phase !== 'roll' || !realDice() || !(n >= 1 && n <= 6)) return;
+  if (!$('pgQ').hidden || !$('pgEnd').hidden || !$('pgPl').hidden || !$('pgQuit').hidden) return;
+  roll(n);
+}
+function focusRoll() {
+  if (isTouch()) return;
+  const el = realDice() ? $('pgPips').querySelector('.pg-pip') : $('pgRollBtn');
+  try { if (el) el.focus({ preventScroll: true }); } catch (e) {}
 }
 // Na metę trzeba wejść dokładną liczbą oczek: nadmiar = pionek dochodzi do mety i cofa się o tyle pól,
 // ile oczek zostało (brakują 3 pola, wypadło 5 → 2 pola przed metą; brakuje 1, wypadło 6 → 5 pól przed metą).
@@ -1446,7 +1486,7 @@ function land(pl, from, to) {
     log('⭐ ' + pl.name + ' rzuca jeszcze raz');
     phase = 'roll'; updTurnUI();
     if (pl.cpu) setTimeout(() => { if (mySeq === seq && phase === 'roll') roll(); }, 1100);
-    else if (!isTouch()) { try { $('pgRollBtn').focus({ preventScroll: true }); } catch (e) {} }
+    else focusRoll();
     return;
   }
   if (c.type === 'ladder') {
@@ -1908,14 +1948,19 @@ function updTurnUI() {
   $('pgTop').style.setProperty('--pc', pl.color);
   $('pgTurnPawn').textContent = pl.pawn; $('pgTurnName').textContent = pl.name;
   const msg = {
-    roll: pl.cpu ? '🦉 Sowa rzuca kostką…' : 'Twoja kolej — rzuć kostką! 🎲',
+    roll: pl.cpu ? '🦉 Sowa rzuca kostką…' : (cfg.dice === 'real' ? 'Rzuć swoją kostką 🎲 i kliknij, ile wypadło:' : 'Twoja kolej — rzuć kostką! 🎲'),
     rolling: 'Kostka się toczy…', move: pl.name + ' idzie…', ask: pl.cpu ? '🦉 Sowa odpowiada…' : 'Przetłumacz słówko!',
     skip: '❄️ Czeka kolejkę', wait: '', end: '🏁 Koniec gry!', idle: ''
   }[phase] || '';
   $('pgTurnMsg').textContent = msg;
   const can = phase === 'roll' && !pl.cpu;
-  $('pgRollBtn').disabled = !can;
-  $('diceScene').classList.toggle('ready', can);
+  const real = realDice();
+  buildPips();
+  $('pgRollBtn').disabled = !can; $('pgRollBtn').hidden = real;
+  $('pgPips').hidden = !real; $('pgPips').classList.toggle('off', !can);
+  $('pgPips').querySelectorAll('.pg-pip').forEach(b => { b.disabled = !can; });
+  $('pgKeyHint').innerHTML = real ? 'albo klawisze <kbd>1</kbd>–<kbd>6</kbd>' : 'albo naciśnij <kbd>Spacja</kbd>';
+  $('diceScene').classList.toggle('ready', can && !real);
 }
 function updPlayers() {
   $('pgPlayers').classList.toggle('many', players.length > 4);
@@ -2013,8 +2058,14 @@ function syncToggles() {
   const s = $('sfxBtn'), v = $('voiceBtn');
   s.textContent = cfg.sfx ? '🎵 Dźwięki' : '🔇 Dźwięki'; s.classList.toggle('off', !cfg.sfx); s.setAttribute('aria-pressed', cfg.sfx ? 'true' : 'false');
   v.textContent = cfg.voice ? '🗣️ Lektor' : '🤐 Lektor'; v.classList.toggle('off', !cfg.voice); v.setAttribute('aria-pressed', cfg.voice ? 'true' : 'false');
+  const d = $('diceBtn');
+  if (d) { d.textContent = cfg.dice === 'real' ? '🎲 Kostka: prawdziwa' : '📱 Kostka: na ekranie'; d.setAttribute('aria-pressed', cfg.dice === 'real' ? 'true' : 'false'); d.title = 'Zmień: kostka w grze albo prawdziwa kostka (klikasz, ile wypadło oczek)'; }
   document.querySelectorAll('[data-sfx]').forEach(i => { i.checked = !!cfg.sfx; });
   document.querySelectorAll('[data-voice]').forEach(i => { i.checked = !!cfg.voice; });
+}
+function toggleDice() {
+  cfg.dice = cfg.dice === 'real' ? 'screen' : 'real'; saveCfg(); syncToggles();
+  if (inGame() && players.length) { updTurnUI(); if (phase === 'roll') focusRoll(); }
 }
 function toggleSfx() { cfg.sfx = !cfg.sfx; saveCfg(); syncToggles(); if (cfg.sfx) SFX.turn(); }
 function toggleVoice() { cfg.voice = !cfg.voice; saveCfg(); syncToggles(); if (!cfg.voice) { ttsQ.length = 0; try { speechSynthesis.cancel(); } catch (e) {} } }
@@ -2038,6 +2089,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (!$('pgEnd').hidden) return;
+  if (/^[1-6]$/.test(e.key) && realDice() && phase === 'roll' && !/^(INPUT|SELECT|TEXTAREA)$/.test(tag)) { e.preventDefault(); pipRoll(+e.key); return; }
   if ((e.key === ' ' || e.key === 'Enter') && !/^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(tag)) { e.preventDefault(); humanRoll(); }
 });
 
