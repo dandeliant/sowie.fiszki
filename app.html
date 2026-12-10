@@ -13140,10 +13140,35 @@ const _GAP_PH = {
   "somebody's": "(?:(?:the|a|an|my|your|his|her|its|our|their)\\s+)?[\\p{L}'’-]+", "someone's": "(?:(?:the|a|an|my|your|his|her|its|our|their)\\s+)?[\\p{L}'’-]+", "sb's": "[\\p{L}'’-]+", "one's": "[\\p{L}'’-]+",
   your: "(?:all\\s+)?(?:my|your|his|her|its|our|their|one's|[\\p{L}]+['’]s)",
   doing: "[\\p{L}]+ing",   // „it's no use doing” → dowolny czasownik z -ing
+  '-ing': "[\\p{L}]+ing",   // „Finish by -ing…” → „Finish by checking”
   '...': _GAP_ANY, '…': _GAP_ANY,   // „the first ... ever to” → „the first pupil ever to”
   yourself: '(?:myself|yourself|himself|herself|itself|ourselves|yourselves|themselves|oneself)',
   oneself: '(?:myself|yourself|himself|herself|itself|ourselves|yourselves|themselves|oneself)',
 };
+// Polskie zastępniki w hasłach („pomóc komuś”, „bać się czegoś”) — w zdaniu stoi konkretne słowo albo nic.
+['coś', 'czegoś', 'czemuś', 'czymś', 'kogoś', 'komuś', 'kimś', 'czyjś', 'czyjegoś', 'czyjemuś', 'czyimś', 'czyjąś', 'gdzieś', 'jakiś', 'jakieś', 'jakiegoś']
+  .forEach(w => { _GAP_PH[w] = _GAP_ANY; });
+const _GAP_PL_PH = /^(coś|czegoś|czemuś|czymś|kogoś|komuś|kimś|czyjś|czyjegoś|czyjemuś|czyimś|czyjąś|gdzieś|jakiś|jakieś|jakiegoś)$/i;
+// Warianty z nawiasu z wyborem: „(sandy/stony) beach” → „beach”, „sandy beach”, „stony beach” (najpierw bez nawiasu —
+// słowa z nawiasu zostają w zdaniu jako podpowiedź); „(hard-/soft-)boiled egg” → „boiled egg”, „hard-boiled egg”…;
+// „deska (do surfingu, do snowboardu)” → „deska”, „deska do surfingu”… Nawias bez wyboru zostaje (usuwa go _gapSentence).
+function _gapVariants(s) {
+  const m = /\(([^()]*(?:\/|,| lub | albo )[^()]*)\)/.exec(s);
+  if (!m) return [s];
+  const L = s.slice(0, m.index), R = s.slice(m.index + m[0].length), out = [..._gapVariants(L + ' ' + R)];
+  m[1].split(/[\/,]| lub | albo /).map(a => a.trim()).filter(Boolean)
+    .forEach(a => out.push(..._gapVariants(/-$/.test(a) ? L + a + R.replace(/^\s+/, '') : L + a + R)));
+  return out.map(x => x.replace(/\s+/g, ' ').trim()).filter((x, i, arr) => x && arr.indexOf(x) === i);
+}
+// Ukośnik między pojedynczymi słowami w zwrocie: „set somebody/something apart” → „set somebody apart”, „set something apart”;
+// „czuć się samotnym/samotną” → „czuć się samotnym”, „czuć się samotną” (ukośnik ze spacjami dzieli całe hasło — niżej).
+function _gapSlashWords(s, depth) {
+  const m = /(^|\s)([\p{L}'’-]+(?:\/[\p{L}'’-]+)+)(?=[\s.,!?…]|$)/u.exec(s);
+  if (!m || (depth | 0) > 2 || !/\s/.test(s.trim())) return [s];
+  const L = s.slice(0, m.index + m[1].length), R = s.slice(m.index + m[0].length), out = [];
+  m[2].split('/').forEach(a => out.push(..._gapSlashWords(L + a + R, (depth | 0) + 1)));
+  return out;
+}
 const _reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Wzorzec jednego wyrazu hasła: angielski — z odmianami (-s/-ed/-ing/-er/-est/-ly, y→i, e-drop,
 // podwojenie spółgłoski, formy nieregularne); polski — po temacie (końcówki fleksyjne).
@@ -13175,28 +13200,48 @@ function _gapSentence(sent, answer, polish, info) {
   const GAP = _GAP_HTML;
   const raw = String(sent);
   // Kandydaci: wszystkie warianty („a / b”, „a, b”, „lub”), bez nawiasów, także bez „to ” i przedimka.
-  const cands = [];
-  String(answer || '').split(/[,;/]| lub | albo /i).forEach(v => {
-    const c = v.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/[.!?…]+$/, '').replace(/\s+/g, ' ').trim();
+  // Najpierw warianty z nawiasu (_gapVariants), potem hasło jak dawniej; wielokropek = zastępnik („Przyjdź o… w…”).
+  // „late” — dopiero gdy nic innego nie pasuje: hasło od wielokropka („…is a great way to…”), po polsku bez „być / mieć”
+  // na początku i bez zastępników („pomóc komuś” → „pomóc”, „mieć nadzieję” → „nadzieję”).
+  const cands = [], late = [];
+  const add = (list, c) => { if (c && !cands.includes(c) && !late.includes(c)) list.push(c); };
+  const ans = String(answer || '');
+  // Przecinek przed „że / żeby / który…” należy do zwrotu („Jestem pewna, że…”) — najpierw całe hasło,
+  // potem dawny podział na każdym przecinku („kiedy, gdy”, „Nie sądzę, że” → „Nie sądzę”).
+  const SPLIT = /[;/]| lub | albo |,(?!\s*(?:że|żeby|aby|bo|gdy|kiedy|jeśli|jeżeli|który|która|które|którzy|gdzie|czy|that|which|who)(?=[\s.…]|$))/i;
+  const fulls = [..._gapVariants(ans).flatMap(v => _gapSlashWords(v)), ans], pieces = [];
+  [SPLIT, /[,;/]| lub | albo /i].forEach(re => fulls.forEach(full => pieces.push(...full.split(re))));
+  pieces.forEach(v => {
+    const lead = /^\s*(\.\.\.|…)/.test(v);
+    const c = v.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s*(\.\.\.|…)\s*/g, ' … ').replace(/^[\s.…]+/, '').replace(/[\s.!?…]+$/, '').replace(/\s+/g, ' ').trim();
     if (!c) return;
-    cands.push(c);
+    const list = lead ? late : cands;
+    add(list, c);
     const bare = c.replace(/^(to|be|a|an|the)\s+/i, '').trim();   // „be snowed under” → „I'm snowed under”
-    if (bare && bare !== c) cands.push(bare);
+    if (bare && bare !== c) add(list, bare);
+    if (polish) {
+      add(late, c.replace(/^(być|mieć)\s+/i, '').trim());
+      const noPh = c.split(' ').filter(t => !_GAP_PL_PH.test(t)).join(' ');
+      if (noPh && noPh !== c) { add(late, noPh); add(late, noPh.replace(/^(być|mieć)\s+/i, '').trim()); }
+    }
   });
   const B = "[\\p{L}\\p{N}'’]";   // znaki wyrazu (granica słowa także dla polskich liter)
   const DET = '(?:a|an|the|my|your|his|her|its|our|their|this|that|these|those|some|any)';
   const WRD = "[\\p{L}\\p{N}'’-]+";
-  // Przebiegi: dokładnie → z odmianami → z wtrąconymi słowami („do ten squats”, „think the offer over”)
-  for (const pass of ['exact', 'forms', 'loose']) {
-    for (const cand of cands) {
+  // Przebiegi: dokładnie → z odmianami → z polskimi zastępnikami („coś”, „komuś” = dowolne słowo) → z wtrąconymi słowami
+  // („do ten squats”, „think the offer over”); najpierw dla `cands`, potem dla `late`.
+  for (const list of [cands, late]) for (const pass of ['exact', 'forms', 'ph', 'loose']) {
+    for (const cand of list) {
       const toks = cand.split(' ');
+      if (pass === 'ph' && !toks.some(t => _GAP_PL_PH.test(t))) continue;
       const usePh = toks.some(t => !_GAP_PH[t.toLowerCase()]);   // samo „your” to hasło, nie zastępnik
       // Segmenty: wyrazy hasła (→ luka) i to, co zostaje widoczne (zastępniki, wtrącenia)
       const segs = [];
       toks.forEach((tok, ti) => {
         const low = tok.toLowerCase();
         // „… to do” / „… and do” na końcu hasła = dowolny czasownik („have the energy to do” → „… to finish”, „go and do” → „go and check”)
-        const ph = usePh && (_GAP_PH[low]
+        const plLit = (pass === 'exact' || pass === 'forms') && _GAP_PL_PH.test(low);   // najpierw dosłownie: „upuścił coś”
+        const ph = usePh && !plLit && (_GAP_PH[low]
           || (low === 'do' && ti === toks.length - 1 && ti > 0 && /^(to|and|not|should|somebody|someone|something|needn['’]t|daren['’]t)$/.test(toks[ti - 1].toLowerCase()) ? WRD : null));   // też „help somebody do”, „needn't do”
         if (ph) { segs.push({ lit: false, re: ph }); return; }
         const re = pass === 'exact' ? _reEsc(tok)
@@ -23751,7 +23796,7 @@ function boardPrintHtml() {
     title: 'Gra planszowa', icon: '🎲', sub: ekpSub(boardUnitKey), landscape: true, fields: false,
     opts: [{cls: 'bd-spl', label: '🇵🇱 Pola specjalne po polsku', on: true}],
     sel: [{label: '🔤 Na polach:', opts: [['bd-en', 'słowa ' + L.po], ['bd-pl', 'słowa po polsku (przetłumacz)'], ['bd-both', 'oba języki']]}],
-    instr: '<b>Zasady:</b> Rzuć kostką 🎲 i przesuń pionek. <span class="i-en">Przeczytaj słowo z pola na głos i powiedz, co znaczy po polsku</span><span class="i-pl">Powiedz ' + L.po + ', co jest na polu</span><span class="i-both">Przeczytaj słowo na głos i ułóż z nim zdanie</span> — pomyłka? Wracasz na poprzednie pole. Pola specjalne: ⏸️ tracisz kolejkę · 🎲 rzucasz jeszcze raz · ⬅️ ↩️ cofasz się · ⏩ 🚀 idziesz do przodu. Wygrywa ten, kto pierwszy dotrze do mety 🏆.',
+    instr: '<b>Zasady:</b> Rzuć kostką 🎲 i przesuń pionek. <span class="i-en">Przeczytaj słowo z pola na głos i powiedz, co znaczy po polsku</span><span class="i-pl">Powiedz ' + L.po + ', co jest na polu</span><span class="i-both">Przeczytaj słowo na głos i ułóż z nim zdanie</span> — pomyłka? Wracasz na poprzednie pole. Pola specjalne: ⏸️ tracisz kolejkę · 🎲 rzucasz jeszcze raz · ⬅️ ↩️ cofasz się · ⏩ 🚀 idziesz do przodu. Na metę trzeba wejść <b>dokładną</b> liczbą oczek — gdy wypadnie więcej, dochodzisz do mety i cofasz się o tyle pól, ile zostało oczek. Wygrywa ten, kto pierwszy dotrze do mety 🏆.',
     body: '<div class="bw">' + html + '</div>',
     css: '.ekp-hd{margin-bottom:2mm}.ekp-in{font-size:10pt;padding:1.6mm 3mm;margin-bottom:3mm}.bw{display:flex;justify-content:center}' +
       '.bg{display:grid;border:.6mm solid #222;border-radius:2mm;overflow:hidden}' +
