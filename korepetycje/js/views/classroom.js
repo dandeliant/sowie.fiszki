@@ -1,10 +1,12 @@
 /* ============================================================
    Korepetycje (Sowie Fiszki) — views/classroom.js
-   👁️ Ekran „Przy uczniu” (#/classroom) — jedyny ekran trybu przy uczniu
-   (ui/privacy.js). Pokazuje WYŁĄCZNIE: wybraną lekcję i jej ucznia (temat,
-   podsumowania, prace domowe, cele, materiały, historia), plan dnia
-   i tydzień, w których inni uczniowie to tylko „zajęte”.
+   📖 Ekran „Lekcja” (#/classroom; do 11.12.2026 „Przy uczniu”) — jedyny ekran
+   trybu lekcji (ui/privacy.js). Pokazuje WYŁĄCZNIE: wybraną lekcję i jej ucznia
+   (temat, plan z poprzedniej lekcji, prace domowe, cele, materiały), plan dnia
+   i tydzień, w których terminy innych uczniów to tylko ikona 📅 (bez słowa).
    NIGDY: kwot, płatności, zarobków, danych kontaktowych, notatek prywatnych.
+   Historia lekcji (wszystkie podsumowania) — tylko w pełnej wersji (profil ucznia
+   → „Historia zajęć”), decyzja właściciela z 11.12.2026.
    Lista innych uczniów („Zmień lekcję”) — dopiero po przytrzymaniu 2 s.
    ============================================================ */
 (function () {
@@ -20,7 +22,7 @@
   const icon = window.TF.icon;
 
   const KEY = 'kp_classroom_sel';
-  let weekOffset = 0, histAll = false;
+  let weekOffset = 0;
 
   /* ---------- wybrana lekcja / uczeń ---------- */
   function load() { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
@@ -59,7 +61,6 @@
     sel = sel || {};
     const l = sel.lessonId ? S().repo('lessons').byId(sel.lessonId) : null;
     save({ day: U.today(), lessonId: l ? l.id : null, studentId: l ? l.studentId : (sel.studentId || null) });
-    histAll = false;
   };
   CR.current = current;
   /** Faza dzisiejszych lekcji (przed / trwa / po) — ekran odświeża się tylko, gdy się zmieni */
@@ -73,6 +74,8 @@
 
   /* ---------- fragmenty ---------- */
   function timeRange(l) { return U.fmtTime(l.start) + '–' + U.fmtTime(C().lessonEndTime(l)); }
+  // termin innego ucznia / niedostępność — sama ikona, bez słowa (decyzja właściciela z 11.12.2026)
+  const BUSY = '<span class="cr-busy" role="img" aria-label="termin zajęty">📅</span>';
   function modeLabel(m) { return m === 'online' ? '💻 online' : '🏠 stacjonarnie'; }
   function lastSummaryBefore(s, l) {
     const lim = l ? l.date + l.start : '9999';
@@ -136,7 +139,7 @@
       const mine = sel ? l.id === sel.id : (cur.student && l.studentId === cur.student.id);
       return '<div class="cr-slot ' + (mine ? 'is-mine' : 'is-busy') + (C().isNow(l) ? ' is-now' : '') + '">' +
         '<span class="cr-slot__time">' + timeRange(l) + '</span>' +
-        '<span class="cr-slot__what">' + (mine ? U.esc(name(cur.student)) + (l.topic ? ' · ' + U.esc(l.topic) : '') : 'zajęte') + '</span></div>';
+        '<span class="cr-slot__what">' + (mine ? U.esc(name(cur.student)) + (l.topic ? ' · ' + U.esc(l.topic) : '') : BUSY) + '</span></div>';
     }).join('');
     return UI().card('Plan dnia', ls.length ? '<div class="cr-slots">' + rows + '</div>' : '<p class="dim small">Dziś nie ma zajęć.</p>', {
       subtitle: U.cap(U.DOW_LONG[U.dow(U.today())]) + ', ' + U.fmtDate(U.today(), 'day'),
@@ -201,27 +204,6 @@
     });
   }
 
-  function historyCard(s) {
-    const t = U.today();
-    const past = S().lessonsOf(s.id).filter((l) => live(l) && l.date <= t && (l.summary || l.status === 'done')).reverse();
-    const shown = histAll ? past : past.slice(0, 5);
-    const f = (k, label, v) => v ? '<div class="cr-hist__f"><span class="cr-k">' + label + '</span>' + U.esc(v) + '</div>' : '';
-    const body = shown.length ? '<div class="cr-hist">' + shown.map((l) => {
-      const sm = l.summary || {};
-      return '<div class="cr-hist__item">' +
-        '<div class="row-between"><b>' + U.esc(U.fmtDate(l.date, 'dow')) + ' · ' + U.fmtTime(l.start) + '</b>' +
-          '<button class="icon-btn icon-btn--sm" data-cr="summary" data-id="' + l.id + '" title="Edytuj podsumowanie">' + icon('edit', 14) + '</button></div>' +
-        '<div class="cr-hist__topic">' + U.esc(sm.topic || l.topic || l.subject || 'Zajęcia') +
-          (sm.grade ? ' <span class="badge badge--brand">Ocena: ' + U.esc(String(sm.grade).replace('-', '−')) + '</span>' : '') + '</div>' +
-        f('done', 'Co zrobiliśmy', sm.done) + f('perf', 'Jak poszło', sm.performance) + f('imp', 'Do poprawy', sm.improve) +
-        f('hw', 'Praca domowa', sm.homework) + f('next', 'Następnym razem', sm.next) +
-        '</div>';
-    }).join('') + '</div>' +
-      (past.length > 5 ? '<button class="btn btn--sm btn--ghost mt-3" data-cr="histAll">' + (histAll ? 'Pokaż mniej' : 'Pokaż wszystkie (' + past.length + ')') + '</button>' : '')
-      : '<p class="dim small">Po zakończeniu lekcji jej podsumowanie pojawi się tutaj.</p>';
-    return UI().card('Historia lekcji', body, { subtitle: past.length ? U.lessonsLabel(past.length) : '' });
-  }
-
   function weekCard(cur) {
     const base = U.addDays(U.startOfWeek(U.today()), weekOffset * 7);
     const sid = cur.student ? cur.student.id : null;
@@ -232,10 +214,10 @@
       S().lessonsOn(d).filter(live).forEach((l) => {
         items.push({ t: U.toMin(l.start), html: l.studentId === sid
           ? '<div class="cr-wk__ev is-mine"><b>' + U.fmtTime(l.start) + '</b> ' + U.esc(l.topic || l.subject || 'lekcja') + '</div>'
-          : '<div class="cr-wk__ev is-busy">' + timeRange(l) + ' · zajęte</div>' });
+          : '<div class="cr-wk__ev is-busy">' + timeRange(l) + ' ' + BUSY + '</div>' });
       });
       C().blocksOn(d).forEach((o) => {
-        items.push({ t: o.start, html: '<div class="cr-wk__ev is-busy">' + (o.block.allDay ? 'cały dzień' : U.toTime(o.start) + '–' + U.toTime(o.end)) + ' · zajęte</div>' });
+        items.push({ t: o.start, html: '<div class="cr-wk__ev is-busy">' + (o.block.allDay ? 'cały dzień' : U.toTime(o.start) + '–' + U.toTime(o.end)) + ' ' + BUSY + '</div>' });
       });
       items.sort((a, b) => a.t - b.t);
       days.push('<div class="cr-wk__day' + (d === U.today() ? ' is-today' : '') + '">' +
@@ -244,7 +226,7 @@
     }
     const label = weekOffset === 0 ? 'Ten tydzień' : U.fmtDate(base, 'short') + '–' + U.fmtDate(U.addDays(base, 6), 'short');
     return UI().card('Kalendarz tygodnia', '<div class="cr-wk">' + days.join('') + '</div>', {
-      subtitle: 'Inni uczniowie i niedostępność — jako „zajęte”',
+      subtitle: '📅 — inne terminy',
       action: '<div class="row"><button class="icon-btn icon-btn--sm" data-cr="week" data-d="-1" aria-label="Poprzedni tydzień">‹</button>' +
         '<button class="btn btn--sm btn--ghost" data-cr="week" data-d="0">' + U.esc(label) + '</button>' +
         '<button class="icon-btn icon-btn--sm" data-cr="week" data-d="1" aria-label="Następny tydzień">›</button></div>'
@@ -330,7 +312,7 @@
 
   /* ---------- widok ---------- */
   window.TF.Views.classroom = {
-    title: 'Przy uczniu',
+    title: 'Lekcja',
     subtitle: function () { return U.cap(U.DOW_LONG[U.dow(U.today())]) + ', ' + U.fmtDate(U.today(), 'day'); },
     render: function () {
       rendered = CR.stamp();
@@ -338,7 +320,7 @@
       const s = cur.student;
       return '<div class="cr">' +
         '<div class="section grid grid-2-1">' +
-          '<div class="col gap-4">' + hero(cur) + (s ? homeworkCard(s) + historyCard(s) : '') + '</div>' +
+          '<div class="col gap-4">' + hero(cur) + (s ? homeworkCard(s) : '') + '</div>' +
           '<div class="col gap-4">' + dayPlan(cur) + (s ? goalsCard(s) + materialsCard(s) : '') + '</div>' +
         '</div>' +
         '<div class="section">' + weekCard(cur) + '</div>' +
@@ -352,7 +334,6 @@
         const cur = current();
         if (what === 'summary') F().lessonSummary(b.getAttribute('data-id'), { safe: true });
         else if (what === 'planNext') planNext(cur);
-        else if (what === 'histAll') { histAll = !histAll; R().refresh(); }
         else if (what === 'week') { const d = Number(b.getAttribute('data-d')); weekOffset = d === 0 ? 0 : weekOffset + d; R().refresh(); }
         else if (what === 'hw') {
           S().repo('homework').update(b.getAttribute('data-id'), { status: b.getAttribute('data-st') });

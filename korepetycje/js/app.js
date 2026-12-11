@@ -704,7 +704,7 @@ window.TF = window.TF || {};
     ui.change('privacySetting', (el) => {
       const patch = {}; patch[el.name] = !!el.checked;
       S().setSetting(patch);
-      UI().toast('Zapisano', { type: 'ok', desc: 'Tryb przy uczniu: ' + (el.checked ? 'włączone' : 'wyłączone') });
+      UI().toast('Zapisano', { type: 'ok', desc: 'Tryb lekcji: ' + (el.checked ? 'włączone' : 'wyłączone') });
     });
 
     /* --- formularze --- */
@@ -1079,7 +1079,7 @@ window.TF = window.TF || {};
       if (!hasFiles(e)) return;
       e.preventDefault();
       if (e.target.closest && e.target.closest('#importDrop')) return; // obsłużone lokalnie
-      if (window.TF.Privacy && window.TF.Privacy.on()) return;        // 👁️ tryb przy uczniu
+      if (window.TF.Privacy && window.TF.Privacy.on()) return;        // 📖 tryb lekcji
       const file = e.dataTransfer.files[0];
       if (!file) return;
       if (!/\.json$/i.test(file.name) && file.type !== 'application/json') {
@@ -1097,7 +1097,7 @@ window.TF = window.TF || {};
     document.addEventListener('keydown', function (e) {
       const inField = !!(e.target && e.target.matches && e.target.matches('input, textarea, select, [contenteditable]'));
 
-      const privacy = !!(window.TF.Privacy && window.TF.Privacy.on());   // 👁️ tryb przy uczniu — bez skrótów
+      const privacy = !!(window.TF.Privacy && window.TF.Privacy.on());   // 📖 tryb lekcji — bez skrótów
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (privacy) return;

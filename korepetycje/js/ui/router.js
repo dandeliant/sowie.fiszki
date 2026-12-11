@@ -137,7 +137,7 @@ window.TF.Views = window.TF.Views || {};
 
   R.render = function () {
     let p = parse();
-    /* 👁️ Tryb przy uczniu (ui/privacy.js): działa tylko ekran „Przy uczniu” —
+    /* 📖 Tryb lekcji (ui/privacy.js): działa tylko ekran „Lekcja” (#/classroom) —
        każdy inny adres (wstecz w przeglądarce, link, skrót) wraca na niego */
     const PV = window.TF.Privacy;
     if (PV && PV.on() && !PV.allowed(p.view)) {

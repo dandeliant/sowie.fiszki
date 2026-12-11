@@ -1,12 +1,12 @@
 /* ============================================================
    Korepetycje (Sowie Fiszki) — ui/privacy.js
-   👁️ TRYB PRZY UCZNIU: bezpieczny widok, gdy uczeń siedzi obok.
+   📖 TRYB LEKCJI (do 11.12.2026 „Przy uczniu”): bezpieczny widok, gdy uczeń siedzi obok.
    • Włączony przy każdym otwarciu (ustawienie privacyOnOpen) i sam,
      gdy zaczyna się zaplanowana lekcja (privacyOnLessonStart).
    • Wtedy działa tylko ekran #/classroom (views/classroom.js) — router
      zawraca każdy inny adres, menu / wyszukiwarka / skróty / szybkie
      dodawanie są ukryte i wyłączone. Bez kwot, płatności i zarobków;
-     inni uczniowie tylko jako „zajęte”.
+     terminy innych uczniów tylko jako ikona 📅.
    • Pełna wersja: przytrzymanie przycisku 2 s (data-hold="unlock").
      To samo przytrzymanie odsłania listę uczniów („Zmień lekcję”).
    Nowy ekran pokazywany w tym trybie → dopisz go do ALLOWED (i niech nie
@@ -62,7 +62,7 @@ window.TF = window.TF || {};
     if (tr) Array.prototype.slice.call(tr.children).forEach(function (t) { t.remove(); });
   }
 
-  /** Włącz tryb przy uczniu. opts.lessonId — od razu ta lekcja; opts.silent — bez komunikatu */
+  /** Włącz tryb lekcji. opts.lessonId — od razu ta lekcja; opts.silent — bez komunikatu */
   P.enable = function (opts) {
     opts = opts || {};
     const was = on;
@@ -75,7 +75,7 @@ window.TF = window.TF || {};
     applyClass();
     if (opts.lessonId && window.TF.Classroom) window.TF.Classroom.select({ lessonId: opts.lessonId });
     if (R()) R().go('#/classroom');
-    if (!opts.silent && !was) UI().toast(opts.message || 'Tryb przy uczniu', { type: 'ok', desc: opts.desc || 'Pełna wersja: przytrzymaj 🔒 przez 2 sekundy.' });
+    if (!opts.silent && !was) UI().toast(opts.message || 'Tryb lekcji', { type: 'ok', desc: opts.desc || 'Pełna wersja: przytrzymaj 🔒 przez 2 sekundy.' });
   };
 
   /** Wyłącz (pełna wersja) — wraca do adresu sprzed włączenia */
@@ -146,7 +146,7 @@ window.TF = window.TF || {};
     window.addEventListener('blur', holdCancel);
   }
 
-  /* ---------- start lekcji → tryb przy uczniu ---------- */
+  /* ---------- start lekcji → tryb lekcji ---------- */
   function startMs(l) {
     const p = String(l.date).split('-'), m = U.toMin(l.start);
     return new Date(+p[0], +p[1] - 1, +p[2], Math.floor(m / 60), m % 60).getTime();
@@ -181,7 +181,7 @@ window.TF = window.TF || {};
       return;
     }
     if (!P.settings().onLessonStart) return;
-    P.enable({ lessonId: id, message: 'Zaczyna się lekcja', desc: 'Włączono tryb przy uczniu.' });
+    P.enable({ lessonId: id, message: 'Zaczyna się lekcja', desc: 'Włączono tryb lekcji.' });
   };
 
   /** Start aplikacji (App.afterBoot, przed routerem) */
