@@ -172,6 +172,7 @@ with c(nr, plik, ok) as (values
   ('112', 'demo-account-lock.sql',                pg_temp.fn('_is_demo_account') and pg_temp.trg('profiles_demo_guard') and pg_temp.trg('conversations_demo_lock')),
   ('113', 'motywakcja-data.sql',                  pg_temp.tab('public.motywakcja_data') and pg_temp.fn('motywakcja_save')),
   ('114', 'tutoring-student-share.sql',           pg_temp.tab('public.tutoring_student_shares') and pg_temp.fn('student_share_get')),
+  ('115', 'user-background-fx.sql',               pg_temp.col('profiles', 'bg_fx') and pg_temp.fn('set_my_background_fx') and pg_temp.body('_profiles_bg_guard', 'bg_fx')),
   ('x2', 'add-live-games.sql',                    pg_temp.fn('create_live_game')),
   ('x3', 'add-live-time-limit-and-score-rpc.sql', pg_temp.fn('update_live_player_score')),
   ('x4', 'fix-live-join-token.sql + fix-live-join-ambiguous.sql', pg_temp.fn('join_live_game')),

@@ -89,10 +89,11 @@ html[data-theme="paper"] .modal-overlay{background:rgba(60,40,20,.45);}
 @keyframes twinkle{0%,100%{opacity:.12;transform:scale(1)}50%{opacity:.65;transform:scale(1.4)}}
 .wrap{position:relative;z-index:1;width:100%;max-width:var(--card-w);display:flex;flex-direction:column;align-items:center;}
 /* 🖼️ Własne tło (#103) — rozmyte, przyciemnione, „za mgłą”; pod gwiazdkami i treścią */
-#userBg{position:fixed;inset:-40px;z-index:0;pointer-events:none;background-size:cover;background-position:center;background-repeat:no-repeat;filter:blur(10px) saturate(.6);opacity:0;transition:opacity .8s ease;}
-#userBg.on{opacity:.28;}
-html[data-theme="paper"] #userBg.on{opacity:.2;filter:blur(10px) saturate(.5) brightness(1.1);}
-body.sf-focus-on #userBg.on{opacity:.15;}
+/* 🎚️ suwaki tła (#115): --ubg-blur / --ubg-op / --ubg-sat / --ubg-bri ustawia sfUserBg; bez nich — domyślne motywu */
+#userBg{position:fixed;inset:-40px;z-index:0;pointer-events:none;background-size:cover;background-position:center;background-repeat:no-repeat;filter:blur(var(--ubg-blur,10px)) saturate(var(--ubg-sat,.6)) brightness(var(--ubg-bri,1));opacity:0;transition:opacity .8s ease;}
+#userBg.on{opacity:var(--ubg-op,.28);}
+html[data-theme="paper"] #userBg.on{opacity:var(--ubg-op,.2);filter:blur(var(--ubg-blur,10px)) saturate(var(--ubg-sat,.5)) brightness(var(--ubg-bri,1.1));}
+body.sf-focus-on #userBg.on{opacity:calc(var(--ubg-op,.28) * .55);}
 @media (prefers-reduced-motion:reduce){#userBg{transition:none;}}
 @media print{#userBg{display:none!important;}}
 .ubg-section{margin:14px 0 4px;padding:12px;border:1.5px solid var(--border);border-radius:14px;background:var(--surface2);text-align:left;}
@@ -106,6 +107,13 @@ body.sf-focus-on #userBg.on{opacity:.15;}
 .ubg-del{position:absolute;top:5px;right:5px;width:28px;height:28px;border-radius:50%;border:none;background:rgba(0,0,0,.62);color:#fff;font-size:.8rem;cursor:pointer;display:flex;align-items:center;justify-content:center;}
 .ubg-msg{font-size:.72rem;font-weight:700;min-height:16px;margin-top:8px;color:var(--muted);}
 .ubg-lock{font-size:.76rem;font-weight:700;color:var(--text);line-height:1.5;}
+.ubg-fx{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--surface);border:1.5px solid var(--border);}
+.ubg-fx-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;}
+.ubg-fx-title{font-size:.78rem;font-weight:800;color:var(--text);}
+.ubg-fx-row{display:grid;grid-template-columns:minmax(96px,auto) 1fr 64px;align-items:center;gap:8px;padding:5px 0;font-size:.74rem;font-weight:700;color:var(--text);}
+.ubg-fx-row input[type=range]{width:100%;min-width:0;accent-color:var(--accent);height:26px;margin:0;cursor:pointer;}
+.ubg-fx-val{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;font-size:.7rem;}
+@media (max-width:420px){.ubg-fx-row{grid-template-columns:1fr 56px;}.ubg-fx-row input[type=range]{grid-column:1 / -1;grid-row:2;}}
 .ubgm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-height:60vh;overflow:auto;}
 .ubgm-card{border:1.5px solid var(--border);border-radius:12px;background:var(--surface2);overflow:hidden;display:flex;flex-direction:column;}
 .ubgm-img{width:100%;aspect-ratio:16/10;background:#000 center/cover no-repeat;cursor:zoom-in;border:none;padding:0;}
@@ -30672,7 +30680,7 @@ function buildAlphaKeys(inputId, answer) {
     <!-- 🖼️ Moje tło (#103, Premium) — moduł WŁASNE TŁO niżej -->
     <div class="ubg-section" id="ubgSection" hidden>
       <div class="ubg-title">🖼️ Moje tło</div>
-      <div class="ubg-sub">Własny obrazek jako tło aplikacji — przyciemniony i lekko rozmyty, żeby nie rozpraszał. Najwyżej 2 obrazki. Widzi je też Twój nauczyciel, który może usunąć nieodpowiedni.</div>
+      <div class="ubg-sub">Własny obrazek jako tło aplikacji — przyciemniony i lekko rozmyty, żeby nie rozpraszał; suwakami pod obrazkami ustawisz rozmycie, widoczność, kolory i jasność. Najwyżej 2 obrazki. Widzi je też Twój nauczyciel, który może usunąć nieodpowiedni.</div>
       <div id="ubgBody"></div>
       <div class="ubg-msg" id="ubgMsg" aria-live="polite"></div>
       <input type="file" id="ubgFile" accept="image/*" hidden>
@@ -30871,7 +30879,59 @@ function buildAlphaKeys(inputId, answer) {
   }
   function applyActive() {
     const info = has() ? DB.getMyBackgroundInfo() : {};
-    return showPath(canUse() ? info.path : null);
+    const on = canUse() && !!info.path;
+    setVars(on ? fxFor(info.active) : null);
+    return showPath(on ? info.path : null);
+  }
+
+  // ── 🎚️ suwaki tła (#115, SW v1.305) ───────────
+  // fx = { b: rozmycie px, o: widoczność %, s: kolory %, l: jasność % } — osobno dla każdego tła.
+  // Na koncie (profiles.bg_fx → RPC set_my_background_fx); bez migracji #115 — na urządzeniu
+  // (localStorage 'fiszki_ubg_fx_<login>'). Brak wpisu = ustawienia domyślne motywu (CSS #userBg).
+  const FX = [
+    { k: 'b', lbl: '🌫️ Rozmycie', aria: 'Rozmycie tła', min: 0, max: 20, unit: ' px' },
+    { k: 'o', lbl: '👁️ Widoczność', aria: 'Widoczność tła', min: 5, max: 80, unit: '%' },
+    { k: 's', lbl: '🎨 Kolory', aria: 'Kolory tła', min: 0, max: 150, unit: '%' },
+    { k: 'l', lbl: '☀️ Jasność', aria: 'Jasność tła', min: 50, max: 150, unit: '%' },
+  ];
+  const fxDefault = () => document.documentElement.getAttribute('data-theme') === 'paper'
+    ? { b: 10, o: 20, s: 50, l: 110 } : { b: 10, o: 28, s: 60, l: 100 };
+  function fxNorm(v) {
+    if (!v || typeof v !== 'object') return null;
+    const d = fxDefault(), out = {};
+    FX.forEach(f => { const n = Math.round(+v[f.k]); out[f.k] = Number.isFinite(n) ? Math.min(f.max, Math.max(f.min, n)) : d[f.k]; });
+    return out;
+  }
+  const fxKey = () => 'fiszki_ubg_fx_' + (currentUser || '');
+  function fxLocal() {
+    try { const m = JSON.parse(localStorage.getItem(fxKey()) || '{}'); return (m && typeof m === 'object' && !Array.isArray(m)) ? m : {}; }
+    catch(e) { return {}; }
+  }
+  function fxLocalSet(id, fx) {
+    const m = fxLocal();
+    if (fx) m[id] = fx; else delete m[id];
+    try { if (Object.keys(m).length) localStorage.setItem(fxKey(), JSON.stringify(m)); else localStorage.removeItem(fxKey()); } catch(e) {}
+  }
+  function fxFor(id) {
+    if (!id) return null;
+    const m = (typeof DB !== 'undefined' && DB.getBackgroundFx) ? DB.getBackgroundFx() : null;
+    if (m && m[id]) return fxNorm(m[id]);
+    const l = fxLocal();
+    return l[id] ? fxNorm(l[id]) : null;
+  }
+  function setVars(fx) {
+    const el = layer(); if (!el) return;
+    const st = el.style;
+    if (!fx) { ['--ubg-blur', '--ubg-op', '--ubg-sat', '--ubg-bri'].forEach(p => st.removeProperty(p)); return; }
+    st.setProperty('--ubg-blur', fx.b + 'px');
+    st.setProperty('--ubg-op', String(fx.o / 100));
+    st.setProperty('--ubg-sat', String(fx.s / 100));
+    st.setProperty('--ubg-bri', String(fx.l / 100));
+  }
+  function fxTxt(f, x) {
+    if (f.k === 'b' && x === 0) return 'ostre';
+    if (f.k === 's' && x === 0) return 'szare';
+    return x + f.unit;
   }
   // Tło usunął nauczyciel / admin — powiedz raz
   function noticeRemoved() {
@@ -30924,6 +30984,7 @@ function buildAlphaKeys(inputId, answer) {
 
   // ── sekcja „🖼️ Moje tło” w oknie motywów ───────
   let _list = [], _prev = null, _sel = null, _busy = false, _thumbUrls = [];
+  let _fx = {}, _fx0 = {};   // 🎚️ ustawienia teł w oknie: robocze / zapisane (id → fx)
   const $ = id => document.getElementById(id);
   function msg(t, bad) { const m = $('ubgMsg'); if (m) { m.textContent = t || ''; m.style.color = bad ? 'var(--danger)' : 'var(--muted)'; } }
   function freeThumbs() { _thumbUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch(e) {} }); _thumbUrls = []; }
@@ -30947,7 +31008,8 @@ function buildAlphaKeys(inputId, answer) {
         + '<button type="button" class="ubg-del" data-ubgdel="' + r.id + '" title="Usuń to tło" aria-label="Usuń tło ' + (i + 1) + '">🗑️</button></div>';
     });
     if (_list.length < 2) html += opt('', '<span class="ubg-ico">➕</span><span class="ubg-lbl">Dodaj obrazek</span>', ' data-ubgadd="1"');
-    body.innerHTML = html + '</div>';
+    body.innerHTML = html + '</div><div id="ubgFx"></div>';
+    renderFx();
     for (const r of _list) {
       try {
         const b = await blobFor(r.thumb_path), el = $('ubgOpt_' + r.id);
@@ -30955,8 +31017,49 @@ function buildAlphaKeys(inputId, answer) {
       } catch(e) {}
     }
   }
+  // Suwaki wybranego tła (pod miniaturami) — zmiana = podgląd na żywo, zapis „Zastosuj”
+  function renderFx() {
+    const box = $('ubgFx'); if (!box) return;
+    const r = _list.find(x => x.id === _sel);
+    if (!r) { box.innerHTML = ''; return; }
+    const v = _fx[_sel] || fxDefault();
+    box.innerHTML = '<div class="ubg-fx"><div class="ubg-fx-head"><span class="ubg-fx-title">🎚️ Ustawienia: Tło ' + (_list.indexOf(r) + 1) + '</span>'
+      + '<button type="button" class="btn-sm" data-ubgfxreset="1"' + (_fx[_sel] ? '' : ' disabled') + '>↺ Domyślne</button></div>'
+      + FX.map(f => '<label class="ubg-fx-row"><span>' + f.lbl + '</span>'
+        + '<input type="range" min="' + f.min + '" max="' + f.max + '" step="1" value="' + v[f.k] + '" data-ubgfx="' + f.k + '" aria-label="' + f.aria + '">'
+        + '<span class="ubg-fx-val" id="ubgFxV_' + f.k + '">' + fxTxt(f, v[f.k]) + '</span></label>').join('')
+      + '</div>';
+  }
+  function onFxInput(e) {
+    const t = e.target;
+    if (!t || !t.hasAttribute || !t.hasAttribute('data-ubgfx') || !_sel) return;
+    const k = t.getAttribute('data-ubgfx'), f = FX.find(x => x.k === k);
+    if (!f) return;
+    const cur = Object.assign({}, _fx[_sel] || fxDefault());
+    cur[k] = Math.round(+t.value);
+    _fx[_sel] = fxNorm(cur);
+    const v = $('ubgFxV_' + k); if (v) v.textContent = fxTxt(f, _fx[_sel][k]);
+    const rb = document.querySelector('#ubgFx [data-ubgfxreset]'); if (rb) rb.disabled = false;
+    setVars(_fx[_sel]);
+    msg('Podgląd — kliknij „Zastosuj”, żeby zapisać.');
+  }
+  // Zapis zmienionych suwaków (przy „Zastosuj”): na koncie albo — bez migracji #115 — na urządzeniu
+  async function saveFx() {
+    const ids = new Set([...Object.keys(_fx), ...Object.keys(_fx0)]);
+    for (const id of ids) {
+      if (!_list.some(r => r.id === id)) continue;
+      const a = _fx[id] || null, b = _fx0[id] || null;
+      if (JSON.stringify(a) === JSON.stringify(b)) continue;
+      try {
+        const m = await DB.setMyBackgroundFx(id, a);
+        fxLocalSet(id, m === null ? a : null);
+      } catch(err) { toast('❌ ' + (err.message || err), 4000); }
+    }
+    _fx0 = JSON.parse(JSON.stringify(_fx));
+  }
   function previewSel() {
     const r = _list.find(x => x.id === _sel);
+    setVars(r ? (_fx[r.id] || null) : null);
     showPath(r ? r.path : null);
   }
   async function onClick(e) {
@@ -30973,6 +31076,7 @@ function buildAlphaKeys(inputId, answer) {
         idbDel([r.path, r.thumb_path]);
         if (_sel === r.id) _sel = null;
         if (_prev === r.id) _prev = null;   // baza odpięła aktywne tło
+        delete _fx[r.id]; delete _fx0[r.id]; fxLocalSet(r.id, null);
         msg('🗑️ Tło usunięte.');
         previewSel();
       } catch(err) { msg('❌ ' + (err.message || err), true); }
@@ -30980,6 +31084,10 @@ function buildAlphaKeys(inputId, answer) {
       return;
     }
     if (t.closest('[data-ubgadd]')) { const f = $('ubgFile'); if (f) { f.value = ''; f.click(); } return; }
+    if (t.closest('[data-ubgfxreset]')) {
+      if (_sel && _fx[_sel]) { delete _fx[_sel]; setVars(null); renderFx(); msg('Podgląd — kliknij „Zastosuj”, żeby zapisać.'); }
+      return;
+    }
     const o = t.closest('[data-ubg]');
     if (o) {
       _sel = o.getAttribute('data-ubg') || null;
@@ -31010,10 +31118,11 @@ function buildAlphaKeys(inputId, answer) {
       if (!has()) { sec.hidden = true; return; }
       sec.hidden = false; msg('');
       _prev = _sel = DB.getMyBackgroundInfo().active;
-      _list = [];
+      _list = []; _fx = {}; _fx0 = {};
       if (!sec._wired) {
         sec._wired = true;
         sec.addEventListener('click', onClick);
+        sec.addEventListener('input', onFxInput);
         const f = $('ubgFile'); if (f) f.addEventListener('change', onFile);
       }
       if (!hasPremiumAccess()) { render(); return; }
@@ -31023,16 +31132,19 @@ function buildAlphaKeys(inputId, answer) {
         if (l === null) { sec.hidden = true; return; }
         _list = l;
         if (_sel && !_list.some(x => x.id === _sel)) _sel = _prev = null;
+        _list.forEach(r => { const f = fxFor(r.id); if (f) _fx0[r.id] = f; });
+        _fx = JSON.parse(JSON.stringify(_fx0));
       } catch(err) { msg('❌ ' + (err.message || err), true); }
       render();
     },
     modalCancel: function(){
       if (!has()) return;
-      _sel = _prev; freeThumbs(); applyActive();
+      _sel = _prev; _fx = JSON.parse(JSON.stringify(_fx0)); freeThumbs(); applyActive();
     },
     modalSave: async function(){
       if (!has() || !hasPremiumAccess()) return;
       freeThumbs();
+      await saveFx();
       if (_sel === _prev) { applyActive(); return; }
       if (typeof sfDemoBlock === 'function' && sfDemoBlock()) { _sel = _prev; applyActive(); return; }
       try { await DB.setMyBackground(_sel); toast(_sel ? '🖼️ Tło ustawione!' : '🖼️ Tło wyłączone.', 2200); }

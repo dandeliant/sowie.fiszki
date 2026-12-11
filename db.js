@@ -36,6 +36,7 @@ const DB = (() => {
   let _hasGamesFree   = null;   // migracja #101: profiles.games_free („🎮 Wszystko od razu” od nauczyciela)
   let _hasOpenModes   = null;   // migracja #102: profiles.open_modes („🔓 Tryby od razu” od nauczyciela)
   let _hasUserBg      = null;   // migracja #103: profiles.bg_active + user_backgrounds („🖼️ Moje tło”)
+  let _hasBgFx        = null;   // migracja #115: profiles.bg_fx — suwaki tła (rozmycie, widoczność, kolory, jasność)
   let _hasStartMode   = null;   // migracja #89: profiles.start_mode („🚀 Tryb na start” od nauczyciela); null = profil niewczytany
   let _hasComboEpoch  = false;  // migracja #93: profiles.combo_epoch — po korekcie serii stara karta nie przywróci rekordu
   let _hasStatsEpoch  = false;  // migracja #97: profiles.stats_epoch — po korekcie celności stara karta nie przywróci liczników
@@ -105,6 +106,7 @@ const DB = (() => {
       openModes:     Array.isArray(row.open_modes) ? row.open_modes.filter(x => typeof x === 'string') : [],   // #102 — jw.
       bgActive:      row.bg_active     || null,   // #103 — aktywne tło (zmienia RPC set_my_background)
       bgRemovedAt:   row.bg_removed_at || null,   // #103 — tło usunął nauczyciel / admin
+      bgFx:          (row.bg_fx && typeof row.bg_fx === 'object' && !Array.isArray(row.bg_fx)) ? row.bg_fx : {},   // #115 — jw. (RPC set_my_background_fx)
       unitProgress
     };
   }
@@ -194,6 +196,7 @@ const DB = (() => {
     _hasGamesFree = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'games_free'));
     _hasOpenModes = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'open_modes'));
     _hasUserBg = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'bg_active'));
+    _hasBgFx = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'bg_fx'));
     _hasComboEpoch = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'combo_epoch'));
     _hasStatsEpoch = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'stats_epoch'));
     _bookPrefs = _bpNorm(_hasBookPrefs ? profRes.data.book_prefs : _bpLocal());
@@ -3603,6 +3606,26 @@ const DB = (() => {
     if (error) throw new Error(_ubgErr(error));
     if (_profile) _profile.bgActive = id || null;
   }
+  // 🎚️ Ustawienia teł z suwaków (#115): mapa { idTła: { b, o, s, l } } z profilu; null = brak migracji
+  // (aplikacja trzyma wtedy ustawienia na urządzeniu).
+  function getBackgroundFx() {
+    if (!_hasBgFx || !_profile) return null;
+    return _profile.bgFx || {};
+  }
+  // fx = { b, o, s, l } albo null (ustawienia domyślne). → cała mapa po zmianie; null = brak migracji #115.
+  async function setMyBackgroundFx(id, fx) {
+    if (!_userId) throw new Error('Musisz być zalogowany.');
+    _demoGuard();
+    if (!_hasBgFx) return null;
+    const { data, error } = await supabase.rpc('set_my_background_fx', { p_id: id, p_fx: fx || null });
+    if (error) {
+      if (/set_my_background_fx|bg_fx|schema cache|PGRST20[25]|42883/i.test(error.message || '')) { _hasBgFx = false; return null; }
+      throw new Error(_ubgErr(error));
+    }
+    const m = (data && typeof data === 'object' && !Array.isArray(data)) ? data : {};
+    if (_profile) _profile.bgFx = m;
+    return m;
+  }
   // Plik tła / miniatury (Blob) — prywatny bucket, tylko po zalogowaniu.
   async function downloadBackground(path) {
     const { data, error } = await supabase.storage.from(UBG_BUCKET).download(path);
@@ -6514,7 +6537,7 @@ const DB = (() => {
     purgeAvatars,
     // 🖼️ Własne tło (#103)
     hasUserBackgrounds, getMyBackgroundInfo, listMyBackgrounds, addMyBackground, deleteBackground,
-    deleteUserBackgrounds, setMyBackground, downloadBackground, signedBackgroundUrls, listStudentBackgrounds,
+    deleteUserBackgrounds, setMyBackground, getBackgroundFx, setMyBackgroundFx, downloadBackground, signedBackgroundUrls, listStudentBackgrounds,
     purgeUserBackgrounds,
     setMyNickname,
     clearUserNickname,
