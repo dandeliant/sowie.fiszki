@@ -154,7 +154,7 @@
   }
 
   // ── 🔗 Rodzic płaci (link od ucznia) ──
-  const S = { info: null, plan: null, consent: false, busy: false, err: '' };
+  const S = { info: null, plan: null, terms: false, consent: false, busy: false, err: '' };
   function newUntil(m) {
     let base = Math.max(Date.now(), Date.now() < PROMO_END.getTime() ? PROMO_END.getTime() : 0);
     if (S.info.until) base = Math.max(base, Date.parse(S.info.until));
@@ -178,9 +178,10 @@
     const p = plans.find(x => x.code === S.plan);
     if (p) {
       h += '<div class="sum"><div class="t">Do zapłaty: <b>' + zl(p.price_gr) + '</b></div><div class="u">Premium dla ' + esc(i.login) + ' do <b>' + dt(newUntil(p.months)) + '</b></div></div>';
-      h += '<label class="consent"><input type="checkbox" id="consent"' + (S.consent ? ' checked' : '') + '><span>Chcę, żeby Premium zaczęło działać <b>od razu</b> po opłaceniu. Przyjmuję do wiadomości, że wtedy tracę prawo do odstąpienia od umowy w ciągu 14 dni (<a href="/regulamin#par10" target="_blank" rel="noopener">Regulamin §10</a>).</span></label>';
+      h += '<label class="consent"><input type="checkbox" id="terms"' + (S.terms ? ' checked' : '') + '><span>Akceptuję <a href="/regulamin" target="_blank" rel="noopener">Regulamin</a> (zasady płatności i odstąpienia od umowy — <a href="/regulamin#par10" target="_blank" rel="noopener">§10</a>). Informacje o danych osobowych: <a href="/polityka" target="_blank" rel="noopener">Polityka prywatności</a>.</span></label>';
+      h += '<label class="consent"><input type="checkbox" id="consent"' + (S.consent ? ' checked' : '') + '><span>Chcę, żeby Premium zaczęło działać <b>od razu</b> po opłaceniu. Wiem, że jeśli w ciągu 14 dni odstąpię od umowy, zwrot zostanie pomniejszony o część za czas, w którym Premium już działało (<a href="/regulamin#par10" target="_blank" rel="noopener">Regulamin §10</a>).</span></label>';
       if (S.err) h += '<div class="msg err">' + esc(S.err) + '</div>';
-      h += '<button type="button" class="btn primary" id="pay"' + (!S.consent || S.busy ? ' disabled' : '') + '>' + (S.busy ? '⏳ Przechodzę do płatności…' : '💳 Zapłać BLIK-iem lub kartą — ' + zl(p.price_gr)) + '</button>';
+      h += '<button type="button" class="btn primary" id="pay"' + (!S.consent || !S.terms || S.busy ? ' disabled' : '') + '>' + (S.busy ? '⏳ Przechodzę do płatności…' : '💳 Zapłać BLIK-iem lub kartą — ' + zl(p.price_gr)) + '</button>';
       h += '<p class="muted center" style="margin:10px 0 0">Jednorazowa płatność, <b>bez automatycznego odnawiania</b>. Nie musisz zakładać konta.</p>';
     }
     h += '<ul class="perks"><li>📚 wszystkie tryby nauki i powtórki</li><li>🎮 gry ze słówkami</li><li>🖨️ drukowanie fiszek i kart pracy</li><li>🎤 ćwiczenia z wymowy</li></ul>';
@@ -189,7 +190,7 @@
   main.addEventListener('click', async ev => {
     const b = ev.target.closest('[data-plan]');
     if (b) { S.plan = b.getAttribute('data-plan'); renderLink(); return; }
-    if (ev.target.closest('#pay') && !S.busy && S.consent) {
+    if (ev.target.closest('#pay') && !S.busy && S.consent && S.terms) {
       S.busy = true; S.err = ''; renderLink();
       try {
         const r = await call({ action: 'checkout', kind: 'link', token: TOKEN, plan: S.plan, consent: true });
@@ -198,7 +199,10 @@
       } catch (e) { S.busy = false; S.err = e.message; renderLink(); }
     }
   });
-  main.addEventListener('change', ev => { if (ev.target.id === 'consent') { S.consent = ev.target.checked; renderLink(); } });
+  main.addEventListener('change', ev => {
+    if (ev.target.id === 'consent') { S.consent = ev.target.checked; renderLink(); }
+    if (ev.target.id === 'terms') { S.terms = ev.target.checked; renderLink(); }
+  });
 
   async function linkFlow() {
     let i;
