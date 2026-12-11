@@ -11784,10 +11784,12 @@ function openWordEditor(){
   setTimeout(() => document.getElementById('wordEditPl').focus(), 60);
   // Fiszki kontekstowe (#59) — wczytaj istniejące konteksty do edytora
   _ctxEditWordPl = wordPl;
-  _ctxEdit = (typeof DB.getContexts === 'function' ? DB.getContexts(currentBookId, wordPl) : [])
-    .map(c => ({ gap:c.gap||'', answer:c.answer||'', full:c.full||'', pl:c.pl||'' }));
+  const _ctxSrc = (typeof DB.getContexts === 'function' ? DB.getContexts(currentBookId, wordPl) : []);
+  _ctxEditStatic = _ctxSrc.some(c => c.src === 'static');
+  _ctxEdit = _ctxSrc.map(c => ({ gap:c.gap||'', answer:c.answer||'', full:c.full||'', pl:c.pl||'' }));
   renderCtxRows();
   const cmsg = document.getElementById('ctxMsg'); if (cmsg){ cmsg.textContent=''; cmsg.style.color=''; }
+  if (_ctxEditStatic) _ctxMsg('🧩 To zdania wbudowane (z pliku). Po zapisie Twoja wersja zastąpi je dla tego słówka.');
   // Bezpiecznik: bind eventow rekordera (idempotentne, robi nic jesli juz zbindowane)
   if (typeof _waBindEvents === 'function') _waBindEvents();
   // Inicjalizacja sekcji nagrywania (Phase C) — pokazuje status istniejącego nagrania
@@ -11834,6 +11836,7 @@ function ctxEditField(i, field, val){ if (_ctxEdit[i]) _ctxEdit[i][field] = val;
 function ctxAddRow(){ if (_ctxEdit.length >= 20){ _ctxMsg('⚠️ Limit 20 zdań na hasło.', 'var(--danger)'); return; } _ctxEdit.push({gap:'',answer:'',full:'',pl:''}); renderCtxRows(); const rows=document.querySelectorAll('#ctxList .ctx-row'); const last=rows[rows.length-1]; if(last){ last.querySelector('input,textarea')?.focus(); last.scrollIntoView({block:'nearest'});} }
 function ctxDelRow(i){ _ctxEdit.splice(i,1); renderCtxRows(); }
 function updateCtxCount(){ const el=document.getElementById('ctxCount'); if(el) el.textContent=_ctxEdit.length+'/20'; const add=document.getElementById('btnCtxAdd'); if(add) add.disabled=_ctxEdit.length>=20; }
+let _ctxEditStatic = false;   // edytor otwarty na zdaniach wbudowanych (contexts/<podręcznik>.json)
 function _ctxMsg(t,c){ const m=document.getElementById('ctxMsg'); if(m){ m.textContent=t; m.style.color=c||'var(--muted)'; } }
 function renderCtxRows(){
   const wrap = document.getElementById('ctxList'); if(!wrap) return;
@@ -11871,7 +11874,9 @@ async function saveContextsEdit(){
   const btn=document.getElementById('btnCtxSave'); btn.disabled=true; const old=btn.textContent; btn.textContent='⏳ Zapisuję…';
   try{
     await DB.saveContexts(currentBookId, _ctxEditWordPl, valid.map(c=>({gap:c.gap,answer:c.answer,full:c.full,pl:c.pl})));
-    _ctxMsg('✅ Zapisano '+valid.length+' zdań kontekstowych.','var(--success)');
+    _ctxMsg(!valid.length && _ctxEditStatic
+      ? '✅ Usunięto Twoje zdania. Przy następnym wejściu wrócą zdania wbudowane (z pliku).'
+      : '✅ Zapisano '+valid.length+' zdań kontekstowych.','var(--success)');
     delete _ctxBags[currentBookId+'|'+_ctxEditWordPl];   // reset shuffle-bag dla tego słowa
   }catch(e){ _ctxMsg('❌ '+(e.message||'Błąd zapisu'),'var(--danger)'); }
   finally{ btn.disabled=false; btn.textContent=old; }

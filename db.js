@@ -1590,26 +1590,69 @@ const DB = (() => {
   // ── FISZKI KONTEKSTOWE (word_contexts, migracja #59) ──────────────
   // Cache: 'bookId__wordPl' → [ {gap, answer, full, pl, ord, id}, ... ] (do 20).
   let _contexts = {};
+  // 🧩 Zdania z luką z plików statycznych contexts/<podręcznik>.json (bez obciążania bazy):
+  // { w: { "<słówko PL>": [[zdanie z ______, odpowiedź, tłumaczenie], …] } }; contexts/index.json mówi,
+  // które podręczniki mają plik (alias: kopia → oryginał). Zdania z bazy (word_contexts, #59 — edycje admina)
+  // mają pierwszeństwo dla danego słówka; słówko przemianowane przez admina szuka też pod pierwotną nazwą.
+  let _ctxIndexP = null;
+  const _ctxFileP = {};
+  function _ctxIndex() {
+    if (!_ctxIndexP) {
+      _ctxIndexP = fetch('contexts/index.json', { cache: 'no-cache' })
+        .then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(j => (j && j.books) ? j : { books: {} });
+    }
+    return _ctxIndexP;
+  }
+  async function _ctxStatic(bookId) {
+    const idx = await _ctxIndex();
+    if (!idx.books[bookId]) return null;
+    const file = (idx.alias && idx.alias[bookId]) || bookId;
+    if (!/^[A-Za-z0-9_-]+$/.test(file)) return null;
+    if (!_ctxFileP[file]) {
+      _ctxFileP[file] = fetch('contexts/' + file + '.json?v=' + (idx.v || 0))
+        .then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(j => { if (!j || !j.w) delete _ctxFileP[file]; return j && j.w ? j.w : null; });
+    }
+    return _ctxFileP[file];
+  }
+  const _ctxFromStatic = (rows) => (rows || []).filter(r => Array.isArray(r) && r[0] && r[1]).slice(0, 20).map((r, i) => ({
+    id: null, ord: i, gap: String(r[0]), answer: String(r[1]),
+    full: String(r[0]).replace(/_{3,}/, String(r[1])), pl: String(r[2] || ''), src: 'static'
+  }));
   async function loadContexts(bookId) {
     try {
-      const { data, error } = await supabase
-        .from('word_contexts')
-        .select('id, word_pl, ord, sentence_gap, answer, full_sentence, translation_pl')
-        .eq('book_id', bookId)
-        .order('word_pl').order('ord');
-      if (error) return; // brak migracji #59 → brak kontekstów (graceful)
+      const [res, stat] = await Promise.all([
+        supabase.from('word_contexts')
+          .select('id, word_pl, ord, sentence_gap, answer, full_sentence, translation_pl')
+          .eq('book_id', bookId)
+          .order('word_pl').order('ord')
+          .then(r => r, e => ({ data: null, error: e })),
+        _ctxStatic(bookId).catch(() => null)
+      ]);
       const map = {};
-      (data || []).forEach(r => {
+      // 1) pliki statyczne
+      if (stat) Object.keys(stat).forEach(pl => { const a = _ctxFromStatic(stat[pl]); if (a.length) map[bookId + '__' + pl] = a; });
+      // 2) baza (#59) nadpisuje całe słówko; brak migracji → same pliki
+      const db = {};
+      if (!res.error) (res.data || []).forEach(r => {
         const k = bookId + '__' + r.word_pl;
-        (map[k] = map[k] || []).push({ id:r.id, ord:r.ord, gap:r.sentence_gap, answer:r.answer, full:r.full_sentence, pl:r.translation_pl });
+        (db[k] = db[k] || []).push({ id:r.id, ord:r.ord, gap:r.sentence_gap, answer:r.answer, full:r.full_sentence, pl:r.translation_pl });
       });
+      Object.assign(map, db);
+      if (res.error && !stat) return; // brak migracji #59 i brak pliku → brak kontekstów (graceful)
       // scal do globalnego cache (nadpisz dany podręcznik)
       Object.keys(_contexts).forEach(k => { if (k.indexOf(bookId + '__') === 0) delete _contexts[k]; });
       Object.assign(_contexts, map);
     } catch (e) { console.warn('[DB] loadContexts:', e && e.message); }
   }
-  function getContexts(bookId, wordPl) { return _contexts[bookId + '__' + wordPl] || []; }
-  function hasContexts(bookId, wordPl) { return (_contexts[bookId + '__' + wordPl] || []).length > 0; }
+  function getContexts(bookId, wordPl) {
+    const a = _contexts[bookId + '__' + wordPl];
+    if (a && a.length) return a;
+    const orig = getOriginalPl(bookId, wordPl);   // słówko przemianowane przez admina — zdania spod pierwotnej nazwy
+    return (orig && _contexts[bookId + '__' + orig]) || [];
+  }
+  function hasContexts(bookId, wordPl) { return getContexts(bookId, wordPl).length > 0; }
   // Admin: zapisz komplet kontekstów dla słowa (zastępuje istniejące).
   async function saveContexts(bookId, wordPl, arr) {
     const clean = (arr || [])
