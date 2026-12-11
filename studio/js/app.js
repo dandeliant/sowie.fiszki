@@ -37,13 +37,14 @@
     srcIcon: (id) => M.sourceById(ST.data, id).icon,
     srcName: (id) => M.sourceById(ST.data, id).name,
     visibleSources: () => ST.data.settings.sources.filter((s) => !s.hidden),
-    rows: () => M.ledger(ST.data, ST.kp),
+    rows: () => M.ledger(ST.data, ST.kp, ST.sf),
     years() {
       const ys = new Set([now.getFullYear(), now.getFullYear() + 1]);
       Object.keys(ST.data.settings.params).forEach((y) => ys.add(+y));
       ST.data.incomes.concat(ST.data.costs).forEach((x) => { if (U.isDate(x.date)) ys.add(U.yearOf(x.date)); });
       ST.data.receipts.forEach((r) => ys.add(r.year));
       (ST.kp && ST.kp.payments || []).forEach((p) => { if (U.isDate(p.date)) ys.add(U.yearOf(p.date)); });
+      M.sfPayments(ST.sf).forEach((p) => { if (U.isDate(p.date)) ys.add(U.yearOf(p.date)); });
       return Array.from(ys).filter((y) => y > 2000 && y < 2100).sort((a, b) => b - a);
     },
     yearSelect(name, value) {
@@ -66,7 +67,16 @@
       let s = '📒 Korepetycje: ' + (kp.none ? 'brak danych na koncie' : n + ' ' + U.plural(n, ['wpłata', 'wpłaty', 'wpłat'])) + (when ? ' · wczytano ' + when : '');
       if (kp.loading) s += ' · odświeżam…';
       if (kp.error) s += ' · ⚠️ ' + kp.error;
-      return '<span class="' + (kp.error ? 'st-warn-text' : 'dim') + '">' + U.esc(s) + '</span>';
+      return '<span class="' + (kp.error ? 'st-warn-text' : 'dim') + '">' + U.esc(s) + '</span>' + H.sfLine();
+    },
+    sfLine() {
+      const sf = ST.sf;
+      if (!sf || sf.missing) return '';
+      if (sf.loading && !sf.orders) return ' <span class="dim">· 🦉 Premium: wczytuję…</span>';
+      const n = M.sfPayments(sf).filter((p) => !p.refunded).length;
+      let s = ' · 🦉 Płatności Premium: ' + n + ' ' + U.plural(n, ['wpłata', 'wpłaty', 'wpłat']);
+      if (sf.error) s += ' · ⚠️ ' + sf.error;
+      return '<span class="' + (sf.error ? 'st-warn-text' : 'dim') + '">' + U.esc(s) + '</span>';
     },
     kpBanner() {
       const kp = ST.kp, k = ST.data.settings.kp;
@@ -167,7 +177,7 @@
       if (a === 'closeSidebar') document.getElementById('app').classList.remove('is-sidebar-open');
       if (a === 'theme') { try { localStorage.setItem(THEME_KEY, t.getAttribute('data-theme-val')); } catch (x) {} App.applyTheme(); }
       if (a === 'quickAdd') quickAdd(t);
-      if (a === 'kpRefresh') ST.Cloud.loadKP();
+      if (a === 'kpRefresh') { ST.Cloud.loadKP(); if (ST.Cloud.loadSF) ST.Cloud.loadSF(); }
     });
     window.addEventListener('hashchange', App.render);
     if (window.matchMedia) {

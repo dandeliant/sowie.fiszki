@@ -74,6 +74,9 @@
       UI.check('', kp.countDemo, 'Licz także, gdy w Korepetycjach są dane demonstracyjne', { 'data-path': 'kp.countDemo', 'data-render': '1' }).replace(' name=""', '') + '</div>' +
       '<div class="form-grid mt-3">' + UI.field('Licz wpłaty od dnia', inp('kp.from', kp.from, { type: 'date', 'data-render': '1' }), 'Puste = wszystkie. Np. data rozpoczęcia działalności.') + '</div>' +
       '<p class="small mt-3">' + H.kpLine() + ' <button class="btn btn--xs" data-shell="kpRefresh">↻ Odśwież</button></p>' +
+      '<h3 class="mt-4 mb-2">🦉 Płatności za Premium (Sowie Fiszki)</h3><div class="col gap-2">' +
+      UI.check('', d.settings.sf.include, 'Licz opłacone zamówienia Premium (BLIK / karta przez Stripe) jako przychody (źródło A)', { 'data-path': 'sf.include', 'data-render': '1' }).replace(' name=""', '') + '</div>' +
+      '<div class="form-grid mt-3">' + UI.field('Licz płatności od dnia', inp('sf.from', d.settings.sf.from, { type: 'date', 'data-render': '1' }), 'Puste = wszystkie. Tryb testowy Stripe nigdy się nie liczy; zwrot — „nie liczy się”.') + '</div>' +
       '<p class="tiny dim mt-2">Studio tylko czyta Korepetycje — nic w nich nie zmienia. Wpłatę możesz pominąć w Przychodach („Pomiń”). Rachunek z wpłaty: Przychody → „🧾 Rachunek” albo link <code>studio.html#/receipts/new?kpPayment=…</code>.</p>';
 
     const todo = new Set(P.todo || []);

@@ -1918,6 +1918,16 @@ const DB = (() => {
     if (!_profile.planExpiresAt) return false;  // permanent
     const exp = new Date(_profile.planExpiresAt);
     if (exp > new Date()) return false;  // jeszcze aktywny
+    // #116: decyduje czas serwera (zegar urządzenia może się spieszyć — nie zabieramy opłaconego Premium)
+    {
+      const r = await supabase.rpc('expire_my_plan');
+      if (!r.error) {
+        if (r.data === true) { _profile.plan = 'free'; _profile.planExpiresAt = null; return true; }
+        try { await refreshMyPlan(); } catch (e) {}
+        return false;
+      }
+      if (!_missing116(r.error)) { console.warn('[downgrade]', r.error.message); return false; }
+    }
     const { error } = await supabase
       .from('profiles')
       .update({ plan: 'free', plan_expires_at: null })
@@ -2830,6 +2840,153 @@ const DB = (() => {
     if (data && data.error) throw new Error(data.message || data.error);
     return data || {};
   }
+  // ── 💳 Płatności za Premium (#116, Edge Function „payments”, Stripe — BLIK i karta) ──
+  // Model „wpłata za okres” (bez automatycznego obciążania). Kwotę liczy baza, Premium dolicza baza
+  // po potwierdzeniu płatności przez Stripe. Błąd: Error z polem code ('closed', 'test', 'missing', …).
+  async function payCall(action, payload) {
+    const { data, error } = await supabase.functions.invoke('payments', { body: Object.assign({ action }, payload || {}) });
+    if (error) {
+      let msg = error.message || 'Błąd serwera.', code = '';
+      try {
+        const body = error.context && typeof error.context.json === 'function' ? await error.context.json() : null;
+        if (body && body.message) msg = body.message;
+        if (body && body.error) code = body.error;
+      } catch (e) { /* zostaje ogólny komunikat */ }
+      if (/Failed to send|FunctionsFetchError|not found|404/i.test(msg)) { msg = 'Płatności nie są jeszcze uruchomione.'; code = code || 'missing'; }
+      throw Object.assign(new Error(msg), { code });
+    }
+    if (data && data.error) throw Object.assign(new Error(data.message || data.error), { code: data.error });
+    return data || {};
+  }
+  const _missing116 = e => /pay_plans|pay_settings|pay_link|redeem_premium_code|pay_my_orders|my_premium_history|pay_admin_|premium_codes|expire_my_plan|PGRST20[025]|42P01|42883/i.test(((e && e.code) || '') + ' ' + ((e && e.message) || ''));
+  function _payErr(e) {
+    const m = ((e && e.message) || '') + ' ' + ((e && e.hint) || '');
+    if (/DEMO_ACCOUNT/.test(m)) return DEMO_MSG;
+    if (/TOO_MANY/.test(m)) return 'Za dużo prób — spróbuj za godzinę.';
+    if (/PERMANENT/.test(m)) return 'Masz już Premium bez limitu czasu — nie musisz nic płacić.';
+    if (/NOT_ALLOWED/.test(m)) return 'Tylko administrator.';
+    if (/AUTH/.test(m)) return 'Zaloguj się ponownie.';
+    if (/BAD_MONTHS|BAD_QTY|BAD_PLAN|BAD_DATE/.test(m)) return 'Nieprawidłowe dane.';
+    return (e && e.message) || 'Błąd serwera.';
+  }
+  // Cennik i stan sprzedaży: { ready, test, open, openFrom, plans:[{code, months, price_gr, label}], missing? }.
+  // Bez Edge Function → cennik z bazy (ready:false); bez migracji #116 → missing:'migration'.
+  let _payCfg = null, _payCfgAt = 0;
+  async function payConfig(force) {
+    if (!force && _payCfg && Date.now() - _payCfgAt < 5 * 60e3) return _payCfg;
+    let cfg;
+    try { cfg = await payCall('config'); }
+    catch (e) {
+      try {
+        const [a, b] = await Promise.all([
+          supabase.from('pay_plans').select('code, months, price_gr, label, sort').eq('active', true).order('sort'),
+          supabase.from('pay_settings').select('open_from').eq('id', 1).maybeSingle()
+        ]);
+        if (a.error) throw a.error;
+        const openFrom = (b.data && b.data.open_from) || '2027-02-01T00:00:00+01:00';
+        cfg = { ready: false, test: false, plans: a.data || [], openFrom, open: Date.now() >= Date.parse(openFrom), missing: 'function' };
+      } catch (e2) {
+        cfg = { ready: false, test: false, plans: [], openFrom: '2027-02-01T00:00:00+01:00', open: false, missing: 'migration' };
+      }
+    }
+    _payCfg = cfg; _payCfgAt = Date.now();
+    return cfg;
+  }
+  // Rozpoczęcie płatności → { url } (strona Stripe). opts: { kind, plan, targets?, qty?, consent }
+  async function payCheckout(opts) {
+    if (!_userId) throw new Error('Zaloguj się ponownie.');
+    _demoGuard();
+    return payCall('checkout', opts || {});
+  }
+  // Link dla rodzica (uczeń): { token, expires_at, url } albo null (brak migracji).
+  async function payLinkCreate() {
+    if (!_userId) throw new Error('Zaloguj się ponownie.');
+    _demoGuard();
+    const { data, error } = await supabase.rpc('pay_link_create');
+    if (error) { if (_missing116(error)) return null; throw new Error(_payErr(error)); }
+    const d = data || {};
+    return Object.assign({}, d, { url: location.origin + '/platnosc.html?l=' + d.token });
+  }
+  // Kod podarunkowy → { months, until } (profil od razu z nowym planem).
+  async function redeemPremiumCode(code) {
+    if (!_userId) throw new Error('Zaloguj się ponownie.');
+    _demoGuard();
+    const { data, error } = await supabase.rpc('redeem_premium_code', { p_code: String(code || '') });
+    if (error) { if (_missing116(error)) throw new Error('Kody podarunkowe nie są jeszcze włączone.'); throw new Error(_payErr(error)); }
+    const d = data || {};
+    if (d.error === 'BAD_CODE') throw new Error('Nie ma takiego kodu — sprawdź, czy dobrze go przepisałeś.');
+    if (d.error === 'USED') throw new Error('Ten kod został już wykorzystany.');
+    if (d.error === 'USED_BY_YOU') throw new Error('Ten kod już aktywowałeś na swoim koncie.');
+    if (_profile && d.until) { _profile.plan = 'premium'; _profile.planExpiresAt = d.until; }
+    return d;
+  }
+  async function payMyOrders() {
+    if (!_userId) return null;
+    const { data, error } = await supabase.rpc('pay_my_orders');
+    if (error) { if (_missing116(error)) return null; throw new Error(_payErr(error)); }
+    return Array.isArray(data) ? data : [];
+  }
+  async function myPremiumHistory() {
+    if (!_userId) return null;
+    const { data, error } = await supabase.rpc('my_premium_history');
+    if (error) { if (_missing116(error)) return null; throw new Error(_payErr(error)); }
+    return Array.isArray(data) ? data : [];
+  }
+  // Odświeżenie planu z bazy (po powrocie z płatności / wpisaniu kodu na innym urządzeniu).
+  async function refreshMyPlan() {
+    if (!_userId || !_profile) return null;
+    const { data, error } = await supabase.from('profiles').select('plan, plan_expires_at').eq('id', _userId).maybeSingle();
+    if (error || !data) return null;
+    _profile.plan = data.plan; _profile.planExpiresAt = data.plan_expires_at || null;
+    return { plan: data.plan, planExpiresAt: data.plan_expires_at || null };
+  }
+  const getPlanExpiresAt = () => (_profile && _profile.planExpiresAt) || null;
+  // Premium „na stałe” (admin, plan teacher, Premium bez daty końca) — za takie konto się nie płaci.
+  const _payPermanent = (p) => !!(p && (p.is_admin || p.plan === 'teacher' || (p.plan === 'premium' && !p.plan_expires_at)));
+  function isPlanPermanent() {
+    return !!_profile && (_profile.isAdmin || _profile.plan === 'teacher' || (_profile.plan === 'premium' && !_profile.planExpiresAt));
+  }
+  // Nauczyciel: uczniowie do opłacenia — jego klasy z uczniami + „Bez klasy” (konta, które sam utworzył).
+  // [{ id, name, students:[{ id, username, nickname, plan, planExpiresAt, permanent }] }]
+  async function payMyStudents() {
+    if (!_userId) return [];
+    const classes = await loadClasses();
+    const ids = new Set();
+    classes.forEach(c => (c.class_members || []).forEach(m => ids.add(m.user_id)));
+    const own = await supabase.from('profiles').select('id').eq('created_by', _userId).limit(2000);
+    (own.data || []).forEach(p => ids.add(p.id));
+    ids.delete(_userId);
+    const list = [...ids], profs = {};
+    for (let i = 0; i < list.length; i += 200) {
+      const { data, error } = await supabase.from('profiles')
+        .select('id, username, nickname, plan, plan_expires_at, is_admin, is_teacher, is_parent').in('id', list.slice(i, i + 200));
+      if (error) throw new Error(error.message);
+      (data || []).forEach(p => { profs[p.id] = p; });
+    }
+    const isStudent = p => p && !p.is_admin && !p.is_teacher && !p.is_parent;
+    const map = p => ({ id: p.id, username: p.username, nickname: p.nickname || '', plan: p.plan,
+      planExpiresAt: p.plan_expires_at || null, permanent: _payPermanent(p) });
+    const byName = (a, b) => String(a.username).localeCompare(String(b.username), 'pl');
+    const used = new Set();
+    const out = classes.map(c => ({ id: c.id, name: c.name,
+      students: (c.class_members || []).map(m => profs[m.user_id]).filter(isStudent).map(p => { used.add(p.id); return map(p); }).sort(byName) }))
+      .filter(c => c.students.length);
+    const rest = Object.values(profs).filter(p => isStudent(p) && !used.has(p.id)).map(map).sort(byName);
+    if (rest.length) out.push({ id: null, name: 'Bez klasy', students: rest });
+    return out;
+  }
+  // Admin
+  async function _payAdminRpc(fn, args) {
+    const { data, error } = await supabase.rpc(fn, args || {});
+    if (error) { if (_missing116(error)) return null; throw new Error(_payErr(error)); }
+    return data;
+  }
+  const payAdminOrders = (from, to, limit) => _payAdminRpc('pay_admin_orders', { p_from: from || null, p_to: to || null, p_limit: limit || 200 });
+  const payAdminSetPlan = (code, priceGr, active) => _payAdminRpc('pay_admin_set_plan', { p_code: code, p_price_gr: priceGr == null ? null : Math.round(priceGr), p_active: active == null ? null : !!active }).then(r => { _payCfg = null; return r; });
+  const payAdminSetOpenFrom = (iso) => _payAdminRpc('pay_admin_set_open_from', { p_open_from: iso }).then(r => { _payCfg = null; return r; });
+  const payAdminCreateCodes = (months, n, note) => _payAdminRpc('pay_admin_create_codes', { p_months: months, p_n: n, p_note: note || null });
+  const payAdminCodes = (limit) => _payAdminRpc('pay_admin_codes', { p_limit: limit || 100 });
+
   // ── Panel kosztów AI (migracja #79, admin). null = brak migracji ──
   const _missing79 = e => /ai_usage_daily|ai_usage_top|ai_limits|ai_settings|tokens_in|PGRST20[02]|42P01|42703|42883/i.test(((e && e.code) || '') + ' ' + ((e && e.message) || ''));
   async function aiCostStats(days = 30) {
@@ -6537,6 +6694,9 @@ const DB = (() => {
     purgeAvatars,
     // 🖼️ Własne tło (#103)
     hasUserBackgrounds, getMyBackgroundInfo, listMyBackgrounds, addMyBackground, deleteBackground,
+    payConfig, payCheckout, payLinkCreate, redeemPremiumCode, payMyOrders, myPremiumHistory, refreshMyPlan,
+    getPlanExpiresAt, isPlanPermanent, payMyStudents,
+    payAdminOrders, payAdminSetPlan, payAdminSetOpenFrom, payAdminCreateCodes, payAdminCodes,
     deleteUserBackgrounds, setMyBackground, getBackgroundFx, setMyBackgroundFx, downloadBackground, signedBackgroundUrls, listStudentBackgrounds,
     purgeUserBackgrounds,
     setMyNickname,

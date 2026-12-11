@@ -12,17 +12,18 @@
 - **Hosting:** Vercel → **https://sowiefiszki.com** (custom domain, od 29.04.2026; wcześniej GitHub Pages)
 - **Backend:** Supabase (auth + Postgres + RLS), projekt `kofenaaeleyhwhbkytcz`
 - **Charakter:** osoba fizyczna prowadząca Platformę; **model freemium** (30-dniowy trial Premium → Free / Premium po opłacie). Wcześniej projekt był non-commercial — od ~2026-04-29 przygotowywany do monetyzacji.
-- **Service Worker:** aktualnie `v1.305` (`CACHE_NAME` w `sw.js`). Format `vMAJOR.NNN` (3-cyfrowy minor z zerami wiodącymi): `v1.263` → `v1.264` … `v1.999` → `v2.000`.
-- **Promocja Premium:** **wszyscy zalogowani użytkownicy mają Premium za darmo do 31.01.2027** (override po stronie kodu w `db.js isPremium()` — `isPromoActive()` zwraca `true` gdy `Date.now() < 2027-02-01 00:00`; ta sama data w `notesownik/notesownik-cloud.js`, `sowiemysli/sowiemysli-cloud.js`, `korepetycje/korepetycje-cloud.js`, `actomind/actomind-cloud.js`, `test-skaner-gate.js`, Edge Function `supabase/functions/ai/index.ts` (AI w Kreatorze testów) i `teacher.html` (kafelki Premium) — `PROMO_END`, a dla ActoMind także w bazie: `_actomind_premium` w `actomind-data.sql`, #105). Po 31.01.2027 promocja (przedłużona 25.10.2026 z 31.10, potem 17.11.2026 z 30.11.2026) samoczynnie wygasa — wraca normalna logika: nowi użytkownicy mają 30-dniowy trial gratis, reszta przechodzi na Free.
+- **Service Worker:** aktualnie `v1.306` (`CACHE_NAME` w `sw.js`). Format `vMAJOR.NNN` (3-cyfrowy minor z zerami wiodącymi): `v1.263` → `v1.264` … `v1.999` → `v2.000`.
+- **Promocja Premium:** **wszyscy zalogowani użytkownicy mają Premium za darmo do 31.01.2027** (override po stronie kodu w `db.js isPremium()` — `isPromoActive()` zwraca `true` gdy `Date.now() < 2027-02-01 00:00`; ta sama data w `notesownik/notesownik-cloud.js`, `sowiemysli/sowiemysli-cloud.js`, `korepetycje/korepetycje-cloud.js`, `actomind/actomind-cloud.js`, `test-skaner-gate.js`, Edge Function `supabase/functions/ai/index.ts` (AI w Kreatorze testów) i `teacher.html` (kafelki Premium) — `PROMO_END`, a dla ActoMind także w bazie: `_actomind_premium` w `actomind-data.sql`, #105; 💳 płatności: `platnosc.html` `PROMO_END` i w bazie `pay_settings.promo_end` / `open_from`, #116). Po 31.01.2027 promocja (przedłużona 25.10.2026 z 31.10, potem 17.11.2026 z 30.11.2026) samoczynnie wygasa — wraca normalna logika: nowi użytkownicy mają 30-dniowy trial gratis, reszta przechodzi na Free.
 
 ## 📚 Dokumentacja szczegółowa (`docs/`)
 
 Ten plik to skrót. Szczegóły funkcji są w `docs/` — **przed zmianą danej funkcji znajdź jej opis Grepem** (np. nazwę funkcji JS, tabeli lub pliku) i przeczytaj tylko ten fragment:
-- `docs/MIGRACJE.md` — migracje #1–#115: tabele, RPC, RLS, API db.js, UI.
+- `docs/MIGRACJE.md` — migracje #1–#116: tabele, RPC, RLS, API db.js, UI.
 - `docs/FUNKCJE.md` — Fiszki/FSRS i „Opanowane”, XP, Ignoruj, oceny, tryb skupienia, nakładki świąteczne (🎃 Halloween, 🇵🇱 11 listopada), AI (OpenAI, rozmowy, głos), pupil, rankingi, statystyki, SEO, koszty i terminy, status funkcji, skrypty (sync, kopia zapasowa).
 - `docs/GRAMMAR-CITY.md` — Grammar City 3D (silnik, auta, mapy, sklep, policja, pory roku…).
 - `docs/GRY-INNE.md` — gry i losowanki z INNE, Wyścig słówek 3D, blokada gier, gry z listy unitów, nazwa „Karty do gry”.
 - `docs/ODZYSKIWANIE-HASLA.md` — 🔑 odzyskiwanie hasła e-mailem (#98): jak działa i wdrożenie krok po kroku (Brevo, Edge Function `account`, sekrety).
+- `docs/PLATNOSCI.md` — 💳 płatności za Premium (#116): wdrożenie Stripe (BLIK + karta), Edge Function `payments`, webhook, test i start sprzedaży.
 
 Po dodaniu funkcji dopisz jej opis do właściwego pliku w `docs/` (nie do CLAUDE.md); tutaj tylko zasady i pułapki, które trzeba znać przy każdej zmianie.
 
@@ -46,7 +47,7 @@ Po dodaniu funkcji dopisz jej opis do właściwego pliku w `docs/` (nie do CLAUD
 
 ## 🗄️ Migracje SQL do Supabase
 
-- Ostatnia: **#115** (`user-background-fx.sql`). Pełna lista z opisami: `docs/MIGRACJE.md`.
+- Ostatnia: **#116** (`premium-payments.sql`). Pełna lista z opisami: `docs/MIGRACJE.md`.
 - Nowa migracja: sprawdź wolny numer na świeżym `origin/main`, plik idempotentny (`if not exists`, `create or replace`, `drop … if exists`), dopisz wiersz w `sprawdz-migracje.sql` i opis w `docs/MIGRACJE.md`, testuj na PGlite.
 - Kod klienta działa bez nowej migracji (fail-soft: `null` = brak migracji → UI chowa funkcję).
 - **Zawsze przypominaj użytkownikowi** o uruchomieniu nowej migracji w Supabase, kiedy tworzysz nową.
@@ -129,6 +130,7 @@ Po dodaniu funkcji dopisz jej opis do właściwego pliku w `docs/` (nie do CLAUD
 - **🎯 Złe odpowiedzi w pytaniach zamkniętych (SW v1.295)** — zawsze przez wspólny `distractors.js`: w app.html `sfWrongs(ans, field, n, prompt)` (rozdział → cały podręcznik, bez synonimów), w osobnych plikach `generateDistractors(correct, słówkaRozdziału, n, field, { wide: sfBookPool(bookId), prompt })`. Nie losuj złych odpowiedzi z całej listy — uczniowie zgadywali po wyglądzie. Opis: docs/FUNKCJE.md „🎯 Podobne złe odpowiedzi”.
 - **🛡️ Tylko admin (decyzja właściciela z 8.12.2026, „kiedyś rozważę Premium”)** — 📒 Korepetycje i 📅 Rezerwacja zajęć (`ADMIN_ONLY` w `korepetycje/korepetycje-cloud.js`; publiczna `rezerwacja.html` dla rodziców działa dalej), 🎭 ActoMind (`ADMIN_ONLY` w `actomind/actomind-cloud.js` — rola z profilu PRZED `actomind_status`, żeby nie uruchomić darmowego miesiąca; nie-admin ma „📥 Pobierz kopię moich danych”), 🟢 Teraz online (`ONLINE_ADMIN_ONLY` w app.html — podgląd; sygnały obecności wysyłają nadal wszyscy). Kafelki: `.tile.admin` w teacher.html, `data-admin-tile` w INNE (`applyAppsLock`), `#ppOnlineTile` w panelu opiekuna. Baza (#104/#105) nadal pozwala nauczycielom Premium — tylko bramki w aplikacji. Powrót do Premium = flagi `false` + klasy kafelków + opisy. Testy: harness Korepetycji domyślnie admin (`?role=teacher` — bramka, `kor-t-adminonly.js`), ActoMind `am-t-gate.js?case=adminonly&user=T|S|A`, testy funkcji ActoMind z `user=A`, app: `app-t-adminonly.js`.
 - **🔒 Konto demonstracyjne `uczen` (#112, SW v1.297)** — login i hasło `uczen123` są publiczne na ekranie logowania. Konto się uczy, zbiera XP i jest w rankingach, ale nie zmienia ksywki / grafiki / tła / imienia pupila, nie usuwa się i nie pisze do admina. Nowa funkcja, w której uczeń zapisuje coś widocznego dla innych albo wysyłanego do admina → w db.js `_demoGuard()`, w app.html `if (sfDemoBlock(msgEl)) return;`, w bazie trigger `_demo_no_write` / warunek `_is_demo_account()`. Hasła baza nie blokuje (Supabase Auth) — nie dodawaj uczniom zmiany hasła bez wyjątku dla demo. Opis: docs/MIGRACJE.md #112.
+- **💳 Płatności za Premium (#116, SW v1.306)** — Stripe Checkout przez Edge Function `payments` (Verify JWT **wyłączone**; klucze tylko w Supabase Secrets). Kwotę i nowe `plan_expires_at` liczy wyłącznie baza (`pay_order_create` z cennika `pay_plans`, `pay_fulfill` → `_premium_extend`) — nigdy nie przyjmuj kwoty ani daty z przeglądarki. Nowe źródło przedłużenia Premium → przez `_premium_extend` (wpis w `premium_grants`). Nowy rodzaj zakupu → `kind` w CHECK `pay_orders`, `pay_order_create`, `KIND_DESC` w funkcji, `payTabs` / `PAY_KIND` w app.html i `SF_KIND` w Studio. Klucz testowy → kupuje tylko admin; przed `pay_settings.open_from` zakup widzi tylko admin. Powrót na Free po końcu planu: `expire_my_plan()` (czas serwera). Wdrożenie: docs/PLATNOSCI.md. Opis: docs/FUNKCJE.md „💳 Płatności za Premium”.
 - **CRLF/LF warnings przy commicie na Windows** — normalne, ignoruj.
 - **RLS zwraca pustą listę** — brak polityki. Zawsze dodawaj `.select()` po UPDATE żeby wykryć ciche blokady.
 - **Polskie znaki w tytule commita** — HEREDOC ich nie escape'uje. Używaj ASCII w tytule.

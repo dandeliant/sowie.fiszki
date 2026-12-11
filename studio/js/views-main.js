@@ -114,7 +114,7 @@
   };
 
   /* ======================= PRZYCHODY ======================= */
-  const WHY = { off: 'liczenie wyłączone', demo: 'dane demo', before: 'przed datą „od”', skip: 'pominięta' };
+  const WHY = { off: 'liczenie wyłączone', demo: 'dane demo', before: 'przed datą „od”', skip: 'pominięta', refund: 'zwrot' };
   V.income = function (el) {
     const d = ST.data, f = ST.ui.income, Y = ST.ui.year;
     const all = H.rows();
@@ -123,7 +123,7 @@
     const total = U.sum(rows.filter((r) => r.counted), (r) => r.amount);
     const srcOpts = [['', 'Wszystkie źródła']].concat(d.settings.sources.map((s) => [s.id, M.sourceLabel(d, s.id)]));
     const monthOpts = [['', 'Cały rok']].concat(U.MONTHS.map((n, i) => [String(i + 1), n]));
-    const originOpts = [['', 'Wszystkie'], ['manual', 'Wpisane ręcznie'], ['kp', 'Z Korepetycji'], ['receipt', 'Z rachunków'], ['notcounted', 'Niezliczane']];
+    const originOpts = [['', 'Wszystkie'], ['manual', 'Wpisane ręcznie'], ['kp', 'Z Korepetycji'], ['sf', 'Płatności Premium'], ['receipt', 'Z rachunków'], ['notcounted', 'Niezliczane']];
     const line = (r) => {
       let badges = '', acts = '';
       if (r.kind === 'kp') {
@@ -132,6 +132,11 @@
           (r.why === 'skip' ? '<button class="btn btn--xs btn--ghost" data-act="kpUnskip" data-id="' + esc(r.id) + '" title="Licz tę wpłatę jako przychód">Licz</button>'
             : (r.counted ? '<button class="btn btn--xs btn--ghost" data-act="kpSkip" data-id="' + esc(r.id) + '" title="Nie licz tej wpłaty w Studio (np. to nie przychód z działalności)">Pomiń</button>' : '')) +
           '<a class="btn btn--xs btn--ghost" href="korepetycje.html#/payments" title="Otwórz w Korepetycjach">↗</a>';
+      } else if (r.kind === 'sf') {
+        badges = '<span class="badge badge--brand" title="Płatność za Premium przez Stripe — tylko do odczytu">🦉 płatność online</span>' +
+          (!r.counted ? ' <span class="badge">nie liczy się: ' + WHY[r.why] + '</span>' : '') +
+          (r.sf.fee ? ' <span class="badge" title="Prowizja Stripe — koszt, wpisz go w Kosztach zbiorczo z wyciągu Stripe">prowizja ' + money(r.sf.fee) + '</span>' : '');
+        acts = '<a class="btn btn--xs btn--ghost" href="app.html?go=premium" title="Zamówienia w Sowich Fiszkach (⭐ Premium → 🛠️ Ustawienia)">↗</a>';
       } else if (r.kind === 'manual') {
         acts = (r.receiptId ? '' : '<button class="btn btn--xs" data-act="incReceipt" data-id="' + esc(r.id) + '" title="Wystaw rachunek do tego przychodu">🧾 Rachunek</button>') +
           '<button class="btn btn--xs btn--ghost" data-act="incEdit" data-id="' + esc(r.id) + '" title="Edytuj">✏️</button>' +
@@ -168,7 +173,7 @@
       if (!b) return;
       const a = b.getAttribute('data-act'), id = b.getAttribute('data-id');
       if (a === 'add') V.incomeForm();
-      if (a === 'kpRefresh') ST.Cloud.loadKP();
+      if (a === 'kpRefresh') { ST.Cloud.loadKP(); if (ST.Cloud.loadSF) ST.Cloud.loadSF(); }
       if (a === 'csv') U.download('studio-przychody-' + Y + (f.month ? '-' + U.pad(f.month) : '') + '.csv', M.csvIncomes(ST.data, rows), 'text/csv;charset=utf-8');
       if (a === 'kpSkip') ST.App.commit((dd) => { dd.kpSkip[id] = true; });
       if (a === 'kpUnskip') ST.App.commit((dd) => { delete dd.kpSkip[id]; });

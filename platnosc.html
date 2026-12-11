@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1f3a5f">
+<title>Płatność za Premium — Sowie Fiszki</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<!--
+  💳 Płatność za Premium (#116) — sowiefiszki.com/platnosc
+  · ?l=<token>              — 🔗 rodzic płaci za konto ucznia (link z aplikacji: ⭐ Premium → 🔗 Rodzic płaci), bez logowania
+  · ?o=<zamówienie>&sid=…   — powrót ze Stripe po płatności (potwierdzenie: akcja „confirm” w Edge Function „payments”)
+  · ?o=<zamówienie>&cancel=1 — płatność przerwana
+  Ceny, kwotę i datę końca Premium liczy baza (pay_order_create / pay_fulfill). PROMO_END — jak w db.js (koniec promocji).
+  Wszystkie ścieżki bezwzględne (/…).
+-->
+<style>
+  :root {
+    --bg: #f3efe6; --paper: #fffdf9; --ink: #1c2330; --ink-2: #4a5263; --muted: #7d8291; --rule: #ebe5d8; --rule-2: #ddd5c4;
+    --navy: #1f3a5f; --navy-2: #2d5283; --gold: #b08a3e; --gold-2: #e5c886; --cream: #fff8ea;
+    --ok: #1d6b45; --ok-bg: #e4f2e9; --warn: #8a5a0b; --warn-bg: #fbf0d9; --bad: #9b2c2c; --bad-bg: #f9e5e2;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --shadow: 0 1px 2px rgba(28,35,48,.04), 0 10px 30px -18px rgba(31,58,95,.28);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; color: var(--ink); font: 15.5px/1.6 var(--sans);
+    background: radial-gradient(1200px 500px at 50% -120px, #e8e0cf 0%, rgba(232,224,207,0) 70%), var(--bg); min-height: 100vh; }
+  a { color: var(--navy-2); }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 22px 16px 36px; }
+  .brand { display: flex; align-items: center; justify-content: center; gap: 8px; font: 600 1.05rem var(--serif); color: var(--navy); text-decoration: none; margin-bottom: 14px; }
+  .card { background: var(--paper); border: 1px solid var(--rule); border-radius: 16px; box-shadow: var(--shadow); padding: 24px 20px; }
+  .center { text-align: center; }
+  h1 { font: 600 1.5rem/1.25 var(--serif); margin: 6px 0 8px; color: var(--ink); }
+  .big { font-size: 2.6rem; line-height: 1; }
+  .lead { color: var(--ink-2); margin: 0 0 14px; }
+  .who { background: var(--cream); border: 1px solid var(--gold-2); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; }
+  .who b { color: var(--navy); }
+  .muted { color: var(--muted); font-size: .86rem; }
+  .label { font: 700 .72rem var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 16px 0 8px; }
+  .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .plan { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border-radius: 12px;
+    border: 2px solid var(--rule-2); background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+  .plan.on { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(45,82,131,.15); }
+  .plan .n { font-size: .78rem; font-weight: 700; color: var(--ink-2); }
+  .plan .p { font: 700 1.12rem var(--serif); }
+  .plan .m { font-size: .7rem; color: var(--muted); }
+  .plan .s { position: absolute; top: -10px; right: -4px; font-size: .66rem; font-weight: 800; padding: 2px 7px; border-radius: 99px; background: var(--ok); color: #fff; }
+  .sum { margin: 16px 0 10px; padding: 12px 14px; border-radius: 12px; background: var(--ok-bg); border: 1px solid #bcdcc8; }
+  .sum .t { font-size: 1.02rem; } .sum .t b { font-size: 1.2rem; color: var(--ok); }
+  .sum .u { font-size: .86rem; color: var(--ink-2); margin-top: 3px; }
+  .consent { display: flex; gap: 10px; align-items: flex-start; font-size: .82rem; color: var(--ink-2); line-height: 1.5; margin: 10px 0 14px; cursor: pointer; }
+  .consent input { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; accent-color: var(--navy); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 700 .9rem var(--sans); padding: 10px 16px; border-radius: 999px;
+    border: 1px solid var(--rule-2); background: #fff; color: var(--ink); cursor: pointer; text-decoration: none; }
+  .btn.primary { width: 100%; padding: 14px 18px; font-size: 1rem; background: var(--navy); border-color: var(--navy); color: #fff; }
+  .btn.primary:disabled { opacity: .45; cursor: not-allowed; }
+  .btn:hover { border-color: var(--navy); }
+  .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+  .msg { margin: 10px 0; padding: 10px 12px; border-radius: 10px; font-size: .88rem; }
+  .msg.err { background: var(--bad-bg); color: var(--bad); }
+  .msg.warn { background: var(--warn-bg); color: var(--warn); }
+  .test { background: var(--warn-bg); border: 1px dashed var(--gold); color: var(--warn); border-radius: 10px; padding: 8px 12px; font-size: .82rem; margin-bottom: 14px; }
+  .perks { margin: 14px 0 0; padding: 0 0 0 4px; list-style: none; font-size: .88rem; color: var(--ink-2); }
+  .perks li { margin: 3px 0; }
+  .foot { text-align: center; font-size: .78rem; color: var(--muted); margin-top: 18px; line-height: 1.6; }
+  .spin { display: inline-block; width: 34px; height: 34px; border: 3px solid var(--rule-2); border-top-color: var(--navy); border-radius: 50%; animation: sp 0.9s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  @media (max-width: 400px) { .plan .p { font-size: 1rem; } .card { padding: 20px 14px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="brand" href="/">🦉 Sowie Fiszki</a>
+  <main class="card" id="main"><div class="center"><span class="spin"></span><p class="muted">Wczytuję…</p></div></main>
+  <div class="foot">
+    Płatność obsługuje <b>Stripe</b> — nie widzimy ani nie zapisujemy danych karty.<br>
+    <a href="/regulamin">Regulamin</a> · <a href="/polityka">Polityka prywatności</a> · pytania: <a href="mailto:sowie.fiszki@gmail.com">sowie.fiszki@gmail.com</a><br>
+    © 2026 Sowie Fiszki
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/supabase-config.js"></script>
+<script>
+(function () {
+  'use strict';
+  const PROMO_END = new Date('2027-02-01T00:00:00');   // koniec promocji — jak w db.js
+  const main = document.getElementById('main');
+  const q = new URLSearchParams(location.search);
+  const ORDER = q.get('o') || '', SID = q.get('sid') || '', CANCEL = q.get('cancel') === '1';
+  const TOKEN = (q.get('l') || '').toLowerCase().replace(/[^0-9a-f]/g, '').slice(0, 24);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const zl = gr => (Number(gr || 0) / 100).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' zł';
+  const dt = d => d ? new Date(d).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const months = n => n + ' ' + (n === 1 ? 'miesiąc' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'miesiące' : 'miesięcy');
+  // Czy użytkownik jest zalogowany w tej przeglądarce (powrót do aplikacji zamiast strony głównej)
+  const loggedIn = (() => { try { return Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k)); } catch (e) { return false; } })();
+  const appBack = (view) => loggedIn ? '<a class="btn" href="/app.html?premium=' + view + '">← Wróć do Sowich Fiszek</a>' : '<a class="btn" href="/">← Strona Sowich Fiszek</a>';
+
+  async function call(body) {
+    if (!window.supabase || !window.supabase.functions) throw new Error('Brak połączenia z serwerem — odśwież stronę.');
+    const { data, error } = await window.supabase.functions.invoke('payments', { body });
+    if (error) {
+      let msg = '';
+      try { const ctx = error.context; if (ctx && typeof ctx.json === 'function') { const j = await ctx.json(); msg = (j && (j.message || j.error)) || ''; } } catch (e) {}
+      if (!msg && /Failed to send|fetch/i.test(error.message || '')) msg = 'Płatności nie są jeszcze uruchomione albo brak połączenia z internetem.';
+      throw new Error(msg || error.message || 'Coś poszło nie tak — spróbuj za chwilę.');
+    }
+    return data;
+  }
+  function state(icon, title, html, extra) {
+    main.innerHTML = '<div class="center"><div class="big">' + icon + '</div><h1>' + title + '</h1>' + (html ? '<p class="lead">' + html + '</p>' : '') + (extra || '') + '</div>';
+  }
+
+  // ── Powrót ze Stripe ──
+  async function confirmFlow() {
+    if (CANCEL) {
+      state('↩️', 'Płatność przerwana', 'Nic nie zostało pobrane. Możesz spróbować jeszcze raz.',
+        '<div class="row">' + (TOKEN ? '<a class="btn" href="/platnosc.html?l=' + TOKEN + '">💳 Wróć do płatności</a>' : appBack('buy')) + '</div>');
+      return;
+    }
+    state('<span class="spin"></span>', 'Sprawdzam płatność…', 'To potrwa tylko chwilę.');
+    let st = null, tries = 0;
+    while (tries++ < 24) {
+      try { st = await call({ action: 'confirm', order: ORDER, sid: SID }); }
+      catch (e) { if (tries >= 3) { state('⚠️', 'Nie udało się sprawdzić płatności', esc(e.message) + '<br>Jeśli płatność przeszła, Premium pojawi się automatycznie.', '<div class="row">' + appBack('history') + '</div>'); return; } }
+      if (st && st.status !== 'pending') break;
+      await new Promise(r => setTimeout(r, 2500));
+    }
+    if (!st) return;
+    const test = st.test ? '<div class="test">🧪 Tryb testowy — pieniądze nie zostały pobrane.</div>' : '';
+    if (st.status === 'paid') {
+      let what = '';
+      if (st.kind === 'gift') what = st.qty === 1 ? 'Kod podarunkowy jest gotowy.' : 'Kody podarunkowe (' + st.qty + ') są gotowe.';
+      else if (st.kind === 'students') what = 'Premium dla uczniów: <b>' + st.qty + '</b> (+' + months(st.months) + ' dla każdego).';
+      else if (st.until) what = 'Premium' + (st.login ? ' dla konta <b>' + esc(st.login) + '</b>' : '') + ' działa do <b>' + dt(st.until) + '</b>.';
+      else what = 'Premium zostało przedłużone o ' + months(st.months) + '.';
+      const promo = Date.now() < PROMO_END.getTime() && st.kind !== 'gift'
+        ? '<p class="muted">🎁 Do ' + dt(new Date(PROMO_END.getTime() - 1)) + ' Premium jest za darmo dla wszystkich — opłacony czas liczy się od końca promocji.</p>' : '';
+      const codes = st.kind === 'gift' ? '<p class="muted">Kody znajdziesz w aplikacji: <b>⭐ Premium → 📜 Wpłaty i kody</b>.</p>' : '';
+      const parent = TOKEN ? '<p class="muted">Dziękujemy! Uczeń zobaczy Premium po ponownym otwarciu aplikacji. Możesz zamknąć tę stronę.</p>' : '';
+      state('✅', 'Dziękujemy! Płatność przyjęta', what, test + promo + codes + parent + '<p class="muted">Potwierdzenie płatności wyśle Stripe na podany adres e-mail. Kwota: <b>' + zl(st.amount_gr) + '</b>.</p><div class="row">' + appBack('history') + '</div>');
+    } else if (st.status === 'pending') {
+      state('⏳', 'Czekamy na potwierdzenie banku', 'Premium pojawi się automatycznie, gdy bank potwierdzi płatność (zwykle kilka minut). Możesz zamknąć tę stronę.', test + '<div class="row">' + appBack('history') + '</div>');
+    } else if (st.status === 'refunded') {
+      state('↩️', 'Płatność zwrócona', 'Ta płatność została zwrócona.', '<div class="row">' + appBack('history') + '</div>');
+    } else {
+      state('✖', 'Płatność nie doszła do skutku', 'Nic nie zostało pobrane albo bank odrzucił płatność. Możesz spróbować jeszcze raz.',
+        test + '<div class="row">' + (TOKEN ? '<a class="btn" href="/platnosc.html?l=' + TOKEN + '">💳 Spróbuj ponownie</a>' : appBack('buy')) + '</div>');
+    }
+  }
+
+  // ── 🔗 Rodzic płaci (link od ucznia) ──
+  const S = { info: null, plan: null, consent: false, busy: false, err: '' };
+  function newUntil(m) {
+    let base = Math.max(Date.now(), Date.now() < PROMO_END.getTime() ? PROMO_END.getTime() : 0);
+    if (S.info.until) base = Math.max(base, Date.parse(S.info.until));
+    const d = new Date(base); d.setMonth(d.getMonth() + m); return d;
+  }
+  function renderLink() {
+    const i = S.info, plans = i.plans || [];
+    const name = '<b>' + esc(i.login) + '</b>' + (i.nickname ? ' (' + esc(i.nickname) + ')' : '');
+    const now = i.until && Date.parse(i.until) > Date.now() ? 'Premium do <b>' + dt(i.until) + '</b>' : 'plan <b>Free</b>';
+    let h = '<div class="center"><div class="big">⭐</div><h1>Premium w Sowich Fiszkach</h1><p class="lead">Uczeń prosi o opłacenie Premium — wszystkich trybów nauki, gier, drukowania i ćwiczeń z mówienia.</p></div>';
+    if (i.test) h += '<div class="test">🧪 Tryb testowy płatności — karta testowa 4242 4242 4242 4242. Płacić może tylko administrator.</div>';
+    h += '<div class="who">👤 Konto: ' + name + '<br><span class="muted">Teraz: ' + now + '</span></div>';
+    if (Date.now() < PROMO_END.getTime()) h += '<p class="muted">🎁 Do ' + dt(new Date(PROMO_END.getTime() - 1)) + ' Premium jest za darmo dla wszystkich. Opłacony czas doliczymy <b>po</b> zakończeniu promocji.</p>';
+    if (!plans.some(p => p.code === S.plan)) S.plan = (plans.find(p => p.months === 6) || plans[0] || {}).code;
+    const base = plans.find(p => p.months === 1);
+    h += '<div class="label">Na jak długo?</div><div class="plans">' + plans.map(p => {
+      const save = base && p.months > 1 ? Math.round((1 - p.price_gr / p.months / base.price_gr) * 100) : 0;
+      return '<button type="button" class="plan' + (p.code === S.plan ? ' on' : '') + '" data-plan="' + esc(p.code) + '"><span class="n">' + esc(p.label) + '</span><span class="p">' + zl(p.price_gr) + '</span>' +
+        '<span class="m">' + (p.months > 1 ? zl(Math.round(p.price_gr / p.months)) + ' / mies.' : '&nbsp;') + '</span>' + (save >= 5 ? '<span class="s">−' + save + '%</span>' : '') + '</button>';
+    }).join('') + '</div>';
+    const p = plans.find(x => x.code === S.plan);
+    if (p) {
+      h += '<div class="sum"><div class="t">Do zapłaty: <b>' + zl(p.price_gr) + '</b></div><div class="u">Premium dla ' + esc(i.login) + ' do <b>' + dt(newUntil(p.months)) + '</b></div></div>';
+      h += '<label class="consent"><input type="checkbox" id="consent"' + (S.consent ? ' checked' : '') + '><span>Chcę, żeby Premium zaczęło działać <b>od razu</b> po opłaceniu. Przyjmuję do wiadomości, że wtedy tracę prawo do odstąpienia od umowy w ciągu 14 dni (<a href="/regulamin#par10" target="_blank" rel="noopener">Regulamin §10</a>).</span></label>';
+      if (S.err) h += '<div class="msg err">' + esc(S.err) + '</div>';
+      h += '<button type="button" class="btn primary" id="pay"' + (!S.consent || S.busy ? ' disabled' : '') + '>' + (S.busy ? '⏳ Przechodzę do płatności…' : '💳 Zapłać BLIK-iem lub kartą — ' + zl(p.price_gr)) + '</button>';
+      h += '<p class="muted center" style="margin:10px 0 0">Jednorazowa płatność, <b>bez automatycznego odnawiania</b>. Nie musisz zakładać konta.</p>';
+    }
+    h += '<ul class="perks"><li>📚 wszystkie tryby nauki i powtórki</li><li>🎮 gry ze słówkami</li><li>🖨️ drukowanie fiszek i kart pracy</li><li>🎤 ćwiczenia z wymowy</li></ul>';
+    main.innerHTML = h;
+  }
+  main.addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-plan]');
+    if (b) { S.plan = b.getAttribute('data-plan'); renderLink(); return; }
+    if (ev.target.closest('#pay') && !S.busy && S.consent) {
+      S.busy = true; S.err = ''; renderLink();
+      try {
+        const r = await call({ action: 'checkout', kind: 'link', token: TOKEN, plan: S.plan, consent: true });
+        if (r && r.url) { location.href = r.url; return; }
+        throw new Error('Nie udało się otworzyć płatności.');
+      } catch (e) { S.busy = false; S.err = e.message; renderLink(); }
+    }
+  });
+  main.addEventListener('change', ev => { if (ev.target.id === 'consent') { S.consent = ev.target.checked; renderLink(); } });
+
+  async function linkFlow() {
+    let i;
+    try { i = await call({ action: 'link_info', token: TOKEN }); }
+    catch (e) { state('⚠️', 'Płatności są chwilowo niedostępne', esc(e.message)); return; }
+    if (!i || !i.ok) {
+      state('🔗', i && i.reason === 'expired' ? 'Link wygasł' : 'Nieprawidłowy link',
+        'Poproś ucznia o nowy link — w aplikacji: <b>⭐ Premium → 🔗 Rodzic płaci</b>.', '<div class="row"><a class="btn" href="/">Strona Sowich Fiszek</a></div>');
+      return;
+    }
+    if (i.permanent) { state('♾️', 'To konto ma już Premium', 'Konto <b>' + esc(i.login) + '</b> ma Premium bez limitu czasu — nie trzeba nic płacić.'); return; }
+    if (!i.ready || (!i.open && !i.test)) {
+      state('📅', 'Płatności ruszą ' + dt(i.openFrom), 'Wtedy opłacisz Premium dla konta <b>' + esc(i.login) + '</b> BLIK-iem lub kartą.' +
+        (Date.now() < PROMO_END.getTime() ? ' Do ' + dt(new Date(PROMO_END.getTime() - 1)) + ' Premium jest za darmo dla wszystkich 🎁' : ''));
+      return;
+    }
+    S.info = i; renderLink();
+  }
+
+  if (/^[0-9a-f-]{36}$/i.test(ORDER)) confirmFlow();
+  else if (TOKEN.length === 24) linkFlow();
+  else state('🦉', 'Płatność za Premium', 'Premium kupisz w aplikacji: <b>👤 Moje konto → ⭐ Premium i płatności</b>.', '<div class="row">' + appBack('buy') + '</div>');
+})();
+</script>
+</body>
+</html>

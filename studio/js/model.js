@@ -25,6 +25,7 @@
     { id: 'I', icon: '🎵', name: 'Muzyka z AI (DistroKid)' }
   ];
   const KP_SOURCE = 'C';
+  const SF_SOURCE = 'A';   // 🦉 Sowie Fiszki — płatności za Premium (#116, Stripe)
 
   /* stawki ryczałtu z ustawy (podatki.gov.pl „Stawki i limity”, 2026); 12,5% to nie osobna stawka —
      dotyczy nadwyżki ponad 100 000 zł przy 8,5% (np. najem) */
@@ -169,6 +170,7 @@
       receipt: { title: 'Rachunek', format: 'N/RRRR', annotation: DEFAULT_ANNOTATION, annotationConfirmed: false, place: '', method: 'cash', dueDays: 0, signatures: true },
       tax: { form: 'undecided', zusMode: 'auto', afterPref: 'full', chorobowe: false, malyPlusBase: 0, period: 'month', reducingUsed: false },
       kp: { include: true, from: '', countDemo: false },
+      sf: { include: true, from: '' },
       sources: DEFAULT_SOURCES.map((s) => ({ id: s.id, icon: s.icon, name: s.name, hidden: false, custom: false, rate: null, vatExcluded: false })),
       params: clone(DEFAULT_PARAMS)
     };
@@ -182,7 +184,7 @@
     const d = Object.assign(base, raw);
     const def = defaultSettings();
     const s = d.settings = Object.assign({}, def, (raw.settings && typeof raw.settings === 'object') ? raw.settings : {});
-    ['seller', 'status', 'receipt', 'tax', 'kp'].forEach((k) => { s[k] = Object.assign({}, def[k], (s[k] && typeof s[k] === 'object') ? s[k] : {}); });
+    ['seller', 'status', 'receipt', 'tax', 'kp', 'sf'].forEach((k) => { s[k] = Object.assign({}, def[k], (s[k] && typeof s[k] === 'object') ? s[k] : {}); });
     // źródła: zachowaj zapisane, dopisz brakujące wbudowane
     const src = Array.isArray(s.sources) ? s.sources.filter((x) => x && x.id) : [];
     def.sources.forEach((b) => { if (!src.some((x) => x.id === b.id)) src.push(b); });
@@ -262,6 +264,27 @@
     if (a.slice(0, 4) === b.slice(0, 4)) return lab(a) + '–' + lab(b) + ' ' + a.slice(0, 4);
     return lab(a) + ' ' + a.slice(0, 4) + '–' + lab(b) + ' ' + b.slice(0, 4);
   }
+  /* ---------------- 🦉 Płatności za Premium (#116 — pay_admin_orders, tylko odczyt) ----------------
+     Liczą się opłacone zamówienia (bez trybu testowego Stripe); zwrot = „nie liczy się”.
+     Data przychodu = dzień zaksięgowania płatności (czas polski). Prowizja Stripe — tylko informacyjnie. */
+  const SF_METHOD = { blik: 'BLIK', card: 'karta', p24: 'Przelewy24', link: 'Stripe Link' };
+  const SF_KIND = { self: 'za siebie', child: 'za dziecko', students: 'za uczniów', gift: 'kody podarunkowe', link: 'rodzic z linku' };
+  function sfPayments(sf) {
+    if (!sf || !Array.isArray(sf.orders)) return [];
+    return sf.orders.filter((o) => o && o.id && !o.test && (o.status === 'paid' || o.status === 'refunded') && o.paid_at && Number(o.amount_gr) > 0).map((o) => {
+      const d = new Date(o.paid_at);
+      const date = isNaN(d) ? String(o.paid_at).slice(0, 10) : d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
+      return {
+        id: o.id, date: date, amount: round2(o.amount_gr / 100), fee: round2((Number(o.fee_gr) || 0) / 100),
+        method: SF_METHOD[o.method] || o.method || '', kind: o.kind, months: Number(o.months) || 0, qty: Number(o.qty) || 1,
+        buyer: o.buyer || '', who: Array.isArray(o.who) ? o.who : [], refunded: o.status === 'refunded'
+      };
+    });
+  }
+  function sfDesc(p) {
+    const m = p.months + ' ' + plural(p.months, ['mies.', 'mies.', 'mies.']);
+    return 'Sowie Fiszki Premium — ' + m + (p.qty > 1 ? ' × ' + p.qty : '') + ' (' + (SF_KIND[p.kind] || p.kind) + ')';
+  }
   /** czy wpłaty z Korepetycji są liczone (włączone i nie dane demonstracyjne) */
   const kpActive = (data, kp) => !!data.settings.kp.include && !!kp && !(kp.demo && !data.settings.kp.countDemo);
 
@@ -301,7 +324,7 @@
      • przychody wpisane ręcznie — z numerem rachunku, jeśli wystawiony;
      • rachunki bez wpłaty/przychodu (albo gdy wpłatę usunięto w Korepetycjach) — same są przychodem.
      Anulowany rachunek nie jest przychodem. Wpłaty pominięte („kpSkip”) widać, ale się nie liczą. */
-  function ledger(data, kp) {
+  function ledger(data, kp, sf) {
     const rows = [];
     const recByKp = {}, recByInc = {};
     data.receipts.forEach((r) => {
@@ -323,6 +346,20 @@
           key: 'kp:' + p.id, kind: 'kp', id: p.id, date: p.date, sourceId: KP_SOURCE, amount: p.amount,
           desc: kpDesc(p), counterparty: p.studentName, method: KP_METHOD_LABEL[p.method] || p.method || '',
           docNo: r ? r.number : '', receiptId: r ? r.id : null, counted: !why, why: why, kp: p
+        });
+      });
+    }
+    if (sf && Array.isArray(sf.orders)) {
+      const on = !!data.settings.sf.include, from = data.settings.sf.from;
+      sfPayments(sf).forEach((p) => {
+        let why = '';
+        if (!on) why = 'off';
+        else if (p.refunded) why = 'refund';
+        else if (from && p.date < from) why = 'before';
+        rows.push({
+          key: 'sf:' + p.id, kind: 'sf', id: p.id, date: p.date, sourceId: SF_SOURCE, amount: p.amount,
+          desc: sfDesc(p), counterparty: p.buyer || (p.kind === 'link' ? 'rodzic (link)' : ''), method: p.method,
+          docNo: '', receiptId: null, counted: !why, why: why, sf: p
         });
       });
     }
@@ -594,7 +631,7 @@
   }
 
   /* ---------------- CSV dla księgowej ---------------- */
-  const ORIGIN = { kp: 'Korepetycje', manual: 'Wpisany ręcznie', receipt: 'Rachunek' };
+  const ORIGIN = { kp: 'Korepetycje', sf: 'Płatności Premium', manual: 'Wpisany ręcznie', receipt: 'Rachunek' };
   function csvIncomes(data, rows) {
     const out = [['Data', 'Źródło', 'Opis', 'Kontrahent', 'Sposób zapłaty', 'Nr dokumentu / rachunku', 'Kwota (zł)', 'Pochodzenie', 'Liczone']];
     rows.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).forEach((r) => {
@@ -635,7 +672,7 @@
     DEFAULT_SOURCES, KP_SOURCE, RYCZ_RATES, PAY_METHODS, KP_METHOD_LABEL, COST_CATEGORIES, TAX_FORMS, ZUS_MODES, ZUS_STAGE_SHORT,
     DEFAULT_ANNOTATION, DEFAULT_PARAMS, PARAM_GROUPS, PARAM_KEYS,
     defaultData, defaultSettings, migrate, params, paramsYearFor, sourceById, sourceLabel, clone,
-    kpPayments, kpDesc, kpActive, monthsLabel, lessonsLabel,
+    kpPayments, kpDesc, kpActive, monthsLabel, lessonsLabel, sfPayments, SF_SOURCE,
     lineValue, receiptTotal, formatNumber, receiptsOfYear, nextSeq, isLastOfYear, receiptFromKp,
     ledger, counted, revenue, costTotal, yearTable, statusInfo, unregWindow, unregInfo, vatInfo,
     zusStage, social, healthMinFor, estimate, unregYear, deadlines, annualForm,

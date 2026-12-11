@@ -25,6 +25,7 @@
   const K = () => 'studio:v1:' + user.id;
   const KM = () => 'studio:meta:' + user.id;
   const KKP = () => 'studio:kp:' + user.id;
+  const KSF = () => 'studio:sf:' + user.id;
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
   const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -183,6 +184,32 @@
     try { ST.App.onKp(); } catch (e) {}
     return ST.kp;
   }
+  // 🦉 Płatności za Premium (#116): opłacone zamówienia przez pay_admin_orders (admin) — tylko odczyt.
+  async function loadSF() {
+    if (!sb || !user) return ST.sf;
+    ST.sf = Object.assign({}, ST.sf || {}, { loading: true });
+    let rows = null, err = null;
+    try {
+      const r = await sb.rpc('pay_admin_orders', { p_from: null, p_to: null, p_limit: 1000 });
+      if (r.error) err = r.error; else rows = Array.isArray(r.data) ? r.data : [];
+    } catch (e) { err = e; }
+    if (err) {
+      const missing = /pay_admin_orders|PGRST202|42883/.test(errText(err));
+      ST.sf = Object.assign({}, ST.sf || {}, { loading: false, ok: false, missing: missing, error: missing ? '' : 'Brak połączenia — pokazuję ostatnio wczytane płatności' });
+    } else {
+      const keep = ['id', 'paid_at', 'amount_gr', 'fee_gr', 'kind', 'months', 'qty', 'method', 'status', 'test', 'buyer', 'who'];
+      const orders = rows.filter((o) => o && (o.status === 'paid' || o.status === 'refunded')).map((o) => { const x = {}; keep.forEach((k) => { x[k] = o[k]; }); return x; });
+      const snap = { orders: orders, loadedAt: new Date().toISOString() };
+      lsSet(KSF(), JSON.stringify(snap));
+      ST.sf = Object.assign(snap, { loading: false, ok: true, error: '' });
+    }
+    try { ST.App.onKp(); } catch (e) {}
+    return ST.sf;
+  }
+  function cachedSF() {
+    try { const s = JSON.parse(lsGet(KSF()) || 'null'); if (s && Array.isArray(s.orders)) return Object.assign(s, { ok: false, loading: true, error: '' }); } catch (e) {}
+    return null;
+  }
   function cachedKP() {
     try { const s = JSON.parse(lsGet(KKP()) || 'null'); if (s && Array.isArray(s.payments)) return Object.assign(s, { ok: false, stale: true, loading: true, error: '' }); } catch (e) {}
     return null;
@@ -259,11 +286,13 @@
     lastJson = dirty ? null : lsGet(K());
     saveMeta();
     ST.kp = cachedKP();
+    ST.sf = cachedSF();
     start();
     if (dirty) schedule(300); else status('ok', '✓ Zapisano', 'Dane są zapisane na Twoim koncie Sowie Fiszki');
     if (restore) askRestore(restore);
     listen();
     loadKP();
+    loadSF();
   }
   function notAdmin() {
     gate('<b>💼 Studio jest dostępne tylko dla administratora</b> Sowich Fiszek — to prywatne narzędzie do prowadzenia działalności właściciela.',
@@ -277,6 +306,8 @@
     lastJson = dirty ? null : lsGet(K());
     ST.kp = cachedKP();
     if (ST.kp) Object.assign(ST.kp, { loading: false, error: 'Brak połączenia — pokazuję ostatnio wczytane wpłaty' });
+    ST.sf = cachedSF();
+    if (ST.sf) Object.assign(ST.sf, { loading: false });
     start();
     status('offline', '☁️ Offline — zapiszę później', 'Brak połączenia z kontem. Pracujesz na kopii z tej przeglądarki — zapisze się, gdy wróci internet.');
     if (dirty) { clearTimeout(timer); timer = setTimeout(() => push(false), RETRY[0]); }
@@ -303,7 +334,7 @@
   function listen() {
     if (listening) return;
     listening = true;
-    window.addEventListener('online', () => { if (dirty) push(false); loadKP(); });
+    window.addEventListener('online', () => { if (dirty) push(false); loadKP(); loadSF(); });
     window.addEventListener('beforeunload', (e) => { if (dirty || saving) { e.preventDefault(); e.returnValue = ''; } });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') { if (dirty && !saving) push(false); }
@@ -311,7 +342,7 @@
         checkRemote();
         // powrót z karty Korepetycji — nowe wpłaty (najwyżej co 2 minuty, oszczędnie dla bazy)
         const at = ST.kp && ST.kp.loadedAt ? Date.parse(ST.kp.loadedAt) : 0;
-        if (!(ST.kp && ST.kp.loading) && Date.now() - at > 120000) loadKP();
+        if (!(ST.kp && ST.kp.loading) && Date.now() - at > 120000) { loadKP(); loadSF(); }
       }
     });
   }
@@ -328,7 +359,7 @@
   }
 
   ST.Cloud = {
-    boot, write, loadKP, clearAll,
+    boot, write, loadKP, loadSF, clearAll,
     saveNow: () => push(false),
     state: () => ({ version: version, dirty: dirty, saving: saving, user: user && user.id })
   };
