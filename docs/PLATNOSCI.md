@@ -11,7 +11,7 @@ Kod: `supabase/functions/payments/index.ts` (Edge Function), `db.js` (`payConfig
 | Kiedy | Co |
 |---|---|
 | teraz – styczeń 2027 | Stripe w **trybie testowym** — próbne zakupy robi tylko admin (inni widzą „Płatności ruszą 1 lutego 2027”). |
-| przed 18.01.2027 | nowy Regulamin i Polityka prywatności z danymi firmy i operatorem płatności (Stripe) — ogłoszone 14 dni przed zmianą. |
+| przed 18.01.2027 | nowy Regulamin i Polityka prywatności z danymi firmy i operatorem płatności (Stripe) — ogłoszone 14 dni przed zmianą. **Gotowe na gałęzi `regulamin-2027`** — patrz „📜 Nowy Regulamin” niżej. |
 | po rejestracji JDG | konto Stripe przełączone na firmę (dane, NIP, konto bankowe), weryfikacja, **klucze produkcyjne**. |
 | 1.02.2027 | `pay_settings.open_from` = 1.02.2027 (domyślnie) — okno zakupu widzą wszyscy. |
 
@@ -72,8 +72,12 @@ Stripe → **Developers → Webhooks → Add endpoint**:
 2. Supabase Secrets: `STRIPE_SECRET_KEY` = klucz live, `STRIPE_WEBHOOK_SECRET` = `whsec_…` z webhooka live.
 3. Sprawdź datę startu (🛠️ Ustawienia → „Start sprzedaży”) i ceny.
 4. Pierwszy prawdziwy zakup (np. 1 miesiąc dla siebie z innego konta) → sprawdź Studio (źródło A) i e-mail z potwierdzeniem.
+5. Stripe → Settings → **Customer emails**: włącz e-maile „Successful payments” (potwierdzenie zakupu e-mailem — Regulamin §10 ust. 7 obiecuje je Płatnikowi) i „Refunds”; w **Public details** wpisz adres strony i link do Regulaminu (`https://sowiefiszki.com/regulamin`).
 
 ## Zwroty i reklamacje
+
+- **Odstąpienie od umowy (Regulamin §10 ust. 11):** konsument ma 14 dni. Gdy Premium już działało — zwrot pomniejszony proporcjonalnie (np. 6 mies. za 114 zł, odstąpienie po 10 dniach → potrąć ok. 114 × 10 / 182 ≈ 6,26 zł). Niewykorzystane kody — zwrot w całości. Zwrot w ciągu 14 dni, tą samą metodą (Stripe → Refund → kwota częściowa). Po zwrocie zakończ Premium z tego zamówienia ręcznie.
+- **Reklamacje (§12):** odpowiedź w **14 dni kalendarzowych** — brak odpowiedzi = uznanie reklamacji.
 
 - Zwrot robisz w Stripe (Payments → płatność → Refund). Pełny zwrot oznacza zamówienie jako `refunded` (w Studio „nie liczy się”).
 - **Premium nie jest cofane automatycznie.** Jeśli trzeba, zmień plan ręcznie w panelu admina.
@@ -85,3 +89,13 @@ Stripe → **Developers → Webhooks → Add endpoint**:
 - Nauczyciel płaci tylko za swoich uczniów, opiekun tylko za swoje dzieci. Konto demonstracyjne nie kupuje.
 - Klucz testowy → kupuje tylko admin. Przed `open_from` zakup widzi tylko admin.
 - Do Stripe nie wysyłamy loginów ani danych uczniów. Kupujący podaje e-mail i dane płatności bezpośrednio Stripe'owi.
+
+## 📜 Nowy Regulamin i Polityka (od 1.02.2027) — gałąź `regulamin-2027`
+
+Przygotowane 12.12.2026 (commit d1576d0 + 47068b3), **jeszcze nieopublikowane** — na `main` nadal obowiązuje wersja z 8.12.2026. Zmiany: §1 dane firmy + wymagania techniczne, §2 definicje, §7 bez „soft launch”, §10 (kotwica `#par10`) cennik / płatność / brak odnawiania / zakup dla innych / kody / odstąpienie, §12 reklamacje 14 dni, §13 i §14; Polityka: administrator = firma, płatności, Stripe, biuro rachunkowe; okna w app.html i index.html (treść 1:1); `regulamin-2026.html` / `polityka-2026.html` = wersje obowiązujące do 31.01.2027; zgody przy zakupie (app.html, platnosc.html — rodzic bez konta akceptuje Regulamin osobnym polem).
+
+**Publikacja (najpóźniej 18.01.2027, bezpieczniej ok. 10.01):**
+1. Po rejestracji JDG uzupełnij na gałęzi miejsca `[NAZWA FIRMY]`, `[ADRES FIRMY]`, `[NIP]`, `[REGON]` i `[DATA OGŁOSZENIA]` (w regulamin.html, polityka.html, app.html, index.html) — sprawdzenie: `git grep -n "\[NAZWA FIRMY\]\|\[ADRES FIRMY\]\|\[NIP\]\|\[REGON\]\|\[DATA OGŁOSZENIA\]" regulamin-2027` (wynik ma być pusty).
+2. Jeśli zmieniły się ceny w 🛠️ Ustawieniach — popraw §10 ust. 5.
+3. Przegląd prawnika (zwłaszcza §10 ust. 11 — zwrot proporcjonalny dla usługi cyfrowej, art. 35 u.p.k.).
+4. Scal z `main`, podbij `CACHE_NAME`, ogłoś zmianę uczniom (okno „Co nowego” po zgodzie właściciela) — §13: co najmniej 14 dni przed 1.02.2027.
