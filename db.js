@@ -654,6 +654,12 @@ const DB = (() => {
   // ═══════════════════════════════════════════════════════════════
   //  SERIA DNI
   // ═══════════════════════════════════════════════════════════════
+  // Dzień nauki = dzień rozpoczęcia nauki rozdziału (app.html → updateStreak).
+  // Od #118 (streak-freeze-calendar.sql) dzień trafia do study_days, a serię z ❄️ ochroną
+  // (raz w tygodniu dzień przerwy nie zrywa serii) liczy baza — mark_study_day. Najpierw liczymy
+  // jak dawniej (bez migracji / offline zostaje ten wynik), potem poprawiamy wynikiem z bazy.
+  let _hasStudyDays = null;   // null = nie wiadomo, true = jest #118, false = brak migracji
+  const _missing118 = e => /mark_study_day|study_calendar|class_study_grid|study_days|PGRST202|42883|42P01/i.test(((e && e.code) || '') + ' ' + ((e && e.message) || ''));
   function updateStreak(username) {
     if (!_profile) return {};
     const today     = new Date().toDateString();
@@ -664,8 +670,114 @@ const DB = (() => {
     _profile.lastStudyDate = today;
     _profile.totalSessions = (_profile.totalSessions || 0) + 1;
     _save();
+    if (_userId && _hasStudyDays !== false) _markStudyDay();
     return _profile;
   }
+  // ❄️ #118: dzień nauki do bazy + seria policzona przez bazę. Wynik → profil i zdarzenie
+  // 'sf-streak' (app.html: „❄️ Wczoraj chroniła Cię ochrona serii…”, odświeżenie kalendarza).
+  async function _markStudyDay() {
+    try {
+      const { data, error } = await supabase.rpc('mark_study_day');
+      if (error) {
+        if (_missing118(error)) _hasStudyDays = false; else console.warn('[mark_study_day]', error.message);
+        return;
+      }
+      _hasStudyDays = true;
+      if (!data || !_profile) return;
+      _profile.streak        = data.cur | 0;
+      _profile.longestStreak = Math.max(_profile.longestStreak || 0, data.longest | 0, data.cur | 0);
+      if (data.last_study_date) _profile.lastStudyDate = data.last_study_date;
+      _calCacheDrop(_userId);
+      _save();
+      try { window.dispatchEvent(new CustomEvent('sf-streak', { detail: data })); } catch(e) {}
+    } catch(e) { /* offline — zostaje wynik lokalny; baza policzy przy zapisie profilu */ }
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  📅 KALENDARZ NAUKI (#118) — jedno zapytanie przy otwarciu, pamięć 5 min
+  // ═══════════════════════════════════════════════════════════════
+  const _calCache = new Map();          // klucz → { t, v }
+  const CAL_TTL_MS = 5 * 60 * 1000;
+  function _calCacheDrop(userId) {
+    _calCache.forEach((_, k) => { if (!userId || k.startsWith(userId + '|') || k.startsWith('class|')) _calCache.delete(k); });
+  }
+  // Kalendarz własny (userId = null) albo ucznia / dziecka (nauczyciel, opiekun, admin).
+  // → { today, rows: [{d, xp, m, w, t}], studied: [dni nauki] | null, longest | null, full }
+  //   full = false — bez #118: sam dziennik XP (daily_xp_log), bez dni serii i ❄️.
+  //   hint — wiersze getDailyXpHistory, jeśli ekran już je ma (bez #118 nie pytamy bazy drugi raz).
+  async function loadStudyCalendar(userId, days, hint) {
+    const uid = userId || _userId;
+    if (!uid) return null;
+    const n = Math.max(7, Math.min(800, days || 400));
+    const key = uid + '|' + n;
+    const c = _calCache.get(key);
+    if (c && Date.now() - c.t < CAL_TTL_MS) return c.v;
+    let v = null;
+    if (_hasStudyDays !== false) {
+      const { data, error } = await supabase.rpc('study_calendar', { p_user: userId || null, p_days: n });
+      if (error) {
+        if (_missing118(error)) _hasStudyDays = false;
+        else throw new Error(/NOT_ALLOWED/.test(error.message || '') ? 'Brak dostępu do kalendarza tego ucznia.' : (error.message || 'Błąd kalendarza.'));
+      } else if (data) {
+        _hasStudyDays = true;
+        v = { today: data.today || null, rows: data.rows || [], studied: data.studied || [],
+              longest: data.longest == null ? null : data.longest, full: true };
+      }
+    }
+    if (!v) {
+      const rows = Array.isArray(hint) ? hint : await getDailyXpHistory(uid, Math.min(n, 400));
+      v = { today: null, studied: null, longest: null, full: false,
+            rows: (rows || []).map(r => ({ d: String(r.day || '').slice(0, 10), xp: r.xp || 0, m: r.minutes || 0, w: r.words || 0, t: !!r.typed })) };
+    }
+    _calCache.set(key, { t: Date.now(), v });
+    return v;
+  }
+  // Klasa — ostatnie `days` dni (domyślnie 14) wszystkich uczniów jednym zapytaniem.
+  // → { today, from, students: [{id, u, n, xp: {dzień: XP}, ty: [dni Wpisz], s: [dni nauki] | null,
+  //     fz: [dni ❄️], cur | null}], full }. Bez #118: XP z daily_xp_log (RLS nauczyciela, #75).
+  async function loadClassStudyGrid(classId, memberIds, days) {
+    if (!_userId || !classId) return null;
+    const n = Math.max(7, Math.min(31, days || 14));
+    const key = 'class|' + classId + '|' + n + '|' + (memberIds || []).length;
+    const c = _calCache.get(key);
+    if (c && Date.now() - c.t < CAL_TTL_MS) return c.v;
+    let v = null;
+    if (_hasStudyDays !== false) {
+      const { data, error } = await supabase.rpc('class_study_grid', { p_class: classId, p_days: n });
+      if (error) {
+        if (_missing118(error)) _hasStudyDays = false;
+        else throw new Error(/NOT_ALLOWED/.test(error.message || '') ? 'Brak dostępu do tej klasy.' : (error.message || 'Błąd kalendarza klasy.'));
+      } else if (data) {
+        _hasStudyDays = true;
+        v = { today: data.today || null, from: data.from || null, students: data.students || [], full: true };
+      }
+    }
+    if (!v) {
+      const ids = (memberIds || []).slice(0, 300);
+      const d0 = new Date(); d0.setDate(d0.getDate() - (n - 1));
+      const from = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
+      let rows = [];
+      if (ids.length) {
+        let res = await supabase.from('daily_xp_log').select('user_id, day, xp, typed').in('user_id', ids).gte('day', from);
+        if (res.error) res = await supabase.from('daily_xp_log').select('user_id, day, xp').in('user_id', ids).gte('day', from);
+        if (res.error) throw new Error(res.error.message);
+        rows = res.data || [];
+      }
+      const by = {};
+      ids.forEach(id => { by[id] = { id, xp: {}, ty: [], s: null, fz: [], cur: null }; });
+      rows.forEach(r => {
+        const e = by[r.user_id]; if (!e) return;
+        const d = String(r.day || '').slice(0, 10);
+        e.xp[d] = (e.xp[d] || 0) + (r.xp || 0);
+        if (r.typed) e.ty.push(d);
+      });
+      v = { today: null, from, students: Object.values(by), full: false };
+    }
+    _calCache.set(key, { t: Date.now(), v });
+    return v;
+  }
+  // true / false / null (nie wiadomo jeszcze) — czy jest migracja #118
+  function hasStudyDays() { return _hasStudyDays; }
 
   // ═══════════════════════════════════════════════════════════════
   //  STATYSTYKI ODPOWIEDZI
@@ -6512,6 +6624,11 @@ const DB = (() => {
     getBookProgress,
     // seria
     updateStreak,
+    // 📅 kalendarz nauki + ❄️ ochrona serii (#118)
+    loadStudyCalendar,
+    loadClassStudyGrid,
+    hasStudyDays,
+    dropStudyCalendarCache: _calCacheDrop,
     // statystyki
     recordAnswer,
     // dzienny xp

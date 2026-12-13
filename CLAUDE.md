@@ -18,7 +18,7 @@
 ## 📚 Dokumentacja szczegółowa (`docs/`)
 
 Ten plik to skrót. Szczegóły funkcji są w `docs/` — **przed zmianą danej funkcji znajdź jej opis Grepem** (np. nazwę funkcji JS, tabeli lub pliku) i przeczytaj tylko ten fragment:
-- `docs/MIGRACJE.md` — migracje #1–#116: tabele, RPC, RLS, API db.js, UI.
+- `docs/MIGRACJE.md` — migracje #1–#118: tabele, RPC, RLS, API db.js, UI.
 - `docs/FUNKCJE.md` — Fiszki/FSRS i „Opanowane”, XP, Ignoruj, oceny, tryb skupienia, nakładki świąteczne (🎃 Halloween, 🇵🇱 11 listopada), AI (OpenAI, rozmowy, głos), pupil, rankingi, statystyki, SEO, koszty i terminy, status funkcji, skrypty (sync, kopia zapasowa).
 - `docs/GRAMMAR-CITY.md` — Grammar City 3D (silnik, auta, mapy, sklep, policja, pory roku…).
 - `docs/GRY-INNE.md` — gry i losowanki z INNE, Wyścig słówek 3D, blokada gier, gry z listy unitów, nazwa „Karty do gry”.
@@ -47,7 +47,7 @@ Po dodaniu funkcji dopisz jej opis do właściwego pliku w `docs/` (nie do CLAUD
 
 ## 🗄️ Migracje SQL do Supabase
 
-- Ostatnia: **#116** (`premium-payments.sql`). Pełna lista z opisami: `docs/MIGRACJE.md`.
+- Ostatnia: **#118** (`streak-freeze-calendar.sql`). Pełna lista z opisami: `docs/MIGRACJE.md`.
 - Nowa migracja: sprawdź wolny numer na świeżym `origin/main`, plik idempotentny (`if not exists`, `create or replace`, `drop … if exists`), dopisz wiersz w `sprawdz-migracje.sql` i opis w `docs/MIGRACJE.md`, testuj na PGlite.
 - Kod klienta działa bez nowej migracji (fail-soft: `null` = brak migracji → UI chowa funkcję).
 - **Zawsze przypominaj użytkownikowi** o uruchomieniu nowej migracji w Supabase, kiedy tworzysz nową.
@@ -131,6 +131,7 @@ Po dodaniu funkcji dopisz jej opis do właściwego pliku w `docs/` (nie do CLAUD
 - **🛡️ Tylko admin (decyzja właściciela z 8.12.2026, „kiedyś rozważę Premium”)** — 📒 Korepetycje i 📅 Rezerwacja zajęć (`ADMIN_ONLY` w `korepetycje/korepetycje-cloud.js`; publiczna `rezerwacja.html` dla rodziców działa dalej), 🎭 ActoMind (`ADMIN_ONLY` w `actomind/actomind-cloud.js` — rola z profilu PRZED `actomind_status`, żeby nie uruchomić darmowego miesiąca; nie-admin ma „📥 Pobierz kopię moich danych”), 🟢 Teraz online (`ONLINE_ADMIN_ONLY` w app.html — podgląd; sygnały obecności wysyłają nadal wszyscy). Kafelki: `.tile.admin` w teacher.html, `data-admin-tile` w INNE (`applyAppsLock`), `#ppOnlineTile` w panelu opiekuna. Baza (#104/#105) nadal pozwala nauczycielom Premium — tylko bramki w aplikacji. Powrót do Premium = flagi `false` + klasy kafelków + opisy. Testy: harness Korepetycji domyślnie admin (`?role=teacher` — bramka, `kor-t-adminonly.js`), ActoMind `am-t-gate.js?case=adminonly&user=T|S|A`, testy funkcji ActoMind z `user=A`, app: `app-t-adminonly.js`.
 - **🔒 Konto demonstracyjne `uczen` (#112, SW v1.297)** — login i hasło `uczen123` są publiczne na ekranie logowania. Konto się uczy, zbiera XP i jest w rankingach, ale nie zmienia ksywki / grafiki / tła / imienia pupila, nie usuwa się i nie pisze do admina. Nowa funkcja, w której uczeń zapisuje coś widocznego dla innych albo wysyłanego do admina → w db.js `_demoGuard()`, w app.html `if (sfDemoBlock(msgEl)) return;`, w bazie trigger `_demo_no_write` / warunek `_is_demo_account()`. Hasła baza nie blokuje (Supabase Auth) — nie dodawaj uczniom zmiany hasła bez wyjątku dla demo. Opis: docs/MIGRACJE.md #112.
 - **💳 Płatności za Premium (#116, SW v1.306)** — Stripe Checkout przez Edge Function `payments` (Verify JWT **wyłączone**; klucze tylko w Supabase Secrets). Kwotę i nowe `plan_expires_at` liczy wyłącznie baza (`pay_order_create` z cennika `pay_plans`, `pay_fulfill` → `_premium_extend`) — nigdy nie przyjmuj kwoty ani daty z przeglądarki. Nowe źródło przedłużenia Premium → przez `_premium_extend` (wpis w `premium_grants`). Nowy rodzaj zakupu → `kind` w CHECK `pay_orders`, `pay_order_create`, `KIND_DESC` w funkcji, `payTabs` / `PAY_KIND` w app.html i `SF_KIND` w Studio. Klucz testowy → kupuje tylko admin; przed `pay_settings.open_from` zakup widzi tylko admin. Powrót na Free po końcu planu: `expire_my_plan()` (czas serwera). Wdrożenie: docs/PLATNOSCI.md. Opis: docs/FUNKCJE.md „💳 Płatności za Premium”.
+- **🔥 Serię liczy baza (#118, ❄️ ochrona serii)** — dzień nauki = rozpoczęcie nauki rozdziału (`DB.updateStreak` → RPC `mark_study_day`, dzień w `study_days`); `profiles.streak` / `longest_streak` ustawia baza (`_sf_streak`, trigger `profiles_streak_guard`) — nie licz serii w aplikacji na zapis. Do wyświetlania: `sfStreakShown(profil)` (0, gdy ostatnia nauka dawniej niż przedwczoraj), dokładnie z ❄️ — `sfStreakCalc` / kalendarz (`sfCalMount`). Zmiana reguły = `_sf_streak` (SQL) **i** `sfStreakCalc` (app.html) + przypadki w `.claude/sftest/streak-cases.json`. Nowe miejsce, które zaczyna dzień nauki → `DB.updateStreak`. Ponowne #91 → uruchom #118. Opis: docs/FUNKCJE.md „📅 Kalendarz nauki i ❄️ ochrona serii”.
 - **CRLF/LF warnings przy commicie na Windows** — normalne, ignoruj.
 - **RLS zwraca pustą listę** — brak polityki. Zawsze dodawaj `.select()` po UPDATE żeby wykryć ciche blokady.
 - **Polskie znaki w tytule commita** — HEREDOC ich nie escape'uje. Używaj ASCII w tytule.
