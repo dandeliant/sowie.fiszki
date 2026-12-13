@@ -587,6 +587,7 @@ const DB = (() => {
   // ── Start z kopii (bez połączenia z bazą) ──
   function _offStart(uid, username) {
     const f = _offFindSnap(uid, username);
+    if (!f) _offline = true;   // ekran „Brak internetu” — inne moduły nie pytają serwera (bez ponowień; strona przeładuje się po „online”)
     if (!f) throw Object.assign(new Error('Brak połączenia z internetem — na tym urządzeniu nie ma jeszcze kopii do nauki bez internetu.'), { sfOffline: true, noCopy: true });
     const s = f.s;
     _userId = f.uid;
