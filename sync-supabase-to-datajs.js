@@ -310,6 +310,12 @@ async function main() {
   const sentences = await supaFetch(config, 'word_sentences', '&limit=20000');
   console.log(`   ${sentences.length} zdan`);
 
+  // 🔒 #119: prywatne podręczniki NIGDY do data.js (data.js jest publiczny). Klucz anon i tak ich nie widzi —
+  // to druga warstwa na wypadek uruchomienia skryptu z innym kluczem.
+  const privIds = new Set(books.filter(b => b.is_private === true).map(b => b.book_id));
+  if (privIds.size) console.log('   🔒 pomijam prywatne podręczniki: ' + privIds.size);
+  for (const arr of [books, units, words, sentences]) for (let i = arr.length - 1; i >= 0; i--) if (privIds.has(arr[i].book_id)) arr.splice(i, 1);
+
   console.log('🔄 Aplikowanie overrides...');
   const stats = applyOverrides(BOOKS, { books, units, words, sentences });
   console.log(`   + ${stats.newBooks} nowych ksiazek`);

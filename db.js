@@ -1931,6 +1931,9 @@ const DB = (() => {
           // Migracja #33: tworca podrecznika (admin lub nauczyciel). Uzywane
           // przez UI do pokazywania przyciskow edycji tylko dla wlasciciela.
           createdBy:  row.created_by || null,
+          // 🔒 #119: prywatny podręcznik admina — jak adminOnly (widoczny tylko po przydzieleniu)
+          adminOnly:  row.is_private === true ? true : undefined,
+          _isPrivate: row.is_private === true,
           units: {}, _isAdminBook: true
         };
       }
@@ -1968,7 +1971,9 @@ const DB = (() => {
       } else if (!row.is_deleted) {
         // Nowe słówko — dodaj jeśli nie duplikat
         if (!words.find(w => w[0] === row.word_pl)) {
-          words.push(row.emoji ? [row.word_pl, row.word_target, row.emoji] : [row.word_pl, row.word_target]);
+          const w = row.emoji ? [row.word_pl, row.word_target, row.emoji] : [row.word_pl, row.word_target];
+          if (row.sentence_pl || row.sentence_target) w.push(row.sentence_pl || '', row.sentence_target || '');   // 🔒 #119
+          words.push(w);
         }
       }
     });
@@ -2109,10 +2114,14 @@ const DB = (() => {
       school_type: schoolType, language, grade,
       created_by: _userId, updated_at: new Date().toISOString()
     };
+    if (meta.isPrivate === true) payload.is_private = true;   // 🔒 #119 (tylko gdy zaznaczone — bez migracji zwykły zapis działa)
     const { data, error } = await supabase.from('admin_books').insert(payload).select().single();
     if (error) {
       // Jeśli migracja #29 nie została jeszcze uruchomiona, kolumny school_type/language/grade
       // mogą nie istnieć — spróbuj fallback bez nich (z ostrzeżeniem do konsoli).
+      if (payload.is_private && /is_private/i.test(error.message)) {
+        throw new Error('Prywatne podręczniki wymagają migracji #119 (private-admin-books.sql).');
+      }
       if (/column .* does not exist/i.test(error.message)) {
         console.warn('[adminAddBook] kolumny meta brak — uruchom migrację #29. Fallback bez meta.');
         const { data: data2, error: err2 } = await supabase.from('admin_books').insert({
@@ -2135,6 +2144,7 @@ const DB = (() => {
       lang: lang || 'en-GB',
       language, schoolType, grade: (grade != null) ? grade : undefined,
       createdBy: _userId,  // Migracja #33: tworca = obecny uzytkownik (admin/nauczyciel)
+      adminOnly: meta.isPrivate === true ? true : undefined, _isPrivate: meta.isPrivate === true,   // 🔒 #119
       units: {}, _isAdminBook: true
     };
   }
@@ -2166,10 +2176,15 @@ const DB = (() => {
     if (fields.schoolType  !== undefined) upd.school_type = fields.schoolType;
     if (fields.language    !== undefined) upd.language    = fields.language;
     if (fields.grade       !== undefined) upd.grade       = fields.grade;
+    if (fields.isPrivate   !== undefined) upd.is_private  = !!fields.isPrivate;   // 🔒 #119 (tylko admin)
+    if (upd.is_private !== undefined && !_profile.isAdmin) throw new Error('Tylko administrator może zmienić prywatność podręcznika.');
 
     const { data, error } = await supabase.from('admin_books')
       .update(upd).eq('book_id', bookId).select().single();
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (upd.is_private !== undefined && /is_private/i.test(error.message)) throw new Error('Prywatne podręczniki wymagają migracji #119 (private-admin-books.sql).');
+      throw new Error(error.message);
+    }
 
     // Aktualizuj lokalny cache + obiekt BOOKS
     Object.assign(existing, data);
@@ -2184,6 +2199,7 @@ const DB = (() => {
       if (data.language)    b.language    = data.language;
       if (data.school_type) b.schoolType  = data.school_type;
       if (data.grade !== undefined) b.grade = (data.grade != null) ? data.grade : undefined;
+      if (data.is_private !== undefined) { b._isPrivate = data.is_private === true; b.adminOnly = b._isPrivate ? true : undefined; }
     }
     return data;
   }

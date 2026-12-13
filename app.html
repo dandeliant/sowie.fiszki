@@ -6462,6 +6462,10 @@ szkoła	school"></textarea>
     <textarea class="modal-textarea" id="aBookDesc" placeholder="Opis podręcznika…"></textarea>
     <div class="modal-label">Język TTS (np. <code style="background:var(--surface2);padding:1px 5px;border-radius:4px;font-size:.75rem">en-GB</code>, <code style="background:var(--surface2);padding:1px 5px;border-radius:4px;font-size:.75rem">fr-FR</code>, <code style="background:var(--surface2);padding:1px 5px;border-radius:4px;font-size:.75rem">de-DE</code>)</div>
     <textarea class="modal-textarea" id="aBookLang" rows="1" style="min-height:40px" placeholder="en-GB"></textarea>
+    <label id="aBookPrivateWrap" style="display:none;align-items:flex-start;gap:8px;margin-top:10px;font-size:.82rem;font-weight:700;cursor:pointer;line-height:1.35">
+      <input type="checkbox" id="aBookPrivate" style="margin-top:2px;width:16px;height:16px;flex:none">
+      <span>🔒 Prywatny — widzisz go tylko Ty i uczniowie, którym go przydzielisz (np. słówka dla jednego ucznia). Nie wpisuj prywatnych list do data.js — ten plik jest publiczny.</span>
+    </label>
 
     <div id="aBookMsg" style="font-size:.78rem;font-weight:700;margin-top:6px;min-height:18px"></div>
     <div class="modal-btns">
@@ -9415,7 +9419,7 @@ function refreshBooks() {
       ].join('');
       const overrideMark = eff.hasOverride ? '<span class="bcat-mark" title="Ustawione ręcznie przez admina">✏️</span>' : '';
       badgesRow = `<div class="book-badges-row" role="button" tabindex="0" title="Edytuj globalną widoczność tego podręcznika" onclick="event.preventDefault();event.stopPropagation();openAssignBookAccessModal('${escHtml(book.id)}','global');" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();openAssignBookAccessModal('${escHtml(book.id)}','global');}">
-        ${tierBadge}
+        ${book._isPrivate ? '<span class="bcat bcat-prem" title="Prywatny podręcznik (#119): tylko admin i przydzieleni uczniowie">🔒 Prywatny</span>' : tierBadge}
         <span class="bcat-roles">${roles}</span>
         ${overrideMark}
       </div>`;
@@ -18565,6 +18569,7 @@ function openAdminBookModal(bookId) {
     document.getElementById('aBookSchoolType').value = b.schoolType || 'courses';
     document.getElementById('aBookLanguage').value   = b.language || 'en';
     document.getElementById('aBookGrade').value      = (b.grade != null) ? String(b.grade) : '';
+    document.getElementById('aBookPrivate').checked  = b._isPrivate === true;
     if (btnSave) btnSave.textContent = '💾 Zapisz zmiany';
     if (btnDel)  btnDel.style.display = '';
   } else {
@@ -18581,10 +18586,13 @@ function openAdminBookModal(bookId) {
     document.getElementById('aBookSchoolType').value = 'courses';
     document.getElementById('aBookLanguage').value   = 'en';
     document.getElementById('aBookGrade').value      = '';
+    document.getElementById('aBookPrivate').checked  = false;
     if (btnSave) btnSave.textContent = '💾 Utwórz';
     if (btnDel)  btnDel.style.display = 'none';
   }
   onAdminBookSchoolTypeChange();
+  const _pw = document.getElementById('aBookPrivateWrap');   // 🔒 #119 — tylko admin
+  if (_pw) _pw.style.display = isCurrentUserAdmin() ? 'flex' : 'none';
   document.getElementById('adminBookModal').style.display = 'flex';
   setTimeout(() => document.getElementById(isEdit ? 'aBookName' : 'aBookId').focus(), 80);
 }
@@ -18607,6 +18615,7 @@ async function submitAdminBook() {
   const grade = (schoolType === 'primary') && gradeRaw
                 ? parseInt(gradeRaw, 10) : null;
   const msgEl = document.getElementById('aBookMsg');
+  const isPrivate = isCurrentUserAdmin() && !!(document.getElementById('aBookPrivate') || {}).checked;   // 🔒 #119
 
   if (!bookId || !name) {
     if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = '⚠️ Wypełnij ID i nazwę.'; }
@@ -18627,16 +18636,15 @@ async function submitAdminBook() {
   if (msgEl) { msgEl.style.color = 'var(--muted)'; msgEl.textContent = ''; }
   try {
     if (isEdit) {
-      await DB.adminEditBook(bookId, {
-        name, shortName: sName, icon, color, description: desc, lang,
-        schoolType, language, grade
-      });
+      const _ef = { name, shortName: sName, icon, color, description: desc, lang, schoolType, language, grade };
+      if (isCurrentUserAdmin() && isPrivate !== (BOOKS[bookId] && BOOKS[bookId]._isPrivate === true)) _ef.isPrivate = isPrivate;   // tylko przy zmianie
+      await DB.adminEditBook(bookId, _ef);
       closeModal('adminBookModal');
       refreshBooks();
       toast('✏️ Zaktualizowano podręcznik „' + name + '".');
     } else {
       await DB.adminAddBook(bookId, name, sName, icon, color, desc, lang, {
-        schoolType, language, grade
+        schoolType, language, grade, isPrivate
       });
       closeModal('adminBookModal');
       refreshBooks();
