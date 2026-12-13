@@ -38,6 +38,8 @@ const PRECACHE_ASSETS = [
   './fire-drone.html',
   './halloween-quiz.html',
   './niepodlegla-quiz.html',
+  './swieta-quiz.html',
+  './nowy-rok-quiz.html',
   './present-simple-continuous.html',
   './how-often.html',
   './be-have-got.html',
