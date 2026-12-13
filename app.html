@@ -6870,6 +6870,7 @@ async function logout() {
   await DB.logout();
   sessionStorage.removeItem('fiszki_user');
   try { localStorage.removeItem('fiszki_user_persist'); } catch(e) {}
+  try { localStorage.removeItem('fiszki_book_access'); } catch(e) {}   // 🔒 book-access.js
   // Hard refresh (cache-bust) — pewność że nastepne logowanie startuje ze swiezymi danymi
   window.location.replace('index.html?t=' + Date.now());
 }
@@ -9212,6 +9213,23 @@ function bookAllowedForMe(b, assigned) {
   return !!roleAllowed && ((eff.tier !== 'premium') || isPremium);
 }
 
+// 🔒 Lista podręczników tej osoby dla stron poza aplikacją (book-access.js — gry, luźne fiszki,
+// karty pracy, słowniczek). Bez listy te strony pokazują tylko podręczniki ogólnodostępne.
+function _sfSaveBookAccess() {
+  try {
+    if (typeof BOOKS === 'undefined') return;
+    const u = isGuest ? '__guest__' : (currentUser || '');
+    if (!u) return;
+    const ids = Object.values(BOOKS).filter(b => b && b.id && b.units && !b._isMyBook && bookAllowedForMe(b)).map(b => b.id);
+    const rec = { u, all: !isGuest && isCurrentUserAdmin(), ids: ids.sort(), t: Date.now() };
+    let same = false;
+    try { const p = JSON.parse(localStorage.getItem('fiszki_book_access') || 'null'); same = !!p && JSON.stringify(Object.assign(p, { t: rec.t })) === JSON.stringify(rec); } catch (e) {}
+    if (!same) localStorage.setItem('fiszki_book_access', JSON.stringify(rec));
+  } catch (e) {}
+}
+// Po starcie aplikacji i po wczytaniu ustawień dostępu — lista gotowa także bez wchodzenia w podręczniki.
+document.addEventListener('sf-booted', () => { _sfSaveBookAccess(); setTimeout(_sfSaveBookAccess, 4000); });
+
 function refreshBooks() {
   try { renderBookSearchBox(); } catch(e) {}
   const g = document.getElementById('bookGrid');
@@ -9338,6 +9356,7 @@ function refreshBooks() {
     }
     return false;
   });
+  _sfSaveBookAccess();   // 🔒 book-access.js
   // Filtr kontekstu nawigacji.
   // Wszystkie języki (EN/FR/DE/RU) używają tej samej logiki:
   // język → schoolType → (opcjonalnie) klasa.
@@ -27524,6 +27543,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof DB === 'undefined') return;
   if (typeof DB.loadBookAccessOverrides === 'function') {
     DB.loadBookAccessOverrides().then(() => {
+      _sfSaveBookAccess();   // 🔒 book-access.js
       const sBooks = document.getElementById('sBooks');
       if (sBooks && sBooks.classList.contains('active') && typeof refreshBooks === 'function') {
         refreshBooks();
@@ -32297,6 +32317,7 @@ function sfOfflineGate() {
       // Sesja wygasła — wróć do logowania, wyczysc oba storage
       sessionStorage.removeItem('fiszki_user');
       try { localStorage.removeItem('fiszki_user_persist'); } catch(e2) {}
+      try { localStorage.removeItem('fiszki_book_access'); } catch(e2) {}
       window.location.replace('index.html?t=' + Date.now());
       return;
     }

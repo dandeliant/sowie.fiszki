@@ -636,7 +636,7 @@
   }
   async function loadBooks() {
     if (books) return books;
-    if (typeof BOOKS === 'undefined') await loadScript('data.js');
+    if (typeof BOOKS === 'undefined') { await loadScript('data.js'); await loadScript('book-access.js'); }   // 🔒 tylko podręczniki tej osoby
     var all = Object.keys(BOOKS).map(function (k) { return BOOKS[k]; }).filter(function (b) { return b && b.units && !b._isMyBook && b.id; });
     if (!me.admin && sb) {
       var assigned = {}, ov = {};
