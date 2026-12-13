@@ -6,6 +6,9 @@
 //  (postMessage SKIP_WAITING) — pokaz banera "Nowa wersja dostepna".
 // ═══════════════════════════════════════════════════════
 const CACHE_NAME = 'sowie-fiszki-v1.307';
+// 📶 Dane do nauki offline (zdania z luką contexts/*.json) — osobna pamięć, która zostaje po aktualizacji
+// wersji (activate kasuje tylko stare „sowie-fiszki-…”). Zawsze najpierw sieć, kopia tylko bez internetu.
+const DATA_CACHE = 'sf-data-v1';
 
 const PRECACHE_ASSETS = [
   './',
@@ -209,6 +212,28 @@ function isStaticExternal(url) {
          url.startsWith('https://cdn.jsdelivr.net/');
 }
 
+// Dane z plików statycznych potrzebne w nauce (zdania z luką) — patrz DATA_CACHE
+function isDataFile(url) {
+  try { return /\/contexts\/[^/]+\.json$/i.test(new URL(url).pathname); } catch { return false; }
+}
+
+// 📶 Bez sieci: kopia z cache — także z innym ?parametrem (np. app.html?go=…) i pod adresem
+// bez .html (rewrites w vercel.json: /app, /login, /faq…); strona bez kopii → index.html.
+const CLEAN_PATHS = { '/app': './app.html', '/play': './app.html', '/login': './index.html', '/login.html': './index.html' };
+async function offlineMatch(req) {
+  const hit = (await caches.match(req)) || (await caches.match(req, { ignoreSearch: true }));
+  if (hit) return hit;
+  try {
+    const u = new URL(req.url);
+    if (u.origin === self.location.origin) {
+      const alt = CLEAN_PATHS[u.pathname] || ((u.pathname !== '/' && !/\.[a-z0-9]+$/i.test(u.pathname)) ? '.' + u.pathname + '.html' : null);
+      const h2 = alt && (await caches.match(alt));
+      if (h2) return h2;
+    }
+  } catch (e) {}
+  if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) return caches.match('./index.html');
+}
+
 // Czy to zapytanie do API Supabase? (REST, Auth, Realtime, Storage)
 // Te zapytania MUSZA isc zawsze bezposrednio przez siec — inaczej stare
 // dane (np. user_books po zatwierdzeniu prosby przez admina) zostana
@@ -240,6 +265,23 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // 📶 Zdania z luką (contexts/*.json): network-first, kopia w DATA_CACHE (jedna wersja pliku)
+  if (isDataFile(req.url)) {
+    event.respondWith(
+      fetch(req).then(res => {
+        if (res && res.status === 200 && res.type !== 'opaque') {
+          const clone = res.clone();
+          event.waitUntil(caches.open(DATA_CACHE).then(async c => {
+            await c.delete(req, { ignoreSearch: true });   // starsza wersja (?v=…)
+            await c.put(req, clone);
+          }).catch(() => {}));
+        }
+        return res;
+      }).catch(() => offlineMatch(req))
+    );
+    return;
+  }
+
   // Network-first dla kodu aplikacji i nawigacji
   if (isAppResource(req.url) || req.mode === 'navigate') {
     event.respondWith(
@@ -249,12 +291,7 @@ self.addEventListener('fetch', event => {
           caches.open(CACHE_NAME).then(c => c.put(req, clone));
         }
         return res;
-      }).catch(() => caches.match(req).then(cached => {
-        if (cached) return cached;
-        if (req.headers.get('accept')?.includes('text/html')) {
-          return caches.match('./index.html');
-        }
-      }))
+      }).catch(() => offlineMatch(req))
     );
     return;
   }

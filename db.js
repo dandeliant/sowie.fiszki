@@ -160,45 +160,564 @@ const DB = (() => {
   //  wartościami, eliminując race condition "starszy request wygrywa".
   function _save() {
     if (!_profile || !_userId) return;
+    _offSnapSoon();
+    // 📶 bez połączenia (albo start z kopii, zanim baza odpowie) — zmiany czekają w dzienniku (_pj);
+    // po powrocie sieci _offSync dolicza je do aktualnego profilu z bazy i dopiero wtedy zapisuje
+    if (_offline || _offStarted) { _pjStore(); _offRetryLater(); return; }
     clearTimeout(_saveTimer);
     _saveTimer = setTimeout(() => {
       const payload = _profilePayload();
-      supabase.from('profiles').upsert(payload, { onConflict: 'id' }).then(({ error }) => {
-        if (error) console.warn('[DB] Błąd zapisu profilu:', error.message);
-      });
+      const taken = _pjCopy();
+      supabase.from('profiles').upsert(payload, { onConflict: 'id' }).then((r) => {
+        if (_isNetRes(r)) { _offNet(); return; }
+        if (r.error) { console.warn('[DB] Błąd zapisu profilu:', r.error.message); return; }
+        _pjSub(taken);
+      }, (e) => { if (_isNetErr(e)) _offNet(); else console.warn('[DB] Błąd zapisu profilu:', e && e.message); });
     }, 600);
+  }
+
+  // Kolumny profilu → które migracje są uruchomione (też dla startu z kopii — wtedy lista kolumn z kopii)
+  function _detectCols(row) {
+    const has = (k) => !!(row && Object.prototype.hasOwnProperty.call(row, k));
+    _offCols = row ? Object.keys(row) : [];
+    _hasBestCombo = has('best_correct_streak');
+    _hasWellLearned = has('well_learned_words');
+    _hasPet = has('pet');
+    _hasXpAtomic = has('xp_synced_at');
+    _hasBookPrefs = has('book_prefs');
+    _hasStartMode = has('start_mode');
+    _hasGamesFree = has('games_free');
+    _hasOpenModes = has('open_modes');
+    _hasUserBg = has('bg_active');
+    _hasBgFx = has('bg_fx');
+    _hasComboEpoch = has('combo_epoch');
+    _hasStatsEpoch = has('stats_epoch');
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  📶 TRYB OFFLINE (PWA)
+  // ═══════════════════════════════════════════════════════════════
+  //  • Kopia na start bez internetu: localStorage['fiszki_offline_<uid>'] — profil z postępami rozdziałów,
+  //    przydzielone podręczniki, ustawienia. Zapisywana po udanym starcie i po zmianach (co ~4 s i przy
+  //    ukryciu karty). Wylogowanie ją usuwa (wspólne komputery w szkole).
+  //  • Dziennik zmian profilu od ostatniego udanego zapisu: localStorage['fiszki_offj_<uid>'] (_pj) —
+  //    odpowiedzi, dni nauki, dzienny XP, odznaki, rekordy. Po powrocie sieci doliczany do AKTUALNEGO
+  //    profilu z bazy (_pjRebase) — stara kopia ani drugie urządzenie nie cofną liczników.
+  //  • Kolejka: localStorage['fiszki_offq_<uid>'] — u: postęp rozdziałów (save_unit_progress scala stany
+  //    słówko po słówku, #100 — ponowne wysłanie niczego nie cofa), ta: odpowiedzi „Wpisz” z dzisiaj
+  //    (wysyłane powoli — baza sprawdza tempo odpowiedzi, #94), m: minuty nauki z dzisiaj.
+  //  • XP ma własną kolejkę (fiszki_xp_pending_<uid>, #85), przebieg nauki też (app.html: fiszki_actlog_<login>, #96).
+  //  Zdarzenia dla app.html: 'sf-offline' {offline}, 'sf-offline-synced', 'sf-offline-typed', 'sf-offline-auth'.
+  let _offline = false;        // brak połączenia z bazą (start z kopii albo nieudany zapis)
+  let _offStarted = false;     // start z kopii — profil z bazy jeszcze nie wczytany w tej wizycie
+  let _offAuth = false;        // baza odpowiada, ale sesja wygasła — nauka czeka na ponowne zalogowanie
+  let _offCols = null;         // kolumny profilu (wykrywanie migracji) — do kopii
+  let _offWired = false, _offSnapT = null, _offSyncT = null, _offSyncBusy = false, _offSyncAgain = false;
+  let _offFails = 0, _offTaBusy = false, _offQ = null;
+  const OFF_TA_MAX = 300, OFF_TA_GAP = 2000;   // odpowiedzi „Wpisz”: najwyżej 300, wysyłka co 2 s (≤ 40/min w bazie)
+
+  function _navOffline() { try { return typeof navigator !== 'undefined' && navigator.onLine === false; } catch (e) { return false; } }
+  function _withTimeout(p, ms) {
+    let t = null;
+    return Promise.race([
+      Promise.resolve(p).finally(() => clearTimeout(t)),
+      new Promise(r => { t = setTimeout(() => r({ __timeout: true }), ms); })
+    ]);
+  }
+  // błąd sieci (zapytanie nie doszło do serwera) — nie błąd uprawnień ani danych
+  function _isNetErr(e) {
+    if (!e) return false;
+    if (_navOffline() || e.__timeout) return true;
+    const s = String(e.name || '') + ' ' + String(e.message || e || '');
+    return /AuthRetryableFetchError|Failed to fetch|NetworkError|Load failed|network ?error|fetch failed|ERR_(INTERNET|NETWORK|NAME_NOT|CONNECTION)/i.test(s);
+  }
+  // wynik zapytania supabase-js ({data, error, status}) bez odpowiedzi serwera: status 0 = brak sieci,
+  // 502/503/504/52x = serwer nieosiągalny (np. 522 przy awarii bazy 28.10.2026)
+  function _isNetRes(r) {
+    if (!r || r.__timeout) return true;
+    if (!r.error) return false;
+    const st = Number(r.status);
+    if (st === 0 || st === 502 || st === 503 || st === 504 || (st >= 520 && st <= 530)) return true;
+    return _isNetErr(r.error);
+  }
+  function _offKey(p, uid) { return 'fiszki_' + p + '_' + (uid || _userId || ''); }
+  function _offEmit(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail || {} })); } catch (e) {} }
+  function _plDay() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function _offSet(on) {
+    on = !!on;
+    if (on) _offRetryLater();
+    if (_offline === on) return;
+    _offline = on;
+    _offEmit('sf-offline', { offline: on });
+  }
+  // zapis nie doszedł (brak sieci) — dalej wszystko do kolejki, ponowienie później
+  function _offNet() { _pjStore(); _offSet(true); }
+  function _offSyncSoon(ms) { clearTimeout(_offSyncT); _offSyncT = setTimeout(_offSync, ms == null ? 3000 : ms); }
+  function _offRetryLater() {
+    if (_offSyncT || !_userId) return;
+    const ms = _navOffline() ? 30000 : Math.min(120000, 10000 * Math.pow(2, Math.min(4, _offFails)));
+    _offSyncT = setTimeout(_offSync, ms);
+  }
+  function _offWire() {
+    if (_offWired || typeof window === 'undefined') return;
+    _offWired = true;
+    window.addEventListener('online', () => { if (_userId && _profile) _offSyncSoon(800); });
+    window.addEventListener('offline', () => { if (_userId && _profile) _offSet(true); });
+    const flushSnap = () => { if (_offSnapT) _offSnapWrite(); };
+    window.addEventListener('pagehide', flushSnap);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushSnap();
+      else if (_userId && _profile && (_offline || _offStarted || _offPendingCount())) _offSyncSoon(1500);
+    });
+  }
+
+  // ── Kopia profilu i postępów (start bez internetu) ──
+  function _offSnapWrite() {
+    clearTimeout(_offSnapT); _offSnapT = null;
+    if (!_profile || !_userId) return;
+    try {
+      localStorage.setItem(_offKey('offline'), JSON.stringify({
+        v: 1, at: Date.now(), user: _profile.username, cols: _offCols || [], pet: _petServer, bp: _bookPrefs,
+        p: _profile, mb: _myBooks, lb: _myLabels, pn: _myPrivateNotes, bao: _bookAccessOverrides
+      }));
+    } catch (e) { console.warn('[DB] Kopia offline:', e && e.message); }
+  }
+  function _offSnapSoon() { if (_userId && _profile && !_offSnapT) _offSnapT = setTimeout(_offSnapWrite, 4000); }
+  function _offSnapRead(uid) {
+    if (!uid) return null;
+    try {
+      const s = JSON.parse(localStorage.getItem(_offKey('offline', uid)) || 'null');
+      return (s && s.p && typeof s.p === 'object') ? s : null;
+    } catch (e) { return null; }
+  }
+  // kopia tego konta: po identyfikatorze z sesji, a gdy sesji nie da się odczytać — po loginie
+  function _offFindSnap(uid, username) {
+    const mine = (s) => !!s && (!username || s.user === username || s.p.username === username);
+    if (uid) { const s = _offSnapRead(uid); return mine(s) ? { uid, s } : null; }
+    if (!username) return null;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || k.indexOf('fiszki_offline_') !== 0) continue;
+        const id = k.slice(15), s = _offSnapRead(id);
+        if (s && mine(s)) return { uid: id, s };
+      }
+    } catch (e) {}
+    return null;
+  }
+  // identyfikator konta z sesji zapisanej przez supabase-js (bez sieci i bez czekania na odświeżenie tokenu)
+  function _storedUserId() {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !/^sb-.+-auth-token(-user)?$/.test(k)) continue;
+        const o = JSON.parse(localStorage.getItem(k) || 'null');
+        const u = o && (o.user || (o.currentSession && o.currentSession.user));
+        if (u && u.id) return u.id;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  // ── Dziennik zmian profilu od ostatniego udanego zapisu ──
+  function _pjEmpty() { return { a: 0, c: 0, days: [], dx: {}, ach: [], sp: 0, bc: 0, wl: null }; }
+  let _pj = _pjEmpty();
+  function _pjHas() {
+    const j = _pj;
+    return !!(j.a || j.c || j.days.length || Object.keys(j.dx).length || j.ach.length || j.sp || j.bc || j.wl != null);
+  }
+  function _pjCopy() { return JSON.parse(JSON.stringify(_pj)); }
+  function _pjStore() {
+    if (!_userId) return;
+    try {
+      if (_pjHas()) localStorage.setItem(_offKey('offj'), JSON.stringify(_pj));
+      else localStorage.removeItem(_offKey('offj'));
+    } catch (e) {}
+  }
+  function _pjLoad() {
+    let j = null;
+    try { j = JSON.parse(localStorage.getItem(_offKey('offj')) || 'null'); } catch (e) {}
+    const o = _pjEmpty();
+    if (!j || typeof j !== 'object') return o;
+    const num = (v) => Math.max(0, Math.floor(+v || 0));
+    o.a = num(j.a); o.c = Math.min(o.a, num(j.c)); o.sp = num(j.sp); o.bc = num(j.bc);
+    o.wl = (j.wl == null) ? null : num(j.wl);
+    o.days = Array.isArray(j.days) ? [...new Set(j.days.filter(d => typeof d === 'string'))].slice(-60) : [];
+    o.ach = Array.isArray(j.ach) ? [...new Set(j.ach.filter(x => typeof x === 'string'))] : [];
+    if (j.dx && typeof j.dx === 'object') Object.keys(j.dx).forEach(d => { const v = num(j.dx[d]); if (v) o.dx[d] = v; });
+    return o;
+  }
+  // zapis profilu się udał — z dziennika znika to, co w nim było w chwili wysyłki
+  function _pjSub(t) {
+    const j = _pj;
+    j.a = Math.max(0, j.a - (t.a || 0));
+    j.c = Math.max(0, j.c - (t.c || 0));
+    j.days = j.days.filter(d => !(t.days || []).includes(d));
+    Object.keys(t.dx || {}).forEach(d => { const v = (j.dx[d] || 0) - t.dx[d]; if (v > 0) j.dx[d] = v; else delete j.dx[d]; });
+    j.ach = j.ach.filter(x => !(t.ach || []).includes(x));
+    if ((t.sp || 0) >= j.sp) j.sp = 0;
+    if ((t.bc || 0) >= j.bc) j.bc = 0;
+    if (t.wl != null && t.wl === j.wl) j.wl = null;
+    _pjStore();
+  }
+  // profil z bazy + zmiany z dziennika (jak updateStreak / recordAnswer / addDailyXP… na świeżych danych)
+  function _pjRebase(row) {
+    if (!_profile || !row) return;
+    const srv = _rowToProfile(row, []), p = _profile, j = _pj;
+    const sameCombo = (p.comboEpoch || 0) === (srv.comboEpoch || 0);
+    ['username', 'isAdmin', 'isTeacher', 'isParent', 'plan', 'planExpiresAt', 'trialUsedAt', 'hidePremiumBanners',
+     'nickname', 'avatarUrl', 'avatarPath', 'startMode', 'gamesFree', 'openModes', 'bgActive', 'bgRemovedAt', 'bgFx',
+     'comboEpoch', 'statsEpoch'].forEach(k => { p[k] = srv[k]; });
+    p.totalAnswers = (srv.totalAnswers || 0) + j.a;
+    p.correctAnswers = Math.min(p.totalAnswers, (srv.correctAnswers || 0) + j.c);
+    const tm = (d) => { const t = Date.parse(d); return isNaN(t) ? 0 : t; };
+    let st = srv.streak || 0, lg = srv.longestStreak || 0, last = srv.lastStudyDate || null, ses = srv.totalSessions || 0;
+    j.days.filter(tm).sort((a, b) => tm(a) - tm(b)).forEach(d => {
+      if (d === last || (last && tm(last) && tm(d) < tm(last))) return;   // ten dzień (albo późniejszy) baza już zna
+      const y = new Date(tm(d)); y.setDate(y.getDate() - 1);
+      st = (last === y.toDateString()) ? st + 1 : 1;
+      lg = Math.max(lg, st); last = d; ses++;
+    });
+    p.streak = st; p.longestStreak = lg; p.lastStudyDate = last; p.totalSessions = ses;
+    const today = new Date().toDateString(), add = j.dx[today] || 0;
+    if (srv.dailyXPDate === today) { p.dailyXP = (srv.dailyXP || 0) + add; p.dailyXPDate = today; }
+    else if (add) { p.dailyXP = add; p.dailyXPDate = today; }
+    else { p.dailyXP = srv.dailyXP || 0; p.dailyXPDate = srv.dailyXPDate || null; }
+    p.achievements = [...new Set((srv.achievements || []).concat(j.ach))];
+    p.speedBest = Math.max(srv.speedBest || 0, j.sp || 0);
+    p.bestCorrectStreak = sameCombo ? Math.max(srv.bestCorrectStreak || 0, j.bc || 0) : (srv.bestCorrectStreak || 0);
+    p.wellLearnedWords = (j.wl != null) ? j.wl : (srv.wellLearnedWords || 0);
+    if (_hasXpAtomic) {   // XP z bazy + to, co czeka w kolejce XP (#85) — sam zapis XP robi _xpSend
+      p.xp = (srv.xp || 0) + _xpPending(); p.level = Math.floor(p.xp / 60) + 1;
+      if (_xpSyncFn) { try { _xpSyncFn(p.xp, p.level); } catch (e) {} }
+    }
+    _offSnapSoon();
+  }
+  // natychmiastowy zapis profilu → true = baza odpowiedziała (także błędem innym niż sieć), false = brak sieci
+  async function _saveNow() {
+    clearTimeout(_saveTimer); _saveTimer = null;
+    const taken = _pjCopy();
+    let r;
+    try { r = await _withTimeout(supabase.from('profiles').upsert(_profilePayload(), { onConflict: 'id' }), 15000); }
+    catch (e) { if (_isNetErr(e)) return false; console.warn('[DB] Błąd zapisu profilu:', e && e.message); return true; }
+    if (_isNetRes(r)) return false;
+    if (r.error) { console.warn('[DB] Błąd zapisu profilu:', r.error.message); return true; }
+    _pjSub(taken);
+    return true;
+  }
+
+  // ── Kolejka zapisów ──
+  function _offQGet() {
+    if (_offQ) return _offQ;
+    let q = null;
+    try { q = JSON.parse(localStorage.getItem(_offKey('offq')) || 'null'); } catch (e) {}
+    _offQ = {
+      u: (q && q.u && typeof q.u === 'object' && !Array.isArray(q.u)) ? q.u : {},
+      ta: (q && Array.isArray(q.ta)) ? q.ta.filter(r => r && typeof r === 'object') : [],
+      m: (q && q.m && q.m.d && q.m.n > 0) ? q.m : null
+    };
+    return _offQ;
+  }
+  function _offQSave() {
+    if (!_userId || !_offQ) return;
+    const q = _offQ;
+    try {
+      if (Object.keys(q.u).length || q.ta.length || (q.m && q.m.n > 0)) localStorage.setItem(_offKey('offq'), JSON.stringify(q));
+      else localStorage.removeItem(_offKey('offq'));
+    } catch (e) { console.warn('[DB] Kolejka offline:', e && e.message); }
+  }
+  function _offPendingCount() {
+    if (!_userId) return 0;
+    const q = _offQGet();
+    return Object.keys(q.u).length + q.ta.length + ((q.m && q.m.n > 0) ? 1 : 0) + (_pjHas() ? 1 : 0);
+  }
+  function _knownOf(ws, total) {
+    return Object.keys(ws || {}).filter(k => /^[0-9]+$/.test(k) && +k < (total || 0) && ws[k] && ws[k].known === true).length;
+  }
+  // scalanie stanów słówek: nowszy wygrywa (jak save_unit_progress w bazie, #100)
+  function _mergeStates(dst, src) {
+    let changed = false, ign = false;
+    Object.keys(src || {}).forEach(k => {
+      const s = src[k];
+      if (s && typeof s === 'object' && _wsTs(s) > _wsTs(dst[k])) {
+        if (!!(dst[k] && dst[k].ignored) !== !!s.ignored) ign = true;
+        dst[k] = s; changed = true;
+      } else if (!(k in dst) && s !== undefined) { dst[k] = s; changed = true; }
+    });
+    return { changed, ign };
+  }
+  // postęp rozdziału, który nie doszedł do bazy — stan trzymany w kolejce do wysłania
+  function _offQUnit(bookId, unitKey, wordStates, total) {
+    const q = _offQGet();
+    q.u[bookId + '__' + unitKey] = { b: bookId, u: unitKey, t: total, s: wordStates, n: Date.now() + Math.random() };
+    _offQSave();
+  }
+  // stany z kolejki → postęp w pamięci (od razu widoczne; baza dostanie je w _offSync)
+  function _offQApplyUnits() {
+    const q = _offQGet();
+    let ign = false;
+    Object.keys(q.u).forEach(key => {
+      const e = q.u[key];
+      if (!e || !e.b || !e.u || !e.s || typeof e.s !== 'object') { delete q.u[key]; return; }
+      const cur = _profile.unitProgress[key];
+      if (!cur) {
+        _profile.unitProgress[key] = { wordStates: e.s, knownCount: _knownOf(e.s, e.t), total: e.t || 0, lastStudied: Date.now(), completedAt: null };
+      } else {
+        if (!cur.wordStates || typeof cur.wordStates !== 'object') cur.wordStates = {};
+        const m = _mergeStates(cur.wordStates, e.s);
+        if (m.ign) ign = true;
+        if (m.changed) { cur.knownCount = _knownOf(cur.wordStates, cur.total || e.t); _alignMemo.delete(cur.wordStates); }
+        e.s = cur.wordStates;   // wysyłamy scalony stan
+      }
+    });
+    _offQSave();
+    if (ign) { try { window.dispatchEvent(new CustomEvent('sf-ignored-changed')); } catch (e) {} }
+  }
+  // → 'ok' | 'net' (brak sieci — zostaje w kolejce) | 'auth' (sesja — zostaje) | 'err' (błąd danych — bez ponawiania)
+  async function _offSendUnit(e) {
+    let r;
+    try {
+      if (_hasMergeSave === false) {
+        r = await _withTimeout(supabase.from('unit_progress').upsert({
+          user_id: _userId, book_key: e.b, unit_key: e.u, word_states: e.s,
+          known_count: _knownOf(e.s, e.t), total: e.t, last_studied: Date.now()
+        }, { onConflict: 'user_id,book_key,unit_key' }), 15000);
+        if (_isNetRes(r)) return 'net';
+        return r.error ? 'err' : 'ok';
+      }
+      r = await _withTimeout(supabase.rpc('save_unit_progress', { p_book: e.b, p_unit: e.u, p_states: e.s, p_total: e.t }), 15000);
+    } catch (x) { return _isNetErr(x) ? 'net' : 'err'; }
+    if (_isNetRes(r)) return 'net';
+    if (r.error) {
+      const msg = (r.error.code || '') + ' ' + (r.error.message || '');
+      if (/save_unit_progress|PGRST202|42883/i.test(msg) && !/BAD_|AUTH/.test(msg)) { _hasMergeSave = false; return _offSendUnit(e); }
+      if (/AUTH|42501|JWT/i.test(msg)) return 'auth';
+      console.warn('[DB] Zaległy postęp:', r.error.message);
+      return 'err';
+    }
+    _hasMergeSave = true;
+    const cur = _profile && _profile.unitProgress[e.b + '__' + e.u];
+    if (cur && cur.wordStates) _unitSaved(cur, r.data, cur.wordStates);
+    return 'ok';
+  }
+  // świeże postępy z bazy po starcie z kopii (np. nauka na innym urządzeniu) — nowszy stan słówka wygrywa
+  async function _offRefreshUnits() {
+    const r = await _withTimeout(supabase.from('unit_progress').select('*').eq('user_id', _userId), 15000);
+    if (_isNetRes(r)) throw { net: true };
+    if (r.error) return;
+    let ign = false;
+    (r.data || []).forEach(row => {
+      const key = row.book_key + '__' + row.unit_key;
+      const cur = _profile.unitProgress[key];
+      if (!cur) {
+        _profile.unitProgress[key] = { wordStates: row.word_states || {}, knownCount: row.known_count || 0,
+          total: row.total || 0, lastStudied: row.last_studied || null, completedAt: row.completed_at || null };
+        return;
+      }
+      if (!cur.wordStates || typeof cur.wordStates !== 'object') cur.wordStates = {};
+      const m = _mergeStates(cur.wordStates, row.word_states || {});
+      if (m.ign) ign = true;
+      if (!cur.total) cur.total = row.total || 0;
+      if (m.changed) { cur.knownCount = _knownOf(cur.wordStates, cur.total); _alignMemo.delete(cur.wordStates); }
+      if (!cur.completedAt && row.completed_at) cur.completedAt = row.completed_at;
+      if ((row.last_studied || 0) > (cur.lastStudied || 0)) cur.lastStudied = row.last_studied;
+    });
+    if (ign) { try { window.dispatchEvent(new CustomEvent('sf-ignored-changed')); } catch (e) {} }
+  }
+  // ── odpowiedzi „Wpisz” (typed_answers) ──
+  function _offQTyped(row) {
+    const q = _offQGet();
+    q.ta.push(Object.assign({ _d: _plDay() }, row));
+    if (q.ta.length > OFF_TA_MAX) q.ta.splice(0, q.ta.length - OFF_TA_MAX);
+    _offQSave();
+  }
+  // Wysyłka po jednej co 2 s: baza zapisuje czas odpowiedzi sama i sprawdza tempo przy zaliczeniu dnia (#94),
+  // więc paczka naraz wyglądałaby jak „za szybko”. Odpowiedzi z wcześniejszych dni są pomijane
+  // (baza liczy je do dnia zapisu, nie do dnia nauki).
+  async function _offTypedTrickle() {
+    if (_offTaBusy || !_userId) return;
+    _offTaBusy = true;
+    let sent = 0;
+    try {
+      for (;;) {
+        if (_offline || !_userId) break;
+        const q = _offQGet(), today = _plDay();
+        const n0 = q.ta.length;
+        for (let i = q.ta.length - 1; i >= 0; i--) if (q.ta[i]._d !== today) q.ta.splice(i, 1);
+        if (q.ta.length !== n0) _offQSave();
+        if (!q.ta.length) break;
+        const first = q.ta[0], row = Object.assign({}, first);
+        delete row._d;
+        const res = await _typedInsert(row);
+        if (res === 'net') { _offNet(); break; }
+        const i = q.ta.indexOf(first);
+        if (i >= 0) q.ta.splice(i, 1);
+        _offQSave();
+        sent++;
+        if (q.ta.length) await new Promise(r => setTimeout(r, OFF_TA_GAP));
+      }
+    } finally { _offTaBusy = false; }
+    if (sent && !_offQGet().ta.length) _offEmit('sf-offline-typed', { sent });
+  }
+  // ── minuty nauki (log_study_minutes) ──
+  function _offQMin(n) {
+    const q = _offQGet(), d = _plDay();
+    if (!q.m || q.m.d !== d) q.m = { d, n: 0 };
+    q.m.n = Math.min(600, q.m.n + n);
+    _offQSave();
+  }
+  async function _offSendMinutes() {
+    const q = _offQGet();
+    if (q.m && q.m.d !== _plDay()) { q.m = null; _offQSave(); }
+    while (q.m && q.m.n > 0) {
+      const k = Math.min(10, q.m.n);
+      let r;
+      try { r = await _withTimeout(supabase.rpc('log_study_minutes', { p_minutes: k }), 15000); }
+      catch (e) { r = { error: e, status: _isNetErr(e) ? 0 : 400 }; }
+      if (_isNetRes(r)) throw { net: true };
+      q.m.n -= k;   // także po błędzie innym niż sieć — bez ponawiania
+      if (q.m.n <= 0) q.m = null;
+      _offQSave();
+    }
+  }
+
+  // ── Start z kopii (bez połączenia z bazą) ──
+  function _offStart(uid, username) {
+    const f = _offFindSnap(uid, username);
+    if (!f) throw Object.assign(new Error('Brak połączenia z internetem — na tym urządzeniu nie ma jeszcze kopii do nauki bez internetu.'), { sfOffline: true, noCopy: true });
+    const s = f.s;
+    _userId = f.uid;
+    const cols = {};
+    (Array.isArray(s.cols) ? s.cols : []).forEach(k => { if (typeof k === 'string') cols[k] = null; });
+    _detectCols(cols);
+    _petServer = (s.pet && typeof s.pet === 'object') ? s.pet : null;
+    _bookPrefs = _bpNorm(s.bp || {});
+    _profile = s.p;
+    if (!_profile.unitProgress || typeof _profile.unitProgress !== 'object') _profile.unitProgress = {};
+    _myBooks = Array.isArray(s.mb) ? s.mb : null;
+    _myLabels = (s.lb && typeof s.lb === 'object') ? s.lb : {};
+    _myPrivateNotes = (s.pn && typeof s.pn === 'object') ? s.pn : {};
+    _bookAccessOverrides = (s.bao && typeof s.bao === 'object') ? s.bao : {};
+    _adminRequests = [];
+    _offQ = null;
+    _pj = _pjLoad();
+    _offQApplyUnits();
+    _offStarted = true;
+    _offSet(true);
+    return _profile;
+  }
+  // Po udanym starcie z bazą: zaległe zmiany z poprzedniej wizyty (offline) od razu widoczne, wysyłka w _offSync
+  function _offAfterInit(row) {
+    _offStarted = false; _offAuth = false;
+    _offQ = null;
+    _pj = _pjLoad();
+    _offQApplyUnits();
+    if (_pjHas()) _pjRebase(row);
+    _offSnapSoon();
+    if (_offPendingCount()) _offSyncSoon(2000);
+  }
+
+  // ── Wysyłka po powrocie sieci ──
+  async function _offSync() {
+    clearTimeout(_offSyncT); _offSyncT = null;
+    if (!_userId || !_profile) return;
+    if (_offSyncBusy) { _offSyncAgain = true; return; }
+    if (!_offline && !_offStarted && !_offPendingCount()) return;
+    if (_navOffline()) { _offSet(true); return; }
+    _offSyncBusy = true;
+    try {
+      const r = await _withTimeout(supabase.from('profiles').select('*').eq('id', _userId).single(), 15000);
+      if (_isNetRes(r)) throw { net: true };
+      if (r.error || !r.data) throw { auth: true, message: r.error && r.error.message };
+      _detectCols(r.data);
+      if (_offStarted || _pjHas()) {
+        _pjRebase(r.data);
+        if (_pjHas() && !(await _saveNow())) throw { net: true };
+      }
+      if (_offStarted) await _offRefreshUnits();
+      const q = _offQGet();
+      for (const key of Object.keys(q.u)) {
+        const e = q.u[key];
+        if (!e) continue;
+        const res = await _offSendUnit(e);
+        if (res === 'net') throw { net: true };
+        if (res === 'auth') throw { auth: true };
+        if (q.u[key] && q.u[key].n === e.n) delete q.u[key];
+        _offQSave();
+      }
+      await _offSendMinutes();
+      _offStarted = false; _offFails = 0;
+      if (_offAuth) { _offAuth = false; _offEmit('sf-offline-auth', { auth: false }); }
+      if (_hasXpAtomic) _xpSend(0);   // XP z czasu bez internetu (kolejka #85)
+      _offSet(false);
+      _offSnapSoon();
+      _offEmit('sf-offline-synced', {});
+      _offTypedTrickle();
+    } catch (e) {
+      _offFails++;
+      if (e && e.auth) {
+        // baza odpowiada, ale sesja wygasła — wszystko zostaje w kolejce do ponownego zalogowania
+        if (!_offAuth) { _offAuth = true; _offEmit('sf-offline-auth', { auth: true }); }
+      } else if (!(e && e.net)) console.warn('[DB] Wysyłka zaległych zapisów:', e && e.message || e);
+      _offSet(true);   // pasek „offline” i kolejne ponowienie
+    } finally {
+      _offSyncBusy = false;
+      if (_offSyncAgain) { _offSyncAgain = false; _offSyncSoon(500); }
+    }
+  }
+  function offlineInfo() {
+    return { offline: _offline, started: _offStarted, auth: _offAuth, pending: _offPendingCount() };
   }
 
   // ═══════════════════════════════════════════════════════════════
   //  INICJALIZACJA — wywołaj await DB.init(username) przy starcie
   // ═══════════════════════════════════════════════════════════════
+  //  📶 Bez połączenia z bazą (brak internetu, serwer nie odpowiada) start idzie z kopii
+  //  w tej przeglądarce (_offStart); brak kopii → wyjątek z sfOffline (app.html pokazuje komunikat
+  //  zamiast wylogowania). Wygasła sesja przy działającej sieci — jak dotąd wyjątek (logowanie).
   async function init(username) {
-    const { data: { session }, error: sessErr } = await supabase.auth.getSession();
-    if (sessErr || !session) throw new Error('Brak aktywnej sesji Supabase.');
+    _offWire();
+    let uid = null, net = _navOffline();
+    if (!net) {
+      // przy braku sieci supabase-js ponawia odświeżenie tokenu nawet ~25 s — nie czekamy tyle
+      let r = null;
+      try { r = await _withTimeout(supabase.auth.getSession(), 10000); }
+      catch (e) { if (_isNetErr(e)) net = true; else throw e; }
+      if (r && r.__timeout) net = true;
+      else if (r) {
+        const s = r.data && r.data.session;
+        if (s && s.user) uid = s.user.id;
+        else if (r.error && _isNetErr(r.error)) net = true;
+      }
+    }
+    if (net) return _offStart(uid || _storedUserId(), username);
+    if (!uid) throw new Error('Brak aktywnej sesji Supabase.');
 
-    _userId = session.user.id;
+    _userId = uid;
 
     // Pobierz profil i postępy równolegle
-    const [profRes, unitRes] = await Promise.all([
+    const both = Promise.all([
       supabase.from('profiles').select('*').eq('id', _userId).single(),
       supabase.from('unit_progress').select('*').eq('user_id', _userId)
     ]);
+    let pair;
+    try {
+      pair = await _withTimeout(both, 15000);
+      // serwer nie odpowiada — z kopią startujemy od razu, bez kopii czekamy dalej
+      if (pair.__timeout) pair = _offFindSnap(uid, username) ? null : await both;
+    } catch (e) {
+      if (_isNetErr(e)) pair = null; else throw e;
+    }
+    if (!pair || _isNetRes(pair[0]) || _isNetRes(pair[1])) return _offStart(uid, username);
+    const [profRes, unitRes] = pair;
 
     if (profRes.error) throw profRes.error;
 
-    _hasBestCombo = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'best_correct_streak'));
-    _hasWellLearned = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'well_learned_words'));
-    _hasPet = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'pet'));
-    _hasXpAtomic = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'xp_synced_at'));
+    _detectCols(profRes.data);
     _petServer = (_hasPet && profRes.data.pet && typeof profRes.data.pet === 'object') ? profRes.data.pet : null;
-    _hasBookPrefs = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'book_prefs'));
-    _hasStartMode = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'start_mode'));
-    _hasGamesFree = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'games_free'));
-    _hasOpenModes = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'open_modes'));
-    _hasUserBg = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'bg_active'));
-    _hasBgFx = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'bg_fx'));
-    _hasComboEpoch = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'combo_epoch'));
-    _hasStatsEpoch = !!(profRes.data && Object.prototype.hasOwnProperty.call(profRes.data, 'stats_epoch'));
     _bookPrefs = _bpNorm(_hasBookPrefs ? profRes.data.book_prefs : _bpLocal());
     if (_hasBookPrefs && !_bookPrefs.ignored.length && !_bookPrefs.learning.length) {
       const loc = _bpNorm(_bpLocal());   // ustawione przed migracją #86 — przenieś na serwer
@@ -282,6 +801,7 @@ const DB = (() => {
       console.warn('[loadProfile] dictionary_words niedostępne:', e.message);
     }
 
+    _offAfterInit(profRes.data);   // 📶 zaległe zapisy z czasu bez internetu + świeża kopia na następny start offline
     return _profile;
   }
 
@@ -336,12 +856,26 @@ const DB = (() => {
   async function logout() {
     try { await presenceLeave(); } catch(e) {}   // „🟢 Teraz online” (#83) — wyszedł
     try { unsubscribeInbox(); } catch(e) {}      // wiadomości / zaproszenia na żywo (#87)
+    // 📶 kopia do nauki bez internetu znika z tego urządzenia (wspólne komputery w szkole);
+    // niewysłane zapisy (kolejka, dziennik) zostają — wyślą się po ponownym zalogowaniu na to konto
+    clearTimeout(_offSnapT); _offSnapT = null;
+    clearTimeout(_offSyncT); _offSyncT = null;
+    try { if (_userId) localStorage.removeItem(_offKey('offline')); } catch(e) {}
     // Tylko to urządzenie — wylogowanie w szkole nie może zrywać sesji na telefonie
     // (inaczej otwarta karta dalej liczy XP, ale nic się nie zapisuje).
-    await supabase.auth.signOut({ scope: 'local' });
+    if (_offline || _offStarted || _navOffline()) {
+      // bez sieci supabase-js nie usuwa sesji (czeka na serwer) — usuwamy ją z tej przeglądarki sami
+      try { await _withTimeout(supabase.auth.signOut({ scope: 'local' }), 2500); } catch(e) {}
+      try {
+        Object.keys(localStorage).filter(k => /^sb-.+-auth-token(-user|-code-verifier)?$/.test(k)).forEach(k => localStorage.removeItem(k));
+      } catch(e) {}
+    } else {
+      await supabase.auth.signOut({ scope: 'local' });
+    }
     _profile = null;
     _userId  = null;
     _adminRequests = [];
+    _offline = false; _offStarted = false; _offAuth = false; _offQ = null; _pj = _pjEmpty();
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -427,9 +961,30 @@ const DB = (() => {
       known_count:  knownCount,
       total,
       last_studied: Date.now()
-    }, { onConflict: 'user_id,book_key,unit_key' }).then(({ error }) => {
-      if (error) console.warn('[DB] Błąd zapisu postępu:', error.message);
-    });
+    }, { onConflict: 'user_id,book_key,unit_key' }).then((r) => {
+      if (_isNetRes(r)) { _offQUnit(bookId, unitKey, wordStates, total); _offNet(); return; }   // 📶 do kolejki
+      if (r.error) console.warn('[DB] Błąd zapisu postępu:', r.error.message);
+    }, (e) => { if (_isNetErr(e)) { _offQUnit(bookId, unitKey, wordStates, total); _offNet(); } });
+  }
+  // Odpowiedź save_unit_progress (#100): liczba opanowanych, „✅ Zaliczony” i nowsze stany z bazy → pamięć i bieżąca sesja
+  function _unitSaved(cur, data, wordStates) {
+    if (!cur || !data || typeof data !== 'object') return;
+    if (typeof data.known === 'number') cur.knownCount = data.known;
+    if (data.completed_at) cur.completedAt = data.completed_at;
+    if (data.states && typeof data.states === 'object') {
+      // baza miała nowszy stan części słówek (inne urządzenie / karta, nauczyciel — #108) — do pamięci i bieżącej sesji
+      let ign = false;
+      Object.keys(data.states).forEach(k => {
+        const s = data.states[k];
+        if (s && typeof s === 'object' && _wsTs(s) > _wsTs(wordStates[k])) {
+          if (!!(wordStates[k] && wordStates[k].ignored) !== !!s.ignored) ign = true;
+          wordStates[k] = s;
+        }
+      });
+      _alignMemo.delete(wordStates);
+      // zmieniła się lista „🙈 Ignoruj” — aplikacja przelicza ją od nowa (app.html: ignoredWordSet)
+      if (ign) { try { window.dispatchEvent(new CustomEvent('sf-ignored-changed')); } catch (e) {} }
+    }
   }
   function saveUnitProgress(username, bookId, unitKey, wordStates, knownCount, total) {
     if (!_profile || !_userId) return;
@@ -441,10 +996,15 @@ const DB = (() => {
       completedAt: (prev && prev.completedAt) || ((total > 0 && knownCount >= total) ? new Date().toISOString() : null)
     };
     _alignMemo.delete(wordStates);   // obiekt sesji zmienia się w miejscu — wyrównanie liczymy od nowa
+    _offSnapSoon();
+    // 📶 bez połączenia — stan rozdziału do kolejki (baza scala go słówko po słówku po powrocie sieci)
+    if (_offline || _offStarted) { _offQUnit(bookId, unitKey, wordStates, total); _offRetryLater(); return; }
     if (_hasMergeSave === false) { _upsertUnit(bookId, unitKey, wordStates, knownCount, total); return; }
     supabase.rpc('save_unit_progress', { p_book: bookId, p_unit: unitKey, p_states: wordStates, p_total: total })
-      .then(({ data, error }) => {
+      .then((res) => {
+        const { data, error } = res;
         if (error) {
+          if (_isNetRes(res)) { _offQUnit(bookId, unitKey, wordStates, total); _offNet(); return; }
           const msg = (error.code || '') + ' ' + (error.message || '');
           if (/save_unit_progress|PGRST202|42883/i.test(msg) && !/BAD_|AUTH/.test(msg)) {
             _hasMergeSave = false; _upsertUnit(bookId, unitKey, wordStates, knownCount, total); return;
@@ -453,24 +1013,10 @@ const DB = (() => {
           return;
         }
         _hasMergeSave = true;
-        const cur = _profile && _profile.unitProgress[key];
-        if (!cur || !data || typeof data !== 'object') return;
-        if (typeof data.known === 'number') cur.knownCount = data.known;
-        if (data.completed_at) cur.completedAt = data.completed_at;
-        if (data.states && typeof data.states === 'object') {
-          // baza miała nowszy stan części słówek (inne urządzenie / karta, nauczyciel — #108) — do pamięci i bieżącej sesji
-          let ign = false;
-          Object.keys(data.states).forEach(k => {
-            const s = data.states[k];
-            if (s && typeof s === 'object' && _wsTs(s) > _wsTs(wordStates[k])) {
-              if (!!(wordStates[k] && wordStates[k].ignored) !== !!s.ignored) ign = true;
-              wordStates[k] = s;
-            }
-          });
-          _alignMemo.delete(wordStates);
-          // zmieniła się lista „🙈 Ignoruj” — aplikacja przelicza ją od nowa (app.html: ignoredWordSet)
-          if (ign) { try { window.dispatchEvent(new CustomEvent('sf-ignored-changed')); } catch (e) {} }
-        }
+        _unitSaved(_profile && _profile.unitProgress[key], data, wordStates);
+      }, (e) => {
+        if (_isNetErr(e)) { _offQUnit(bookId, unitKey, wordStates, total); _offNet(); }
+        else console.warn('[DB] Błąd zapisu postępu:', e && e.message);
       });
   }
 
@@ -663,6 +1209,7 @@ const DB = (() => {
     _profile.longestStreak = Math.max(_profile.streak, _profile.longestStreak || 0);
     _profile.lastStudyDate = today;
     _profile.totalSessions = (_profile.totalSessions || 0) + 1;
+    if (!_pj.days.includes(today)) _pj.days.push(today);   // 📶 dziennik zmian (_pjRebase)
     _save();
     return _profile;
   }
@@ -674,6 +1221,7 @@ const DB = (() => {
     if (!_profile) return;
     _profile.totalAnswers = (_profile.totalAnswers || 0) + 1;
     if (correct) _profile.correctAnswers = (_profile.correctAnswers || 0) + 1;
+    _pj.a++; if (correct) _pj.c++;   // 📶 dziennik zmian (_pjRebase)
     _save();
   }
 
@@ -693,6 +1241,10 @@ const DB = (() => {
     if (_profile.dailyXPDate !== today) { _profile.dailyXP = 0; _profile.dailyXPDate = today; }
     const prev     = _profile.dailyXP || 0;
     _profile.dailyXP = prev + amount;
+    if (amount) {   // 📶 dziennik zmian (_pjRebase) — liczy się tylko dzisiejszy dzień
+      Object.keys(_pj.dx).forEach(d => { if (d !== today) delete _pj.dx[d]; });
+      _pj.dx[today] = (_pj.dx[today] || 0) + amount;
+    }
     _save();
     // Log do historii (Premium chart) — fire-and-forget. Z migracją #85 robi to add_my_xp.
     if (amount > 0 && _userId && !_hasXpAtomic) {
@@ -761,6 +1313,9 @@ const DB = (() => {
   //  'offline' — brak sieci / błąd serwera (aplikacja ponowi zapis później).
   async function claimTypedDay() {
     if (!_userId) return { status: 'offline' };
+    // 📶 bez sieci albo gdy zaległe odpowiedzi „Wpisz” jeszcze idą do bazy — zgłoszenie później
+    // (app.html ponawia; po wysłaniu kolejki zdarzenie 'sf-offline-typed')
+    if (_offline || _offStarted || _offQGet().ta.length) return { status: 'offline' };
     try {
       const { data, error } = await supabase.rpc('claim_typed_day');
       if (error) {
@@ -777,6 +1332,21 @@ const DB = (() => {
   // Zapisuje pojedynczą odpowiedź ucznia w trybie Wpisz. Fire-and-forget (zwraca Promise —
   // app.html czeka na ostatni zapis przed claimTypedDay). p.firstTry → kolumna first_try (#94).
   let _typedFirstTryCol = true;   // false = brak kolumny first_try (bez migracji #94)
+  // zapis jednej odpowiedzi → 'ok' | 'net' (brak sieci) | 'err'
+  async function _typedInsert(row) {
+    row = Object.assign({}, row);
+    if (!_typedFirstTryCol) delete row.first_try;
+    let r;
+    try {
+      r = await supabase.from('typed_answers').insert(row);
+      if (r.error && 'first_try' in row && /first_try|PGRST204/i.test((r.error.code || '') + ' ' + (r.error.message || ''))) {
+        _typedFirstTryCol = false; delete row.first_try;   // bez migracji #94 — zapis jak dawniej
+        r = await supabase.from('typed_answers').insert(row);
+      }
+    } catch (e) { return _isNetErr(e) ? 'net' : 'err'; }
+    if (_isNetRes(r)) return 'net';
+    return r.error ? 'err' : 'ok';
+  }
   async function logTypedAnswer(p) {
     if (!_userId || !p) return;
     try {
@@ -788,11 +1358,9 @@ const DB = (() => {
         answer: (p.answer || '').slice(0, 500), correct: !!p.correct
       };
       if (_typedFirstTryCol && typeof p.firstTry === 'boolean') row.first_try = p.firstTry;
-      let { error } = await supabase.from('typed_answers').insert(row);
-      if (error && 'first_try' in row && /first_try|PGRST204/i.test((error.code || '') + ' ' + (error.message || ''))) {
-        _typedFirstTryCol = false; delete row.first_try;   // bez migracji #94 — zapis jak dawniej
-        ({ error } = await supabase.from('typed_answers').insert(row));
-      }
+      // 📶 bez sieci (albo gdy zaległe jeszcze idą) — do kolejki, po kolei za wcześniejszymi
+      if (_offline || _offStarted || _offQGet().ta.length) { _offQTyped(row); if (!_offline && !_offStarted) _offTypedTrickle(); return; }
+      if ((await _typedInsert(row)) === 'net') { _offQTyped(row); _offNet(); return; }
     } catch(e) { /* brak migracji / offline */ }
     // Retencja: raz dziennie posprzątaj własne stare rekordy (>60 dni).
     try {
@@ -850,10 +1418,13 @@ const DB = (() => {
   async function logStudyMinutes(minutes) {
     if (!_userId) return;
     const n = Math.max(1, Math.min(10, minutes || 1));
+    if (_offline || _offStarted) { _offQMin(n); return; }   // 📶 policzymy po powrocie sieci (tylko dzisiejsze)
     try {
-      const { error } = await supabase.rpc('log_study_minutes', { p_minutes: n });
-      if (error) console.warn('[logStudyMinutes]', error.message);
+      const r = await supabase.rpc('log_study_minutes', { p_minutes: n });
+      if (_isNetRes(r)) { _offQMin(n); _offNet(); return; }
+      if (r.error) console.warn('[logStudyMinutes]', r.error.message);
     } catch(e) {
+      if (_isNetErr(e)) { _offQMin(n); _offNet(); return; }
       console.warn('[logStudyMinutes]', e.message || e);
     }
   }
@@ -933,6 +1504,7 @@ const DB = (() => {
     if (!_profile.achievements) _profile.achievements = [];
     if (_profile.achievements.includes(id)) return false;
     _profile.achievements.push(id);
+    if (!_pj.ach.includes(id)) _pj.ach.push(id);   // 📶 dziennik zmian (_pjRebase)
     _save();
     return true;
   }
@@ -946,7 +1518,7 @@ const DB = (() => {
   // ═══════════════════════════════════════════════════════════════
   function saveSpeedScore(username, score) {
     if (!_profile) return 0;
-    if (score > (_profile.speedBest || 0)) { _profile.speedBest = score; _save(); }
+    if (score > (_profile.speedBest || 0)) { _profile.speedBest = score; _pj.sp = Math.max(_pj.sp, score); _save(); }
     return _profile.speedBest || 0;
   }
 
@@ -1165,15 +1737,46 @@ const DB = (() => {
    * Ładuje dane admina z Supabase i aplikuje do globalnego BOOKS.
    * Wywoływać raz przy starcie (dla wszystkich użytkowników — SELECT jest publiczny).
    */
+  //  📶 Kopia w localStorage['fiszki_admin_data'] (dane publiczne) — bez internetu te same podręczniki,
+  //  rozdziały i poprawki słówek co online (inaczej numery słówek w rozdziale by się przesunęły).
+  const AD_CACHE = 'fiszki_admin_data';
+  function _adCacheRead() {
+    try {
+      const c = JSON.parse(localStorage.getItem(AD_CACHE) || 'null');
+      return (c && Array.isArray(c.b) && Array.isArray(c.u) && Array.isArray(c.w)) ? c : null;
+    } catch (e) { return null; }
+  }
+  function _adCacheWrite() {
+    try {
+      const s = JSON.stringify({ v: 1, b: _adminBooks, u: _adminUnits, w: _adminWords });
+      if (s.length > 2500000) { localStorage.removeItem(AD_CACHE); return; }   // za duże na kopię
+      if (localStorage.getItem(AD_CACHE) !== s) localStorage.setItem(AD_CACHE, s);
+    } catch (e) {}
+  }
   async function loadAdminData() {
-    const [bRes, uRes, wRes] = await Promise.all([
-      supabase.from('admin_books').select('*').order('updated_at'),
-      supabase.from('admin_units').select('*').order('updated_at'),
-      supabase.from('admin_words').select('*').order('updated_at')
-    ]);
+    let res = null;
+    if (!_offline && !_navOffline()) {
+      const all = Promise.all([
+        supabase.from('admin_books').select('*').order('updated_at'),
+        supabase.from('admin_units').select('*').order('updated_at'),
+        supabase.from('admin_words').select('*').order('updated_at')
+      ]);
+      try {
+        res = await _withTimeout(all, 12000);
+        if (res.__timeout) res = _adCacheRead() ? null : await all;
+      } catch (e) { res = null; }
+    }
+    const net = !res || res.some(_isNetRes);
+    if (net) {
+      const c = _adCacheRead();
+      if (c) { _adminBooks = c.b; _adminUnits = c.u; _adminWords = c.w; _applyAdminData(); return; }
+      if (!res) res = [{}, {}, {}];
+    }
+    const [bRes, uRes, wRes] = res;
     _adminBooks = bRes.data || [];
     _adminUnits = uRes.data || [];
     _adminWords = wRes.data || [];
+    if (!net && !bRes.error && !uRes.error && !wRes.error) _adCacheWrite();
     _applyAdminData();
   }
 
@@ -1681,9 +2284,15 @@ const DB = (() => {
   async function flush() {
     if (!_profile || !_userId) return;
     clearTimeout(_saveTimer); // anuluj oczekujący debounce
-    const { error } = await supabase.from('profiles')
-      .upsert(_profilePayload(), { onConflict: 'id' });
-    if (error) console.warn('[DB] Flush error:', error.message);
+    // 📶 bez połączenia — zmiany zostają w dzienniku i kolejce (wyślą się po ponownym zalogowaniu)
+    if (_offline || _offStarted) { _pjStore(); return; }
+    const taken = _pjCopy();
+    let r;
+    try { r = await _withTimeout(supabase.from('profiles').upsert(_profilePayload(), { onConflict: 'id' }), 8000); }
+    catch (e) { r = { error: e, status: _isNetErr(e) ? 0 : 400 }; }
+    if (_isNetRes(r)) { _pjStore(); return; }
+    if (r.error) { console.warn('[DB] Flush error:', r.error.message); return; }
+    _pjSub(taken);
   }
 
   // ── Admin: Zarządzanie klasami ──────────────────────────────────
@@ -2637,6 +3246,7 @@ const DB = (() => {
     if (!_profile || !combo) return;
     if (combo > (_profile.bestCorrectStreak || 0)) {
       _profile.bestCorrectStreak = combo;
+      _pj.bc = Math.max(_pj.bc, combo);   // 📶 dziennik zmian (_pjRebase)
       _save();
     }
   }
@@ -3302,6 +3912,7 @@ const DB = (() => {
     n = Math.max(0, Math.round(n || 0));
     if (n === (_profile.wellLearnedWords || 0)) return;
     _profile.wellLearnedWords = n;
+    _pj.wl = n;   // 📶 dziennik zmian (_pjRebase)
     _save();
   }
   // Loguj N opanowanych slow do dzisiejszego dnia (daily_xp_log.words).
@@ -6842,7 +7453,11 @@ const DB = (() => {
     deleteClass,
     addClassMember,
     removeClassMember,
-    getUserId
+    getUserId,
+    // 📶 tryb offline (PWA)
+    isOffline: () => _offline,
+    offlineInfo,
+    syncNow: () => _offSync()
   };
 
 })();

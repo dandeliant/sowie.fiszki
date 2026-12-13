@@ -30198,6 +30198,119 @@ function buildAlphaKeys(inputId, answer) {
 })();
 
 // ══════════════════════════════════════════════
+//  📶 TRYB OFFLINE (PWA) — pasek „Jesteś offline”, ekran bez kopii, funkcje wymagające internetu
+// ══════════════════════════════════════════════
+//  db.js startuje z kopii w tej przeglądarce, gdy baza jest nieosiągalna (DB.isOffline()); zapisy nauki
+//  czekają w kolejce i wysyłają się same po powrocie sieci (zdarzenie 'sf-offline-synced').
+//  Funkcje, które bez serwera nie mają sensu (wiadomości, rankingi, panele, AI, płatności, gry online),
+//  pokazują komunikat zamiast pustego ekranu — lista SF_NET_ONLY (opakowanie w _sfNetGuards).
+const SF_OFF_MSG = '📶 Jesteś offline — nauka zapisze się po połączeniu z internetem';
+const SF_NET_MSG = '📶 To działa tylko z internetem. Bez internetu możesz dalej uczyć się słówek — postęp zapisze się później.';
+const SF_NET_ONLY = [
+  // uczeń
+  'openMessagesScreen', 'openNewMessageModal', 'openNewMessageFromLock', 'openConversationModal', 'openPremiumPricingModal',
+  'openGlobalTop', 'openClassLeaderboard', 'openClassChallenges', 'openDuelOnlineInvite', 'openLiveJoinScreen',
+  'openQuizzes', 'openQuizTake', 'openRequestAccessModal', 'openWordErrorModal', 'openMyStudentNotes', 'openOnlineNow',
+  'sfOpenFriends', 'sfOpenClassPets', 'openAiChat', 'openAiDiary', 'openAiSentences', 'openAiWordlist', 'openStoryGen',
+  // nauczyciel / opiekun / admin
+  'openAdminClasses', 'openAdminAccess', 'openClassDetail', 'openStudentProgress', 'openTeacherSets', 'openAdminTeacherSets',
+  'openAccessRequests', 'openWordErrors', 'openContactMessages', 'openInactiveScreen', 'openAdminTeachers', 'openBulkTeachers',
+  'openBulkStudents', 'openAdminStats', 'openContentReview', 'openTaskBank', 'openAiCostPanel', 'openAiChatLogs',
+  'openParentPanel', 'openMyChildren', 'openAddChildScreen', 'openChildBooks', 'sfOpenXpGuard', 'sfOpenUserBgModeration',
+  'sfOpenStaffRank', 'openQuizCreate', 'openQuizResults', 'openTeacherMessage', 'openStudentNoteEditor', 'openTaskResults',
+  'openBulkPlanModal', 'openBulkBannersModal', 'openBulkBooksModal', 'openUserSettingsModal', 'openCompleteUnitsModal',
+  'openStartModeModal', 'openGamesFreeModal', 'openAdminsModal'
+];
+function sfNoNet() {
+  try { return navigator.onLine === false || !!(typeof DB !== 'undefined' && DB.isOffline && DB.isOffline()); } catch(e) { return false; }
+}
+function sfIsOffline() { return !isGuest && sfNoNet(); }
+// true = brak internetu (komunikat już pokazany) — wywołujący przerywa
+function sfNeedNet() {
+  if (!sfNoNet()) return false;
+  try { toast(SF_NET_MSG, 4200); } catch(e) {}
+  return true;
+}
+function _sfNetGuards() {
+  SF_NET_ONLY.forEach(n => {
+    const f = window[n];
+    if (typeof f !== 'function' || f._sfNet) return;
+    const g = function() { if (sfNeedNet()) return; return f.apply(this, arguments); };
+    g._sfNet = true;
+    try { window[n] = g; } catch(e) {}
+  });
+}
+function sfOfflineBar() {
+  if (isGuest || typeof DB === 'undefined' || !DB.offlineInfo) return;
+  const info = DB.offlineInfo() || {};
+  const off = sfNoNet(), auth = !!info.auth && !off;
+  let b = document.getElementById('sfOfflineBar');
+  if (!off && !auth) { if (b) b.remove(); return; }
+  if (!document.getElementById('sfOfflineCss')) {
+    const st = document.createElement('style');
+    st.id = 'sfOfflineCss';
+    st.textContent = '#sfOfflineBar{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:9990;'
+      + 'max-width:calc(100vw - 16px);box-sizing:border-box;background:#2d3436;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:999px;'
+      + 'padding:6px 14px;font:700 .76rem/1.35 Nunito,system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35);cursor:pointer;text-align:center}'
+      + '#sfOfflineBar.mini{padding:4px 9px}#sfOfflineBar.mini .sf-off-t{display:none}'
+      + '#sfOfflineBar button{margin-left:8px;background:#ffd166;color:#2d3436;border:none;border-radius:999px;padding:3px 10px;font:inherit;cursor:pointer}'
+      + 'html.sf-kb #sfOfflineBar{display:none}@media print{#sfOfflineBar{display:none}}';
+    document.head.appendChild(st);
+  }
+  if (!b) {
+    b = document.createElement('div');
+    b.id = 'sfOfflineBar';
+    b.setAttribute('role', 'status');
+    b.title = 'Kliknij, żeby zwinąć / rozwinąć';
+    b.addEventListener('click', (e) => { if (e.target.tagName !== 'BUTTON') b.classList.toggle('mini'); });
+    document.body.appendChild(b);
+  }
+  const kind = auth ? 'auth' : 'off';
+  if (b.dataset.kind === kind) return;
+  b.dataset.kind = kind;
+  b.classList.remove('mini');
+  if (auth) {
+    b.innerHTML = '🔑<span class="sf-off-t"> Zaloguj się ponownie, żeby zapisać naukę z tego urządzenia</span><button type="button">Zaloguj</button>';
+    b.querySelector('button').onclick = () => { try { logout(); } catch(e) {} };
+  } else {
+    b.innerHTML = '📶<span class="sf-off-t">' + SF_OFF_MSG.slice(2) + '</span>';
+  }
+}
+// pierwsze uruchomienie bez internetu (brak kopii na tym urządzeniu) — komunikat zamiast wylogowania
+function sfOfflineGate() {
+  if (document.getElementById('sfOfflineGate')) return;
+  const d = document.createElement('div');
+  d.id = 'sfOfflineGate';
+  d.style.cssText = 'position:fixed;inset:0;z-index:10000;background:var(--bg,#1a1040);color:var(--text,#fff);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:Nunito,system-ui,sans-serif';
+  d.innerHTML = '<div style="max-width:390px">'
+    + '<div style="font-size:3.4rem;line-height:1;margin-bottom:10px">📶</div>'
+    + '<div style="font-size:1.35rem;font-weight:900;margin-bottom:10px">Brak internetu</div>'
+    + '<div style="font-size:.95rem;line-height:1.55;opacity:.9;margin-bottom:8px">Żeby uczyć się bez internetu, otwórz Sowie Fiszki <b>raz z internetem</b> na tym urządzeniu. Zapiszemy tu wtedy kopię Twoich słówek i postępów.</div>'
+    + '<div style="font-size:.85rem;line-height:1.5;opacity:.75;margin-bottom:20px">Nic się nie zgubiło — jesteś dalej zalogowany(-a). Gdy wróci internet, strona otworzy się sama.</div>'
+    + '<button type="button" id="sfOffRetry" style="background:var(--accent2,#06d6a0);color:#fff;border:none;padding:12px 26px;border-radius:12px;font:800 1rem Nunito,system-ui,sans-serif;cursor:pointer">🔄 Spróbuj ponownie</button>'
+    + '</div>';
+  document.body.appendChild(d);
+  document.getElementById('sfOffRetry').onclick = () => location.reload();
+  window.addEventListener('online', () => setTimeout(() => location.reload(), 600), { once: true });
+}
+(function _sfOfflineEvents() {
+  const typedRetry = () => { try { const o = _typedDayStore(); if (o.credited && !o.synced) _typedDayClaim(); } catch(e) {} };
+  window.addEventListener('sf-offline', () => sfOfflineBar());
+  window.addEventListener('sf-offline-auth', () => sfOfflineBar());
+  window.addEventListener('offline', () => sfOfflineBar());
+  window.addEventListener('online', () => setTimeout(sfOfflineBar, 100));
+  window.addEventListener('sf-offline-synced', () => {
+    sfOfflineBar();
+    try { toast('✅ Jest internet — Twoja nauka jest zapisana.', 3200); } catch(e) {}
+    try { updateDailyBar(); } catch(e) {}
+    try { const s = document.getElementById('sUnits'); if (s && s.classList.contains('active')) refreshGrid(); } catch(e) {}
+    try { _actFlush(); } catch(e) {}     // 📜 przebieg nauki (#96) — własna kolejka
+    typedRetry();                        // ✏️ dzień „Wpisz” zaliczony bez internetu (#94)
+  });
+  window.addEventListener('sf-offline-typed', typedRetry);
+})();
+
+// ══════════════════════════════════════════════
 //  BOOT
 // ══════════════════════════════════════════════
 (async function() {
@@ -30216,18 +30329,25 @@ function buildAlphaKeys(inputId, answer) {
       await DB.init(currentUser);
     } catch (e) {
       console.warn('[BOOT] Błąd inicjalizacji DB:', e.message);
+      // 📶 Brak internetu i brak kopii na tym urządzeniu — komunikat zamiast wylogowania
+      if (e && e.sfOffline) { sfOfflineGate(); return; }
       // Sesja wygasła — wróć do logowania, wyczysc oba storage
       sessionStorage.removeItem('fiszki_user');
       try { localStorage.removeItem('fiszki_user_persist'); } catch(e2) {}
       window.location.replace('index.html?t=' + Date.now());
       return;
     }
+    // 📶 Start z kopii (bez internetu) — pomijamy zapytania „raz przy starcie” (plan, trial, porządki admina)
+    const _bootOff = sfIsOffline();
+    if (_bootOff) sfOfflineBar();
+    if (!_bootOff) {
     // Sprawdz czy plan Premium nie wygasl → automatyczny downgrade
     try { window._sfPlanEnded = await DB.downgradePlanIfExpired(); } catch(e) { console.warn('[BOOT] downgrade:', e.message); }
     // Aktywuj 30-dniowy darmowy trial Premium dla nowego konta (raz w zyciu)
     try { await DB.activateTrialIfEligible(); } catch(e) { console.warn('[BOOT] trial:', e.message); }
+    }
     // Admin: auto-usun konta uczniow nieaktywnych >= 1 rok (raz dziennie)
-    try {
+    if (!_bootOff) try {
       if (DB.isAdmin && DB.isAdmin(currentUser)) {
         const lastKey = 'fiszki_auto_delete_last_' + currentUser;
         const today = new Date().toDateString();
@@ -30241,7 +30361,7 @@ function buildAlphaKeys(inputId, answer) {
       }
     } catch(e) { console.warn('[BOOT] auto-delete inactive:', e.message); }
     // Grafika profilowa (#62): „ostatnie wejście" (podstawa usuwania po 2 mies.) + ikona w nagłówku.
-    try { if (DB.touchLastSeen) DB.touchLastSeen(); if (typeof _refreshHeaderAvatar === 'function') _refreshHeaderAvatar(); } catch(e) {}
+    try { if (DB.touchLastSeen && !_bootOff) DB.touchLastSeen(); if (typeof _refreshHeaderAvatar === 'function') _refreshHeaderAvatar(); } catch(e) {}
     // „🟢 Teraz online" (#83): sygnał co 90 s czyta aktualny stan z presenceInfo()
     try { if (DB.presenceSetProvider) { DB.presenceSetProvider(presenceInfo); setTimeout(presenceSync, 1200); } } catch(e) {}
     // Sesje gier (#66): wyślij to, co gry zapisały w localStorage (game-stats.js), i potem co minutę.
@@ -30252,7 +30372,7 @@ function buildAlphaKeys(inputId, answer) {
       }
     } catch(e) {}
     // Admin: codziennie kasuje pliki zdjęć usuniętych kont i nieaktywnych > 2 mies.
-    try {
+    if (!_bootOff) try {
       if (DB.isAdmin && DB.isAdmin(currentUser) && DB.purgeAvatars) {
         const lastKey = 'fiszki_avatar_purge_last_' + currentUser;
         const today = new Date().toDateString();
@@ -30263,14 +30383,14 @@ function buildAlphaKeys(inputId, answer) {
       }
     } catch(e) { console.warn('[BOOT] avatar purge:', e.message); }
     // Admin: codziennie kasuje pliki teł usuniętych kont (#103).
-    try {
+    if (!_bootOff) try {
       if (DB.isAdmin && DB.isAdmin(currentUser) && DB.purgeUserBackgrounds) {
         const lastKey = 'fiszki_ubg_purge_last_' + currentUser, today = new Date().toDateString();
         if (localStorage.getItem(lastKey) !== today) { await DB.purgeUserBackgrounds(); localStorage.setItem(lastKey, today); }
       }
     } catch(e) { console.warn('[BOOT] user bg purge:', e.message); }
     // Admin: globalne czyszczenie wpisow activity_events >60 dni (raz dziennie)
-    try {
+    if (!_bootOff) try {
       if (DB.isAdmin && DB.isAdmin(currentUser) && DB.cleanupOldActivityEvents) {
         const lastKey = 'fiszki_activity_cleanup_last_' + currentUser;
         const today = new Date().toDateString();
@@ -30291,6 +30411,7 @@ function buildAlphaKeys(inputId, answer) {
   // 🛟 usunięcia słówek przez admina (z datą) — przesunięcia dla starego, niepodpisanego postępu
   try { if (window._sfAdminOk && DB.getAdminShifts) _sfShiftsBuild(DB.getAdminShifts()); } catch(e) {}
   try { if (_mbBootP) await _mbBootP; } catch(e) {}
+  try { _sfNetGuards(); } catch(e) {}   // 📶 bez internetu: komunikat w funkcjach wymagających serwera
 
   const profile = isGuest ? {} : DB.getUser(currentUser);
   totalXP = profile.xp || 0;
