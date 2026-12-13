@@ -269,7 +269,6 @@ Obecnie **brak skrzynki na własnej domenie** — kontakt idzie na `sowie.fiszki
 🚧 Zaplanowane / odłożone:
 - Widok ucznia dla `teacher_sets` — nauczyciel tworzy, uczeń jeszcze nie widzi
 - Płatności Premium — struktura jest, ale integracja (Stripe/PayU) nieaktywna (regulamin §10). Cennik po promocji: **24 zł/mies, 114 zł/6 mies, 180 zł/rok** (ogłoszone na home.html).
-- Turniej 4/8 graczy w Rywalizacji (single elimination bracket) — osobny commit
 - Heatmapa raportów (mamy tylko CSV export postępów)
 - Email kontaktowy na własnej domenie (`kontakt@sowiefiszki.com` przez ForwardEmail) — odłożone do lipca 2026 (anti-abuse policy, patrz wyżej)
 
