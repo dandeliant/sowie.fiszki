@@ -184,7 +184,7 @@
     }
   }
 
-  // ── XP na konto za poprawne odpowiedzi w grach (od SW v1.219): +5, w weekend ×2 ──
+  // ── XP na konto za poprawne odpowiedzi w grach (od SW v1.219): +5, w weekend i w 🎈 Dzień Dziecka (1.06) ×2 ──
   // Skoczek, Most, Motyle, Słówkoło, Przejście, Inwazja obcych, Głodomorek. Zła odpowiedź — 0.
   // XP trafia do kolejki localStorage['fiszki_xp_pending_<uid>'] (tej samej co w db.js)
   // i jest wysyłane RPC add_my_xp (#85). Gdy się nie uda — wyśle je app.html przy starcie.
@@ -204,6 +204,26 @@
     } catch (e) { return null; }
   }
   const isWeekend = () => { const d = new Date().getDay(); return d === 0 || d === 6; };
+  // 🎈 Dzień Dziecka (1 czerwca, czas lokalny): ×2 jak w weekend, ale z limitem jak w app.html (weekendXP): premia tylko,
+  // gdy XP z ostatniej minuty (z premią) ≤ 360, i najwyżej 1500 XP premii dziennie — wspólny licznik z app.html
+  // (localStorage['fiszki_kdxp_<login>'] = { d, b }); baza w zwykły dzień nie ma mnożnika limitów (#93: 400 XP/min).
+  let kdWin = [];
+  const isKidsDay = () => { const d = new Date(); return d.getMonth() === 5 && d.getDate() === 1; };
+  function x2(n) {
+    if (isWeekend()) return n * 2;
+    if (!isKidsDay() || !cur || !cur.user) return n;
+    const k = 'fiszki_kdxp_' + cur.user, day = localDay();
+    let st = null; try { st = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) {}
+    if (!st || st.d !== day) st = { d: day, b: 0 };
+    const now = Date.now();
+    kdWin = kdWin.filter(x => now - x[0] < 60000);
+    const minute = kdWin.reduce((t, x) => t + x[1], 0);
+    if (minute + 2 * n > 360 || (st.b || 0) + n > 1500) { kdWin.push([now, n]); return n; }
+    kdWin.push([now, 2 * n]);
+    st.b = (st.b || 0) + n;
+    try { localStorage.setItem(k, JSON.stringify(st)); } catch (e) {}
+    return n * 2;
+  }
   const pendKey = (uid) => 'fiszki_xp_pending_' + uid;
   const pendGet = (k) => { try { return Math.max(0, parseInt(localStorage.getItem(k) || '0', 10) || 0); } catch (e) { return 0; } };
   const pendSet = (k, n) => { try { if (n > 0) localStorage.setItem(k, String(n)); else localStorage.removeItem(k); } catch (e) {} };
@@ -212,7 +232,7 @@
     const c = sbCfg(), s = c && sbSession(c), uid = s && s.user && s.user.id;
     if (!(n > 0) || !uid || !cur || !cur.user) return;
     const k = pendKey(uid);
-    pendSet(k, pendGet(k) + n * (isWeekend() ? 2 : 1));
+    pendSet(k, pendGet(k) + x2(n));
     clearTimeout(xpTimer);
     xpTimer = setTimeout(flushXp, 3000);
   }

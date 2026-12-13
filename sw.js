@@ -40,6 +40,7 @@ const PRECACHE_ASSETS = [
   './niepodlegla-quiz.html',
   './swieta-quiz.html',
   './nowy-rok-quiz.html',
+  './swieto-quiz.html',
   './present-simple-continuous.html',
   './how-often.html',
   './be-have-got.html',
