@@ -1850,18 +1850,24 @@ const DB = (() => {
    * Ładuje dane admina z Supabase i aplikuje do globalnego BOOKS.
    * Wywoływać raz przy starcie (dla wszystkich użytkowników — SELECT jest publiczny).
    */
-  //  📶 Kopia w localStorage['fiszki_admin_data'] (dane publiczne) — bez internetu te same podręczniki,
+  //  📶 Kopia w localStorage['fiszki_admin_data'] — bez internetu te same podręczniki,
   //  rozdziały i poprawki słówek co online (inaczej numery słówek w rozdziale by się przesunęły).
+  //  🔒 Od #119 kopia zawiera to, co baza pokazała TEJ osobie (także 🔒 prywatne podręczniki) — dlatego
+  //  own = login (czyta ją też book-access.js na stronach gier), a app.html kasuje ją przy wylogowaniu.
   const AD_CACHE = 'fiszki_admin_data';
+  function _adLogin() {
+    try { return sessionStorage.getItem('fiszki_user') || localStorage.getItem('fiszki_user_persist') || ''; } catch (e) { return ''; }
+  }
   function _adCacheRead() {
     try {
       const c = JSON.parse(localStorage.getItem(AD_CACHE) || 'null');
+      if (c && c.own && c.own !== _adLogin()) return null;   // kopia innego konta
       return (c && Array.isArray(c.b) && Array.isArray(c.u) && Array.isArray(c.w)) ? c : null;
     } catch (e) { return null; }
   }
   function _adCacheWrite() {
     try {
-      const s = JSON.stringify({ v: 1, b: _adminBooks, u: _adminUnits, w: _adminWords });
+      const s = JSON.stringify({ v: 2, own: _adLogin(), b: _adminBooks, u: _adminUnits, w: _adminWords });
       if (s.length > 2500000) { localStorage.removeItem(AD_CACHE); return; }   // za duże na kopię
       if (localStorage.getItem(AD_CACHE) !== s) localStorage.setItem(AD_CACHE, s);
     } catch (e) {}
