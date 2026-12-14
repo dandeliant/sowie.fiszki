@@ -564,6 +564,11 @@ html.fx-touch .fx-swipe-hint{display:block;}
 .fx-fix{display:none;margin-top:8px;padding:9px 13px;border-radius:11px;background:var(--surface);border:1.5px solid var(--border);
   font-size:.84rem;font-weight:600;color:var(--text);line-height:1.5;text-align:left;cursor:pointer;overflow-wrap:anywhere;}
 .fx-fix.on{display:block;}
+/* ⏳ uwaga po odpowiedzi — pasek do automatycznego „Dalej” (fxLater, FX_NOTE_MS; 14.12.2026) */
+.fx-next{margin-top:8px;font-size:.7rem;font-weight:700;color:var(--muted);text-align:center;cursor:pointer;}
+.fx-next-bar{display:block;height:3px;margin-top:4px;border-radius:3px;background:var(--accent);opacity:.7;transform-origin:left center;animation:fxNextBar linear forwards;}
+@keyframes fxNextBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.fx-next-bar{animation:none;opacity:.35;}}
 .fx-fix b{color:var(--success);}
 .fx-fix .fx-fix-pl{display:block;color:var(--muted);font-size:.78rem;}
 .fx-fix .fx-fix-skip{display:block;margin-top:3px;color:var(--muted);font-size:.66rem;font-weight:700;text-align:right;}
@@ -13800,7 +13805,7 @@ function onQuiz(btn, ok, correct) {
   document.getElementById('qSpeak').style.display = 'block';
   spkForeign(correct);
   if (good) { fxRunNote(true); afterSpeech(() => rate(_gradeGood()), 1500); }   // 🔊 nowe słówko po wymowie odpowiedzi
-  else { fxFixShow('quizArea', true); fxLater(() => rate('hard'), 1500, 'quizArea'); }   // 💡 po błędzie: odpowiedź + zdanie (klik / Enter — dalej)
+  else { fxFixShow('quizArea', true); fxLater(() => rate('hard'), FX_NOTE_MS, 'quizArea'); }   // 💡 po błędzie: odpowiedź + zdanie (klik / Enter — dalej)
 }
 
 // ══════════════════════════════════════════════
@@ -14173,7 +14178,8 @@ function checkType() {
     const hint = _tl.step, good = (typeAttempts === 0 && !hint);
     inp.classList.remove('wrong-inp'); inp.classList.add('correct-inp');
     r.className = 'type-result ok';
-    r.innerHTML = '✓ Poprawnie' + (hint ? ' — z podpowiedzią' : '') + '! ' + _typeAnsHtml(hit);
+    const ansHtml = _typeAnsHtml(hit), note = !!hint || ansHtml.indexOf('tr-forms') >= 0;   // ⏳ jest coś do przeczytania
+    r.innerHTML = '✓ Poprawnie' + (hint ? ' — z podpowiedzią' : '') + '! ' + ansHtml;
     playOk(); bounce('typeArea'); particles(true); owlR(good ? 'easy' : 'hard');
     _recordAnswerLogged(good);
     _logTypedAns(u, true, good);
@@ -14182,7 +14188,9 @@ function checkType() {
     spkForeign(hit);
     // połowa liter = duża podpowiedź → słówko wraca za chwilę (bez XP); 🔊 / pierwsza litera → Trudne
     if (hint >= 3) { trackMissed(); sessErrorCount++; }
-    afterSpeech(() => rate(good ? _gradeGood() : (hint >= 3 ? 'again' : 'hard')), 1500);   // 🔊 po wymowie
+    const grade = good ? _gradeGood() : (hint >= 3 ? 'again' : 'hard');
+    if (note) fxLater(() => rate(grade), FX_NOTE_MS, 'typeArea');   // ⏳ uwaga — klik / Enter albo po chwili
+    else afterSpeech(() => rate(grade), 1500);   // 🔊 po wymowie
     return;
   }
   // Zle wpisanie
@@ -14687,7 +14695,7 @@ function checkTF(userSaysTrue) {
   spkForeign(getA(curIdx));
   fxRunNote(ok);   // 🔥 seria
   if (ok) afterSpeech(() => rate(_gradeGood()), 1500);   // 🔊 po wymowie
-  else { fxFixShow('tfArea', false); fxLater(() => rate('again'), 1500, 'tfArea'); }   // 💡 po błędzie: zdanie (klik / Enter — dalej)
+  else { fxFixShow('tfArea', false); fxLater(() => rate('again'), FX_NOTE_MS, 'tfArea'); }   // 💡 po błędzie: zdanie (klik / Enter — dalej)
 }
 
 // ══════════════════════════════════════════════
@@ -18551,14 +18559,25 @@ function afterSpeech(fn, ms) {
   setTimeout(() => { if (_spkBusy()) tick(); else if (_cardShownAt === shown) fn(); }, ms);
 }
 // Przejście dalej po `ms` (jak dotąd, a gdy lektor jeszcze czyta odpowiedź — po jej końcu), które uczeń może przyspieszyć kliknięciem w obszar trybu albo Enterem.
+// ⏳ Uwaga / wskazówka po odpowiedzi (zła odpowiedź, „forma słownikowa”, „z podpowiedzią”) — FX_NOTE_MS na przeczytanie
+// (prośba właściciela 14.12.2026: po 1,5 s nie dało się jej odczytać) + pasek odliczania „Dalej”. Przejście tylko,
+// gdy to dalej ta sama karta (uczeń mógł w tym czasie zmienić tryb albo kliknąć „Dalej”).
+const FX_NOTE_MS = 6000;
 function fxLater(fn, ms, areaId) {
-  const o = { done: false, area: document.getElementById(areaId) };
+  const o = { done: false, area: document.getElementById(areaId), shown: _cardShownAt };
   o.off = () => {
     clearTimeout(o.t); clearTimeout(o.arm);
     document.removeEventListener('keydown', o.key, true);
     if (o.area) o.area.removeEventListener('click', o.click);
+    if (o.tip) { try { o.tip.remove(); } catch(e) {} o.tip = null; }
   };
-  o.fire = () => { if (o.done) return; o.done = true; o.off(); fn(); };
+  o.fire = () => { if (o.done) return; o.done = true; o.off(); if (_cardShownAt === o.shown) fn(); };
+  if (o.area && ms >= 3000) {   // pasek odliczania (przy krótkich przejściach — bez)
+    const skip = o.area.querySelector('.fx-fix.on .fx-fix-skip');
+    const bar = document.createElement('i'); bar.className = 'fx-next-bar'; bar.style.animationDuration = ms + 'ms';
+    if (skip) { skip.appendChild(bar); o.tip = bar; }
+    else { const tip = document.createElement('div'); tip.className = 'fx-next'; tip.textContent = 'Dalej: kliknij albo Enter ▶'; tip.appendChild(bar); o.area.appendChild(tip); o.tip = tip; }
+  }
   o.key = e => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); e.stopPropagation(); o.fire(); } };
   o.click = e => { if (e.target && e.target.closest && e.target.closest('.btn-speak, .btn-speak-xs')) return; o.fire(); };
   o.wait = () => {   // 🔊 nie urywaj wymowy odpowiedzi
@@ -27992,9 +28011,15 @@ function checkGap() {
   }
   // ocena z chwili odpowiedzi (szybko = Łatwe) — przejście czeka jeszcze na lektora
   const grade = !ok ? 'again' : good ? _gradeGood() : (hint >= 3 ? 'again' : 'hard');
-  if (ok) fxSaySentence(fxSentTarget() || cor);   // 🔊 dobrze — lektor czyta całe zdanie (bez zdania: słówko)
-  else spkForeign(cor);
-  afterSpeech(() => rate(grade), 1500);   // 🔊 nowa karta dopiero po wymowie (jak ✏️ Wpisz)
+  if (!ok) {   // ⏳ zła odpowiedź: poprawna zostaje na ekranie (10 s, „Dalej”, ✍️ można ją przepisać) — jak ✏️ Wpisz
+    spkForeign(cor);
+    rate('again', true);
+    _typeHoldAndAdvance();
+    return;
+  }
+  fxSaySentence(fxSentTarget() || cor);   // 🔊 dobrze — lektor czyta całe zdanie (bez zdania: słówko)
+  if (hint || formsHtml) fxLater(() => rate(grade), FX_NOTE_MS, 'gapArea');   // ⏳ uwaga („forma słownikowa”, „z podpowiedzią”)
+  else afterSpeech(() => rate(grade), 1500);   // 🔊 nowa karta dopiero po wymowie (jak ✏️ Wpisz)
 }
 // 📝 Luka: koniec drabinki „🙈 Nie wiem…” — odpowiedź = „Nie wiem” (bez XP), ✍️ przepisanie i „Dalej” jak w ✏️ Wpisz
 function _gapRevealNow() {
@@ -28588,7 +28613,7 @@ function wgEnd(won, v) {
       + '<span class="ar">' + escHtml(getQ(curIdx)) + ' → ' + escHtml(getA(curIdx)) + '</span>';
   }
   if (first) { fxRunNote(true); afterSpeech(() => rate(_gradeGood()), 1500); }   // 🔊 po wymowie
-  else { fxFixShow('wgArea', false); fxLater(() => rate(won ? 'hard' : 'again'), won ? 1700 : 2600, 'wgArea'); }   // 💡 zdanie ze słówkiem (klik / Enter — dalej)
+  else { fxFixShow('wgArea', false); fxLater(() => rate(won ? 'hard' : 'again'), won ? 3500 : FX_NOTE_MS, 'wgArea'); }   // 💡 zdanie ze słówkiem (klik / Enter — dalej)
 }
 function wgGiveUp() {
   if (revealed || !wgIs(mode) || curIdx === null) return;
@@ -45970,7 +45995,10 @@ function sfOfflineGate() {
     onAnswer(m, r, mastered){
       try{
         if(!petAllowed()) return;
-        const s=petMigrate(petLoad()); if(!s) return;
+        let s=petMigrate(petLoad());
+        if(!s){ if(!mastered || uid()==='guest') return; s={ v:2 }; }   // 🔍 jeszcze bez pupila — sam licznik Lupy
+        // 🔍 Lupa: każde nowo opanowane słówko od 14.12.2026
+        if(mastered && lupaCount(s)) safeToast('🔍 Odblokowano Lupę! Zajrzyj do jajka i zobacz, kto się wykluje. 🐣');
         // Pusty Domek (pupil przeniesiony, brak jajka) — liczy się tylko nowe jajko w gnieździe.
         if(!s.type){ if(mastered){ nestCheck(s, true); petSave(s); petRefresh(); renderPetCard(); } return; }
         if(r==='easy' || r==='good' || r==='medium'){
@@ -46005,7 +46033,8 @@ function sfOfflineGate() {
     }
   };
   // Do testów (.claude/sftest/pet-t-rarity.js): losowanie i liczenie jajek bez zapisu.
-  window.sfPet._t = { RARITY, petTier, rollTier, pickPet, eggHalves, eggStock, PITY_EPIC, PITY_LEGEND, keys: ()=>Object.keys(PETS), render: ()=>{ petRefresh(); renderPetCard(); } };
+  window.sfPet._t = { RARITY, petTier, rollTier, pickPet, eggHalves, eggStock, PITY_EPIC, PITY_LEGEND, keys: ()=>Object.keys(PETS), render: ()=>{ petRefresh(); renderPetCard(); },
+    petNewEgg, lupaState, lupaNeed, openLupa, openPet, pets: ()=>PETS };   // bez stałych LUPA_* — są niżej (TDZ)
   // Tekst przypomnienia (o 17:00) — gdy pupil czegoś potrzebuje; null = brak powodu.
   window.sfPetReminderText = function(){
     try{
@@ -46234,6 +46263,43 @@ function sfOfflineGate() {
     const type=any(pool);
     return { type, tier:petTier(type) };
   }
+  /* ---- 🔍 LUPA (14.12.2026, SW v1.314): zajrzyj do jajka — kto się wykluje ---- */
+  // Odblokowanie: opanowane słówka liczone od tej aktualizacji (s.lupa.n — w stanie pupila, więc także na koncie,
+  // profiles.pet): Premium 50, konto podstawowe 200. Raz odblokowana zostaje (s.lupa.ok), także po końcu Premium.
+  // Bez limitu podglądów. Jajko dalej wygląda zwyczajnie (🥚) — podgląd tylko w oknie Lupy.
+  const LUPA_PREM = 50, LUPA_FREE = 200, LUPA_FROM = '14.12.2026';
+  function lupaPrem(){ try{ return typeof hasPremiumAccess==='function' && !!hasPremiumAccess(); }catch(e){ return false; } }
+  function lupaNeed(){ return lupaPrem() ? LUPA_PREM : LUPA_FREE; }
+  function lupaState(s){ const L=(s && s.lupa)||{}, need=lupaNeed(), n=L.n||0; return { n, need, ok: !!L.ok || n>=need }; }
+  // Wołane przy każdym nowo opanowanym słówku (sfPet.onAnswer). Zwraca true, gdy Lupa właśnie się odblokowała.
+  function lupaCount(s){
+    const L=s.lupa || (s.lupa={ n:0, since:today() });
+    L.n=(L.n||0)+1;
+    if(!L.ok && L.n>=lupaNeed()){ L.ok=true; return true; }
+    return false;
+  }
+  function lupaRowHTML(s){
+    const st=lupaState(s);
+    if(st.ok) return '<div class="sf-row"><button class="sf-btn sf-btn-main" id="sfPetLupa">🔍 Lupa — zajrzyj do jajka</button></div>';
+    const pct=Math.max(0, Math.min(100, Math.round(st.n/st.need*100)));
+    return '<div class="sf-inbox" id="sfPetLupaLock" style="margin-top:8px">🔍 <b>Lupa</b> — zajrzysz nią do jajka i zobaczysz, kto się wykluje. '
+      +'Odblokujesz ją po opanowaniu <b>'+st.need+'</b> słówek (liczymy od '+LUPA_FROM+'): <b>'+Math.min(st.n, st.need)+'/'+st.need+'</b>'
+      +'<div class="sf-bar" style="height:7px;margin-top:5px"><i style="width:'+pct+'%;background:linear-gradient(90deg,#c9a227,#ffd166)"></i></div>'
+      +(lupaPrem() ? '' : '<small style="display:block;margin-top:4px;opacity:.85">⭐ Z Premium wystarczy '+LUPA_PREM+' słówek.</small>')+'</div>';
+  }
+  function openLupa(){
+    const s=petLoad(); if(!s || !s.type || !PETS[s.type] || !isEgg(s) || typeKnown(s) || !lupaState(s).ok) return;
+    const P=PETS[s.type], baby=P.s[1] || P.s[0], hi=GP_THRESH[0];
+    const o=modal('sfPetLupaModal'); const box=$('sfPetLupaModal_box');
+    box.style.maxWidth='380px';
+    box.innerHTML='<button class="sf-x" data-close aria-label="Zamknij">✕</button>'
+      +'<h2 class="sf-h" style="text-align:center">🔍 Co jest w jajku?</h2>'
+      +'<div style="display:flex;justify-content:center;margin:10px 0 6px"><span class="sf-lupa-glass" style="display:inline-flex;align-items:center;justify-content:center;width:128px;height:128px;border-radius:50%;border:7px solid #c9a227;background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.42),rgba(255,255,255,.07) 62%);box-shadow:inset 0 0 0 3px rgba(0,0,0,.18),0 6px 18px rgba(0,0,0,.25);font-size:3.9rem;line-height:1">'+fxHtml(s.type, baby)+'</span></div>'
+      +'<p id="sfLupaName" style="text-align:center;font-weight:900;font-size:1.12rem;margin:4px 0">'+escTxt(P.n)+' '+tierBadge(s.type)+'</p>'
+      +'<p class="sf-sub" style="text-align:center">'+(P.plant ? 'Z tego jajka wyrośnie roślinka!' : 'Ten pupil już się w jajku szykuje!')+' Do wyklucia: <b>'+(s.gp||0)+'/'+hi+'</b> pkt — ucz się codziennie. 🐣<br>To Twoja tajemnica: dla innych jajko dalej wygląda zwyczajnie. 🤫</p>'
+      +'<div class="sf-row"><button class="sf-btn sf-btn-main" data-close>OK</button></div>';
+    bindClose(box); o.classList.add('show');
+  }
   // Nowe jajko-niespodzianka: gatunek losowany od razu, ale ukryty do wyklucia.
   function petNewEgg(s){
     const got=pickPet(s, rollTier(s));
@@ -46241,6 +46307,8 @@ function sfOfflineGate() {
     s.pity={ e: got.tier>=2 ? 0 : (p.e||0)+1, l: got.tier>=3 ? 0 : (p.l||0)+1 };
     s.type=got.type;
     s.gp=0; s.name=null; s.pick=false; s.needName=false; s.born=Date.now(); s.fedDate=null; delete s.say;
+    // Nowe jajko zaczyna od świeżych potrzeb — nie przejmuje najedzenia / humoru / energii poprzedniego pupila (14.12.2026)
+    s.hunger=80; s.happy=80; s.energy=80; s.t=Date.now(); s.actDay=null; s.actGain=0;
   }
   // Pupil (także niedorosły — przy wymianie) zamieszkuje w Domku; g = etap, w którym się wyprowadził.
   function petToCol(s){ s.col=(s.col||[]).concat([{ t:s.type, n:s.name||PETS[s.type].n, d:Date.now(), g:stageIdx(s.gp||0) }]); }
@@ -46309,6 +46377,7 @@ function sfOfflineGate() {
       const p0=prev||{};
       const s={ v:2, type:null, gp:0, happy:80, hunger:80, energy:80, treats:p0.treats||0, col:Array.isArray(p0.col)?p0.col:[],
         claims:Object.assign({}, p0.claims), pity:p0.pity||{e:0,l:0}, nest:p0.nest, freeUsed:true, t:Date.now(), lastCheck:today(), born:Date.now() };
+      if(p0.lupa) s.lupa=Object.assign({}, p0.lupa);   // 🔍 licznik Lupy zostaje
       if(!freeEgg(prev) && !claimEgg(s)){ safeToast('🥚 W gnieździe nie ma jeszcze jajka — opanuj połowę rozdziału.'); openPet(); return; }
       petNewEgg(s);
       petSave(s); petAch('pet_adopt');
@@ -46357,6 +46426,7 @@ function sfOfflineGate() {
         ${needRow('sfNeedM','😊','Humor',nv(s.happy),'poprawiają go 🎮 gry, zabawa i ❤️ od kolegów')}
         ${needRow('sfNeedE','⚡','Energia',nv(s.energy),'dają ją powtórki: Fiszki, Quiz i inne tryby')}
       </div>
+      ${egg && !typeKnown(s) ? lupaRowHTML(s) : ''}
       <label class="sf-lab">🍪 Smakołyki: <span id="sfTreats">${s.treats||0}</span> <span style="text-transform:none;color:var(--muted);font-weight:700;letter-spacing:0">· 1 opanowane słówko = 1 smakołyk${fav?' · ❤ = ulubione (2× więcej radości)':''}</span></label>
       <div class="sf-foods">${foods}</div>
       <div class="sf-row" style="margin-top:8px">
@@ -46483,6 +46553,7 @@ function sfOfflineGate() {
       if(confirm('Twój dorosły pupil zamieszka w 🏡 Domku pupili (zostanie tam na zawsze)'+(egg ? ', a Ty weźmiesz z gniazda nowe jajko-niespodziankę.' : '. Nowe jajko dostaniesz za opanowanie połowy rozdziału.')+' Kontynuować?')) petToHouse();
     };
     const SW=$('sfPetSwap'); if(SW) SW.onclick=petSwap;
+    const LU=$('sfPetLupa'); if(LU) LU.onclick=openLupa;   // 🔍 Lupa
     const NE=$('sfPetNest'); if(NE) NE.onclick=openHouse;
     const RM=$('sfPetRemind'); if(RM) RM.onclick=()=>{
       const o=box.closest('.sf-ov'); if(o) o.classList.remove('show');
