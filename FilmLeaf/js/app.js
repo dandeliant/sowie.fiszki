@@ -425,7 +425,21 @@ nameBtn.addEventListener('click', () => {
   if (n && n.trim()) { store.checkpoint('pname'); store.project.name = n.trim().slice(0, 80); store.changed(); store.emit('name'); }
 });
 
+// Powrót do strony, z której otwarto FilmLeaf (np. Panel nauczyciela Sowich Fiszek)
+const backUrl = (() => {
+  try {
+    const ref = document.referrer && new URL(document.referrer);
+    if (ref && ref.origin === location.origin && !ref.pathname.startsWith(new URL('./', location.href).pathname)) {
+      sessionStorage.setItem('filmleaf:back', ref.href);
+    }
+    return sessionStorage.getItem('filmleaf:back');
+  } catch { return null; }
+})();
+const backLink = backUrl && h('a', { class: 'btn ghost back-link', href: backUrl, title: 'Wróć' },
+  '←', h('span', { class: 'hide-sm' }, /teacher/i.test(backUrl) ? ' Panel nauczyciela' : ' Wróć'));
+
 const header = h('header', { class: 'topbar' },
+  backLink,
   h('a', { class: 'brand', href: './', title: 'FilmLeaf' }, icon('leaf', 22), h('span', {}, 'Film', h('b', {}, 'Leaf'))),
   nameBtn, saveEl,
   h('span', { class: 'grow' }),
