@@ -46280,25 +46280,111 @@ function sfOfflineGate() {
   }
   function lupaRowHTML(s){
     const st=lupaState(s);
-    if(st.ok) return '<div class="sf-row"><button class="sf-btn sf-btn-main" id="sfPetLupa">🔍 Lupa — zajrzyj do jajka</button></div>';
+    if(st.ok) return '<div class="sf-row"><button class="sf-btn sf-btn-main" id="sfPetLupa" style="cursor:zoom-in">🔍 Lupa — prześwietl jajko</button></div>';
     const pct=Math.max(0, Math.min(100, Math.round(st.n/st.need*100)));
     return '<div class="sf-inbox" id="sfPetLupaLock" style="margin-top:8px">🔍 <b>Lupa</b> — zajrzysz nią do jajka i zobaczysz, kto się wykluje. '
       +'Odblokujesz ją po opanowaniu <b>'+st.need+'</b> słówek (liczymy od '+LUPA_FROM+'): <b>'+Math.min(st.n, st.need)+'/'+st.need+'</b>'
       +'<div class="sf-bar" style="height:7px;margin-top:5px"><i style="width:'+pct+'%;background:linear-gradient(90deg,#c9a227,#ffd166)"></i></div>'
       +(lupaPrem() ? '' : '<small style="display:block;margin-top:4px;opacity:.85">⭐ Z Premium wystarczy '+LUPA_PREM+' słówek.</small>')+'</div>';
   }
+  // 🔍 Lupa jak rentgen (prośba właściciela 14.12.2026): kursor nad jajkiem zamienia się w lupę, pod szkłem —
+  // prześwietlenie (ciemne tło, świecący kontur skorupki, pupil w środku). Lupa zatrzymana na środku jajka (~0,5 s)
+  // odsłania nazwę. Mysz: lupa zamiast kursora; palec: przeciągnij lupę (touch-action: none); klawiatura: strzałki.
+  const LUPA_EGG_D = 'M13 1C6.5 1 1.5 11 1.5 19C1.5 26 6.5 31 13 31S24.5 26 24.5 19C24.5 11 19.5 1 13 1Z';
+  function lupaCss(){
+    if(document.getElementById('sfXrCss')) return;
+    const st=document.createElement('style'); st.id='sfXrCss';
+    st.textContent=[
+      '.sf-xr{position:relative;width:min(300px,76vw);height:min(300px,76vw);margin:6px auto 4px;border-radius:22px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;outline:none;',
+      ' background:radial-gradient(circle at 50% 42%,rgba(255,255,255,.12),rgba(0,0,0,.22));box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}',
+      '.sf-xr:focus-visible{box-shadow:0 0 0 3px var(--accent,#7c4dff)}',
+      '.sf-xr.mouse{cursor:none}',
+      '.sf-xr svg{position:absolute;left:50%;top:50%;width:58%;height:auto;transform:translate(-50%,-50%);overflow:visible}',
+      '.sf-xr-ray{position:absolute;inset:0;clip-path:circle(0px at -999px -999px);background:radial-gradient(circle at 50% 50%,#103a63,#06121f 72%)}',
+      '.sf-xr-ray svg path{fill:rgba(120,210,255,.12);stroke:#8fe6ff;stroke-width:.45;filter:drop-shadow(0 0 1.4px #8fe6ff)}',
+      '.sf-xr-pet{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);font-size:min(82px,21vw);line-height:1;opacity:.95;',
+      ' filter:grayscale(1) brightness(1.75) contrast(1.2) drop-shadow(0 0 6px rgba(140,230,255,.95)) drop-shadow(0 0 14px rgba(140,230,255,.55))}',
+      '.sf-xr-ray::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(140,230,255,.08) 0 2px,transparent 2px 5px);animation:sfXrScan 1.8s linear infinite}',
+      '@keyframes sfXrScan{from{background-position:0 0}to{background-position:0 50px}}',
+      '.sf-xr-lens{position:absolute;left:0;top:0;width:var(--d,120px);height:var(--d,120px);border-radius:50%;box-sizing:border-box;border:7px solid #c9a227;pointer-events:none;opacity:0;transition:opacity .15s;',
+      ' box-shadow:0 0 0 2px rgba(0,0,0,.35),0 8px 16px rgba(0,0,0,.4),inset 0 0 0 2px rgba(255,236,170,.55),inset 0 0 16px rgba(255,255,255,.25)}',
+      '.sf-xr-lens.on{opacity:1}',
+      '.sf-xr-lens::before{content:"";position:absolute;inset:5%;border-radius:50%;background:radial-gradient(circle at 30% 26%,rgba(255,255,255,.5),rgba(255,255,255,0) 42%)}',
+      '.sf-xr-lens i{position:absolute;left:calc(85% - 4px);top:calc(85% - 4px);width:15px;height:64px;transform-origin:50% 0;transform:rotate(-45deg);border-radius:7px;',
+      ' background:linear-gradient(90deg,#4a2f15,#94622f 45%,#4a2f15);box-shadow:0 4px 8px rgba(0,0,0,.45)}',
+      '.sf-xr-lens i::before{content:"";position:absolute;left:-3px;right:-3px;top:-2px;height:12px;border-radius:4px;background:linear-gradient(90deg,#8a6d12,#e6c55a,#8a6d12)}',
+      '#sfXrMsg{text-align:center;font-weight:800;font-size:.86rem;min-height:1.3em;margin:4px 0}',
+      '#sfXrReveal{animation:sfXrIn .35s ease-out}',
+      '@keyframes sfXrIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}',
+      '@media (prefers-reduced-motion:reduce){.sf-xr-ray::after{animation:none}.sf-xr-lens{transition:none}#sfXrReveal{animation:none}}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
   function openLupa(){
     const s=petLoad(); if(!s || !s.type || !PETS[s.type] || !isEgg(s) || typeKnown(s) || !lupaState(s).ok) return;
+    lupaCss();
     const P=PETS[s.type], baby=P.s[1] || P.s[0], hi=GP_THRESH[0];
+    const coarse=!!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
     const o=modal('sfPetLupaModal'); const box=$('sfPetLupaModal_box');
-    box.style.maxWidth='380px';
+    box.style.maxWidth='400px';
     box.innerHTML='<button class="sf-x" data-close aria-label="Zamknij">✕</button>'
-      +'<h2 class="sf-h" style="text-align:center">🔍 Co jest w jajku?</h2>'
-      +'<div style="display:flex;justify-content:center;margin:10px 0 6px"><span class="sf-lupa-glass" style="display:inline-flex;align-items:center;justify-content:center;width:128px;height:128px;border-radius:50%;border:7px solid #c9a227;background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.42),rgba(255,255,255,.07) 62%);box-shadow:inset 0 0 0 3px rgba(0,0,0,.18),0 6px 18px rgba(0,0,0,.25);font-size:3.9rem;line-height:1">'+fxHtml(s.type, baby)+'</span></div>'
-      +'<p id="sfLupaName" style="text-align:center;font-weight:900;font-size:1.12rem;margin:4px 0">'+escTxt(P.n)+' '+tierBadge(s.type)+'</p>'
-      +'<p class="sf-sub" style="text-align:center">'+(P.plant ? 'Z tego jajka wyrośnie roślinka!' : 'Ten pupil już się w jajku szykuje!')+' Do wyklucia: <b>'+(s.gp||0)+'/'+hi+'</b> pkt — ucz się codziennie. 🐣<br>To Twoja tajemnica: dla innych jajko dalej wygląda zwyczajnie. 🤫</p>'
+      +'<h2 class="sf-h" style="text-align:center">🔍 Prześwietl jajko lupą</h2>'
+      +'<div class="sf-xr" id="sfXr" tabindex="0" role="img" aria-label="Jajko pod lupą. Przesuwaj lupę myszką, palcem albo strzałkami.">'
+      +  '<svg viewBox="0 0 26 32" aria-hidden="true"><defs><radialGradient id="sfXrShell" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#fffaf0"/><stop offset=".6" stop-color="#f3e2c3"/><stop offset="1" stop-color="#d9bd8f"/></radialGradient></defs>'
+      +    '<path d="'+LUPA_EGG_D+'" fill="url(#sfXrShell)" stroke="rgba(0,0,0,.2)" stroke-width=".35"/>'
+      +    '<circle cx="9" cy="12" r=".9" fill="#c9a77a"/><circle cx="17" cy="9" r=".6" fill="#c9a77a"/><circle cx="18.5" cy="20" r="1" fill="#c9a77a"/><circle cx="8" cy="23" r=".7" fill="#c9a77a"/><circle cx="13.5" cy="27" r=".6" fill="#c9a77a"/>'
+      +    '<ellipse cx="9" cy="9" rx="2.2" ry="3.6" fill="#fff" opacity=".55" transform="rotate(20 9 9)"/></svg>'
+      +  '<div class="sf-xr-ray" id="sfXrRay" aria-hidden="true"><svg viewBox="0 0 26 32"><path d="'+LUPA_EGG_D+'"/></svg><span class="sf-xr-pet">'+baby+'</span></div>'
+      +  '<div class="sf-xr-lens" id="sfXrLens" aria-hidden="true"><i></i></div>'
+      +'</div>'
+      +'<p id="sfXrMsg" aria-live="polite">'+(coarse ? 'Przesuń palcem lupę na jajko 👆' : 'Najedź lupą na jajko 🔍')+'</p>'
+      +'<div id="sfXrReveal" hidden>'
+      +  '<p id="sfLupaName" style="text-align:center;font-weight:900;font-size:1.12rem;margin:2px 0 4px">'+fxHtml(s.type, baby)+' '+escTxt(P.n)+' '+tierBadge(s.type)+'</p>'
+      +  '<p class="sf-sub" style="text-align:center">'+(P.plant ? 'Z tego jajka wyrośnie roślinka!' : 'Ten pupil już się w jajku szykuje!')+' Do wyklucia: <b>'+(s.gp||0)+'/'+hi+'</b> pkt — ucz się codziennie. 🐣<br>To Twoja tajemnica: dla innych jajko dalej wygląda zwyczajnie. 🤫</p>'
+      +'</div>'
       +'<div class="sf-row"><button class="sf-btn sf-btn-main" data-close>OK</button></div>';
     bindClose(box); o.classList.add('show');
+    lupaBind(box, P, coarse);
+  }
+  function lupaBind(box, P, coarse){
+    const st=box.querySelector('#sfXr'), ray=box.querySelector('#sfXrRay'), lens=box.querySelector('#sfXrLens');
+    const msg=box.querySelector('#sfXrMsg'), rev=box.querySelector('#sfXrReveal');
+    if(!st || !ray || !lens) return;
+    let R=60, x=-999, y=-999, tmr=null, shown=false;
+    const rect=()=>st.getBoundingClientRect();
+    const size=()=>{ const r=rect(); R=Math.max(34, Math.round(Math.min(r.width, r.height)*0.21)); lens.style.setProperty('--d', (2*R)+'px'); return r; };
+    const hide=()=>{ lens.classList.remove('on'); ray.style.clipPath='circle(0px at -999px -999px)'; if(tmr){ clearTimeout(tmr); tmr=null; } };
+    const reveal=()=>{
+      tmr=null; if(shown || !box.isConnected) return; shown=true;
+      rev.hidden=false; msg.textContent='Widzisz? To '+P.n+'! 🐣';
+      try{ if(typeof playOk==='function') playOk(); }catch(e){}
+    };
+    const check=()=>{
+      if(shown) return;
+      const r=rect(), cx=r.width*0.5, cy=r.height*0.55, inZone=Math.hypot(x-cx, y-cy) < R*0.8;
+      if(inZone && !tmr) tmr=setTimeout(reveal, 500);
+      else if(!inZone && tmr){ clearTimeout(tmr); tmr=null; }
+    };
+    const place=(nx, ny)=>{
+      const r=rect(); x=Math.max(0, Math.min(r.width, nx)); y=Math.max(0, Math.min(r.height, ny));
+      ray.style.clipPath='circle('+(R-6)+'px at '+x+'px '+y+'px)';
+      lens.style.transform='translate('+(x-R)+'px,'+(y-R)+'px)';
+      lens.classList.add('on'); check();
+    };
+    const fromEv=ev=>{ const r=rect(); place(ev.clientX-r.left, ev.clientY-r.top); };
+    size();
+    st.addEventListener('pointermove', ev=>{ if(ev.pointerType==='mouse') st.classList.add('mouse'); fromEv(ev); });
+    st.addEventListener('pointerdown', ev=>{ fromEv(ev); try{ st.setPointerCapture(ev.pointerId); }catch(e){} });
+    st.addEventListener('pointerleave', ev=>{ if(ev.pointerType==='mouse') hide(); });
+    st.addEventListener('keydown', ev=>{
+      const k={ ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] }[ev.key]; if(!k) return;
+      ev.preventDefault();
+      const r=rect(); if(x<0){ x=r.width*0.2; y=r.height*0.8; }
+      place(x+k[0]*14, y+k[1]*14);
+    });
+    st.addEventListener('focus', ()=>{ if(x<0){ const r=rect(); place(r.width*0.2, r.height*0.8); } });
+    // palec: lupa czeka w rogu — widać, co przeciągnąć
+    if(coarse){ const r=rect(); place(r.width*0.2, r.height*0.8); }
   }
   // Nowe jajko-niespodzianka: gatunek losowany od razu, ale ukryty do wyklucia.
   function petNewEgg(s){
