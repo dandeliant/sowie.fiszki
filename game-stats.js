@@ -153,6 +153,7 @@
           schoolType: 'mine', grade: null, units: units, _isMyBook: true };
       });
     } catch (e) { /* bez własnych podręczników */ }
+    try { if (window.sfApplyLists) window.sfApplyLists(); } catch (e) {}   // 📌 listy ze słówek własnych podręczników
   })();
   function readQ() {
     try { const q = JSON.parse(localStorage.getItem(QKEY) || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; }
@@ -462,7 +463,7 @@
     } catch (e) {}
     const run = () => {
       const p = new URLSearchParams(location.search);
-      const book = p.get('book'), unit = p.get('unit');
+      const book = p.get('book'), unit = window.sfListUnit ? window.sfListUnit(book, p.get('unit')) : p.get('unit');   // 📌 lista → jej rozdział (nazwę listy widzi tylko uczeń)
       start(page[0], page[1], { book, unit, getCorrect: page[2] });
       const info = presenceInfo(page[0], file, book, unit);
       if (window.SF_PRESENCE) window.SF_PRESENCE.set(info); else window.__sfPresence = info;

@@ -3922,6 +3922,35 @@ const DB = (() => {
     return !!(data && data.length);
   }
 
+  // 📌 Moje listy słówek (migracja #120, tabela word_lists) — widzi je tylko właściciel.
+  // wordListsLoad: null = brak migracji (listy zostają na urządzeniu). Błędy zapisu: MISSING_120, LIMIT_LISTS.
+  const _missing120 = e => /PGRST20[25]|42P01|relation .*word_lists.* does not exist|find the table/i.test(((e && e.code) || '') + ' ' + ((e && e.message) || ''));
+  async function wordListsLoad() {
+    if (!_userId) return [];
+    const { data, error } = await supabase.from('word_lists').select('id, book_id, unit_key, name, words, created_at')
+      .eq('owner_id', _userId).order('created_at', { ascending: true });
+    if (error) { if (_missing120(error)) return null; throw new Error(error.message); }
+    return data || [];
+  }
+  async function wordListSave(id, l) {
+    if (!_userId) throw new Error('Zaloguj się, aby zapisać listę.');
+    _demoGuard();
+    const { data, error } = await supabase.from('word_lists')
+      .upsert({ id, owner_id: _userId, book_id: l.book, unit_key: l.unit, name: l.name, words: l.words }, { onConflict: 'id' }).select('id');
+    if (error) {
+      if (_missing120(error)) throw new Error('MISSING_120');
+      if (/LIMIT_LISTS/.test(error.message)) throw new Error('LIMIT_LISTS');
+      throw new Error(error.message);
+    }
+    if (!data || !data.length) throw new Error('Brak uprawnień do zapisu tej listy.');
+    return true;
+  }
+  async function wordListDelete(id) {
+    const { error } = await supabase.from('word_lists').delete().eq('id', id).select('id');
+    if (error) { if (_missing120(error)) throw new Error('MISSING_120'); throw new Error(error.message); }
+    return true;
+  }
+
   // ── Czytanki, kontrola treści i bank zadań (migracja #78) ──
   const _NEED78 = 'Uruchom migrację #78 (content-review-bank.sql) w Supabase.';
   const _missing78 = e => /reading_sets|share_status|shared|content_review_counts|PGRST20[02]|42P01|42703|42883/i.test(((e && e.code) || '') + ' ' + ((e && e.message) || ''));
@@ -7369,6 +7398,7 @@ const DB = (() => {
     aiCall,
     loadGrammarSets,
     myBooksLoad, myBookSave, myBookDelete,   // ✏️ Moje podręczniki (#109)
+    wordListsLoad, wordListSave, wordListDelete,   // 📌 Moje listy (#120)
     saveGrammarSet,
     deleteGrammarSet,
     loadReadingSets, saveReadingSet, deleteReadingSet, setContentShared,

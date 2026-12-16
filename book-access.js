@@ -9,6 +9,9 @@
 //     (_sfSaveBookAccess → localStorage['fiszki_book_access'] = { u: login, all: admin, ids: [...], t }).
 //     Gość, wejście bez aplikacji (np. link w trybie incognito) albo lista innego konta →
 //     tylko podręczniki ogólnodostępne (defaultAccess i nie adminOnly).
+//  3. 📌 Moje listy (#120): zapisane listy ucznia i ostatnie „Wybrane słówka” z kopii app.html
+//     (localStorage['fiszki_wlists_<login>']) jako ukryte rozdziały b.units['lst_…'] (niewyliczalne — „cały podręcznik”
+//     ich nie liczy podwójnie) + opcje „📌 Moje listy” w polach wyboru rozdziału. Format i dopasowanie słówek jak `sfl` w app.html.
 // Uwaga: to porządek list, nie zabezpieczenie danych — data.js jest publiczny, więc nie
 // może zawierać niczego prywatnego (prywatne listy trzymaj w bazie z RLS, nie w data.js).
 (function () {
@@ -76,4 +79,91 @@
     if (!mine && b.defaultAccess === true && !b.adminOnly) return;   // bez listy: tylko publiczne
     delete BOOKS[id];
   });
+})();
+
+(function () {
+  'use strict';
+  if (typeof BOOKS === 'undefined' || !BOOKS) return;
+  var page = (location.pathname.split('/').pop() || '').replace(/\.html$/, '');
+  if (page === 'words' || page === 'slownik-obrazkowy') return;   // przegląd / edycja podręczników — bez list ucznia
+  var login = '', C = null;
+  try { login = sessionStorage.getItem('fiszki_user') || localStorage.getItem('fiszki_user_persist') || ''; } catch (e) {}
+  try { C = JSON.parse(localStorage.getItem('fiszki_wlists_' + (!login || login === '__guest__' ? 'guest' : login)) || 'null'); } catch (e) {}
+  var lists = ((C && Array.isArray(C.l)) ? C.l : []).filter(function (l) { return l && !l.del && /^lst_[a-z0-9]{6,32}$/.test(String(l.id || '')) && Array.isArray(l.words); });
+  if (C && C.sel && Array.isArray(C.sel.words)) lists = [{ id: 'lst_sel', book: C.sel.book, unit: C.sel.unit, name: 'Wybrane słówka', words: C.sel.words }].concat(lists);
+  // rozdział źródłowy listy — do statystyk gier i „Teraz online” (nazwę listy widzi tylko uczeń)
+  window.sfListUnit = function (book, unit) {
+    if (!/^lst_/.test(String(unit || ''))) return unit;
+    for (var i = 0; i < lists.length; i++) if (lists[i].id === unit && lists[i].book === book) return lists[i].unit;
+    return 'all';
+  };
+  window.sfApplyLists = function () {};
+  if (!lists.length) return;
+  var clean = function (s) { return String(s == null ? '' : s).replace(/[<>]/g, '').replace(/"/g, '”').slice(0, 40) || 'Moja lista'; };
+
+  function srcWords(b, uk) {
+    if (uk !== 'all') return (b.units[uk] && b.units[uk].words) || [];
+    var out = []; Object.keys(b.units).forEach(function (k) { out = out.concat(b.units[k].words || []); }); return out;
+  }
+  function words(l) {
+    var b = BOOKS[l.book]; if (!b || !b.units) return [];
+    var src = srcWords(b, l.unit), used = {}, out = [], left = [];
+    var find = function (fn) { for (var i = 0; i < src.length; i++) if (!used[i] && src[i] && fn(src[i])) { used[i] = 1; out.push(i); return true; } return false; };
+    l.words.forEach(function (w) { if (w && !find(function (x) { return x[0] === w[0] && x[1] === w[1]; })) left.push(w); });
+    left.forEach(function (w) { if (!find(function (x) { return x[0] === w[0]; })) find(function (x) { return x[1] === w[1]; }); });
+    return out.sort(function (a, c) { return a - c; }).map(function (i) { return src[i]; });
+  }
+  window.sfApplyLists = function () {
+    lists.forEach(function (l) {
+      var b = BOOKS[l.book]; if (!b || !b.units) return;
+      var memo = null;
+      Object.defineProperty(b.units, l.id, { enumerable: false, configurable: true, get: function () {
+        if (memo && Date.now() - memo.t < 1200) return memo.v;
+        memo = { t: Date.now(), v: { name: clean(l.name), icon: '📌', color: '#a29bfe', words: words(l), _isList: true } };
+        return memo.v;
+      } });
+    });
+  };
+  window.sfApplyLists();
+
+  // ── pola wyboru rozdziału: grupa „📌 Moje listy” (strony gier budują listę z Object.keys(units)) ──
+  function bookOf(sel) {   // podręcznik wybrany w innym polu tej strony, którego rozdziały są w tym polu
+    var all = document.querySelectorAll('select');
+    for (var i = 0; i < all.length; i++) {
+      var b = all[i] !== sel && BOOKS[getVal(all[i])]; if (!b || !b.units) continue;
+      var ks = Object.keys(b.units), n = 0;
+      for (var j = 0; j < sel.options.length && n < Math.min(2, ks.length); j++) if (ks.indexOf(sel.options[j].value) >= 0) n++;
+      if (ks.length && n >= Math.min(2, ks.length)) return getVal(all[i]);
+    }
+    return null;
+  }
+  function addOpts(sel, bookId) {
+    var mine = lists.filter(function (l) { return l.book === bookId && BOOKS[bookId] && BOOKS[bookId].units[l.id] && BOOKS[bookId].units[l.id].words.length; });
+    var g = sel.querySelector('optgroup[data-wl]');
+    if (g && g.getAttribute('data-wl') === bookId) return;
+    if (g) g.remove();
+    if (!mine.length) return;
+    g = document.createElement('optgroup'); g.label = '📌 Moje listy'; g.setAttribute('data-wl', bookId);
+    mine.forEach(function (l) { var o = document.createElement('option'); o.value = l.id; o.textContent = '📌 ' + clean(l.name) + ' (' + BOOKS[bookId].units[l.id].words.length + ')'; g.appendChild(o); });
+    var cur = sel.selectedIndex; sel.appendChild(g); if (cur >= 0) sel.selectedIndex = cur;
+  }
+  var d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  function getVal(sel) { return d.get.call(sel); }
+  // strona ustawia rozdział z adresu (?unit=lst_…) zaraz po zbudowaniu pola — dołóż wtedy opcję
+  Object.defineProperty(HTMLSelectElement.prototype, 'value', { configurable: true, enumerable: d.enumerable, get: d.get, set: function (v) {
+    if (typeof v === 'string' && v.indexOf('lst_') === 0) {
+      for (var i = 0; i < lists.length; i++) if (lists[i].id === v) { try { addOpts(this, lists[i].book); } catch (e) {} break; }
+    }
+    d.set.call(this, v);
+  } });
+  function scan() {
+    var all = document.querySelectorAll('select');
+    for (var i = 0; i < all.length; i++) { try { var b = bookOf(all[i]); if (b) addOpts(all[i], b); } catch (e) {} }
+  }
+  var due = false;
+  function later() { if (due) return; due = true; setTimeout(function () { due = false; scan(); }, 30); }
+  new MutationObserver(function (ms) {
+    for (var i = 0; i < ms.length; i++) if (ms[i].target && ms[i].target.nodeName === 'SELECT') { later(); return; }
+  }).observe(document, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', later);
 })();
