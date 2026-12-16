@@ -1,5 +1,5 @@
 // Grammar City service worker: offline play after the first visit.
-const VERSION = 'grammar-city-v47';
+const VERSION = 'grammar-city-v48';
 const SHELL = [
   './',
   './index.html',
@@ -10,7 +10,7 @@ const SHELL = [
   './npc-talks.js',
   './models/e-scooter.glb',
   './models/player-girl.jpg',
-  './models/player-boy.jpg',   // same modele .glb (po ~0,5 MB) zapisują się przy pierwszym użyciu
+  './models/player-boy.jpg',   // same modele .glb (gracz po ~0,5 MB, mieszkańcy po ~0,4 MB) zapisują się przy pierwszym użyciu
   '../game-stats.js',
   '../ai-chat.js',
   './manifest.webmanifest',

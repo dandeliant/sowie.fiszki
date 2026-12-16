@@ -3847,7 +3847,7 @@ function spawnPeds(count) {
       for (let k = 2; k < path.length; k += 2) cum.push(cum[cum.length - 1] + Math.hypot(path[k] - path[k - 2], path[k + 1] - path[k - 1]));
       const p = makePerson(randomLook(rand));
       scene.add(p.g);
-      peds.push({ p, path, cum, len: cum[cum.length - 1], s: rand() * cum[cum.length - 1], dir: rand() < 0.5 ? 1 : -1, speed: rr(1.2, 2.1),
+      peds.push({ p, i, path, cum, len: cum[cum.length - 1], s: rand() * cum[cum.length - 1], dir: rand() < 0.5 ? 1 : -1, speed: rr(1.2, 2.1),
         knock: 0, ox: 0, oz: 0, vx: 0, vz: 0, vy: 0, y: 0, pause: 0 });
     }
     return;
@@ -3857,7 +3857,7 @@ function spawnPeds(count) {
     const bx = Math.floor(rand() * N), bz = Math.floor(rand() * N);
     const p = makePerson(randomLook(rand));
     scene.add(p.g);
-    peds.push({ p, x0: bx0(bx) + inset, z0: bx0(bz) + inset, side, s: rand() * side * 4, dir: rand() < 0.5 ? 1 : -1, speed: rr(1.2, 2.1),
+    peds.push({ p, i, x0: bx0(bx) + inset, z0: bx0(bz) + inset, side, s: rand() * side * 4, dir: rand() < 0.5 ? 1 : -1, speed: rr(1.2, 2.1),
       knock: 0, ox: 0, oz: 0, vx: 0, vz: 0, vy: 0, y: 0, pause: 0 });
   }
 }
@@ -4027,6 +4027,9 @@ const hasCashGlasses = () => wardrobe.equip.glasses === 'cash';
 // ('girl' | 'boy') — ekran startowy i Sklep → ⚙️ Ustawienia; do czasu wczytania pliku zastępcza postać z makePerson.
 const BODIES = { girl: { name: 'Dziewczyna', file: 'models/player-girl.glb', img: 'models/player-girl.jpg', eye: 1.473 },
   boy: { name: 'Chłopiec', file: 'models/player-boy.glb', img: 'models/player-boy.jpg', eye: 1.487 } };
+// Mieszkańcy miasta (paczka NPC_4 od właściciela, build-person.mjs --npc=…): przechodnie i rozmówcy
+const NPC_BODIES = { kobieta: { file: 'models/npc-kobieta.glb' }, mezczyzna: { file: 'models/npc-mezczyzna.glb' }, dziewczyna: { file: 'models/npc-dziewczyna.glb' }, chlopiec: { file: 'models/npc-chlopiec.glb' } };
+const bodyDef = k => BODIES[k] || NPC_BODIES[k];
 const BODY_S = 1.34;          // skala: wzrost modelu 1,6 m → proporcje miasta (drzwi, auta, mieszkańcy)
 const bodySrc = {};
 function loadBody(k, done) {
@@ -4036,7 +4039,7 @@ function loadBody(k, done) {
   if (s.busy || !THREE.GLTFLoader) return;
   s.busy = true;
   const end = ok => { s.busy = false; s.ok = ok; s.wait.splice(0).forEach(fn => fn(ok)); };
-  new THREE.GLTFLoader().load(BODIES[k].file, gltf => {
+  new THREE.GLTFLoader().load(bodyDef(k).file, gltf => {
     s.ex = gltf.scene.userData; s.geo = [];
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse(o => {
@@ -4051,7 +4054,7 @@ function loadBody(k, done) {
     });
     s.mask.colorSpace = THREE.NoColorSpace; s.mask.needsUpdate = true; s.map.anisotropy = 4;
     end(s.geo.length > 0);
-  }, undefined, err => { console.warn('[Grammar City] ' + BODIES[k].file, err); end(false); });
+  }, undefined, err => { console.warn('[Grammar City] ' + bodyDef(k).file, err); end(false); });
 }
 // Materiał: strój ze sklepu zmienia kolor bluzy / spodni / butów / włosów, zachowując fałdy i cienie z tekstury.
 function bodyMaterial(s, look) {
@@ -4080,8 +4083,8 @@ function bodyLook(e) {
   return { top: own ? null : o.jacket != null ? o.jacket : o.shirt, legs: own ? null : o.pants, shoes: own ? null : o.shoes, hair: !h || e.hair === 'own' || e.hair === 'bald' ? null : BODY_HAIR[e.hair] || h.hair,
     hat, hatColor: (shopItem('hat_' + e.hat) || {}).hatColor, glasses: e.glasses || 'none', hideBun: hat !== 'none' };
 }
-function makeRealPerson(k, e, shadow) {
-  const s = bodySrc[k], j = s.ex.joints, look = bodyLook(e), S = BODY_S;
+function makeRealPerson(k, e, shadow, npcLook) {
+  const s = bodySrc[k], j = s.ex.joints, look = npcLook || bodyLook(e), S = BODY_S;
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const rig = new THREE.Group(); g.add(rig);
   const bone = (parent, x, y, z) => { const b = new THREE.Bone(); b.position.set(x * S, y * S, z * S); parent.add(b); return b; };
@@ -4091,12 +4094,13 @@ function makeRealPerson(k, e, shadow) {
   const leg = d => { const up = bone(root, d * j.hip[0], j.hip[1], j.hip[2]); return [up, bone(up, d * (j.knee[0] - j.hip[0]), j.knee[1] - j.hip[1], j.knee[2] - j.hip[2])]; };
   const [la, lf] = arm(-1), [ra, rf] = arm(1), [ll, lk] = leg(-1), [rl, rk] = leg(1);
   g.updateMatrixWorld(true);
-  const skel = new THREE.Skeleton([root, la, lf, ra, rf, ll, lk, rl, rk]), mat = bodyMaterial(s, look);
-  for (const [f, d] of fixes) f.rotation.z = -d * 0.07;   // model stoi z rękami odsuniętymi, a animPerson odsuwa je o 0,07
+  const skel = new THREE.Skeleton([root, la, lf, ra, rf, ll, lk, rl, rk]), mat = npcLook ? npcMaterial(k, s, look) : bodyMaterial(s, look);
+  const spread = Math.atan2(j.el[0] - j.sh[0], j.sh[1] - j.el[1]) - (npcLook ? 0.12 : 0.211);
+  for (const [f, d] of fixes) f.rotation.z = -d * spread;   // model stoi z rękami odsuniętymi, a animPerson odsuwa je jeszcze o 0,07
   const lod = new THREE.LOD(); rig.add(lod);
-  s.geo.forEach((geom, i) => { const m = new THREE.SkinnedMesh(geom, mat); m.bind(skel, new THREE.Matrix4()); m.castShadow = !!shadow; m.receiveShadow = true;
-    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 1.9); lod.addLevel(m, i * 14); });
-  addBodyGear(root, s, look, BODIES[k], shadow);
+  s.geo.forEach((geom, i) => { const m = new THREE.SkinnedMesh(geom, mat); m.bind(skel, new THREE.Matrix4()); m.castShadow = npcLook ? !COARSE && i < 2 : !!shadow; m.receiveShadow = !npcLook;   // cień mieszkańców tylko z bliska (do 28 m), na telefonie bez
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 1.9); lod.addLevel(m, npcLook ? [0, 10, 28][i] : i * 14); });
+  addBodyGear(root, s, look, bodyDef(k), shadow);
   return { g, rig, la, ra, ll, rl, lf, rf, lk, rk, phase: Math.random() * 6, idle: Math.random() * 6, real: k, mat,
     TL: (j.hip[1] - j.knee[1]) * S, SL: j.knee[1] * S, HH: j.hip[1] * S };
 }
@@ -4107,7 +4111,7 @@ function addBodyGear(root, s, look, B, shadow) {
   const put = (gm, sx, sy, sz) => { const gr = new THREE.Group(); gr.position.set(0, cy, 0); gr.scale.set(sx, sy, sz); const m = new THREE.Mesh(gm, personMat); m.castShadow = !!shadow; gr.add(m); root.add(gr); };
   const kx = w / pw * 1.07, kz = zb / pb * 1.13, ky = (top - cy) / pt * 1.09, c = look.hatColor;   // zapas na włosy
   if (look.hat === 'cap') parts.push([PG.capDome, 0, 0.012, 0, c], [PG.brim, 0, 0.062, 0.17, c, 0, 0.92, 0.5, 0.72]);
-  else if (look.hat === 'beanie') parts.push([PG.beanie2, 0, 0.012, 0, c]);
+  else if (look.hat === 'beanie') { const c2 = new THREE.Color(c).multiplyScalar(0.78).getHex(); parts.push([PG.beanie2, 0, 0.012, 0, c, 0, 0.96, 0.9, 0.95], [PG.hatBand, 0, 0.062, -0.012, c2, 0, 0.93, 1.25, 1.02], [() => SPH(0.042), 0, 0.232, -0.05, c2]); }
   else if (look.hat === 'fedora') parts.push([PG.hatBrim, 0, 0.085, 0, c, 0, 0.88, 1, 0.82], [PG.hatCrown, 0, 0.2, 0, c, 0, 1.02, 1.2, 1.02], [PG.hatBand, 0, 0.115, 0, 0x1b1b1b, 0, 1.03, 1, 1.03]);
   else if (look.hat === 'crown') {
     parts.push([PG.crownBase, 0, 0.15, 0, 0xf5c518]);
@@ -4115,14 +4119,42 @@ function addBodyGear(root, s, look, B, shadow) {
   }
   if (parts.length) put(coloredGeo('bhat_' + look.hat + '_' + c, parts), kx, ky, kz);
   if (look.glasses !== 'none') {
-    const gp = [], zf = h[5] * S - 0.035, ey = B.eye * S;
+    const gp = [], zf = h[5] * S - 0.035, ey = (B.eye || s.ex.eye) * S;
     if (look.glasses === 'sun') gp.push([PG.lens, -0.045, ey, zf, 0x111111, 0, 0.56, 0.62, 1], [PG.lens, 0.045, ey, zf, 0x111111, 0, 0.56, 0.62, 1], [PG.bridge, 0, ey + 0.008, zf, 0x111111, 0, 0.5, 0.8, 1],
       [PG.lens, -0.087, ey + 0.012, zf - 0.07, 0x111111, Math.PI / 2 - 0.12, 1.1, 0.14, 0.4], [PG.lens, 0.087, ey + 0.012, zf - 0.07, 0x111111, Math.PI / 2 + 0.12, 1.1, 0.14, 0.4]);
     else { const px = 0.0107, n = CASH_GLASSES[0].length; CASH_GLASSES.forEach((row, r) => [...row].forEach((ch, i) => { if (ch !== '.') gp.push([PG.pix, (i - (n - 1) / 2) * px, ey + 0.014 - r * px, zf, ch === 'W' ? 0xffffff : 0x050505, 0, px / 0.024, px / 0.024, 0.6]); })); }
-    const m = new THREE.Mesh(coloredGeo('bgl_' + look.glasses + '_' + B.name, gp), personMat); m.castShadow = !!shadow; root.add(m);
+    const m = new THREE.Mesh(coloredGeo('bgl_' + look.glasses + '_' + B.file, gp), personMat); m.castShadow = !!shadow; root.add(m);
   }
 }
-const bodyReady = k => !!(BODIES[k] && bodySrc[k] && bodySrc[k].ok);
+// ── mieszkańcy ── z 4 modeli wiele wyglądów: [bluza, spodnie, włosy, buty, nakrycie głowy, jego kolor, okulary] (null = jak na modelu)
+const NPC_LOOKS = {
+  kobieta: [[], [0x2a7f86, 0x34507a, 0xcaa05a], [0x7a1f2b, 0x3c4048, 0x1c130e], [0x4d6b3c, 0xb39b74, 0x5a3a22], [0x26385e, 0x8f949c, 0x1c130e, 0x2a2a2e], [0xc46a86, 0x27395c, 0x3a241a, 0xd8d4cc], [0x8d9096, 0x1f2126, 0x8d8a86], [0xb7a58c, 0x34507a, 0x93401c, null, 'beanie', 0x7a1f2b]],
+  mezczyzna: [[], [0x2a5a9a, 0x34507a, 0x4a3222], [0x2f7045, 0x2c2c30, 0x1c1612, 0x26221f], [0xc07020, 0x5b5a3c, 0x5a3a1e], [0x9a9a9a, 0x27395c, null, 0xd8d4cc], [0x5a3d8a, 0x3c4048, 0x1c1612, null, 'cap', 0x1e3a5f], [0x1f6f7a, null, 0x2b1d14, null, 'none', 0, 'sun'], [0x8a2a2a, 0x2c2c30, 0x9a9a9a, null, 'beanie', 0x2f2f2f]],
+  dziewczyna: [[], [0x2456a8, 0x27395c, 0x5a3a22, 0x2456a8], [0x1f7a4a, 0x26262b, 0x1c130e, 0xe6e6e6], [0x6a3fa0, null, 0x93401c, 0x6a3fa0], [0x26262b, 0x5c6068, null, 0x26262b], [0xc94f8a, 0x27395c, 0x3a241a, 0xe6e6e6, 'beanie', 0xf1f2f6]],
+  chlopiec: [[], [0xb3202c, 0x26262b], [0x1f8a4c, 0x5c6068, null, 0x26262b], [0x26262b, 0x5c6068], [0xd8702a, 0x27395c, null, 0xb3202c], [0x5a3d8a, null, null, null, 'cap', 0x1b1b1b]],
+};
+const npcLook = a => ({ top: a[0] == null ? null : a[0], legs: a[1] == null ? null : a[1], hair: a[2] == null ? null : a[2], shoes: a[3] == null ? null : a[3], hat: a[4] || 'none', hatColor: a[5] || 0, glasses: a[6] || 'none', hideBun: !!a[4] && a[4] !== 'none' });
+const npcMats = {};   // wspólny materiał dla tego samego wyglądu (w tłumie mniej przełączeń)
+function npcMaterial(k, s, look) { const key = [k, look.top, look.legs, look.hair, look.shoes, look.hideBun].join('_'); return npcMats[key] || (npcMats[key] = bodyMaterial(s, look)); }
+// Mieszkaniec: rec = { p } na liście peds / npcs. Do czasu wczytania modelu — dotychczasowa postać, potem podmiana w miejscu.
+const npcWait = [];
+function makeResident(rec, k, look, size) {
+  const swap = () => { const old = rec.p, np = makeRealPerson(k, null, false, look); np.g.scale.setScalar(size || 1);
+    if (old) { np.g.position.copy(old.g.position); np.g.rotation.copy(old.g.rotation); np.g.visible = old.g.visible; np.phase = old.phase; scene.remove(old.g); }
+    scene.add(np.g); rec.p = np; };
+  if (bodyReady(k)) swap(); else npcWait.push([k, swap]);
+}
+// losowość niezależna od rand() miasta (ten sam układ miasta co dotąd)
+function residentFor(i) {
+  const h = n => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); }, u = h(1), k = u < 0.31 ? 'kobieta' : u < 0.62 ? 'mezczyzna' : u < 0.81 ? 'dziewczyna' : 'chlopiec';
+  return [k, npcLook(NPC_LOOKS[k][Math.floor(h(2) * NPC_LOOKS[k].length)]), 0.95 + h(3) * 0.09];
+}
+function loadResidents() {   // po starcie gry, po kolei; oszczędzanie danych — zostają dawne postacie
+  if (navigator.connection && navigator.connection.saveData) return;
+  const ks = Object.keys(NPC_BODIES), next = () => { const k = ks.shift(); if (k) loadBody(k, ok => { if (ok) for (let i = npcWait.length - 1; i >= 0; i--) if (npcWait[i][0] === k) npcWait.splice(i, 1)[0][1](); next(); }); };
+  next();
+}
+const bodyReady = k => !!(bodyDef(k) && bodySrc[k] && bodySrc[k].ok);
 const makePlayer = () => bodyReady(wardrobe.body) ? makeRealPerson(wardrobe.body, wardrobe.equip, true) : makePerson(playerLook());
 // Wybór postaci (ekran startowy, Ustawienia). Pierwszy wybór zdejmuje domyślną czapkę i blond, żeby było widać postać.
 function setBody(k) {
@@ -7776,7 +7808,9 @@ function spawnNPCs() {
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: npcLabelTexture(t.name, !!wardrobe.talked[t.id]), transparent: true, depthWrite: false, fog: false }));
     label.scale.set(4.6, 1.0, 1); label.position.set(x, PAVE_Y + 2.95, z);
     scene.add(label);
-    npcs.push({ t, p, x, z, label, face: Math.random() * 6, done: !!wardrobe.talked[t.id] });
+    const n = { t, p, x, z, label, face: Math.random() * 6, done: !!wardrobe.talked[t.id] };
+    npcs.push(n);
+    if (t.real && NPC_BODIES[t.real[0]]) { makeResident(n, t.real[0], npcLook(t.real.slice(1))); if (t.real[0] === 'mezczyzna') label.position.y += 0.22; }
   }
 }
 function refreshNpcLabel(n) {
@@ -7803,7 +7837,7 @@ function updateNPCs(dt) {
     n.p.la.rotation.x = -Math.sin(elapsed * 1.6 + n.x) * 0.05;
     n.p.rf.rotation.x = talking ? -0.7 + Math.sin(elapsed * 6) * 0.2 : -0.08;
     n.p.lf.rotation.x = -0.08;
-    n.p.g.position.y = SIDE_H + Math.sin(elapsed * 2 + n.z) * 0.01;
+    n.p.g.position.y = PAVE_Y;   // (na mapach z danych chodnik jest na poziomie 0 — dawniej rozmówcy unosili się nad ziemią)
   }
   // kolizja: gracz nie przenika przez rozmówcę
   if (!P.car) for (const n of npcs) {
@@ -8336,6 +8370,7 @@ async function boot() {
   spawnPeds(REALMAP ? 64 : METRO ? 96 : 62);
   spawnAnimals();
   spawnNPCs();
+  peds.forEach(q => makeResident(q, ...residentFor(q.i)));   // 🧍 mieszkańcy z modeli 3D (podmiana po wczytaniu)
   buildMapCanvas();
   refreshNear(P.pos.x, P.pos.z);
   summonVehicle(true);   // własny pojazd (na start: hulajnoga Pixel Rider) stoi obok gracza
@@ -8348,6 +8383,7 @@ async function boot() {
   placeExitSigns();
   netInit();
   frame();
+  loadResidents();
 }
 boot();
 })();
