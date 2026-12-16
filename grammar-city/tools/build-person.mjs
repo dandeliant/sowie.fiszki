@@ -66,32 +66,21 @@ function pageCode(R) {   // działa w przeglądarce
       for (let x = x0; x < x1; x++) { const i = 4 * (y * S + x), l = lum(d[i], d[i + 1], d[i + 2]); M[i + (H ? 0 : 1)] = 255; if (l < 4) { put(i, t, tl * .8, tl, 1); continue; } const e = chroma(d[i], d[i + 1], d[i + 2]); const w = ss(.022, .05, Math.hypot(e[0] - tc[0], e[1] - tc[1])); if (w) put(i, t, tl * Math.pow(l / tl, .45), tl, w); } } }
   // dłonie i kciuki: zielone tło → skóra
   for (const k of ['haR', 'haL', 'thR', 'thL']) { const [x0, y0, x1, y1] = rc(k); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = 4 * (y * S + x), l = lum(d[i], d[i + 1], d[i + 2]); const w = l < 8 ? 1 : Math.max(1 - ss(.13, .22, red(d[i], d[i + 1], d[i + 2], l)), ss(.06, .12, (d[i + 2] - d[i + 1]) / (l + 1))); if (w > 0) put(i, skin, sl * Math.pow(Math.max(l, 60) / sl, .35), sl, w); } }
-  // buty: bez zabarwień
-  for (const k of ['shoR', 'shoL']) { const [x0, y0, x1, y1] = rc(k); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = 4 * (y * S + x), l = Math.max(150, lum(d[i], d[i + 1], d[i + 2])), w = .9; d[i] = d[i] * (1 - w) + l * w; d[i + 1] = d[i + 1] * (1 - w) + l * w; d[i + 2] = d[i + 2] * (1 - w) + l * .985 * w; } }
-  // szyja: wszystko, co nie jest skórą (bluza, włosy, tło po bokach) → skóra z cieniem pod brodą
-  { const [x0, y0, x1, y1] = rc('neck'), w = x1 - x0, h = y1 - y0, m = [0, 1, 2].map(k => { const a = []; for (let y = y0 + h * .45 | 0; y < y0 + h * .6; y += 2) for (let x = x0 + w * .38 | 0; x < x0 + w * .62; x += 2) a.push(O[4 * (y * S + x) + k]); return med(a); }), ml = lum(...m);
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = 4 * (y * S + x), a = Math.abs((x - x0) / w - .5), l = lum(O[i], O[i + 1], O[i + 2]), ok = l > 80 && red(O[i], O[i + 1], O[i + 2], l) > .15 && (O[i + 1] > O[i + 2]);
-      const W = Math.max(ok ? 0 : 1, ss(.2, .27, a)), t = ml * (1.02 + .1 * ss(.3, .5, a) + .02 * Math.sin(y * .7)); for (let k = 0; k < 3; k++) d[i + k] = O[i + k] * (1 - W) + m[k] * t / ml * W; } }
-  // głowa: tło z boków → włosy (z tyłu głowy) albo skóra (pod linią szczęki); maska włosów
-  const src = new Uint8ClampedArray(d), hair = median(['head'], (r, g, b, l) => l < 85 && red(r, g, b, l) > .16), hrl = lum(...hair);
-  const bgW = (i) => { const l = lum(src[i], src[i + 1], src[i + 2]); return l < 12 ? 1 : 1 - ss(.10, .19, red(src[i], src[i + 1], src[i + 2], l)); };
-  { const [x0, y0, x1, y1] = rc('head'), w = x1 - x0, h = y1 - y0, jaw = .70;
-    for (let y = y0; y < y1; y++) { const f = (y - y0) / h;
-      // skóra tego wiersza: najbliższa twarzy
-      let sk = [0, 0, 0], n = 0; for (let x = x0 + w * .36 | 0; x < x0 + w * .64; x += 3) { const i = 4 * (y * S + x), l = lum(src[i], src[i + 1], src[i + 2]); if (l > 105 && red(src[i], src[i + 1], src[i + 2], l) > .15) { for (let k = 0; k < 3; k++) sk[k] += src[i + k]; n++; } }
-      sk = n > 12 ? sk.map(v => v / n * .9) : skin.slice();
-      for (let x = x0; x < x1; x++) { const i = 4 * (y * S + x), u = (x - x0) / w, side = Math.min(u, 1 - u), a = Math.abs(u - .5);
-        let B = bgW(i); for (const [dx, dy] of [[-5, 0], [5, 0], [0, -5], [0, 5]]) { const q = 4 * (Math.min(y1 - 1, Math.max(y0, y + dy)) * S + Math.min(x1 - 1, Math.max(x0, x + dx))); B = Math.max(B, bgW(q) * .85); }
-        if (a < .15 && f > .2) B = 0;                                              // twarz bez zmian
-        const toSkin = ss(jaw - .05, jaw + .05, f) * ss(.12, .2, side);
-        // włosy: pasmo z tyłu głowy z tego samego wiersza, odbijane
-        const span = w * .13, m = Math.abs(((x - x0) * .9) % (2 * span) - span), hx = x0 + w * .012 + m | 0, hi = 4 * (Math.min(y, y0 + h * .78 | 0) * S + hx), hb = bgW(hi);
-        const hc3 = [0, 1, 2].map(k => src[hi + k] * (1 - hb) + hair[k] * hb), ll = lum(src[i], src[i + 1], src[i + 2]);
-        for (let k = 0; k < 3; k++) d[i + k] = src[i + k] * (1 - B) + (hc3[k] * (1 - toSkin) + sk[k] * toSkin) * B;
-        const l2 = lum(d[i], d[i + 1], d[i + 2]), inFace = Math.hypot((u - .5) / .175, (f - .64) / .42) < 1;
-        let hm = 1 - ss(88, 122, l2); if (inFace) hm *= f < .46 ? 1 - ss(70, 95, l2) : 0; if (f > .86 && a < .3) hm *= .3;
-        M[i + 2] = 255 * hm; } } }
-  { const [x0, y0, x1, y1] = rc('bun'), w = x1 - x0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = 4 * (y * S + x), B = bgW(i), hi = 4 * (y * S + (x0 + w * .38 + Math.abs(((x - x0) % (w * .4)) - w * .2) | 0)), hb = bgW(hi); for (let k = 0; k < 3; k++) d[i + k] = src[i + k] * (1 - B) + (src[hi + k] * (1 - hb) + hair[k] * hb) * B; M[i + 2] = 255; } }
+  const hs = i => { const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), q = mx - mn; let h = 0; if (q) h = mx === r ? ((g - b) / q + 6) % 6 : mx === g ? (b - r) / q + 2 : (r - g) / q + 4; return [h * 60, mx ? q / mx : 0, lum(r, g, b)]; };
+  const green = (k, t, a, e, s0) => { const tl = lum(...t), [x0, y0, x1, y1] = rc(k); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = 4 * (y * S + x), [h, s, l] = hs(i); if (l < 6 || h < a || h > e) continue; const w = ss(s0, s0 + .08, s) * ss(0, 8, Math.min(h - a, e - h)); if (w > 0) put(i, t, l, tl, w); } };
+  // szyja: kaptur po bokach zostaje (barwi się razem z bluzą), zieleń → skóra
+  { const [x0, y0, x1, y1] = rc('neck'); green('neck', skin, 52, 175, .12); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = 4 * (y * S + x), [, s, l] = hs(i), r = d[i], g = d[i + 1], b = d[i + 2]; if (l > 18 && dC(r, g, b, hoodie) < dC(r, g, b, skin) * .7) M[i] = 255 * ss(.1, .2, s); } }
+  // buty: jasne — neutralna biel (bez tła), ciemne (nogawka) — odcień spodni
+  for (const k of ['shoR', 'shoL']) { const pl = lum(...pants), [x0, y0, x1, y1] = rc(k); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = 4 * (y * S + x), [h, s, l] = hs(i); if (l < 4) continue; const w = ss(70, 120, l) * .85; d[i] = d[i] * (1 - w) + l * w; d[i + 1] = d[i + 1] * (1 - w) + l * w; d[i + 2] = d[i + 2] * (1 - w) + l * .985 * w; if (l < 90 && s > .1 && h > 60 && h < 185) put(i, pants, l, pl, 1 - ss(60, 90, l)); } }
+  // głowa i kok: tylko resztki zieleni → kolor włosów; maska włosów wg jasności (twarz i uszy bez barwienia)
+  const hair = median(['head'], (r, g, b, l) => l < 95 && l > 22 && red(r, g, b, l) > .14);
+  for (const k of ['head', 'bun']) { green(k, hair, 44, 178, .08); const [x0, y0, x1, y1] = rc(k), w = x1 - x0, H = y1 - y0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = 4 * (y * S + x), [, s, l] = hs(i), u = (x - x0) / w, f = (y - y0) / H, side = Math.abs(u - .5); let m = 1;
+    if (k === 'head') { m = (1 - ss(84, 116, l)) * ss(.86, 1.06, Math.hypot((u - .5) / .165, (f - .62) / .40)); if (side < .17 && f > .42) m = 0; m *= 1 - ss(.8, .9, f); if (side > .2 && side < .33 && f > .5 && f < .82) m *= 1 - ss(.18, .3, s) * ss(90, 120, l); }
+    M[i + 2] = 255 * m; } }
+  // poziome smugi na bluzie i spodniach: jasność wiersza wyrównana do szerokiej średniej
+  for (const [k, S0] of [['torso', 90], ['slR', 70], ['slL', 70], ['pants', 110]]) { const [x0, y0, x1, y1] = rc(k), R0 = new Float64Array(y1 - y0); for (let y = y0; y < y1; y++) { const a = []; for (let x = x0 + 20; x < x1 - 20; x += 5) { const l = lum(d[4 * (y * S + x)], d[4 * (y * S + x) + 1], d[4 * (y * S + x) + 2]); if (l > 10) a.push(l); } R0[y - y0] = a.length > 20 ? med(a) : 0; }
+    const av = (c, w) => { let s = 0, n = 0; for (let q = -w; q <= w; q++) { const v = R0[c + q]; if (v) { const g = Math.exp(-2 * q * q / w / w); s += v * g; n += g; } } return n ? s / n : 0; };
+    for (let y = y0; y < y1; y++) { const a = av(y - y0, 4), b = av(y - y0, S0); if (!a || !b) continue; const edge = ss(0, 60, Math.min(y - y0, y1 - 1 - y)), q = 1 + (Math.min(1.35, Math.max(.75, b / a)) - 1) * .85 * edge; for (let x = x0; x < x1; x++) { const i = 4 * (y * S + x); for (let z = 0; z < 3; z++) d[i + z] = Math.min(255, d[i + z] * q); } } }
   // średnia jasność (liniowo) części — odniesienie przy zmianie koloru
   const lin = v => Math.pow(v / 255, 2.2), ref = [0, 0, 0], cn = [0, 0, 0]; let sh = 0, sn = 0;
   for (let i = 0; i < d.length; i += 4 * 5) { const L = .2126 * lin(d[i]) + .7152 * lin(d[i + 1]) + .0722 * lin(d[i + 2]); for (let k = 0; k < 3; k++) if (M[i + k] > 200) { ref[k] += L; cn[k]++; } }
@@ -99,7 +88,7 @@ function pageCode(R) {   // działa w przeglądarce
   c.putImageData(D, 0, 0);
   const out = (n, src, type, q) => { const o = document.createElement('canvas'); o.width = o.height = n; const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, n, n); return o.toDataURL(type, q).split(',')[1]; };
   const mc = document.createElement('canvas'); mc.width = mc.height = S; mc.getContext('2d').putImageData(new ImageData(M, S, S), 0, 0);
-  return { tex: out(1024, cv, 'image/jpeg', .88), mask: out(512, mc, 'image/png'), ref: [...ref.map((v, k) => +(v / cn[k]).toFixed(4)), +(sh / sn).toFixed(4)], hoodie, pants, skin, hair };
+  return { tex: out(2048, cv, 'image/jpeg', .80), mask: out(512, mc, 'image/png'), ref: [...ref.map((v, k) => +(v / cn[k]).toFixed(4)), +(sh / sn).toFixed(4)], hoodie, pants, skin, hair };
 }
 function pageNpc(R, C) {   // działa w przeglądarce — mieszkańcy
   const S = 2048, im = document.querySelector('img'), cv = document.createElement('canvas'); cv.width = cv.height = S;
@@ -172,6 +161,22 @@ console.log('tekstura', (T.tex.length * .75 / 1024 | 0) + ' KB', 'maska', (T.mas
 const partOf = i => { const u = UV[2 * i], v = UV[2 * i + 1]; for (const k in PARTS) { const r = PARTS[k]; if (u >= r[0] && u < r[2] && v >= r[1] && v < r[3]) return k; } return 'torso'; };
 const PART = Array.from({ length: VN }, (_, i) => partOf(i));
 
+// ───────── wygładzenie siatki ubrań (fale na brzegach spodni i bluzy) i łagodniejszy profil nosa ─────────
+{ const key = new Map(), id = new Uint32Array(VN); let n = 0; for (let i = 0; i < VN; i++) { const k = Math.round(P[3 * i] * 1e5) + ',' + Math.round(P[3 * i + 1] * 1e5) + ',' + Math.round(P[3 * i + 2] * 1e5); let v = key.get(k); if (v == null) key.set(k, v = n++); id[i] = v; }
+  const Q = new Float64Array(n * 3), on = new Uint8Array(n), nb = Array.from({ length: n }, () => new Set()), ec = new Map(); for (let i = 0; i < VN; i++) { for (let k = 0; k < 3; k++) Q[3 * id[i] + k] = P[3 * i + k]; if (/^(pants|torso|sl|hem|hood)/.test(PART[i])) on[id[i]] = 1; }
+  for (let i = 0; i < IDX.length; i += 3) for (let k = 0; k < 3; k++) { const a = id[IDX[i + k]], c = id[IDX[i + (k + 1) % 3]]; if (a === c) continue; nb[a].add(c); nb[c].add(a); const K = Math.min(a, c) * n + Math.max(a, c); ec.set(K, (ec.get(K) || 0) + 1); }
+  for (const [K, c] of ec) if (c === 1) { on[Math.floor(K / n)] = 0; on[K % n] = 0; }   // brzegi części bez zmian
+  const NB = nb.map(s => [...s]), pass = f => { const D = new Float64Array(n * 3); for (let v = 0; v < n; v++) if (on[v] && NB[v].length) for (let k = 0; k < 3; k++) { let s = 0; for (const u of NB[v]) s += Q[3 * u + k]; D[3 * v + k] = f * (s / NB[v].length - Q[3 * v + k]); } for (let i = 0; i < D.length; i++) Q[i] += D[i]; };
+  const IT = VN > 15000 ? 110 : 26; for (let i = 0; i < IT; i++) { pass(.5); pass(-.526); }
+  // nos: wysunięcie ponad policzki (|x| ≈ 0,028) zmniejszone o 30%
+  const hb = [9, -9]; for (let i = 0; i < VN; i++) if (PART[i] === 'head') { hb[0] = Math.min(hb[0], P[3 * i + 1]); hb[1] = Math.max(hb[1], P[3 * i + 1]); } const hs = hb[1] - hb[0], face = {}, hv = new Set(); for (let i = 0; i < VN; i++) if (PART[i] === 'head') hv.add(id[i]);
+  for (const v of hv) { const ax = Math.abs(Q[3 * v]), y = Q[3 * v + 1]; if (Q[3 * v + 2] > .02 && ax > .022 && ax < .036) { const b = Math.round(y / .006); (face[b] = face[b] || []).push(Q[3 * v + 2]); } }
+  const base = y => { let s = 0, m = 0; for (let b = -2; b <= 2; b++) { const a = face[Math.round(y / .006) + b]; if (a) { s += Math.max(...a); m++; } } return m ? s / m : 9; }, sm = (a, c, x) => { const t = Math.min(1, Math.max(0, (x - a) / (c - a))); return t * t * (3 - 2 * t); };
+  for (const v of hv) { const x = Math.abs(Q[3 * v]), y = Q[3 * v + 1], f = (y - hb[0]) / hs; if (Q[3 * v + 2] < .04 || x > .026 || f < .26 || f > .58) continue; const e = Q[3 * v + 2] - base(y); if (e > 0) Q[3 * v + 2] -= e * .3 * sm(.026, .016, x) * sm(.26, .31, f) * sm(.58, .52, f); }
+  for (let i = 0; i < VN; i++) for (let k = 0; k < 3; k++) P[3 * i + k] = Q[3 * id[i] + k];
+  const A = new Float64Array(n * 3); for (let i = 0; i < IDX.length; i += 3) { const [a, c, e] = [id[IDX[i]], id[IDX[i + 1]], id[IDX[i + 2]]], u = [0, 1, 2].map(k => Q[3 * c + k] - Q[3 * a + k]), w = [0, 1, 2].map(k => Q[3 * e + k] - Q[3 * a + k]), m = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; for (const v of [a, c, e]) for (let k = 0; k < 3; k++) A[3 * v + k] += m[k]; }
+  for (let i = 0; i < VN; i++) if (on[id[i]] || hv.has(id[i])) { const v = id[i], l = Math.hypot(A[3 * v], A[3 * v + 1], A[3 * v + 2]) || 1; for (let k = 0; k < 3; k++) N[3 * i + k] = A[3 * v + k] / l; } }
+
 // stawy mieszkańca z wymiarów części (proporcje jak u postaci gracza: pas spodni, rękaw, dłoń)
 const box = (f, y0, y1) => { const b = [9, 9, 9, -9, -9, -9]; for (let i = 0; i < VN; i++) if (f.includes(PART[i]) && P[3 * i] > -1e-4 && P[3 * i + 1] >= y0 && P[3 * i + 1] <= y1) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], P[3 * i + k]); b[k + 3] = Math.max(b[k + 3], P[3 * i + k]); } return b; };
 const slice = (f, y) => { const b = box(f, y - .03, y + .03); return [(b[0] + b[3]) / 2, y, (b[2] + b[5]) / 2]; };
@@ -179,14 +184,17 @@ const waist = box(['pants'], -9, 9)[4], KY = waist / .847;   // KY — skala wys
 if (NPC) { const sl = ['slR', 'slL'], sh = slice(sl, box(sl, -9, 9)[4] - .043), hand = box(['haR', 'haL'], -9, 9)[4], el = slice(sl, sh[1] - .54 * (sh[1] - hand)), hip = slice(['pants'], waist * .945), knee = slice(['pants'], waist * .543);
   J = { hip, knee, sh: [sh[0], sh[1], 0], el }; for (const k in J) J[k] = J[k].map(x => +x.toFixed(4)); console.log('stawy', JSON.stringify(J)); }
 
-// ───────── 3. wagi: kości 0 body, 1 la, 2 lf, 3 ra, 4 rf (la = −X), 5 ll, 6 lk, 7 rl, 8 rk ─────────
+// staw skokowy: środek buta, 60% wysokości cholewki
+{ const b = box(['shoR', 'shoL'], -9, 9), c = slice(['pants'], waist * .17); J = { ...J, ankle: [+((b[0] + b[3]) / 2).toFixed(4), +(b[4] * .6).toFixed(4), +c[2].toFixed(4)], foot: [b[2], b[5]].map(v => +v.toFixed(4)) }; }
+
+// ───────── 3. wagi: kości 0 body, 1 la, 2 lf, 3 ra, 4 rf (la = −X), 5 ll, 6 lk, 7 rl, 8 rk, 9 lt, 10 rt (stopy) ─────────
 const ss = (a, c, x) => { const t = Math.min(1, Math.max(0, (x - a) / (c - a))); return t * t * (3 - 2 * t); };
 function weights(i) {
-  const x = P[3 * i], y = P[3 * i + 1], p = PART[i], R = x > 0, w = new Float64Array(9), up = R ? 3 : 1, leg = R ? 7 : 5;
+  const x = P[3 * i], y = P[3 * i + 1], p = PART[i], R = x > 0, w = new Float64Array(11), up = R ? 3 : 1, leg = R ? 7 : 5;
   if (p === 'pants' || p === 'hem') {
     const yy = y / KY, t = p === 'hem' ? ss(.84, .75, yy) * .55 : ss(.835, .70, yy), side = ss(-.028, .028, x), k = p === 'hem' ? 0 : ss(.515, .405, yy);
     w[0] = 1 - t; w[7] += t * side * (1 - k); w[5] += t * (1 - side) * (1 - k); w[8] += t * side * k; w[6] += t * (1 - side) * k;
-  } else if (p === 'shoR' || p === 'shoL') w[leg + 1] = 1;
+  } else if (p === 'shoR' || p === 'shoL') w[R ? 10 : 9] = 1;
   else if (p === 'haR' || p === 'haL' || p === 'thR' || p === 'thL') w[up + 1] = 1;
   else if (p === 'slR' || p === 'slL') {
     const ax = J.el[0] - J.sh[0], ay = J.el[1] - J.sh[1], L = Math.hypot(ax, ay), t = ((Math.abs(x) - J.sh[0]) * ax + (y - J.sh[1]) * ay) / L;   // odległość od barku wzdłuż ramienia

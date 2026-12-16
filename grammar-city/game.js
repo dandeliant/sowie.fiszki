@@ -3005,11 +3005,67 @@ function randomLook(r = Math.random) {
 const THIGH_L = 0.48, SHIN_L = 0.52;
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function resetPose(p) {
-  for (const j of [p.la, p.ra, p.ll, p.rl, p.lf, p.rf, p.lk, p.rk]) j.rotation.set(0, 0, 0);
+  for (const j of [p.la, p.ra, p.ll, p.rl, p.lf, p.rf, p.lk, p.rk, p.lt, p.rt]) if (j) j.rotation.set(0, 0, 0);
   p.rig.position.set(0, 0, 0); p.rig.rotation.set(0, 0, 0);
   p.mvS = p.runS = p.airS = 0;
 }
+// ── chód modeli 3D (👧 / 👦 i mieszkańcy) ──
+// Kąty stawów w cyklu kroku (stopnie, co 10% cyklu, 0% = postawienie pięty; wg pomiarów chodu i biegu człowieka):
+// S — część cyklu z nogą na ziemi (S0 — ta sama chwila w tabeli; w biegu kontakt krótszy, lot dłuższy),
+// hip — zgięcie biodra (+ do przodu), knee — zgięcie kolana, ank — zgięcie stopy (+ palce w górę).
+const GAIT = {
+  walk: { S: 0.62, S0: 0.62, hip: [27, 24, 16, 7, -2, -9, -7, 8, 22, 29], knee: [4, 15, 16, 10, 6, 11, 36, 59, 46, 14], ank: [2, -5, 3, 7, 10, 5, -15, -8, 2, 4] },
+  jog: { S: 0.32, S0: 0.38, hip: [34, 28, 14, -3, -14, -8, 12, 30, 40, 40], knee: [16, 33, 36, 24, 16, 38, 70, 86, 70, 36], ank: [4, 13, 20, 8, -18, -14, -4, 3, 5, 5] },
+  sprint: { S: 0.23, S0: 0.36, hip: [40, 30, 11, -9, -20, -9, 16, 42, 58, 52], knee: [20, 33, 33, 20, 22, 62, 104, 116, 88, 44], ank: [4, 14, 19, -6, -24, -16, -3, 5, 6, 5] },
+};
+const gaitAt = (a, t) => { t = (t - Math.floor(t)) * 10; const i = Math.floor(t), f = t - i, p0 = a[(i + 9) % 10], p1 = a[i], p2 = a[(i + 1) % 10], p3 = a[(i + 2) % 10]; return (p1 + 0.5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0)))) * Math.PI / 180; };
+const _leg = [0, 0, 0, 0, 0];
+// noga w chwili t: [biodro, kolano, stopa, najniższy punkt podeszwy względem biodra, przód-tył kostki]; rw / sw — udział biegu / sprintu, m — wielkość ruchu
+function gaitLeg(p, t, rw, sw, m) {
+  t -= Math.floor(t);
+  const tw = g => (t < g.S ? t / g.S * g.S0 : g.S0 + (t - g.S) / (1 - g.S) * (1 - g.S0)), t1 = tw(GAIT.jog), t2 = tw(GAIT.sprint);
+  const q = k => lerp(gaitAt(GAIT.walk[k], t), lerp(gaitAt(GAIT.jog[k], t1), gaitAt(GAIT.sprint[k], t2), sw), rw) * m;
+  const h = q('hip'), k = q('knee') + 0.035, a = q('ank'), sh = h - k, ft = sh + a;   // kąty w świecie (+ = do przodu)
+  const ax = Math.sin(h) * p.TL + Math.sin(sh) * p.SL, ay = -Math.cos(h) * p.TL - Math.cos(sh) * p.SL, c = Math.cos(ft), s = Math.sin(ft);
+  const low = Math.min(p.F0 * s, p.F1 * 0.62 * s, p.F1 * s + 0.03) - p.AH * c;        // pięta, poduszka stopy, palce (lekko uniesione)
+  _leg[0] = h; _leg[1] = k; _leg[2] = a; _leg[3] = ay + low; _leg[4] = ax; return _leg;
+}
+function animReal(p, speed, dt, air) {
+  p.idle += dt;
+  const k0 = (v, r0) => (dt > 0 ? lerp(v || 0, r0, Math.min(1, dt * 9)) : r0);
+  p.mvS = k0(p.mvS, smoothstep(0, 0.9, speed)); p.runS = k0(p.runS, smoothstep(2.6, 4.6, speed)); p.spS = k0(p.spS, smoothstep(5.6, 10, speed));
+  p.airS = lerp(p.airS || 0, air ? 1 : 0, dt > 0 ? Math.min(1, dt * 14) : 1);
+  const m = p.mvS, rw = p.runS, sw = p.spS, ai = p.airS, S = lerp(GAIT.walk.S, lerp(GAIT.jog.S, GAIT.sprint.S, sw), rw);
+  if (m < 0.02) p.phase = p.ph0;                   // rusza zawsze od tego samego, spokojnego kroku
+  // długość kroku z kątów nóg → tempo kroków do prędkości (stopa podporowa nie ślizga się po ziemi); w biegu tempo ograniczone
+  const x0 = gaitLeg(p, 0, rw, sw, 1)[4], y0 = _leg[3], x1 = gaitLeg(p, S, rw, sw, 1)[4], y1 = _leg[3], D = x0 - x1 + (p.F1 - p.F0) * lerp(0.58, 0.45, rw);
+  if (speed > 0.05 && !air) p.phase += dt * Math.min(lerp(1.5, lerp(1.75, 2.3, sw), rw), S * speed / Math.max(0.2, D));
+  p.phase -= Math.floor(p.phase);
+  const t = p.phase, w = 2 * Math.PI * t, lean = m * lerp(0.035, lerp(0.1, 0.2, sw), rw);
+  // rozstaw stóp: model stoi w rozkroku — nogi zbliżone do osi ciała, w ruchu jeszcze bardziej (jak u człowieka)
+  const ad = Math.atan2(p.FX - lerp(p.W0, lerp(p.W1, p.W1 * 0.8, rw), m), p.HH), AIR = [[-0.75, 1.25, -0.3], [0.25, 0.55, -0.45]];
+  let low = [0, 0];
+  [[p.ll, p.lk, p.lt, t, 1], [p.rl, p.rk, p.rt, t + 0.5, -1]].forEach(([hip, knee, foot, ph, sd], i) => {
+    gaitLeg(p, ph, rw, sw, m); low[i] = _leg[3];
+    hip.rotation.set(lerp(-_leg[0] - lean, AIR[i][0], ai), 0, sd * ad * (1 - 0.5 * ai)); knee.rotation.x = lerp(_leg[1], AIR[i][1], ai); foot.rotation.x = lerp(-_leg[2], -AIR[i][2], ai);
+  });
+  // wysokość ciała: noga podporowa stoi na ziemi; w fazie lotu (bieg) łuk między wybiciem a lądowaniem
+  const u = (t % 0.5), sa = u < S ? low[t < 0.5 ? 0 : 1] : null, HL = p.HH * Math.cos(lean);
+  let y = sa != null ? -sa : lerp(-y1, -y0, (u - S) / (0.5 - S)) + 4 * lerp(0.035, 0.045, sw) * rw * ((u - S) / (0.5 - S)) * (1 - (u - S) / (0.5 - S));
+  y = S > 0.5 ? -Math.min(low[0], low[1]) : Math.max(y, -Math.min(low[0], low[1]));   // chód: zawsze co najmniej jedna stopa na ziemi; bieg: żadna pod ziemią
+  y -= HL;
+  // ręce w przeciwfazie do nóg: w chodzie luźne, w biegu łokcie ugięte
+  const br = Math.sin(p.idle * 1.7) * 0.02 * (1 - m);
+  [[p.la, p.lf, w, -1], [p.ra, p.rf, w + Math.PI, 1]].forEach(([sh, el, a, sd], i) => {
+    const c = Math.cos(a - 0.25), am = m * lerp(0.3, lerp(0.42, 0.72, sw), rw), e = 0.12 + m * lerp(0.2 - 0.12 * c, lerp(1.3, 1.5, sw) - 0.22 * c, rw), A = [[0.45, -0.18, -0.5], [-1.2, 0.18, -0.4]][i];
+    sh.rotation.set(lerp(am * c + m * lerp(0.04, 0.12, rw) + br, A[0], ai), lerp(0, -sd * 0.22 * rw * m, 1 - ai), lerp(sd * lerp(0.07, 0.1, rw * m), A[1], ai)); el.rotation.x = lerp(-e, A[2], ai);
+  });
+  const g = 1 - ai, sway = Math.sin(w + 0.35);       // podpór na lewej (−X) nodze w pierwszej połowie cyklu
+  p.rig.position.set(-sway * 0.022 * m * (1 - 0.6 * rw) * g, y * g, 0);
+  p.rig.rotation.set(lerp(lean, 0.05, ai), Math.cos(w) * lerp(0.035, 0.06, rw) * m * g, (sway * 0.014 * m + Math.sin(p.idle * 0.9) * 0.004 * (1 - m)) * g);
+}
 function animPerson(p, speed, dt, air) {
+  if (p.FX) { animReal(p, speed, dt, air); return; }
   p.idle += dt;
   // płynne przejścia: stanie ↔ chód ↔ bieg ↔ skok
   const kS = dt > 0 ? Math.min(1, dt * 8) : 1;
@@ -4091,18 +4147,21 @@ function makeRealPerson(k, e, shadow, npcLook) {
   const root = bone(rig, 0, 0, 0), fixes = [];
   const arm = d => { const f = new THREE.Group(); f.position.set(d * j.sh[0] * S, j.sh[1] * S, j.sh[2] * S); root.add(f); fixes.push([f, d]);
     const up = bone(f, 0, 0, 0); return [up, bone(up, d * (j.el[0] - j.sh[0]), j.el[1] - j.sh[1], j.el[2] - j.sh[2])]; };
-  const leg = d => { const up = bone(root, d * j.hip[0], j.hip[1], j.hip[2]); return [up, bone(up, d * (j.knee[0] - j.hip[0]), j.knee[1] - j.hip[1], j.knee[2] - j.hip[2])]; };
-  const [la, lf] = arm(-1), [ra, rf] = arm(1), [ll, lk] = leg(-1), [rl, rk] = leg(1);
+  const A = j.ankle, leg = d => { const up = bone(root, d * j.hip[0], j.hip[1], j.hip[2]), kn = bone(up, d * (j.knee[0] - j.hip[0]), j.knee[1] - j.hip[1], j.knee[2] - j.hip[2]); return [up, kn, bone(kn, d * (A[0] - j.knee[0]), A[1] - j.knee[1], A[2] - j.knee[2])]; };
+  const [la, lf] = arm(-1), [ra, rf] = arm(1), [ll, lk, lt] = leg(-1), [rl, rk, rt] = leg(1);
   g.updateMatrixWorld(true);
-  const skel = new THREE.Skeleton([root, la, lf, ra, rf, ll, lk, rl, rk]), mat = npcLook ? npcMaterial(k, s, look) : bodyMaterial(s, look);
-  const spread = Math.atan2(j.el[0] - j.sh[0], j.sh[1] - j.el[1]) - (npcLook ? 0.12 : 0.211);
+  const skel = new THREE.Skeleton([root, la, lf, ra, rf, ll, lk, rl, rk, lt, rt]), mat = npcLook ? npcMaterial(k, s, look) : bodyMaterial(s, look);
+  const spread = Math.atan2(j.el[0] - j.sh[0], j.sh[1] - j.el[1]) - (npcLook ? 0.07 : 0.14);
   for (const [f, d] of fixes) f.rotation.z = -d * spread;   // model stoi z rękami odsuniętymi, a animPerson odsuwa je jeszcze o 0,07
   const lod = new THREE.LOD(); rig.add(lod);
   s.geo.forEach((geom, i) => { const m = new THREE.SkinnedMesh(geom, mat); m.bind(skel, new THREE.Matrix4()); m.castShadow = npcLook ? !COARSE && i < 2 : !!shadow; m.receiveShadow = !npcLook;   // cień mieszkańców tylko z bliska (do 28 m), na telefonie bez
     m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 1.9); lod.addLevel(m, npcLook ? [0, 10, 28][i] : i * 14); });
   addBodyGear(root, s, look, bodyDef(k), shadow);
-  return { g, rig, la, ra, ll, rl, lf, rf, lk, rk, phase: Math.random() * 6, idle: Math.random() * 6, real: k, mat,
-    TL: (j.hip[1] - j.knee[1]) * S, SL: j.knee[1] * S, HH: j.hip[1] * S };
+  // wymiary do animReal: udo, łydka, wysokość biodra i kostki, pięta / palce względem kostki, rozstaw stóp w modelu (FX), na stojąco (W0) i w ruchu (W1)
+  const p = { g, rig, la, ra, ll, rl, lf, rf, lk, rk, lt, rt, phase: Math.random(), idle: Math.random() * 6, real: k, mat,
+    TL: (j.hip[1] - j.knee[1]) * S, SL: (j.knee[1] - A[1]) * S, HH: j.hip[1] * S, AH: A[1] * S, F0: (j.foot[0] - A[2]) * S, F1: (j.foot[1] - A[2]) * S, FX: A[0] * S, W0: j.hip[0] * 1.02 * S, W1: j.hip[0] * 0.66 * S, ph0: (Math.random() < 0.5 ? 0.12 : 0.62) + (npcLook ? Math.random() * 0.2 : 0) };
+  animReal(p, 0, 0, false);   // od razu naturalna postawa (rozmówcy nie są animowani co klatkę)
+  return p;
 }
 // Czapki i okulary ze sklepu na głowie modelu (części z makePerson przeskalowane do jej wymiarów).
 function addBodyGear(root, s, look, B, shadow) {
@@ -5052,8 +5111,11 @@ function posePlayerRider(v) {
   if (sp.ride === 'moto') {
     player.ll.rotation.set(-1.15, 0, -0.18); player.rl.rotation.set(-1.15, 0, 0.18); player.lk.rotation.x = player.rk.rotation.x = 1.45;
     player.la.rotation.set(-1.0, 0, 0.15); player.ra.rotation.set(-1.0, 0, -0.15); player.lf.rotation.x = player.rf.rotation.x = -0.45;
+    if (player.lt) player.lt.rotation.x = player.rt.rotation.x = -0.35;
   } else {
-    player.ll.rotation.set(0.05, 0, 0); player.rl.rotation.set(-0.2, 0, 0); player.lk.rotation.x = 0.12; player.rk.rotation.x = 0.3;
+    const ad = player.FX ? Math.atan2(player.FX - player.W1, player.HH) : 0;
+    player.ll.rotation.set(0.05, 0, ad); player.rl.rotation.set(-0.2, 0, -ad); player.lk.rotation.x = 0.12; player.rk.rotation.x = 0.3;
+    if (player.lt) { player.lt.rotation.x = -0.17; player.rt.rotation.x = -0.1; }
     player.la.rotation.set(-0.85, 0, 0.12); player.ra.rotation.set(-0.85, 0, -0.12); player.lf.rotation.x = player.rf.rotation.x = -0.35;
   }
 }
@@ -5318,7 +5380,9 @@ function heroPose(p, speed, vy, dt) {
   const raise = Math.max(f, up);            // prawa ręka w górę / przed siebie
   p.la.rotation.set(lerp(-0.25, -2.95, raise), 0, lerp(-0.15, -0.05, raise)); p.lf.rotation.set(lerp(-0.5, -0.05, raise), 0, 0);
   p.ra.rotation.set(lerp(0.15, 0.35, f), 0, lerp(0.25, 0.12, f)); p.rf.rotation.set(lerp(-0.6, -0.15, f), 0, 0);
-  p.ll.rotation.set(lerp(-0.12, 0.06, f), 0, 0); p.rl.rotation.set(lerp(0.15, 0.18, f), 0, 0);
+  const ad = p.FX ? Math.atan2(p.FX - p.W1, p.HH) : 0;   // nogi razem
+  p.ll.rotation.set(lerp(-0.12, 0.06, f), 0, ad); p.rl.rotation.set(lerp(0.15, 0.18, f), 0, -ad);
+  if (p.lt) p.lt.rotation.x = p.rt.rotation.x = lerp(0.35, 0.95, f);   // stopy obciągnięte
   p.lk.rotation.set(lerp(0.35, 0.05, f), 0, 0); p.rk.rotation.set(lerp(0.55, 0.45, f), 0, 0);
 }
 
