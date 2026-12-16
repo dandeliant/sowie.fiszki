@@ -115,7 +115,7 @@ const SHARED_KEY = 'grammarCity.shared.' + GC_LOGIN;
 const PROG_KEY = 'grammarCity.prog.' + GC_LOGIN + '.' + MODE_SLOT;
 const SHARED_FIELDS = ['money', 'xp', 'gems', 'gemsFound', 'zoo', 'urbex', 'fish', 'mushrooms', 'wheelieBest', 'driftBest'];
 const freshSave = () => ({ done: {}, best: {}, money: 0, xp: 0 });
-const freshWardrobe = () => ({ owned: { outfit_classic: 1, hat_cap: 1, hat_none: 1, glasses_none: 1, hair_blond: 1, veh_kscooter: 1 },
+const freshWardrobe = () => ({ owned: { outfit_classic: 1, hat_cap: 1, hat_none: 1, glasses_none: 1, hair_own: 1, hair_blond: 1, veh_kscooter: 1 },
   equip: { outfit: 'classic', hat: 'cap', glasses: 'none', hair: 'blond', vehicle: 'veh_kscooter' }, talked: {}, fuel: 1, vcolor: {}, smode: 'S' });
 // Uzupełnia brakujące pola, zachowuje pozostałe (np. invisOff).
 function normWardrobe(w) {
@@ -206,7 +206,7 @@ function mergeShared(srv, loc) {
   r.driftBest = Math.max(+srv.driftBest || 0, +loc.driftBest || 0);
   for (const f of ['zoo', 'urbex', 'gemsFound']) r[f] = Object.assign({}, loc[f] || {}, srv[f] || {});
   const ws = normWardrobe(srv.wardrobe), wl = normWardrobe(loc.wardrobe);
-  r.wardrobe = Object.assign({}, ws, { owned: Object.assign({}, wl.owned, ws.owned), talked: Object.assign({}, wl.talked, ws.talked), vcolor: Object.assign({}, wl.vcolor, ws.vcolor) });
+  r.wardrobe = Object.assign({}, ws, { body: ws.body || wl.body, owned: Object.assign({}, wl.owned, ws.owned), talked: Object.assign({}, wl.talked, ws.talked), vcolor: Object.assign({}, wl.vcolor, ws.vcolor) });
   r.ts = Date.now();
   return r;
 }
@@ -3021,19 +3021,20 @@ function animPerson(p, speed, dt, air) {
   const A = mv * (0.38 + 0.12 * run), K = mv * (0.8 + 0.8 * run), lag = 0.35 + 0.25 * run;
   const lean = run * mv * 0.16 + mv * 0.03, c2 = Math.cos(2 * p.phase);
   const y = mv * ((-0.035 + 0.015 * c2) * (1 - run) + (-0.05 - 0.022 * c2) * run);
-  const H = y + Math.cos(lean), bias = 0.3 - 0.5 * run;
+  const TL = p.TL || THIGH_L, SL = p.SL || SHIN_L, HH = p.HH || 1;   // długości nóg (modele 👧 / 👦 mają własne)
+  const H = y + HH * Math.cos(lean), bias = 0.3 - 0.5 * run;
   const AIR = [[-0.75, 1.25], [0.25, 0.55]];
   [[p.ll, p.lk, p.phase], [p.rl, p.rk, p.phase + Math.PI]].forEach(([hip, knee, ph], i) => {
     const c = Math.cos(ph);
     let h = -A * Math.sin(ph) - 0.05 * run * mv;
     let k = K * Math.pow(Math.max(0, Math.cos(ph + lag)), 1.6) + 0.05 * mv;
     if (mv > 0.01) {
-      const hw = h + lean, fz = -THIGH_L * Math.sin(hw) - SHIN_L * Math.sin(hw + k), fy = -THIGH_L * Math.cos(hw) - SHIN_L * Math.cos(hw + k);
+      const hw = h + lean, fz = -TL * Math.sin(hw) - SL * Math.sin(hw + k), fy = -TL * Math.cos(hw) - SL * Math.cos(hw + k);
       const w = smoothstep(-0.3, 0.3, bias - c) * mv, footH = H + fy;
       const ty = fy - (w * footH + (1 - w) * Math.min(0, footH));   // podpór: stopa na ziemi; przenoszenie: nie pod ziemią
-      const d = Math.min(THIGH_L + SHIN_L - 1e-4, Math.hypot(fz, ty));
-      k = Math.acos(clamp((d * d - THIGH_L * THIGH_L - SHIN_L * SHIN_L) / (2 * THIGH_L * SHIN_L), -1, 1));
-      h = Math.atan2(-fz, -ty) - Math.atan2(SHIN_L * Math.sin(k), THIGH_L + SHIN_L * Math.cos(k)) - lean;
+      const d = Math.min(TL + SL - 1e-4, Math.hypot(fz, ty));
+      k = Math.acos(clamp((d * d - TL * TL - SL * SL) / (2 * TL * SL), -1, 1));
+      h = Math.atan2(-fz, -ty) - Math.atan2(SL * Math.sin(k), TL + SL * Math.cos(k)) - lean;
     }
     hip.rotation.set(lerp(h, AIR[i][0], ai), 0, 0); knee.rotation.x = lerp(k, AIR[i][1], ai);
   });
@@ -3974,6 +3975,7 @@ const SHOP = [
   { id: 'glasses_none', cat: 'glasses', name: 'Bez okularów', desc: '', price: 0, glasses: 'none' },
   { id: 'glasses_sun', cat: 'glasses', name: 'Okulary przeciwsłoneczne', desc: 'Tylko dla stylu', price: 200, glasses: 'sun' },
   { id: 'glasses_cash', cat: 'glasses', name: 'Cash Glasses', desc: 'Pikselowe okulary. Podwajają pieniądze za misje!', price: 1500, glasses: 'cash', perk: true },
+  { id: 'hair_own', cat: 'hair', name: 'Naturalny kolor', desc: 'Tak jak na zdjęciu postaci', price: 0, hair: 0x4a3426, hairStyle: 'short' },
   { id: 'hair_blond', cat: 'hair', name: 'Blond', desc: '', price: 0, hair: 0xf2b632, hairStyle: 'short' },
   { id: 'hair_dark', cat: 'hair', name: 'Ciemne krótkie', desc: '', price: 0, hair: 0x2b1d14, hairStyle: 'short' },
   { id: 'hair_long', cat: 'hair', name: 'Długie brązowe', desc: '', price: 100, hair: 0x5a3a1e, hairStyle: 'long' },
@@ -4017,15 +4019,139 @@ function lookFrom(e, shadow) {
 }
 const hasCashGlasses = () => wardrobe.equip.glasses === 'cash';
 
+// ---------------------------------------------------------------- 👧 / 👦 postać gracza z modelu 3D
+// Modele od właściciela („Dziewczyna.glb”, „Chlopiec.glb”) przerobione narzędziem tools/build-person.mjs:
+// 2 poziomy szczegółów, wagi 9 kości, tekstura + maska (R bluza, G spodnie, B włosy; buty po UV).
+// makeRealPerson zwraca ten sam zestaw stawów co makePerson, więc animPerson, jazda na hulajnodze / motorze,
+// lot superbohatera i resetPose działają bez zmian (długości nóg: p.TL / p.SL / p.HH). Wybór: wardrobe.body
+// ('girl' | 'boy') — ekran startowy i Sklep → ⚙️ Ustawienia; do czasu wczytania pliku zastępcza postać z makePerson.
+const BODIES = { girl: { name: 'Dziewczyna', file: 'models/player-girl.glb', img: 'models/player-girl.jpg', eye: 1.473 },
+  boy: { name: 'Chłopiec', file: 'models/player-boy.glb', img: 'models/player-boy.jpg', eye: 1.487 } };
+const BODY_S = 1.34;          // skala: wzrost modelu 1,6 m → proporcje miasta (drzwi, auta, mieszkańcy)
+const bodySrc = {};
+function loadBody(k, done) {
+  const s = bodySrc[k] || (bodySrc[k] = { ok: false, busy: false, wait: [] });
+  if (s.ok) { if (done) done(true); return; }
+  if (done) s.wait.push(done);
+  if (s.busy || !THREE.GLTFLoader) return;
+  s.busy = true;
+  const end = ok => { s.busy = false; s.ok = ok; s.wait.splice(0).forEach(fn => fn(ok)); };
+  new THREE.GLTFLoader().load(BODIES[k].file, gltf => {
+    s.ex = gltf.scene.userData; s.geo = [];
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse(o => {
+      if (!o.isMesh) return;
+      // pozycje z pliku są skwantowane — rozpakuj do metrów gry
+      const a = o.geometry.attributes, n = a.position.count, pos = new Float32Array(n * 3), v = new THREE.Vector3(), g = new THREE.BufferGeometry();
+      for (let i = 0; i < n; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(o.matrixWorld).multiplyScalar(BODY_S); pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z; }
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', a.normal); g.setAttribute('uv', a.uv);
+      g.setAttribute('skinIndex', a.skinIndex); g.setAttribute('skinWeight', a.skinWeight); g.setIndex(o.geometry.index);
+      s.geo[+o.name.replace(/\D/g, '')] = g;
+      s.map = o.material.map; s.mask = o.material.emissiveMap;
+    });
+    s.mask.colorSpace = THREE.NoColorSpace; s.mask.needsUpdate = true; s.map.anisotropy = 4;
+    end(s.geo.length > 0);
+  }, undefined, err => { console.warn('[Grammar City] ' + BODIES[k].file, err); end(false); });
+}
+// Materiał: strój ze sklepu zmienia kolor bluzy / spodni / butów / włosów, zachowując fałdy i cienie z tekstury.
+function bodyMaterial(s, look) {
+  const m = new THREE.MeshStandardMaterial({ map: s.map, roughness: 0.82, metalness: 0 });
+  const col = c => (c == null ? new THREE.Vector4(0, 0, 0, 0) : (() => { const k = new THREE.Color(c); return new THREE.Vector4(k.r, k.g, k.b, 1); })());
+  const u = { uMask: { value: s.mask }, uRef: { value: new THREE.Vector4(...s.ex.ref) }, uTop: { value: col(look.top) }, uLeg: { value: col(look.legs) }, uHair: { value: col(look.hair) }, uShoe: { value: col(look.shoes) },
+    uBun: { value: look.hideBun ? 1 : 0 }, uHeadY: { value: (s.ex.head[1] + s.ex.head[4]) / 2 * BODY_S } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = 'uniform float uBun, uHeadY;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      if (uBun > 0.5 && uv.x > 0.346 && uv.x < 0.475 && uv.y < 0.065) transformed = vec3(0.0, uHeadY, -0.02);   // kok pod czapką`);
+    sh.fragmentShader = `uniform sampler2D uMask; uniform vec4 uRef, uTop, uLeg, uHair, uShoe;
+      vec3 gcDye(vec3 base, vec4 c, float ref, float w, float k) { float l = dot(base, vec3(0.2126, 0.7152, 0.0722)); return mix(base, min(vec3(1.0), c.rgb * clamp(pow(l / ref, k), 0.22, 1.9)), w * c.a); }
+      ` + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 mk = texture2D(uMask, vMapUv).rgb; float so = step(0.535, vMapUv.x) * step(0.53, vMapUv.y);
+        diffuseColor.rgb = gcDye(diffuseColor.rgb, uTop, uRef.x, mk.r, 0.85); diffuseColor.rgb = gcDye(diffuseColor.rgb, uLeg, uRef.y, mk.g, 0.55);
+        diffuseColor.rgb = gcDye(diffuseColor.rgb, uHair, uRef.z, mk.b, 0.75); diffuseColor.rgb = gcDye(diffuseColor.rgb, uShoe, uRef.w, so, 1.0); }`);
+  };
+  m.customProgramCacheKey = () => 'gc_body';
+  return m;
+}
+// Wygląd ze sklepu dla modelu: Klasyk = własne ubranie postaci, inne stroje — kolory; fryzura = kolor włosów.
+const BODY_HAIR = { blond: 0xcaa05a, red: 0x93401c, dark: 0x1c130e };   // naturalniejsze odcienie niż w prostej postaci
+function bodyLook(e) {
+  const o = (shopItem('outfit_' + e.outfit) || SHOP[0]).look, own = e.outfit === 'classic', h = shopItem('hair_' + e.hair), hat = (shopItem('hat_' + e.hat) || {}).hat || 'none';
+  return { top: own ? null : o.jacket != null ? o.jacket : o.shirt, legs: own ? null : o.pants, shoes: own ? null : o.shoes, hair: !h || e.hair === 'own' || e.hair === 'bald' ? null : BODY_HAIR[e.hair] || h.hair,
+    hat, hatColor: (shopItem('hat_' + e.hat) || {}).hatColor, glasses: e.glasses || 'none', hideBun: hat !== 'none' };
+}
+function makeRealPerson(k, e, shadow) {
+  const s = bodySrc[k], j = s.ex.joints, look = bodyLook(e), S = BODY_S;
+  const g = new THREE.Group(); g.rotation.order = 'YXZ';
+  const rig = new THREE.Group(); g.add(rig);
+  const bone = (parent, x, y, z) => { const b = new THREE.Bone(); b.position.set(x * S, y * S, z * S); parent.add(b); return b; };
+  const root = bone(rig, 0, 0, 0), fixes = [];
+  const arm = d => { const f = new THREE.Group(); f.position.set(d * j.sh[0] * S, j.sh[1] * S, j.sh[2] * S); root.add(f); fixes.push([f, d]);
+    const up = bone(f, 0, 0, 0); return [up, bone(up, d * (j.el[0] - j.sh[0]), j.el[1] - j.sh[1], j.el[2] - j.sh[2])]; };
+  const leg = d => { const up = bone(root, d * j.hip[0], j.hip[1], j.hip[2]); return [up, bone(up, d * (j.knee[0] - j.hip[0]), j.knee[1] - j.hip[1], j.knee[2] - j.hip[2])]; };
+  const [la, lf] = arm(-1), [ra, rf] = arm(1), [ll, lk] = leg(-1), [rl, rk] = leg(1);
+  g.updateMatrixWorld(true);
+  const skel = new THREE.Skeleton([root, la, lf, ra, rf, ll, lk, rl, rk]), mat = bodyMaterial(s, look);
+  for (const [f, d] of fixes) f.rotation.z = -d * 0.07;   // model stoi z rękami odsuniętymi, a animPerson odsuwa je o 0,07
+  const lod = new THREE.LOD(); rig.add(lod);
+  s.geo.forEach((geom, i) => { const m = new THREE.SkinnedMesh(geom, mat); m.bind(skel, new THREE.Matrix4()); m.castShadow = !!shadow; m.receiveShadow = true;
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 1.9); lod.addLevel(m, i * 14); });
+  addBodyGear(root, s, look, BODIES[k], shadow);
+  return { g, rig, la, ra, ll, rl, lf, rf, lk, rk, phase: Math.random() * 6, idle: Math.random() * 6, real: k, mat,
+    TL: (j.hip[1] - j.knee[1]) * S, SL: j.knee[1] * S, HH: j.hip[1] * S };
+}
+// Czapki i okulary ze sklepu na głowie modelu (części z makePerson przeskalowane do jej wymiarów).
+function addBodyGear(root, s, look, B, shadow) {
+  const S = BODY_S, h = s.ex.head, w = h[3] * S, zb = -h[2] * S, top = h[4] * S, cy = (h[4] - 0.105) * S, parts = [];
+  const pw = headShape(1, 0.2, 0).x, pb = -headShape(0, 0.2, -1).z, pt = headShape(0, 1, 0).y;   // wymiary głowy z makePerson
+  const put = (gm, sx, sy, sz) => { const gr = new THREE.Group(); gr.position.set(0, cy, 0); gr.scale.set(sx, sy, sz); const m = new THREE.Mesh(gm, personMat); m.castShadow = !!shadow; gr.add(m); root.add(gr); };
+  const kx = w / pw * 1.07, kz = zb / pb * 1.13, ky = (top - cy) / pt * 1.09, c = look.hatColor;   // zapas na włosy
+  if (look.hat === 'cap') parts.push([PG.capDome, 0, 0.012, 0, c], [PG.brim, 0, 0.062, 0.17, c, 0, 0.92, 0.5, 0.72]);
+  else if (look.hat === 'beanie') parts.push([PG.beanie2, 0, 0.012, 0, c]);
+  else if (look.hat === 'fedora') parts.push([PG.hatBrim, 0, 0.085, 0, c, 0, 0.88, 1, 0.82], [PG.hatCrown, 0, 0.2, 0, c, 0, 1.02, 1.2, 1.02], [PG.hatBand, 0, 0.115, 0, 0x1b1b1b, 0, 1.03, 1, 1.03]);
+  else if (look.hat === 'crown') {
+    parts.push([PG.crownBase, 0, 0.15, 0, 0xf5c518]);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; parts.push([PG.crownSpike, Math.sin(a) * 0.19, 0.26, Math.cos(a) * 0.19, i % 2 ? 0xf5c518 : 0xe11d48]); }
+  }
+  if (parts.length) put(coloredGeo('bhat_' + look.hat + '_' + c, parts), kx, ky, kz);
+  if (look.glasses !== 'none') {
+    const gp = [], zf = h[5] * S - 0.035, ey = B.eye * S;
+    if (look.glasses === 'sun') gp.push([PG.lens, -0.045, ey, zf, 0x111111, 0, 0.56, 0.62, 1], [PG.lens, 0.045, ey, zf, 0x111111, 0, 0.56, 0.62, 1], [PG.bridge, 0, ey + 0.008, zf, 0x111111, 0, 0.5, 0.8, 1],
+      [PG.lens, -0.087, ey + 0.012, zf - 0.07, 0x111111, Math.PI / 2 - 0.12, 1.1, 0.14, 0.4], [PG.lens, 0.087, ey + 0.012, zf - 0.07, 0x111111, Math.PI / 2 + 0.12, 1.1, 0.14, 0.4]);
+    else { const px = 0.0107, n = CASH_GLASSES[0].length; CASH_GLASSES.forEach((row, r) => [...row].forEach((ch, i) => { if (ch !== '.') gp.push([PG.pix, (i - (n - 1) / 2) * px, ey + 0.014 - r * px, zf, ch === 'W' ? 0xffffff : 0x050505, 0, px / 0.024, px / 0.024, 0.6]); })); }
+    const m = new THREE.Mesh(coloredGeo('bgl_' + look.glasses + '_' + B.name, gp), personMat); m.castShadow = !!shadow; root.add(m);
+  }
+}
+const bodyReady = k => !!(BODIES[k] && bodySrc[k] && bodySrc[k].ok);
+const makePlayer = () => bodyReady(wardrobe.body) ? makeRealPerson(wardrobe.body, wardrobe.equip, true) : makePerson(playerLook());
+// Wybór postaci (ekran startowy, Ustawienia). Pierwszy wybór zdejmuje domyślną czapkę i blond, żeby było widać postać.
+function setBody(k) {
+  if (!BODIES[k]) return;
+  if (!wardrobe.body) { if (wardrobe.equip.hat === 'cap') wardrobe.equip.hat = 'none'; if (wardrobe.equip.hair === 'blond') wardrobe.equip.hair = 'own'; }
+  wardrobe.body = k; persistWardrobe(); NET.sendT = 0; NET.last = null;
+  loadBody(k, ok => { if (wardrobe.body !== k) return; if (ok) rebuildPlayer(); else toast('Nie udało się wczytać postaci — sprawdź internet i spróbuj jeszcze raz.', 'bad', 4000); });
+  renderBodyPick(); if (ui === 'shop') renderShop();
+}
+// Kafelki wyboru: ekran startowy (#body-pick) i Ustawienia
+const bodyTiles = () => Object.entries(BODIES).map(([k, b]) => `<button type="button" class="body-tile ${wardrobe.body === k ? 'on' : ''}" data-body="${k}" aria-pressed="${wardrobe.body === k}"><img src="${b.img}" alt="" width="84" height="104"><span>${b.name}</span></button>`).join('');
+function renderBodyPick() {
+  const box = $('body-tiles'); if (!box) return;
+  box.innerHTML = bodyTiles();
+  box.querySelectorAll('[data-body]').forEach(b => b.onclick = () => { Sound.click && Sound.click(); setBody(b.dataset.body); $('body-msg').hidden = true; });
+}
+
 let player = makePerson(playerLook());
 scene.add(player.g);
+if (BODIES[wardrobe.body]) loadBody(wardrobe.body, ok => { if (ok) rebuildPlayer(); });
 // Przebudowa postaci gracza po zmianie stroju (pozycja i widoczność bez zmian).
 function rebuildPlayer() {
-  const old = player, np = makePerson(playerLook());
+  const old = player, np = makePlayer();
   np.g.position.copy(old.g.position); np.g.rotation.copy(old.g.rotation); np.g.visible = old.g.visible;
   scene.remove(old.g); scene.add(np.g);
+  if (old.mat) old.mat.dispose();
   player = np;
   applyGhost();
+  if (P.car && P.car.spec && P.car.spec.ride) posePlayerRider(P.car);
 }
 const P = { pos: new THREE.Vector3(), vy: 0, facing: Math.PI, onGround: true, car: null, speed: 0 };
 
@@ -4887,7 +5013,7 @@ function vehicleWater(v, ox, oz, f) {
 function posePlayerRider(v) {
   const sp = v.spec, f = carFwd(v);
   const wa = wheelieAngle(v), wl = (sp.seatZ + (v.len || 2) * 0.4) * Math.sin(wa);
-  const lift = (sp.ride === 'moto' ? sp.seatY - 1.0 : sp.seatY) + wl;
+  const lift = (sp.ride === 'moto' ? sp.seatY - (player.HH || 1.0) : sp.seatY) + wl;
   player.g.position.set(v.pos.x + f.x * sp.seatZ, v.pos.y + lift, v.pos.z + f.z * sp.seatZ);
   player.g.rotation.set((sp.ride === 'moto' ? 0.32 : 0.06) - wa * 0.8, v.heading, v.lean || 0);
   player.rig.position.set(0, 0, 0); player.rig.rotation.set(0, 0, 0);
@@ -5024,6 +5150,7 @@ const ghostMat = personMat.clone(); ghostMat.transparent = true; ghostMat.opacit
 function applyGhost() {
   const on = invisibleOn();
   player.g.traverse(o => { if (o.isMesh && (o.material === personMat || o.material === ghostMat)) o.material = on ? ghostMat : personMat; });
+  if (player.mat) { player.mat.transparent = on; player.mat.opacity = on ? 0.38 : 1; player.mat.depthWrite = !on; player.mat.needsUpdate = true; }
   if (P.car) ghostVehicle(P.car, on);
 }
 // Pojazd, którym jedzie niewidzialny gracz, też jest półprzezroczysty (po wyjściu wraca do normy).
@@ -5152,7 +5279,7 @@ function heroPose(p, speed, vy, dt) {
   p.hf = lerp(p.hf || 0, clamp(speed / 22, 0, 1), k);
   p.hu = lerp(p.hu || 0, clamp(vy / 8, 0, 1) * (1 - (p.hf || 0)), k);
   p.idle += dt;
-  const f = p.hf, up = p.hu, th = 0.12 + f * 1.33, c = 1.0;
+  const f = p.hf, up = p.hu, th = 0.12 + f * 1.33, c = p.HH || 1.0;
   p.rig.rotation.set(th, 0, Math.sin(p.idle * 1.3) * 0.04 * (1 - f));
   p.rig.position.set(0, c - c * Math.cos(th) + Math.sin(p.idle * 2.1) * 0.06 * (1 - f), -c * Math.sin(th));
   // prawa ręka postaci = la (postać patrzy w +Z, więc jej prawa strona to −X)
@@ -6924,10 +7051,10 @@ function netOnPos(d) {
   const lk = (d.l || []).join('|');
   if (lk !== p.lkey) {
     p.lkey = lk;
-    if (p.person) scene.remove(p.person.g);
-    const l = d.l || [];
-    p.person = makePerson(lookFrom({ outfit: l[0] || 'classic', hat: l[1] || 'cap', hair: l[2] || 'blond', glasses: l[3] || 'none' }, false));
-    scene.add(p.person.g);
+    const l = d.l || [], e = { outfit: l[0] || 'classic', hat: l[1] || 'cap', hair: l[2] || 'blond', glasses: l[3] || 'none' }, body = BODIES[l[4]] ? l[4] : null;
+    const dress = () => { if (p.person) { scene.remove(p.person.g); if (p.person.mat) p.person.mat.dispose(); } p.person = bodyReady(body) ? makeRealPerson(body, e, false) : makePerson(lookFrom(e, false)); scene.add(p.person.g); };
+    dress();
+    if (body && !bodyReady(body)) loadBody(body, ok => { if (ok && p.lkey === lk && NET.peers.get(p.id) === p) dress(); });   // 👧 / 👦 kolegi — po wczytaniu modelu
   }
   const vk = d.v ? d.v + ':' + (d.c || 0) : '';
   if (vk !== p.vkey) {
@@ -6953,7 +7080,7 @@ function netTick(dt) {
     NET.sendT = 0.5;
     const e = wardrobe.equip, r1 = n => Math.round(n * 10) / 10;
     const msg = { i: NET.me.id, n: NET.me.name, x: r1(indoor ? indoor.door.ax : f.x), y: r1(f.y || 0), z: r1(indoor ? indoor.door.az : f.z), h: Math.round(h * 100) / 100,
-      s: r1(v ? Math.abs(v.speed) : P.speed), in: indoor ? 1 : 0, l: [e.outfit, e.hat, e.hair, e.glasses || 'none'] };
+      s: r1(v ? Math.abs(v.speed) : P.speed), in: indoor ? 1 : 0, l: [e.outfit, e.hat, e.hair, e.glasses || 'none', wardrobe.body || ''] };
     if (v) { msg.v = v.type; msg.c = v.itemId ? vehColor(v.itemId) : (v.mesh.userData.color || 0x888888); }
     NET.ch.send({ type: 'broadcast', event: 'p', payload: msg });
     NET.last = { x: f.x, y: f.y || 0, z: f.z, h };
@@ -7843,8 +7970,10 @@ function renderShop() {
   $('shop-tabs').innerHTML = SHOP_CATS.map(([c, l]) => `<button class="xbtn ${c === shopCat ? 'on' : ''}" data-c="${c}">${l}</button>`).join('');
   $('shop-tabs').querySelectorAll('button').forEach(b => b.onclick = () => { shopCat = b.dataset.c; renderShop(); Sound.click(); });
   if (shopCat === 'settings') { renderSettings(); return; }
-  const items = SHOP.filter(i => i.cat === shopCat), eq = equippedId(shopCat);
-  $('shop-grid').innerHTML = items.map(it => {
+  const real = BODIES[wardrobe.body];
+  const items = SHOP.filter(i => i.cat === shopCat && !(real && i.id === 'hair_bald') && (real || i.id !== 'hair_own')), eq = equippedId(shopCat);
+  const note = real && shopCat === 'outfit' ? '👕 Strój zmienia kolory bluzy, spodni i butów Twojej postaci. „Klasyk” to jej własne ubranie.' : real && shopCat === 'hair' ? '💇 Twoja postać ma własną fryzurę — tutaj zmienisz kolor włosów.' : '';
+  $('shop-grid').innerHTML = (note ? `<div class="shop-item set-wide"><div class="si-ds">${note}</div></div>` : '') + items.map(it => {
     const own = !!wardrobe.owned[it.id], on = eq === it.id;
     if (it.gemSell) {
       const n = save.gems || 0;
@@ -7962,6 +8091,7 @@ function renderSettings() {
   const modes = Object.entries(SCOOTER_MODES).map(([k, s]) => `<button class="xbtn ${wardrobe.smode === k ? 'on' : ''}" data-sm="${k}">${k} · ${s.label} · ${s.kmh} km/h</button>`).join('');
   const se = SEASONS[seasonIdx], left = Math.max(1, Math.ceil((SEASON_LEN - seasonT) / 60));
   $('shop-grid').innerHTML = `
+    <div class="shop-item set-wide"><div class="si-nm">🧍 Twoja postać</div><div class="si-ds">Kim chcesz grać? Pieniądze, stroje, czapki i pojazdy zostają te same.</div><div class="body-tiles">${bodyTiles()}</div></div>
     <div class="shop-item set-wide"><div class="si-nm">🎨 Kolor pojazdu</div><div class="si-ds">Wybierz kolor dla każdego swojego pojazdu. Zmiana działa od razu — także w trakcie jazdy.</div></div>
     ${rows}
     <div class="shop-item set-wide"><div class="si-nm">🛴 Tryb hulajnogi</div><div class="si-ds">Eco — spokojnie i oszczędnie, S — sport, R — wyścig. W grze zmienisz go klawiszem <kbd>G</kbd> (na telefonie TRYB).</div><div class="set-modes">${modes}</div></div>
@@ -7969,6 +8099,7 @@ function renderSettings() {
     <div class="shop-item set-wide"><div class="si-nm">🏁 Tryb Drift</div><div class="si-ds">${hasDrift() ? 'Włączony: auta lekko uciekają tyłem w zakrętach, Spacja = ręczny do driftu. Wyłączony: auta trzymają się drogi, Spacja = hamulec. Klawisz <kbd>K</kbd>.' : 'Kupisz w sklepie (🔥) za $400. Bez niego auta jadą pewnie, bez poślizgów.'}</div>${hasDrift() ? `<div class="set-modes"><button class="xbtn ${driftOn() ? 'on' : ''}" data-drift="1">${driftOn() ? '✓ Włączony — wyłącz' : 'Włącz tryb Drift'}</button></div>` : ''}</div>
     <div class="shop-item set-wide"><div class="si-nm">🔦 Tryb urbex</div><div class="si-ds">Zwiedzanie opuszczonych budynków: latarka i GPS do najbliższej ruiny. Zaliczone: ${Object.keys(save.urbex || {}).length}/${ruins.length}. Klawisz <kbd>U</kbd>.</div><div class="set-modes"><button class="xbtn ${urbexMode ? 'on' : ''}" data-urbex="1">${urbexMode ? '✓ Włączony — wyłącz' : 'Włącz tryb urbex'}</button></div></div>
     <div class="shop-item set-wide"><div class="si-nm">${se.ico} Pora roku: ${se.name}</div><div class="si-ds">Pory roku zmieniają się co 3 dni gry (36 minut). Następna za ok. ${left} min.</div></div>`;
+  $('shop-grid').querySelectorAll('[data-body]').forEach(b => b.onclick = () => { Sound.click(); setBody(b.dataset.body); });
   $('shop-grid').querySelectorAll('[data-vc]').forEach(b => b.onclick = () => setVehColor(b.dataset.vc, +b.dataset.c));
   $('shop-grid').querySelectorAll('[data-sm]').forEach(b => b.onclick = () => setScooterMode(b.dataset.sm));
   $('shop-grid').querySelectorAll('[data-urbex]').forEach(b => b.onclick = () => toggleUrbex());
@@ -8024,6 +8155,10 @@ function initMapPicker() {
 }
 
 function startGame() {
+  if (!BODIES[wardrobe.body]) {   // pierwszy raz: najpierw wybór postaci
+    $('body-msg').hidden = false; const bp = $('body-pick'); bp.classList.remove('pulse'); void bp.offsetWidth; bp.classList.add('pulse'); bp.scrollIntoView({ block: 'center' });
+    return;
+  }
   Sound.init();
   NET.started = true; netJoin();
   $('start-ov').hidden = true; $('hud').hidden = false;
@@ -8207,6 +8342,7 @@ async function boot() {
   resizeMinimap();
   refreshStartInfo();
   initMapPicker();
+  renderBodyPick(); if (BODIES[wardrobe.body]) loadBody(wardrobe.body, ok => { if (ok && player.real !== wardrobe.body) rebuildPlayer(); });
   btn.disabled = false; btn.textContent = doneCount() ? 'Kontynuuj grę' : ((MAPDEF && MAPDEF.enter) || 'Wejdź do miasta');
   btn.addEventListener('click', startGame);
   placeExitSigns();
