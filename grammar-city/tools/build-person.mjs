@@ -187,10 +187,12 @@ if (NPC) { const sl = ['slR', 'slL'], sh = slice(sl, box(sl, -9, 9)[4] - .043), 
 // staw skokowy: środek buta, 60% wysokości cholewki
 { const b = box(['shoR', 'shoL'], -9, 9), c = slice(['pants'], waist * .17); J = { ...J, ankle: [+((b[0] + b[3]) / 2).toFixed(4), +(b[4] * .6).toFixed(4), +c[2].toFixed(4)], foot: [b[2], b[5]].map(v => +v.toFixed(4)) }; }
 
-// ───────── 3. wagi: kości 0 body, 1 la, 2 lf, 3 ra, 4 rf (la = −X), 5 ll, 6 lk, 7 rl, 8 rk, 9 lt, 10 rt (stopy) ─────────
+// ───────── 3. wagi: kości 0 body, 1 la, 2 lf, 3 ra, 4 rf (la = −X), 5 ll, 6 lk, 7 rl, 8 rk, 9 lt, 10 rt (stopy), 11 klatka piersiowa, 12 głowa ─────────
+const KS = J.sh[1] / 1.245, headY = (() => { let y = 9; for (let i = 0; i < VN; i++) if (PART[i] === 'head') y = Math.min(y, P[3 * i + 1]); return y; })();
+J.spine = [0, +(1.0 * KS).toFixed(4), -.012]; J.head = [0, +(headY - .015).toFixed(4), -.02];
 const ss = (a, c, x) => { const t = Math.min(1, Math.max(0, (x - a) / (c - a))); return t * t * (3 - 2 * t); };
 function weights(i) {
-  const x = P[3 * i], y = P[3 * i + 1], p = PART[i], R = x > 0, w = new Float64Array(11), up = R ? 3 : 1, leg = R ? 7 : 5;
+  const x = P[3 * i], y = P[3 * i + 1], p = PART[i], R = x > 0, w = new Float64Array(13), up = R ? 3 : 1, leg = R ? 7 : 5;
   if (p === 'pants' || p === 'hem') {
     const yy = y / KY, t = p === 'hem' ? ss(.84, .75, yy) * .55 : ss(.835, .70, yy), side = ss(-.028, .028, x), k = p === 'hem' ? 0 : ss(.515, .405, yy);
     w[0] = 1 - t; w[7] += t * side * (1 - k); w[5] += t * (1 - side) * (1 - k); w[8] += t * side * k; w[6] += t * (1 - side) * k;
@@ -200,6 +202,9 @@ function weights(i) {
     const ax = J.el[0] - J.sh[0], ay = J.el[1] - J.sh[1], L = Math.hypot(ax, ay), t = ((Math.abs(x) - J.sh[0]) * ax + (y - J.sh[1]) * ay) / L;   // odległość od barku wzdłuż ramienia
     const a = .3 + .7 * ss(-.05, .035, t), e = ss(L - .05, L + .05, t); w[0] = 1 - a; w[up] = a * (1 - e); w[up + 1] = a * e;
   } else w[0] = 1;
+  // tułów: miednica → klatka piersiowa → głowa (barki obracają się przeciwnie do bioder, głowa patrzy przed siebie)
+  const b = w[0], h = p === 'head' || p === 'bun' ? 1 : p === 'neck' ? ss(headY - .05, headY + .03, y) : 0, c = /^(sl|hood|neck)/.test(p) ? 1 : p === 'torso' ? ss(.91, 1.12, y / KS) : 0;
+  w[0] = b * (1 - h) * (1 - c); w[11] = b * (1 - h) * c; w[12] = b * h;
   return w;
 }
 

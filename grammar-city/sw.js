@@ -1,5 +1,5 @@
 // Grammar City service worker: offline play after the first visit.
-const VERSION = 'grammar-city-v49';
+const VERSION = 'grammar-city-v50';
 const SHELL = [
   './',
   './index.html',
