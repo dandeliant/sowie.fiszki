@@ -1,7 +1,10 @@
 // ActoMind – printable double-sided flashcards for the chosen role(s), to cut out and learn anywhere.
 // Front: the line right before mine (a partner's cue, my own previous line, or "You start"), with who says it.
 // Back: my line (with stage directions and my note). Cards are numbered in script order (number of my line).
-// Duplex: the back page is mirrored (long edge – columns reversed, short edge – rows reversed);
+// Duplex: the back page is mirrored for flipping on the LONG edge (columns reversed) – the only duplex option, as in
+// Sowie Fiszki: a second setting (short edge) had to match the print dialog and a mismatch put other cards on the back
+// (report 19.12.2026). Every printed page says which sheet and side it is (a back upside down = short edge in the
+// print dialog); "Kartka próbna" prints sheet 1 only, to check the printer before the whole set.
 // "fold" prints front | back side by side on one-sided printers (cut the strip, fold in half).
 import { h, btn, segmented, switchEl, toast } from '../ui/dom.js';
 import { setHeader } from '../ui/shell.js';
@@ -140,6 +143,7 @@ export default async function printCardsView(root) {
   const progress = await getProgress(script.id);
   const opts = { ...DEFAULTS, ...(settings.printCards || {}) };
   if (opts.scene && !scenesOf(script.items).some((s) => s.id === opts.scene)) opts.scene = '';
+  if (opts.duplex !== 'fold') opts.duplex = 'long';   // dawne „krótka krawędź” → długa (jedyna opcja dwustronna)
   let roles = script.myRoles.filter((id) => charById(script, id));
   const counts = new Map();
   script.items.forEach((it) => { if (it.type === 'line') counts.set(it.charId, (counts.get(it.charId) || 0) + 1); });
@@ -157,7 +161,8 @@ export default async function printCardsView(root) {
   }
   const info = h('div', { class: 'small', style: { marginTop: '10px' } });
   const tip = h('p', { class: 'hint', style: { marginTop: '8px' } });
-  const printBtn = btn(t('pcards.printBtn'), () => doPrint(), { cls: 'btn-primary', icon: 'file' });
+  const printBtn = btn(t('pcards.printBtn'), () => doPrint(false), { cls: 'btn-primary', icon: 'file' });
+  const trialBtn = btn(t('pcards.trialBtn'), () => doPrint(true), { cls: 'btn-ghost', icon: 'file' });
   const sheets = h('div', { class: 'pc-sheets' });
   const sheetsWrap = h('div', { class: 'pc-wrap' }, sheets);
 
@@ -175,13 +180,13 @@ export default async function printCardsView(root) {
         segmented([{ value: 'L', label: t('pcards.sizeL') }, { value: 'M', label: t('pcards.sizeM') }, { value: 'S', label: t('pcards.sizeS') }], opts.size, (v) => { opts.size = v; save(); render(); })),
       h('div', {},
         h('div', { class: 'label' }, t('pcards.print')),
-        segmented([{ value: 'long', label: t('pcards.long') }, { value: 'short', label: t('pcards.short') }, { value: 'fold', label: t('pcards.fold') }], opts.duplex, (v) => { opts.duplex = v; save(); render(); }),
+        segmented([{ value: 'long', label: t('pcards.long') }, { value: 'fold', label: t('pcards.fold') }], opts.duplex, (v) => { opts.duplex = v; save(); render(); }),
         h('div', { style: { marginTop: '10px' } },
           switchEl(t('pcards.dirs'), opts.dirs, (v) => { opts.dirs = v; save(); render(); }),
           switchEl(t('pcards.notes'), opts.notes, (v) => { opts.notes = v; save(); render(); }),
           switchEl(t('pcards.scenes'), opts.scenes, (v) => { opts.scenes = v; save(); render(); })))),
     info,
-    h('div', { class: 'row', style: { marginTop: '12px' } }, printBtn),
+    h('div', { class: 'row', style: { marginTop: '12px', flexWrap: 'wrap', gap: '8px' } }, printBtn, trialBtn),
     tip);
   root.append(panel, sheetsWrap);
 
@@ -229,11 +234,13 @@ export default async function printCardsView(root) {
   function render() {
     const sz = CARD_SIZES[opts.size] || CARD_SIZES.L;
     sheets.replaceChildren();
-    if (!roles.length) { info.textContent = t('pcards.pickRole'); printBtn.disabled = true; tip.textContent = ''; return; }
+    trial = false;
+    sheets.classList.remove('pc-trial');
+    if (!roles.length) { info.textContent = t('pcards.pickRole'); printBtn.disabled = trialBtn.disabled = true; tip.textContent = ''; return; }
     const statuses = lineStatuses({ ...script, myRoles: roles }, progress);
     const cards = buildCards(script, roles, opts, statuses);
     lastCards = cards;
-    printBtn.disabled = !cards.length;
+    printBtn.disabled = trialBtn.disabled = !cards.length;
     if (!cards.length) { info.textContent = t('pcards.none'); tip.textContent = ''; return; }
     const fold = opts.duplex === 'fold';
     const cols = fold ? 2 : sz.cols, rows = sz.rows;
@@ -243,13 +250,16 @@ export default async function printCardsView(root) {
     info.replaceChildren(h('b', {}, tn('pcards.count', cards.length)), ' · ', tn('pcards.sheets', sheetsN),
       fold ? '' : ' ' + t('pcards.bothSides'),
       splitN ? h('span', { class: 'muted' }, ' · ' + tn('pcards.splitN', splitN)) : '');
-    tip.textContent = fold ? t('pcards.tipFold') : t('pcards.tipDuplex', { edge: t(opts.duplex === 'short' ? 'pcards.edgeShort' : 'pcards.edgeLong') });
-    const grid = (cls) => h('div', { class: 'pc-page ' + cls, style: { gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` } });
+    tip.textContent = fold ? t('pcards.tipFold') : t('pcards.tipDuplex');
+    trialBtn.style.display = fold ? 'none' : '';
+    // on paper, above the cards: which sheet and side this is (a back printed upside down = short edge in the dialog)
+    const grid = (cls, mark) => h('div', { class: 'pc-page ' + cls, style: { gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` } },
+      h('div', { class: 'pc-mark', 'aria-hidden': 'true' }, mark));
     for (let p = 0; p < sheetsN; p++) {
       const slice = cards.slice(p * per, (p + 1) * per);
       const from = slice[0].num, to = slice[slice.length - 1].num;
       if (fold) {
-        const page = grid('pc-fold');
+        const page = grid('pc-fold' + (p === 0 ? ' pc-sheet1' : ''), t('pcards.markFold', { n: p + 1, from, to }));
         for (let i = 0; i < per; i++) {
           const c = slice[i];
           page.append(c ? cardSide(c, 'front') : h('div', { class: 'pc-card pc-empty' }), c ? cardSide(c, 'back') : h('div', { class: 'pc-card pc-empty' }));
@@ -258,9 +268,9 @@ export default async function printCardsView(root) {
         continue;
       }
       const slots = Array.from({ length: per }, (_, i) => slice[i] || null);
-      const front = grid('');
+      const front = grid(p === 0 ? 'pc-sheet1' : '', t('pcards.markFront', { n: p + 1, from, to }));
       slots.forEach((c) => front.append(c ? cardSide(c, 'front') : h('div', { class: 'pc-card pc-empty' })));
-      const back = grid('pc-backpage');
+      const back = grid('pc-backpage' + (p === 0 ? ' pc-sheet1' : ''), t('pcards.markBack', { n: p + 1, from, to }));
       backOrder(slots, cols, rows, opts.duplex).forEach((c) => back.append(c ? cardSide(c, 'back') : h('div', { class: 'pc-card pc-empty' })));
       sheets.append(h('div', { class: 'pc-label no-print' }, t('pcards.sideFront', { n: p + 1, from, to })), front,
         h('div', { class: 'pc-label no-print' }, t('pcards.sideBack', { n: p + 1 })), back);
@@ -284,17 +294,20 @@ export default async function printCardsView(root) {
     const mm = 210 * 96 / 25.4;
     sheets.style.zoom = w && w < mm + 8 ? String(Math.max(0.3, (w - 8) / mm)) : '';
   }
-  // druk w skali 1:1 (bez pomniejszenia podglądu) — litery dopasowane jeszcze raz do prawdziwej wielkości
-  function prepPrint() { sheets.style.zoom = ''; fitAll(); }
-  function doPrint() {
+  // druk w skali 1:1 (bez pomniejszenia podglądu) — litery dopasowane jeszcze raz do prawdziwej wielkości;
+  // kartka próbna (trial) = tylko kartka 1 (przód + tył), także gdy przeglądarka wywoła beforeprint drugi raz
+  let trial = false;
+  function prepPrint() { sheets.style.zoom = ''; sheets.classList.toggle('pc-trial', trial); fitAll(); }
+  function doPrint(isTrial) {
     if (!lastCards.length) return;
+    trial = !!isTrial && opts.duplex !== 'fold';
     prepPrint();
     const over = sheets.querySelectorAll('.pc-over').length;
     if (over) toast(tn('pcards.overN', over));
     setTimeout(() => window.print(), 60);
   }
   const onResize = () => fitPreview();
-  const onAfter = () => { fitPreview(); fitAll(); };
+  const onAfter = () => { trial = false; sheets.classList.remove('pc-trial'); fitPreview(); fitAll(); };
   window.addEventListener('resize', onResize);
   window.addEventListener('beforeprint', prepPrint);     // także Ctrl+P
   window.addEventListener('afterprint', onAfter);
