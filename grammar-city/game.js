@@ -2505,7 +2505,8 @@ function buildPark(X, Z, m) {
 }
 let fountainSpray = null;
 
-let treeCrowns = null, treeRnd = null;
+let treeCrowns = null, treeRnd = null, treeMat = null;
+const treeHash = (x, z, n) => { const h = Math.sin(x * 12.9898 + z * 78.233 + n * 37.719) * 43758.5453; return h - Math.floor(h); };
 const blossomTex = (() => {
   const c = makeCanvas(128, 128), x = c.getContext('2d');
   const cols = ['#f8bbd0', '#f48fb1', '#fce4ec', '#ffffff', '#f06292'];
@@ -2552,20 +2553,24 @@ function buildTrees() {
   const blossomGeo = new THREE.IcosahedronGeometry(1.15, 1).scale(1.9, 1.75, 1.9).translate(0, 4.3, 0);
   const blossomMat = new StdMat({ map: blossomTex, alphaTest: 0.5, emissive: 0x3a1a26 });
   const d = new THREE.Object3D(), col = new THREE.Color(), greens = [0x4f8a3a, 0x3f7a32, 0x5d9a40, 0x6b8f2f, 0x2f6b3a];
-  treeRnd = new Float32Array(treeSpots.length);
+  treeRnd = new Float32Array(treeSpots.length); treeMat = new Float32Array(treeSpots.length * 16);
   const items = treeSpots.map((t, i) => ({ t, i }));
   for (const grp of groupByChunk(items, it => [it.t[0], it.t[1]])) {
-    const n = grp.length, ch = { idx: grp.map(it => it.i), x: 0, z: 0 };
+    const n = grp.length, ch = { idx: grp.map(it => it.i), x: 0, z: 0, y: 0, r: 0 };
     ch.trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, n); ch.hi = new THREE.InstancedMesh(hiGeo, crownMat, n);
     ch.lo = new THREE.InstancedMesh(loGeo, crownMat, n); ch.blossom = new THREE.InstancedMesh(blossomGeo, blossomMat, n);
     grp.forEach(({ t: [x, z, s], i }, k) => {
-      d.position.set(x, groundAt(x, z), z); d.scale.set(s, s * rr(0.9, 1.12), s); d.rotation.set(0, rand() * 6, 0); d.updateMatrix();
+      const gy = groundAt(x, z);
+      d.position.set(x, gy, z); d.scale.set(s, s * rr(0.9, 1.12), s); d.rotation.set(0, rand() * 6, 0); d.updateMatrix();
       for (const m of [ch.trunks, ch.hi, ch.lo, ch.blossom]) m.setMatrixAt(k, d.matrix);
+      // drzewo z modelu: to samo miejsce, obrót i wysokość; skala TREE_K, co drugie odbite lustrzanie (stały wybór wg miejsca)
+      const sy = d.scale.y / s; d.scale.set(s * TREE_K * (treeHash(x, z, 1) < 0.5 ? -1 : 1), s * sy * TREE_K, s * TREE_K); d.updateMatrix(); d.matrix.toArray(treeMat, i * 16);
       treeRnd[i] = Math.random();
       col.setHex(pick(greens)); ch.hi.setColorAt(k, col); ch.lo.setColorAt(k, col);
-      ch.x += x / n; ch.z += z / n;
+      ch.x += x / n; ch.z += z / n; ch.y += gy / n;
       if (Math.abs(x) < BOUND + 5 && Math.abs(z) < BOUND + 5) addCol(x - 0.35 * s, x + 0.35 * s, z - 0.35 * s, z + 0.35 * s, 6);
     });
+    for (const { t: [x, z, s] } of grp) ch.r = Math.max(ch.r, Math.hypot(x - ch.x, z - ch.z) + 4 * s);
     for (const m of [ch.trunks, ch.hi, ch.lo, ch.blossom]) { m.computeBoundingSphere(); scene.add(m); }
     ch.trunks.castShadow = ch.hi.castShadow = true; ch.hi.receiveShadow = true; ch.lo.castShadow = false;
     ch.lo.visible = false; ch.blossom.visible = false;
@@ -2575,12 +2580,222 @@ function buildTrees() {
 }
 let treeLodT = 0;
 function updateTreeLOD(dt) {
-  if ((treeLodT -= dt) > 0) return;
+  if ((treeLodT -= dt) > 0 && !treeModel) return;
+  if (treeModel) {   // drzewa z modelu: co 0,5 s albo po przejechaniu 2,5 m (szybka jazda)
+    const cp = camera.position; if (treeLodT > 0 && Math.hypot(cp.x - treeLodP.x, cp.z - treeLodP.z) < 2.5) return;
+    treeLodT = 0.5; treeLodP.copy(cp); updateTreeModelLOD(); return;
+  }
   treeLodT = 0.4;
   const cx = camera.position.x, cz = camera.position.z, spring = season() === 'spring';
   for (const ch of treeChunks) {
     const dd = Math.hypot(ch.x - cx, ch.z - cz) - CHUNK * 0.6, near = dd < TREE_LOD_M;
     ch.hi.visible = near; ch.lo.visible = !near; ch.blossom.visible = spring && near;
+  }
+}
+// 🌳 Realistyczne drzewa na cztery pory roku — model Drzewa.glb przerobiony narzędziem tools/build-trees.mjs
+// na models/trees.bin (kora + karty z liśćmi, 3 poziomy szczegółów na porę roku) i models/trees.png (atlas liści).
+// Wczytywane po starcie gry (do tego czasu i przy „oszczędzaniu danych” zostają proste drzewa z brył).
+// LOD dla każdego drzewa osobno: z bliska pełna kora i ~2700 kart liści, dalej kępy liści obracane do kamery
+// (634 → 181 → 60 trójkątów), za mgłą — nic. Pora roku = podmiana siatek; kolor egzemplarza lekko zmienia odcień liści (nie kory).
+const TREE_K = 0.9;                                   // skala modelu (≈ wielkość dawnych drzew)
+const TREE_D = COARSE ? [20, 75, 150] : [36, 125, 240];   // granice: LOD0 → LOD1 → LOD2 → LOD3 (dalej do końca mgły)
+// telefon: cień najbliższych drzew z LOD1 (przy mapie cieni 1024 px różnicy nie widać, a to 10× mniej trójkątów)
+const TREE_SHADOW_PROXY = COARSE;
+const TREE_NB = 0.4, TREE_UP = 1.6;                   // normalne liści: udział normalnej karty (reszta — „korony”) i odchylenie ku niebu
+const TREE_TINT = {
+  spring: [[1, 1, 1], [1.04, 0.96, 1.02], [0.98, 1.2, 1.14], [0.96, 1.03, 0.97]],
+  summer: [[1, 1, 1], [0.9, 0.97, 0.82], [1.06, 1.06, 0.9], [0.84, 0.92, 0.86], [1.1, 1.08, 0.8]],
+  autumn: [[1, 1, 1], [1.08, 0.8, 0.7], [1.05, 1.08, 0.75], [0.9, 0.76, 0.62], [1.1, 0.95, 0.6]],
+  winter: [[1, 1, 1], [0.97, 0.98, 1.02]],
+};
+let treeModel = null, treeTint = null, treeProxyMat = null;
+const treeLodP = new THREE.Vector3(1e9, 0, 0);
+function treesDecode(ab) {
+  const u8 = new Uint8Array(ab); if (String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== 'GCT1') throw new Error('trees.bin: zły format');
+  const jl = new DataView(ab).getUint32(4, true), meta = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + jl))), base = 8 + jl;
+  const TA = { Int16: Int16Array, Int8: Int8Array, Uint8: Uint8Array, Uint16: Uint16Array }, A = n => { const [t, o, l] = meta.arrays[n]; return new TA[t](ab, base + o, l); };
+  const lin = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  // atlas jako DataTexture (wiersz 0 = góra obrazka → v rośnie w dół)
+  const [AW, AH] = meta.atlas, c0 = meta.cells[0], WU = (c0[0] + c0[2] / 2) / AW, WV = (c0[1] + c0[3] / 2) / AH;
+  const CC = meta.crown.c, CR = meta.crown.r, Q = 32767;
+  const geos = {};
+  for (const s in meta.parts) geos[s] = meta.parts[s].map(p => {
+    const w = meta.wood[p.wood], nw = w.verts, nc = p.cards, nv = nw + nc * 4;
+    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), col = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), leaf = new Float32Array(nv), bb = new Float32Array(nv * 2);
+    const WP = A(w.pos), WN = A(w.nrm), WC = A(w.col), WI = A(w.idx), idx = new (nv > 65535 ? Uint32Array : Uint16Array)(WI.length + nc * 6);
+    for (let i = 0; i < nw * 3; i++) { pos[i] = WP[i] / Q * meta.sc; nrm[i] = WN[i] / 127; col[i] = lin[WC[i]]; }
+    for (let i = 0; i < nw; i++) { uv[2 * i] = WU; uv[2 * i + 1] = WV; }
+    idx.set(WI);
+    if (nc) {
+      const CE = A(p.cen), AU = A(p.au), AV = A(p.av), CN = A(p.nrm), CO = A(p.col), CL = A(p.cell), k = meta.sc / Q, kv = meta.scv / Q;
+      for (let i = 0; i < nc; i++) {
+        const cell = meta.cells[CL[i]], u0 = (cell[0] + cell[4]) / AW, u1 = (cell[0] + cell[2] - cell[4]) / AW, v0 = (cell[1] + cell[3] - cell[4]) / AH, v1 = (cell[1] + cell[4]) / AH;
+        const n0 = CN[3 * i] / 127, n1 = CN[3 * i + 1] / 127, n2 = CN[3 * i + 2] / 127;
+        for (let q = 0; q < 4; q++) {
+          const su = q === 1 || q === 2 ? 1 : -1, sv = q >= 2 ? 1 : -1, v = nw + i * 4 + q;
+          // karty z bliska — w przestrzeni drzewa; dalej — „billboardy” (środek kępy + przesunięcie do kamery w shaderze)
+          for (let a = 0; a < 3; a++) pos[3 * v + a] = CE[3 * i + a] * k + (p.bb ? 0 : AU[3 * i + a] * kv * su + AV[3 * i + a] * kv * sv);
+          if (p.bb) { bb[2 * v] = su * Math.hypot(AU[3 * i], AU[3 * i + 1], AU[3 * i + 2]) * kv * Math.sign((AU[3 * i + 1] * AV[3 * i + 2] - AU[3 * i + 2] * AV[3 * i + 1]) * n0 + (AU[3 * i + 2] * AV[3 * i] - AU[3 * i] * AV[3 * i + 2]) * n1 + (AU[3 * i] * AV[3 * i + 1] - AU[3 * i + 1] * AV[3 * i]) * n2 || 1); bb[2 * v + 1] = sv * Math.hypot(AV[3 * i], AV[3 * i + 1], AV[3 * i + 2]) * kv; }
+          let x = (pos[3 * v] - CC[0]) / (CR[0] * CR[0]), y = (pos[3 * v + 1] - CC[1]) / (CR[1] * CR[1]), z = (pos[3 * v + 2] - CC[2]) / (CR[2] * CR[2]);
+          const l = Math.hypot(x, y, z) || 1; x = x / l * (1 - TREE_NB) + n0 * TREE_NB; y = y / l * (1 - TREE_NB) + n1 * TREE_NB + TREE_UP; z = z / l * (1 - TREE_NB) + n2 * TREE_NB;
+          const l2 = Math.hypot(x, y, z) || 1; nrm[3 * v] = x / l2; nrm[3 * v + 1] = y / l2; nrm[3 * v + 2] = z / l2;
+          for (let a = 0; a < 3; a++) col[3 * v + a] = CO[3 * i + a] / 160;
+          uv[2 * v] = su > 0 ? u1 : u0; uv[2 * v + 1] = sv > 0 ? v1 : v0; leaf[v] = 1;
+        }
+        const o = WI.length + i * 6, b = nw + i * 4; idx[o] = b; idx[o + 1] = b + 1; idx[o + 2] = b + 2; idx[o + 3] = b; idx[o + 4] = b + 2; idx[o + 5] = b + 3;
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('leaf', new THREE.BufferAttribute(leaf, 1)); g.setAttribute('treeBB', new THREE.BufferAttribute(bb, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.computeBoundingSphere(); g.boundingSphere.radius += 1.5;   // billboardy wystają poza środki kart
+    return g;
+  });
+  return { meta, geos };
+}
+// Atlas liści: kolor pod przezroczystymi pikselami uzupełniony z sąsiadów (bez ciemnych obwódek liści)
+// i mipmapy z zachowaniem pokrycia (przy alphaTest liście z daleka nie „przerzedzają się”) — bloki 64 px.
+function treeAtlasTex(img) {
+  const W = img.width, H = img.height, B = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
+  let cur = new Uint8Array(cx.getImageData(0, 0, W, H).data.buffer), w = W, h = H, bs = B;
+  const fill = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) fill[i] = cur[i * 4 + 3] ? 1 : 0;
+  let n, r, g, b, pass;
+  const acc = j => { if (fill[j] && fill[j] < pass) { n++; r += cur[j * 4]; g += cur[j * 4 + 1]; b += cur[j * 4 + 2]; } };
+  for (pass = 2; pass < 6; pass++) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; if (fill[i]) continue;
+    n = r = g = b = 0;
+    if (x > 0) acc(i - 1); if (x < W - 1) acc(i + 1); if (y > 0) acc(i - W); if (y < H - 1) acc(i + W);
+    if (n) { cur[i * 4] = r / n; cur[i * 4 + 1] = g / n; cur[i * 4 + 2] = b / n; fill[i] = pass; }
+  }
+  const bw = Math.ceil(W / B), bh = Math.ceil(H / B), cov = new Float32Array(bw * bh);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (cur[(y * W + x) * 4 + 3] >= 128) cov[Math.floor(y / B) * bw + Math.floor(x / B)] += 1 / (B * B);
+  const mips = [{ data: cur, width: W, height: H }];
+  while (w > 1 || h > 1) {
+    const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1), nx = new Uint8Array(nw * nh * 4);
+    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) {
+      let a = 0; const s = [0, 0, 0], t = [0, 0, 0];
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const i = ((Math.min(h - 1, 2 * y + dy)) * w + Math.min(w - 1, 2 * x + dx)) * 4, al = cur[i + 3]; a += al; for (let k = 0; k < 3; k++) { s[k] += cur[i + k] * al; t[k] += cur[i + k]; } }
+      const o = (y * nw + x) * 4; for (let k = 0; k < 3; k++) nx[o + k] = a ? s[k] / a : t[k] / 4; nx[o + 3] = a / 4;
+    }
+    bs = Math.max(1, bs >> 1);
+    // w każdym bloku: skala przezroczystości, przy której pokrycie (alpha ≥ 0,5) jest takie jak w pełnej rozdzielczości
+    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+      const X0 = bx * bs, Y0 = by * bs; if (X0 >= nw || Y0 >= nh) continue;
+      const X1 = Math.min(nw, X0 + bs), Y1 = Math.min(nh, Y0 + bs), n = (X1 - X0) * (Y1 - Y0), target = cov[by * bw + bx];
+      if (target <= 0 || target >= 1) continue;
+      const frac = kk => { let c = 0; for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (nx[(y * nw + x) * 4 + 3] * kk >= 128) c++; return c / n; };
+      let lo = 1, hi = 6; if (frac(1) >= target) continue;
+      for (let it = 0; it < 10; it++) { const m = (lo + hi) / 2; if (frac(m) < target) lo = m; else hi = m; }
+      for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { const o = (y * nw + x) * 4 + 3; nx[o] = Math.min(255, nx[o] * hi); }
+    }
+    mips.push({ data: nx, width: nw, height: nh }); cur = nx; w = nw; h = nh;
+  }
+  const t = new THREE.DataTexture(mips[0].data, W, H, THREE.RGBAFormat);
+  t.mipmaps = mips; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(4, MAXANISO); t.needsUpdate = true;
+  return t;
+}
+// Materiał drzew: kolor wierzchołków (kora / karty) × atlas z alphaTest; kolor egzemplarza barwi tylko liście;
+// normalne liści nie odwracają się od tyłu karty (światło korony z obu stron takie samo);
+// karty dalszych drzew (treeBB ≠ 0) obracają się do kamery — w cieniu do słońca.
+const TREE_BB_GLSL = `#include <project_vertex>
+  if (treeBB.x != 0.0 || treeBB.y != 0.0) {
+    #ifdef USE_INSTANCING
+      mvPosition.xy += treeBB * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
+    #else
+      mvPosition.xy += treeBB;
+    #endif
+    gl_Position = projectionMatrix * mvPosition;
+  }`;
+function treeMaterial(map) {
+  const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.92, metalness: 0 });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = 'attribute float leaf;\nattribute vec2 treeBB;\n' + sh.vertexShader.replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace('vColor.xyz *= instanceColor.xyz;', 'vColor.xyz *= mix(vec3(1.0), instanceColor.xyz, leaf);'))
+      .replace('#include <project_vertex>', TREE_BB_GLSL);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
+  };
+  m.customProgramCacheKey = () => 'gc_tree';
+  const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5, side: THREE.DoubleSide });
+  d.onBeforeCompile = sh => { sh.vertexShader = 'attribute vec2 treeBB;\n' + sh.vertexShader.replace('#include <project_vertex>', TREE_BB_GLSL); };
+  d.customProgramCacheKey = () => 'gc_tree_depth';
+  m.userData.depth = d;
+  return m;
+}
+function loadTreeModel() {
+  if (!treeChunks.length || (navigator.connection && navigator.connection.saveData)) return Promise.resolve(null);
+  const get = (u, how) => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r[how](); });
+  const img = b => typeof createImageBitmap === 'function' ? createImageBitmap(b)
+    : new Promise((res, rej) => { const i = new Image(), u = URL.createObjectURL(b); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = rej; i.src = u; });
+  return Promise.all([get('models/trees.bin', 'arrayBuffer'), get('models/trees.png', 'blob').then(img)])
+    .then(([ab, im]) => { const tm = treesDecode(ab); tm.mat = treeMaterial(treeAtlasTex(im)); return tm; })
+    .catch(e => { console.warn('[Grammar City] drzewa z modelu:', e); return null; });
+}
+// Podmiana prostych drzew na model (te same miejsca, obroty i kolizje).
+function useTreeModel(tm) {
+  const old = new Set();
+  treeModel = tm; treeTint = new Float32Array(treeSpots.length * 3).fill(1);
+  for (const ch of treeChunks) {
+    for (const m of [ch.trunks, ch.hi, ch.lo, ch.blossom]) { scene.remove(m); old.add(m.geometry); old.add(m.material); m.dispose(); }
+    ch.trunks = ch.hi = ch.lo = ch.blossom = null;
+    const n = ch.idx.length, sph = new THREE.Sphere(new THREE.Vector3(ch.x, ch.y + 3.5, ch.z), ch.r + 6);
+    ch.L = tm.geos.summer.map((g, li) => {
+      const im = new THREE.InstancedMesh(g, tm.mat, n);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      im.count = 0; im.visible = false; im.boundingSphere = sph;   // stała kula kafla (liczba egzemplarzy się zmienia)
+      im.castShadow = li === 1 || (li === 0 && !TREE_SHADOW_PROXY); im.receiveShadow = true; im.customDepthMaterial = tm.mat.userData.depth;
+      scene.add(im); return im;
+    });
+    if (TREE_SHADOW_PROXY) {   // tylko do mapy cieni: w obrazie nic nie rysuje (bez koloru i głębi); atlas i alphaTest jak w drzewach — mapa cieni bierze je z materiału
+      const im = ch.S = new THREE.InstancedMesh(tm.geos.summer[1], treeProxyMat || (treeProxyMat = new THREE.MeshBasicMaterial({ map: tm.mat.map, alphaTest: 0.5, side: THREE.DoubleSide, colorWrite: false, depthWrite: false })), n);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.count = 0; im.visible = false; im.boundingSphere = sph;
+      im.castShadow = true; im.receiveShadow = false; im.customDepthMaterial = tm.mat.userData.depth; scene.add(im);
+    }
+    ch.lod = new Uint8Array(n).fill(255); ch.shown = false; ch.dirty = true;
+  }
+  for (const o of old) if (o && o.dispose && o !== blossomTex) o.dispose();
+  if (xmas) { scene.remove(xmas); xmas.children.forEach(im => im.material.dispose()); if (xmas.children[0]) xmas.children[0].geometry.dispose(); xmas = null; }   // lampki na gałęziach modelu
+  applySeason(false);
+}
+function applyTreeSeason(s) {
+  const pal = TREE_TINT[s];
+  treeSpots.forEach(([x, z], i) => {
+    const t = pal[Math.floor(treeHash(x, z, 2) * pal.length)], b = 0.93 + 0.12 * treeHash(x, z, 3);
+    treeTint[3 * i] = t[0] * b; treeTint[3 * i + 1] = t[1] * b; treeTint[3 * i + 2] = t[2] * b;
+  });
+  for (const ch of treeChunks) { ch.L.forEach((m, li) => { m.geometry = treeModel.geos[s][li]; }); if (ch.S) ch.S.geometry = treeModel.geos[s][1]; ch.dirty = true; }
+  treeLodT = 0;
+}
+// LOD każdego drzewa (z zapasem 4 m, żeby drzewo na granicy nie migało); przepisanie egzemplarzy tylko w kaflach ze zmianą.
+function updateTreeModelLOD() {
+  const cx = camera.position.x, cz = camera.position.z, far = scene.fog.far + 10, T = [...TREE_D, far], NL = T.length, H = 4;   // NL = ukryte
+  for (const ch of treeChunks) {
+    const lod = ch.lod;
+    if (Math.hypot(ch.x - cx, ch.z - cz) - ch.r > far + H) {
+      if (ch.shown) { for (const m of ch.S ? [...ch.L, ch.S] : ch.L) { m.count = 0; m.visible = false; } lod.fill(NL); ch.shown = false; }
+      continue;
+    }
+    let dirty = ch.dirty;
+    for (let k = 0; k < lod.length; k++) {
+      const t = treeSpots[ch.idx[k]], d = Math.hypot(t[0] - cx, t[1] - cz);
+      let l = lod[k];
+      if (l === 255) { l = 0; while (l < NL && d >= T[l]) l++; }
+      else { while (l < NL && d > T[l] + H) l++; while (l > 0 && d < T[l - 1] - H) l--; }
+      if (l !== lod[k]) { lod[k] = l; dirty = true; }
+    }
+    if (!dirty) continue;
+    ch.dirty = false;
+    const c = ch.L.map(() => 0);
+    for (let k = 0; k < lod.length; k++) {
+      const l = lod[k]; if (l >= NL) continue;
+      const m = ch.L[l], i = ch.idx[k], j = c[l]++;
+      m.instanceMatrix.array.set(treeMat.subarray(i * 16, i * 16 + 16), j * 16);
+      m.instanceColor.array.set(treeTint.subarray(i * 3, i * 3 + 3), j * 3);
+      if (l === 0 && ch.S) ch.S.instanceMatrix.array.set(treeMat.subarray(i * 16, i * 16 + 16), j * 16);
+    }
+    ch.L.forEach((m, l) => { m.count = c[l]; m.visible = c[l] > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
+    if (ch.S) { ch.S.count = c[0]; ch.S.visible = c[0] > 0; ch.S.instanceMatrix.needsUpdate = true; }
+    ch.shown = c.some(x => x > 0);
   }
 }
 // Latarnie uliczne: słup z podstawą, wysięgnik nad jezdnię, oprawa z kloszem świecącym nocą (bloom)
@@ -5937,7 +6152,8 @@ function collectSeasonMats() {
 }
 function applySeason(announce) {
   const s = season();
-  if (treeCrowns) {
+  if (treeModel) applyTreeSeason(s);
+  else if (treeCrowns) {
     const pal = SEASON_TREE[s], col = new THREE.Color();
     for (const ch of treeChunks) {
       ch.idx.forEach((i, k) => {
@@ -5986,10 +6202,15 @@ function buildXmasLights() {
   const pts = [[], [], [], []];
   let k = 0;
   const add = (x, y, z) => { pts[k++ % 4].push(x, y, z); };
-  // drzewa: spirala żarówek wokół korony (co drugie drzewo, max ~14 tys.)
-  const TMAX = 14000;
+  // drzewa: żarówki na gałęziach modelu (punkty z narzędzia) albo spirala wokół prostej korony (co drugie drzewo, max ~14 tys.)
+  const TMAX = 14000, AN = treeModel && treeModel.meta.anchors, v = new THREE.Vector3(), m4 = new THREE.Matrix4();
   treeSpots.forEach(([x, z, s], i) => {
     if (treeRnd[i] > 0.55 || k > TMAX) return;
+    if (AN) {
+      m4.fromArray(treeMat, i * 16); const off = Math.floor(treeRnd[i] * 97);
+      for (let j = 0; j < 7; j++) { v.fromArray(AN[(off + j * 2) % AN.length]).applyMatrix4(m4); add(v.x, v.y, v.z); }
+      return;
+    }
     const cy = groundAt(x, z) + 3.9 * s, R = 1.95 * s;
     for (let j = 0; j < 7; j++) {
       const ph = -0.45 + j * 0.17, a = j * 2.3 + treeRnd[i] * 6;
@@ -8461,6 +8682,7 @@ async function boot() {
   netInit();
   frame();
   loadResidents();
+  loadTreeModel().then(tm => { if (tm) useTreeModel(tm); });   // 🌳 realistyczne drzewa (po starcie, w tle)
 }
 boot();
 })();
