@@ -3227,64 +3227,165 @@ function resetPose(p) {
 // ── chód modeli 3D (👧 / 👦 i mieszkańcy) ──
 // Kąty stawów w cyklu kroku (stopnie, co 10% cyklu, 0% = postawienie pięty; wg pomiarów chodu i biegu człowieka):
 // S — część cyklu z nogą na ziemi (S0 — ta sama chwila w tabeli; w biegu kontakt krótszy, lot dłuższy),
-// hip — zgięcie biodra (+ do przodu), knee — zgięcie kolana, ank — zgięcie stopy (+ palce w górę).
+// hip — kąt uda względem pionu (+ do przodu), knee — zgięcie kolana, ank — zgięcie stopy (+ palce w górę).
 const GAIT = {
-  walk: { S: 0.62, S0: 0.62, hip: [27, 24, 16, 7, -2, -9, -7, 8, 22, 29], knee: [3, 11, 12, 7, 4, 10, 34, 57, 44, 12], ank: [2, -5, 3, 7, 10, 5, -15, -8, 2, 4] },
-  jog: { S: 0.32, S0: 0.38, hip: [34, 28, 14, -3, -14, -8, 12, 30, 40, 40], knee: [16, 33, 36, 24, 16, 38, 70, 86, 70, 36], ank: [4, 13, 20, 8, -18, -14, -4, 3, 5, 5] },
-  sprint: { S: 0.23, S0: 0.36, hip: [40, 30, 11, -9, -20, -9, 16, 42, 58, 52], knee: [20, 33, 33, 20, 22, 62, 104, 116, 88, 44], ank: [4, 14, 19, -6, -24, -16, -3, 5, 6, 5] },
+  walk: { S: 0.62, S0: 0.62, hip: [24, 21, 13, 4, -5, -12, -10, 5, 19, 26], knee: [3, 11, 12, 7, 4, 10, 34, 57, 44, 12], ank: [2, -5, 3, 7, 10, 5, -15, -8, 2, 4] },
+  jog: { S: 0.32, S0: 0.38, hip: [28, 22, 8, -9, -20, -14, 6, 24, 34, 34], knee: [16, 33, 36, 24, 16, 38, 70, 86, 70, 36], ank: [4, 13, 20, 8, -18, -14, -4, 3, 5, 5] },
+  sprint: { S: 0.23, S0: 0.36, hip: [33, 23, 4, -16, -27, -16, 9, 35, 51, 45], knee: [20, 33, 33, 20, 22, 62, 104, 116, 88, 44], ank: [-6, 10, 19, -6, -24, -16, -3, 5, 6, 0] },
 };
 const gaitAt = (a, t) => { t = (t - Math.floor(t)) * 10; const i = Math.floor(t), f = t - i, p0 = a[(i + 9) % 10], p1 = a[i], p2 = a[(i + 1) % 10], p3 = a[(i + 2) % 10]; return (p1 + 0.5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0)))) * Math.PI / 180; };
-const _leg = [0, 0, 0, 0, 0];
-// noga w chwili t: [biodro, kolano, stopa, najniższy punkt podeszwy względem biodra, przód-tył kostki]; rw / sw — udział biegu / sprintu, m — wielkość ruchu
-function gaitLeg(p, t, rw, sw, m) {
+const _leg = [0, 0, 0, 0, 0, 0, 0];
+// noga w chwili t: [biodro, kolano, stopa, najniższy punkt podeszwy względem biodra, przód-tył kostki, nachylenie stopy, wysokość kostki względem biodra];
+// rw / sw — udział biegu / sprintu, m — wielkość ruchu, S — wspólny udział podporu: wszystkie trzy wzorce stawiają i odrywają stopę w tej samej chwili
+function gaitLeg(p, t, rw, sw, m, S) {
   t -= Math.floor(t);
-  const tw = g => (t < g.S ? t / g.S * g.S0 : g.S0 + (t - g.S) / (1 - g.S) * (1 - g.S0)), t1 = tw(GAIT.jog), t2 = tw(GAIT.sprint);
-  const q = k => lerp(gaitAt(GAIT.walk[k], t), lerp(gaitAt(GAIT.jog[k], t1), gaitAt(GAIT.sprint[k], t2), sw), rw) * (k === 'hip' ? m : Math.min(m, 1));
+  const tw = g => (t < S ? t / S * g.S0 : g.S0 + (t - S) / (1 - S) * (1 - g.S0)), t0 = tw(GAIT.walk), t1 = tw(GAIT.jog), t2 = tw(GAIT.sprint);
+  const q = k => lerp(gaitAt(GAIT.walk[k], t0), lerp(gaitAt(GAIT.jog[k], t1), gaitAt(GAIT.sprint[k], t2), sw), rw) * (k === 'hip' ? m : Math.min(m, 1));
   const h = q('hip'), k = q('knee') + 0.03, a = q('ank'), sh = h - k, ft = sh + a;   // kąty w świecie (+ = do przodu)
-  const ax = Math.sin(h) * p.TL + Math.sin(sh) * p.SL, ay = -Math.cos(h) * p.TL - Math.cos(sh) * p.SL, c = Math.cos(ft), s = Math.sin(ft);
-  const low = Math.min(p.F0 * s, p.F1 * 0.62 * s, p.F1 * s + 0.03) - p.AH * c;        // pięta, poduszka stopy, palce (lekko uniesione)
-  _leg[0] = h; _leg[1] = k; _leg[2] = a; _leg[3] = ay + low; _leg[4] = ax; return _leg;
+  const ax = Math.sin(h) * p.TL + Math.sin(sh) * p.SL, ay = -Math.cos(h) * p.TL - Math.cos(sh) * p.SL;
+  _leg[0] = h; _leg[1] = k; _leg[2] = a; _leg[3] = ay + footLow(p, ft); _leg[4] = ax; _leg[5] = ft; _leg[6] = ay; return _leg;
 }
+// najniższy punkt podeszwy względem kostki: pięta, poduszka stopy, palce (lekko uniesione)
+function footLow(p, ft) { const c = Math.cos(ft), s = Math.sin(ft); return Math.min(p.F0 * s, p.F1 * 0.62 * s, p.F1 * s + 0.03 * c) - p.AH * c; }
+// Stopa toczy się po ziemi bez poślizgu: pięta → cała stopa płasko → poduszka → czubek palców. Dla nachylenia stopy ft:
+// [o ile punkt podparcia leży przed miejscem, w którym stanęła pięta; z i y tego punktu względem kostki]
+const _pv = [0, 0, 0];
+function footPivot(p, ft) {
+  const fb = p.F1 * 0.62, fs = Math.atan(0.03 / (fb - p.F1));   // od tego nachylenia palce są niżej niż poduszka
+  let d = 0, z = p.F0, y = -p.AH;
+  if (ft < fs) { d = fb - p.F0 + (p.F1 - fb) * Math.cos(fs) - 0.03 * Math.sin(fs); z = p.F1; y = 0.03 - p.AH; }
+  else if (ft < 0) { d = fb - p.F0; z = fb; }
+  const c = Math.cos(ft), s = Math.sin(ft);
+  _pv[0] = d; _pv[1] = z * c - y * s; _pv[2] = z * s + y * c; return _pv;
+}
+// miejsce pięty postawionej na ziemi (względem biodra) dla pozy wzorca
+const heelRef = (p, ax, ft) => { footPivot(p, ft); return ax + _pv[1] - _pv[0]; };
+// odwrotna kinematyka nogi (udo + łydka) dla kości modelu: K, A — położenie kolana w biodrze i kostki w kolanie, r — kostka względem biodra
+// (w układzie miednicy), b — obrót nogi wokół jej osi → [zgięcie biodra, odwiedzenie biodra, zgięcie kolana] (kąty Eulera XYZ kości)
+const _ik3 = [0, 0, 0];
+function legIK3(K, A, r, b) {
+  const al = K.y * A.y + K.z * A.z, be = K.z * A.y - K.y * A.z, R = Math.hypot(al, be), base = K.lengthSq() + A.lengthSq() + 2 * K.x * A.x;
+  const k = Math.atan2(be, al) + Math.acos(clamp((r.lengthSq() - base) / (2 * R), -1, 1));
+  const ck = Math.cos(k), sk = Math.sin(k), Vx = K.x + A.x, Vy = K.y + A.y * ck - A.z * sk, Vz = K.z + A.y * sk + A.z * ck;
+  const sb = Math.sin(b), cb = Math.cos(b), X = (r.x - Vz * sb) / cb, c = -Math.atan2(Vy, Vx) - Math.acos(clamp(X / Math.hypot(Vx, Vy), -1, 1));
+  const wy = Vx * Math.sin(c) + Vy * Math.cos(c), wz = -X * sb + Vz * cb;
+  _ik3[0] = Math.atan2(wy * r.z - wz * r.y, wy * r.y + wz * r.z); _ik3[1] = c; _ik3[2] = k; return _ik3;
+}
+// droga ciała w czasie podporu jednej nogi (pięta względem biodra od postawienia do oderwania stopy)
+function strideD(p, rw, sw, m, S) {
+  gaitLeg(p, 0, rw, sw, m, S); const z0 = heelRef(p, _leg[4], _leg[5]);
+  gaitLeg(p, S, rw, sw, m, S); return z0 - heelRef(p, _leg[4], _leg[5]);
+}
+const _av = new THREE.Vector3(), _sv = new THREE.Vector3(), _X1 = new THREE.Vector3(1, 0, 0), _qr = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _qh = new THREE.Quaternion(), _qk = new THREE.Quaternion(), _eu = new THREE.Euler();
+const _hv = new THREE.Vector3(), _lg = [[0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]], _tg = [[0, 0, 0], [0, 0, 0]];
 function animReal(p, speed, dt, air) {
   p.idle += dt;
   const k0 = (v, r0) => (dt > 0 ? lerp(v || 0, r0, Math.min(1, dt * 8)) : r0);
-  p.mvS = k0(p.mvS, smoothstep(0, 0.9, speed)); p.runS = k0(p.runS, smoothstep(4.3, 6.6, speed)); p.spS = k0(p.spS, smoothstep(7, 10.2, speed));
+  // trucht zaczyna się tuż powyżej prędkości chodu pod W (3,4) — przy rozpędzaniu nie ma długiego „ni to chodu, ni biegu”
+  p.mvS = k0(p.mvS, smoothstep(0, 0.9, speed)); p.runS = k0(p.runS, smoothstep(3.6, 5, speed)); p.spS = k0(p.spS, smoothstep(7, 10.2, speed));
   p.airS = lerp(p.airS || 0, air ? 1 : 0, dt > 0 ? Math.min(1, dt * 14) : 1);
-  const m = p.mvS, rw = p.runS, sw = p.spS, ai = p.airS, g = 1 - ai, S = lerp(GAIT.walk.S, lerp(GAIT.jog.S, GAIT.sprint.S, sw), rw);
-  const amp = lerp(lerp(1, 1.2, smoothstep(2.2, 3.4, speed)), 1, rw), ml = m * amp;   // żwawy chód — dłuższy krok
+  // im szybszy chód, tym krótszy podpór (żwawy chód: 55% cyklu, jak u szybko idącego człowieka)
+  const m = p.mvS, rw = p.runS, sw = p.spS, ai = p.airS, g = 1 - ai, S = lerp(lerp(GAIT.walk.S, 0.55, smoothstep(1.8, 3.4, speed)), lerp(GAIT.jog.S, GAIT.sprint.S, sw), rw);
+  const amp0 = lerp(lerp(1, 1.2, smoothstep(2.2, 3.4, speed)), 1, rw);   // żwawy chód — dłuższy krok (ręce zawsze według niego)
+  let amp = amp0;
   if (m < 0.02) p.phase = p.ph0;                   // rusza zawsze od tego samego, spokojnego kroku
-  // długość kroku z kątów nóg → tempo kroków do prędkości (stopa podporowa nie ślizga się po ziemi); w biegu tempo ograniczone
-  const x0 = gaitLeg(p, 0, rw, sw, amp)[4], y0 = _leg[3], x1 = gaitLeg(p, S, rw, sw, amp)[4], y1 = _leg[3], D = x0 - x1 + (p.F1 - p.F0) * lerp(0.58, 0.45, rw);
-  if (speed > 0.05 && !air) p.phase += dt * Math.min(lerp(1.42, lerp(1.75, 2.3, sw), rw), S * speed / Math.max(0.2, D));
+  // tempo kroków z długości kroku: ciało przesuwa się w czasie podporu dokładnie o drogę stopy względem biodra;
+  // tempo jest ograniczone (w chodzie i w biegu) — przy większej prędkości krok się wydłuża
+  let D = strideD(p, rw, sw, m * amp, S), rate = speed > 0.05 ? S * speed / Math.max(0.2, D) : 0;
+  // ruszanie z miejsca: pierwsze kroki krótsze i szybsze; wydłużanie kroku narasta płynnie
+  const cap = lerp(lerp(1.55, 1.8, smoothstep(3.4, 4.6, speed)), lerp(2.15, 2.3, sw), rw) * lerp(1.5, 1, smoothstep(0.3, 0.9, m));
+  if (rate > cap) {
+    const wa = smoothstep(0.2, 0.6, m);
+    if (wa > 0) { const a2 = amp * 1.25, D2 = strideD(p, rw, sw, m * a2, S); amp = clamp(amp + (S * speed / cap - D) / Math.max(1e-3, D2 - D) * (a2 - amp) * wa, amp, amp * 1.45); D = strideD(p, rw, sw, m * amp, S); }
+    rate = cap;
+  }
+  p.ampS = dt > 0 && p.ampS ? lerp(p.ampS, amp, Math.min(1, dt * 6)) : amp; amp = p.ampS;   // długość kroku zmienia się płynnie przy przyspieszaniu
+  if (!air) p.phase += dt * rate;
   p.phase -= Math.floor(p.phase);
+  // droga ciała w jednym cyklu (dwa kroki); gdy nogi dopiero ruszają, a postać już jedzie (np. pojawiła się w ruchu), stopa trochę się ślizga zamiast przeciągać nogi
+  const ml = m * amp, Lc = Math.min(rate > 0 ? speed / rate : 9, Math.max(0.2, D) / S * lerp(1.1, 1.25, smoothstep(0.6, 1, m)));
+  const diag = window.__gc;   // dane diagnostyczne tylko w narzędziach pomiarowych (bez zbędnych obiektów w grze)
+  if (diag) p.gd = { D, rate, amp, Lc, S };
   const t = p.phase, w = 2 * Math.PI * t, lean = m * lerp(0.025, lerp(0.09, 0.19, sw), rw);
   // pochylenie w zakręcie (z obrotu postaci)
   const ry = p.g.rotation.y, dy = p.ryP == null || dt <= 0 ? 0 : angDiff(p.ryP, ry); p.ryP = ry;
   p.trn = lerp(p.trn || 0, dt > 0 && Math.abs(dy) < 0.6 ? clamp(dy / dt * speed * 0.011, -0.13, 0.13) : 0, dt > 0 ? Math.min(1, dt * 7) : 1);
-  // miednica: obrót w rytm kroków i opadanie po stronie nogi w powietrzu; nogi odkręcone z powrotem, żeby stopa stała w miejscu
-  const py = Math.cos(w) * lerp(0.075, 0.09, rw) * m * g, pr = -Math.sin(w + 0.2) * lerp(0.045, 0.03, rw) * m * g, sway = Math.sin(w + 0.35);
+  // miednica: obrót w rytm kroków i opadanie po stronie nogi w powietrzu
+  const pyA = lerp(lerp(0.075, 0.11, smoothstep(1.8, 3.4, speed)), 0.09, rw) * m * g, pyAt = q => Math.cos(2 * Math.PI * q) * pyA;   // żwawy chód — mocniejszy skręt bioder
+  const py = pyAt(t), pr = -Math.sin(w + 0.2) * lerp(0.045, 0.03, rw) * m * g, sway = Math.sin(w + 0.35);
   // rozstaw stóp: model stoi w rozkroku — nogi zbliżone do osi ciała, w ruchu jeszcze bardziej (jak u człowieka)
   const ad = Math.atan2(p.FX - lerp(p.W0, lerp(p.W1, p.W1 * 0.8, rw), m), p.HH), AIR = [[-0.75, 1.25, -0.3], [0.25, 0.55, -0.45]];
+  // pozy obu nóg według wzorca + miejsce pięty przy postawieniu i stopa przy oderwaniu
+  gaitLeg(p, 0, rw, sw, ml, S); const z0 = heelRef(p, _leg[4], _leg[5]), y0 = _leg[3], ax0 = _leg[4], ft0 = _leg[5];
+  gaitLeg(p, S, rw, sw, ml, S); const y1 = _leg[3], axS = _leg[4], ftS = _leg[5];
   const low = [0, 0];
-  [[p.ll, p.lk, p.lt, t, 1], [p.rl, p.rk, p.rt, t + 0.5, -1]].forEach(([hip, knee, foot, ph, sd], i) => {
-    gaitLeg(p, ph, rw, sw, ml); low[i] = _leg[3];
-    hip.rotation.set(lerp(-_leg[0] - lean, AIR[i][0], ai), -sd * 0.07, sd * ad * (1 - 0.5 * ai) - pr); knee.rotation.x = lerp(_leg[1], AIR[i][1], ai); foot.rotation.x = lerp(-_leg[2], -AIR[i][2], ai);
-  });
-  // wysokość ciała: noga podporowa stoi na ziemi; w fazie lotu (bieg) łuk między wybiciem a lądowaniem
-  const u = (t % 0.5), sa = u < S ? low[t < 0.5 ? 0 : 1] : null, HL = p.HH * Math.cos(lean);
-  let y = sa != null ? -sa : lerp(-y1, -y0, (u - S) / (0.5 - S)) + 4 * lerp(0.035, 0.045, sw) * rw * ((u - S) / (0.5 - S)) * (1 - (u - S) / (0.5 - S));
-  y = S > 0.5 ? -Math.min(low[0], low[1]) : Math.max(y, -Math.min(low[0], low[1]));   // chód: zawsze co najmniej jedna stopa na ziemi; bieg: żadna pod ziemią
-  y += 0.012 * m * (1 - rw) - HL;
-  p.rig.position.set((p.HH * Math.sin(pr) - sway * 0.018 * m * (1 - 0.6 * rw)) * g, y * g, 0);
+  for (let i = 0; i < 2; i++) { gaitLeg(p, t + 0.5 * i, rw, sw, ml, S); low[i] = _leg[3]; for (let j = 0; j < 7; j++) _lg[i][j] = _leg[j]; }
+  // wysokość ciała — chód: stopa podporowa na ziemi (niższa z obu stóp według wzorca)
+  const u = t % 0.5, HL = p.HH * Math.cos(lean);
+  let y = -Math.min(low[0], low[1]);
+  const Lm = (p.TL + p.SL) * 0.9995, reach = (Yh, z, a) => Yh - a - Math.sqrt(Math.max(0, Lm * Lm - z * z));   // o ile biodro jest za wysoko, żeby kostka sięgnęła punktu (z, a)
+  if (rw < 0.99 && m > 0.02) {   // chód: biodro najniżej, gdy obie stopy stoją na ziemi; w środku kroku unosi się najwyżej o 5–7% wysokości biodra
+    footPivot(p, ft0); let yd = reach(0, ax0, -_pv[2]);
+    gaitLeg(p, 0.5, rw, sw, ml, S); footPivot(p, _leg[5]); yd = Math.max(yd, reach(0, z0 - 0.5 * Lc + _pv[0] - _pv[1], -_pv[2]) - (1 - smoothstep(0.48, 0.53, S)) * 0.3);   // tylna noga jeszcze stoi (gdy podpór > pół cyklu)
+    const yc = -yd + p.HH * lerp(0.05, 0.07, smoothstep(1.6, 3.4, speed)), k = 0.03;
+    y = lerp(0.5 * (y + yc - Math.sqrt((y - yc) * (y - yc) + k * k)), y, rw);
+  }
+  if (rw > 0.2 && S < 0.49) {   // bieg: przy lądowaniu i wybiciu ciało na wysokości z pozy nóg, w podporze ugina się (najniżej w połowie),
+    // w locie leci po łuku; prędkość w pionie przy lądowaniu i wybiciu bez skoków (ugięcie dobrane do łuku lotu)
+    const Yc = -y0, Yt = -y1, Tf = (0.5 - S) / Math.max(rate, 0.5), H = clamp(13.1 * Tf * Tf / 8, 0.015, 0.04) * m, C = clamp(4 * H * S / (Math.PI * (0.5 - S)), 0.02, 0.05) * m;
+    const f = (u - S) / (0.5 - S), yr = u < S ? lerp(Yc, Yt, u / S) - C * Math.sin(Math.PI * u / S) : lerp(Yt, Yc, f) + 4 * H * f * (1 - f);
+    y = lerp(y, yr, smoothstep(0.3, 0.7, rw));
+  }
+  p.rig.position.set((p.HH * Math.sin(pr) - sway * 0.018 * m * (1 - 0.6 * rw)) * g, (y - HL) * g, 0);
   p.rig.rotation.set(lerp(lean, 0.05, ai), py, pr - p.trn * g);
+  p.rig.updateMatrix();
+  // nogi: stopa na ziemi stoi w miejscu (toczy się z pięty na palce), biodro i kolano z odwrotnej kinematyki;
+  // noga w powietrzu porusza się według wzorca, zaczyna od miejsca oderwania i stawia stopę na ziemi
+  const legs = [[p.ll, p.lk, p.lt, 1], [p.rl, p.rk, p.rt, -1]], smax = (a, b) => 0.5 * (a + b + Math.sqrt((a - b) * (a - b) + 0.0004)), Wf = lerp(p.W0, lerp(p.W1, p.W1 * 0.8, rw), m);
+  let drop = 0;   // o ile obniżyć ciało, żeby stopy na ziemi były w zasięgu nóg (płynnie, bez szarpnięć)
+  for (let i = 0; i < 2; i++) {
+    const L = _lg[i], ul = (t + 0.5 * i) % 1, hp = legs[i][0].position, hx = hp.x, yawZ = q => -hx * Math.sin(pyAt(q)), T = _tg[i];
+    _hv.copy(hp).applyMatrix4(p.rig.matrix); T[2] = _hv.y;   // wysokość biodra nad ziemią
+    if (ul < S) {   // podpór
+      footPivot(p, L[5]);
+      T[0] = z0 - ul * Lc + _pv[0] - _pv[1] + yawZ(t - ul) - yawZ(t); T[1] = -_pv[2];
+      drop = smax(drop, reach(T[2], T[0], T[1]));
+    } else {        // przenoszenie nogi
+      const v = (ul - S) / (1 - S), gl = -footLow(p, L[5]);
+      footPivot(p, ftS); const dz = z0 - S * Lc + _pv[0] - _pv[1] + yawZ(t - ul) - yawZ(t - ul + S) - axS;
+      T[0] = L[4] + dz * (1 - smoothstep(0, 0.45, v));
+      let ya = L[6] + T[2];                                                  // wysokość kostki nad ziemią według wzorca
+      ya = lerp(gl, ya, smoothstep(0, 0.08, v)); ya = lerp(ya, gl, smoothstep(0.9, 1, v));
+      T[1] = Math.max(ya, gl + 0.004);
+      // tuż po oderwaniu i przed postawieniem stopy jej zasięg nadal (już) obniża ciało — miednica nie podskakuje
+      const wl = 1 - smoothstep(0, 0.35, v), wh = smoothstep(0.4, 1, v);
+      if (wl > 0) drop = smax(drop, reach(T[2], dz + axS, -_pv[2]) * wl - (1 - wl) * 0.02);
+      if (wh > 0) { footPivot(p, ft0); drop = smax(drop, reach(T[2], ax0, -_pv[2]) * wh - (1 - wh) * 0.02); }
+    }
+  }
+  // miednica opada od razu (noga musi sięgnąć ziemi), ale podnosi się nie szybciej niż ~0,9 m/s — bez podskoków przy przetaczaniu stopy
+  drop = Math.min(drop, 0.15) * g; if (dt > 0 && p.dropS != null) drop = Math.max(drop, p.dropS - dt * 0.9); p.dropS = drop;
+  if (diag) Object.assign(p.gd, { drop, y, T: _tg.map(q => q.slice()), ft: [_lg[0][5], _lg[1][5]], rw, sw, st: [(t % 1) < S, ((t + 0.5) % 1) < S] });
+  if (drop > 0) { p.rig.position.y -= drop; p.rig.updateMatrix(); }
+  _qr.copy(p.rig.quaternion); _qi.copy(_qr).invert();
+  for (let i = 0; i < 2; i++) {
+    const L = _lg[i], T = _tg[i], [hip, knee, foot, sd] = legs[i], hp = hip.position, b = -sd * 0.07 - py * g;   // stopa nie obraca się razem z miednicą
+    _hv.copy(hp).applyMatrix4(p.rig.matrix);
+    _av.set(Math.sign(hp.x) * Wf, T[1], _hv.z + T[0]).sub(_hv).applyQuaternion(_qi);   // kostka względem biodra w układzie miednicy; stopy idą po dwóch liniach
+    legIK3(knee.position, foot.position, _av, b); const a = _ik3[0], c = _ik3[1], k = _ik3[2];
+    _eu.set(a, b, c); _qh.setFromEuler(_eu); _qk.setFromAxisAngle(_X1, k); _sv.copy(foot.position).applyQuaternion(_qk).applyQuaternion(_qh).applyQuaternion(_qr);
+    const sh = Math.atan2(_sv.z, -_sv.y);   // nachylenie łydki w świecie → stopa według wzorca (pięta, płasko, palce)
+    hip.rotation.set(lerp(a, AIR[i][0], ai), b, lerp(c, sd * ad * 0.5 - pr, ai));
+    knee.rotation.x = lerp(k, AIR[i][1], ai); foot.rotation.x = lerp(sh - L[5], -AIR[i][2], ai);
+  }
   // klatka piersiowa: obrót przeciwny do bioder, barki poziomo, oddech; głowa patrzy przed siebie, na stojąco rozgląda się
   const id = 1 - m, cy = -Math.cos(w - 0.2) * lerp(0.085, lerp(0.15, 0.2, sw), rw) * m * g - py, cp = m * lerp(0.02, 0.05, rw) + Math.sin(2 * w + 0.6) * 0.012 * m + Math.sin(p.idle * 1.6) * 0.009, cr = -pr * 1.35 + Math.sin(p.idle * 0.6) * 0.012 * id;
   p.ch.rotation.set(cp, cy, cr);
   p.hd.rotation.set(-(lean + cp) * 0.85 + Math.sin(2 * w + 1.4) * 0.012 * m, -(py + cy) * 0.9 + (Math.sin(p.idle * 0.37) * 0.16 + Math.sin(p.idle * 0.91 + 1) * 0.05) * id + p.trn * 1.6, -(pr + cr) * 0.8 + p.trn * 0.7 * g);
   // ręce: luźny wymach od barku, łokieć lekko ugięty i spóźniony względem barku (w biegu mocniej); obie ręce odrobinę inaczej
   [[p.la, p.lf, w, -1, 0.5, 0], [p.ra, p.rf, w + Math.PI, 1, 0.37, 2]].forEach(([sh, el, a, sd, f, o], i) => {
-    const c = Math.cos(a - 0.15), v = 1 + 0.1 * Math.sin(p.idle * f + o), am = m * v * lerp(0.3 * amp * amp, lerp(0.5, 0.85, sw), rw), fw = 0.5 - 0.5 * Math.cos(a - 0.75);   // fw: 0 — ręka z tyłu, 1 — z przodu
-    const e = 0.13 + 0.03 * Math.sin(p.idle * 0.8 + o) * id + m * lerp(0.02 + 0.27 * amp * fw, lerp(0.72, 1.0, sw) + 0.4 * fw, rw), A = [[0.45, -0.18, -0.5], [-1.2, 0.18, -0.4]][i];
+    const c = Math.cos(a - 0.15), v = 1 + 0.1 * Math.sin(p.idle * f + o), am = m * v * lerp(0.3 * amp0 * amp0, lerp(0.5, 0.85, sw), rw), fw = 0.5 - 0.5 * Math.cos(a - 0.75);   // fw: 0 — ręka z tyłu, 1 — z przodu
+    const e = 0.13 + 0.03 * Math.sin(p.idle * 0.8 + o) * id + m * lerp(0.02 + 0.27 * amp0 * fw, lerp(0.72, 1.0, sw) + 0.4 * fw, rw), A = [[0.45, -0.18, -0.5], [-1.2, 0.18, -0.4]][i];
     sh.rotation.set(lerp(am * c + m * lerp(0.05, 0.1, rw) - 0.02 * id, A[0], ai), -sd * (0.1 * id + m * lerp(0.05 + 0.16 * fw, 0.15 + 0.25 * fw, rw)) * g, lerp(sd * (lerp(0.07, 0.09, rw * m) - 0.02 * m * fw), A[1], ai)); el.rotation.x = lerp(-e, A[2], ai);
   });
 }
