@@ -58,6 +58,11 @@ export const defaultText = () => ({
   uppercase: false,
 });
 
+/** Usuwanie tła kolorem (green screen) */
+export const defaultChroma = () => ({ on: false, color: '#00d639', sim: 0.4, smooth: 0.08, spill: 0.6 });
+/** Efekty dźwięku: korektor (dB), efekt głosu, filtr szumów, wyrównanie głośności, panorama, normalizacja */
+export const defaultAfx = () => ({ low: 0, mid: 0, high: 0, voice: 'none', denoise: false, comp: false, pan: 0, norm: 1 });
+
 export function fillClipDefaults(c) {
   const d = {
     id: uid('clp'), trackId: 'main', type: 'video', mediaId: null,
@@ -75,12 +80,16 @@ export function fillClipDefaults(c) {
     animOut: { type: 'none', dur: 0.5 },
     motion: 'none',
     transition: { type: 'none', dur: 0.6 },
+    kf: [], kfEase: 'smooth',
+    chroma: defaultChroma(),
+    afx: defaultAfx(),
     name: '',
   };
   const out = Object.assign({}, d, c);
-  for (const k of ['transform', 'crop', 'adjust', 'effect', 'animIn', 'animOut', 'transition']) {
+  for (const k of ['transform', 'crop', 'adjust', 'effect', 'animIn', 'animOut', 'transition', 'chroma', 'afx']) {
     out[k] = Object.assign({}, d[k], c[k] || {});
   }
+  out.kf = Array.isArray(c.kf) ? c.kf.map((k) => ({ ...k })).sort((a, b) => a.t - b.t) : [];
   if (out.type === 'text') out.text = Object.assign(defaultText(), c.text || {});
   return out;
 }
@@ -196,4 +205,67 @@ export function fadeGain(c, localT) {
   if (c.fadeIn > 0 && localT < c.fadeIn) g *= Math.max(0, localT / c.fadeIn);
   if (c.fadeOut > 0 && localT > len - c.fadeOut) g *= Math.max(0, (len - localT) / c.fadeOut);
   return g;
+}
+
+/* ---------- Klatki kluczowe (pozycja, skala, obrót, krycie) ----------
+   Czas klatki zapisany jako czas źródłowy (jak „in/out”), więc przycinanie i dzielenie klipu nie przesuwa animacji. */
+export const KF_PROPS = ['x', 'y', 'scale', 'rotation', 'opacity'];
+export const kfSrc = (c, localT) => c.in + localT * (c.speed || 1);
+export const kfLocal = (c, st) => (st - c.in) / (c.speed || 1);
+const kfEase = (c, q) => (c.kfEase === 'linear' ? q : (1 - Math.cos(Math.PI * q)) / 2);
+
+/** Przekształcenie obrazu klipu w chwili lokalnej localT (z interpolacją klatek kluczowych) */
+export function transformAt(c, localT) {
+  const kf = c.kf;
+  if (!kf || !kf.length) return c.transform;
+  const st = kfSrc(c, localT);
+  let a = null, b = null;
+  for (const k of kf) { if (k.t <= st) a = k; else { b = k; break; } }
+  if (!a) a = b;
+  if (!b) b = a;
+  const q = a === b || b.t === a.t ? 0 : kfEase(c, (st - a.t) / (b.t - a.t));
+  const out = { ...c.transform };
+  for (const p of KF_PROPS) {
+    const va = a[p] ?? c.transform[p], vb = b[p] ?? c.transform[p];
+    out[p] = va + (vb - va) * q;
+  }
+  return out;
+}
+
+/** Indeks klatki kluczowej w chwili localT (±1 klatka przy 30 kl/s) albo -1 */
+export function kfIndexAt(c, localT) {
+  if (!c.kf?.length) return -1;
+  const st = kfSrc(c, localT), eps = 0.017 * (c.speed || 1);
+  return c.kf.findIndex((k) => Math.abs(k.t - st) < eps);
+}
+
+/** Dodaje klatkę kluczową z bieżącymi wartościami w chwili localT; zwraca jej indeks */
+export function addKeyframe(c, localT) {
+  const cur = transformAt(c, localT);
+  const k = { t: kfSrc(c, localT) };
+  for (const p of KF_PROPS) k[p] = cur[p];
+  const eps = 0.017 * (c.speed || 1);
+  c.kf = (c.kf || []).filter((x) => Math.abs(x.t - k.t) >= eps);
+  c.kf.push(k);
+  c.kf.sort((x, y) => x.t - y.t);
+  return c.kf.indexOf(k);
+}
+
+/** Usuwa klatkę kluczową; po usunięciu ostatniej obraz zostaje taki, jak w tej klatce */
+export function removeKeyframe(c, i) {
+  const k = c.kf?.[i];
+  if (!k) return;
+  c.kf.splice(i, 1);
+  if (!c.kf.length) for (const p of KF_PROPS) c.transform[p] = k[p];
+}
+
+/** Zmiana przekształcenia: bez klatek — wprost; z klatkami — w klatce w chwili localT (tworzy ją w razie potrzeby) */
+export function setTransformAt(c, localT, patch) {
+  if (!c.kf?.length) { Object.assign(c.transform, patch); return; }
+  let i = kfIndexAt(c, localT);
+  if (i < 0) i = addKeyframe(c, localT);
+  for (const [p, v] of Object.entries(patch)) {
+    if (KF_PROPS.includes(p)) c.kf[i][p] = v;
+    else c.transform[p] = v;
+  }
 }

@@ -4,6 +4,8 @@ import { h, icon, iconBtn, fmtDur, fmtBytes, toast, confirmDialog } from './util
 import { FILTERS, EFFECTS, TRANSITIONS, TEXT_STYLES, STICKERS, buildLook } from './effects.js';
 import { styleChip } from './inspector.js';
 import { db } from './db.js';
+import { subtitleClips } from './captions.js';
+import { clipEnd } from './model.js';
 
 const TABS = [
   ['media', 'Media', 'film'],
@@ -36,9 +38,10 @@ export class Library {
     root.append(this.fileInput);
     this._renderTabs();
     this.render();
-    store.on((what) => {
+    store.on((what, src) => {
       if (what === 'media') { if (this.tab === 'media' || this.tab === 'audio') this.render(); }
       else if (what === 'select') { if (['filters', 'effects', 'transitions'].includes(this.tab)) this.render(); }
+      else if ((what === 'project' && src !== 'subs') && this.tab === 'text') this._refreshSubs();
     });
   }
 
@@ -204,11 +207,48 @@ export class Library {
     }));
     const srt = h('input', { type: 'file', accept: '.srt,.vtt', style: { display: 'none' } });
     srt.addEventListener('change', () => { if (srt.files[0]) this.actions.importSubtitles(srt.files[0]); srt.value = ''; });
-    this.body.append(grid,
-      h('div', { class: 'lib-title' }, h('b', {}, 'Napisy'), h('small', {}, 'Wczytaj gotowe napisy z pliku')),
+    this.subsBox = h('div', { class: 'subs-box' });
+    this.body.append(
+      h('div', { class: 'lib-title' }, h('b', {}, 'Napisy'), h('small', {}, 'Automatycznie z dźwięku albo z pliku')),
+      h('button', { class: 'btn primary block', onclick: () => this.actions.autoCaptions() }, icon('wand', 16), ' Napisy automatyczne'),
       h('button', { class: 'btn block', onclick: () => srt.click() }, icon('subtitles', 16), ' Importuj napisy (.srt / .vtt)'),
-      h('p', { class: 'hint' }, 'Każda linijka napisów stanie się osobnym klipem tekstowym w stylu „Napisy”, który możesz potem edytować.'),
-      srt);
+      this.subsBox,
+      srt,
+      h('div', { class: 'lib-title' }, h('b', {}, 'Style tekstu'), h('small', {}, 'Kliknij styl lub przeciągnij go na oś czasu')),
+      grid);
+    this._refreshSubs();
+  }
+
+  /** Lista napisów do szybkiej korekty (klik w czas = przejście do napisu) */
+  _refreshSubs() {
+    const box = this.subsBox;
+    if (!box || !box.isConnected) return;
+    if (box.contains(document.activeElement)) return; // nie przerywaj pisania
+    const clips = subtitleClips();
+    if (!clips.length) {
+      box.replaceChildren(h('p', { class: 'hint' }, 'Napisy automatyczne rozpoznają mowę z filmu (polski i ok. 100 innych języków) i wstawią je jako osobne klipy tekstowe.'));
+      return;
+    }
+    const t2 = (t) => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(1).padStart(4, '0')}`; };
+    const rows = clips.map((c) => {
+      const ta = h('textarea', { rows: 1, spellcheck: 'true' });
+      ta.value = c.text.content;
+      ta.addEventListener('focus', () => { this.player.pause(); this.player.seek(c.start + 0.01); });
+      ta.addEventListener('input', () => {
+        store.checkpoint('sub:' + c.id);
+        c.text.content = ta.value;
+        store.changed('subs');
+        this.player.invalidate();
+      });
+      const del = h('button', { class: 'sub-del', title: 'Usuń napis', onclick: () => store.mutate('subDel', (p) => { p.clips = p.clips.filter((x) => x.id !== c.id); }) }, '×');
+      return h('div', { class: 'sub-row' },
+        h('button', { class: 'sub-time', title: 'Przejdź do napisu', onclick: () => { this.player.seek(c.start + 0.01); store.select(c.id); } }, t2(c.start), h('small', {}, t2(clipEnd(c)))),
+        ta, del);
+    });
+    box.replaceChildren(
+      h('div', { class: 'subs-head' }, h('b', {}, `${clips.length} napisów`),
+        h('button', { class: 'btn small', onclick: () => this.actions.exportSrt() }, icon('download', 14), ' .srt')),
+      h('div', { class: 'subs-list' }, ...rows));
   }
 
   /* ---------- Naklejki ---------- */

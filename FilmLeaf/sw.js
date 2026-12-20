@@ -1,10 +1,11 @@
 // FilmLeaf — Service Worker: działanie offline (network-first, kopia w cache jako zapas)
-const CACHE = 'filmleaf-v1';
+const CACHE = 'filmleaf-v2';
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest', './icons/icon.svg',
   './js/app.js', './js/util.js', './js/model.js', './js/db.js', './js/store.js', './js/media.js',
   './js/effects.js', './js/render.js', './js/player.js', './js/timeline.js', './js/inspector.js',
-  './js/library.js', './js/exporter.js', './vendor/mediabunny.min.mjs',
+  './js/library.js', './js/exporter.js', './js/audiofx.js', './js/captions.js', './js/whisper-worker.js',
+  './vendor/mediabunny.min.mjs',
 ];
 
 self.addEventListener('install', (e) => {

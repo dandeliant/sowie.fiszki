@@ -1,6 +1,7 @@
 // FilmLeaf — wielościeżkowa oś czasu: przeciąganie, przycinanie, przyciąganie, zoom, przejścia, upuszczanie plików
 import { store } from './store.js';
-import { clipLen, clipEnd, clipsOnTrack, trackAccepts, kindForClip, addTrack, MIN_CLIP } from './model.js';
+import { clipLen, clipEnd, clipsOnTrack, trackAccepts, kindForClip, addTrack, MIN_CLIP, kfLocal } from './model.js';
+import { afxActive } from './audiofx.js';
 import * as media from './media.js';
 import { h, icon, iconBtn, clamp, fmtTime, confirmDialog } from './util.js';
 
@@ -31,7 +32,9 @@ export class Timeline {
       this.btn.split = iconBtn('split', 'Podziel w miejscu głowicy (S)', () => this.actions.split()),
       this.btn.del = iconBtn('trash', 'Usuń (Delete)', () => this.actions.deleteSelected()),
       this.btn.dup = iconBtn('copy', 'Duplikuj (Ctrl+D)', () => this.actions.duplicate()),
-      this.btn.detach = iconBtn('detach', 'Odłącz dźwięk od wideo', () => this.actions.detachAudio()),
+      this.btn.detach = iconBtn('detach', 'Odłącz dźwięk od wideo (edytuj go osobno)', () => this.actions.detachAudio()),
+      this.btn.kf = iconBtn('diamond', 'Klatka kluczowa w miejscu głowicy (K)', () => this.actions.toggleKeyframe()),
+      this.btn.captions = iconBtn('wand', 'Napisy automatyczne z dźwięku', () => this.actions.autoCaptions()),
       this.btn.frame = iconBtn('camera', 'Zapisz bieżącą klatkę jako PNG', () => this.actions.snapshot()),
       h('span', { class: 'tl-sep' }),
       this.btn.magnet = iconBtn('magnet', 'Magnetyczna ścieżka główna (klipy dosuwają się do siebie)', () => {
@@ -126,6 +129,7 @@ export class Timeline {
     this.btn.del.disabled = !c;
     this.btn.dup.disabled = !c;
     this.btn.detach.disabled = !(c && c.type === 'video' && store.project.media[c.mediaId]?.hasAudio && !c.muted);
+    this.btn.kf.disabled = !c || c.type === 'audio';
     this.btn.split.disabled = !store.project.clips.length;
     this.zoomRange.value = this._ppsToSlider(store.ui.pxPerSec);
   }
@@ -256,8 +260,20 @@ export class Timeline {
     if ((c.speed || 1) !== 1) badges.append(h('b', {}, (+c.speed).toFixed(2).replace(/\.?0+$/, '') + '×'));
     if (c.filter !== 'none' || c.effect?.type !== 'none') badges.append(h('b', { title: 'Filtr / efekt' }, 'fx'));
     if (c.animIn?.type !== 'none' || c.animOut?.type !== 'none' || c.motion !== 'none') badges.append(h('b', { title: 'Animacja' }, '↯'));
+    if (c.chroma?.on) badges.append(h('b', { title: 'Usuwanie tła (green screen)' }, 'GS'));
+    if (afxActive(c.afx)) badges.append(h('b', { title: 'Efekty dźwięku' }, '♪fx'));
+    if (c.fromClip) badges.append(h('b', { title: 'Dźwięk odłączony od filmu' }, '🎬'));
     if (c.muted) badges.append(icon('mute', 12));
     el.append(h('div', { class: 'tl-label' }, badges, h('span', {}, label)));
+    if (c.kf?.length) {
+      for (const k of c.kf) {
+        const lt = kfLocal(c, k.t);
+        if (lt < -1e-3 || lt > clipLen(c) + 1e-3) continue;
+        const d = h('i', { class: 'tl-kf', title: 'Klatka kluczowa — kliknij, aby przejść', style: { left: lt * pps + 'px' } });
+        d.addEventListener('pointerdown', (e) => { e.stopPropagation(); store.select(c.id); this.player.pause(); this.player.seek(c.start + lt); });
+        el.append(d);
+      }
+    }
     if (m?.missing) el.append(h('div', { class: 'tl-missing' }, 'Brak pliku'));
     el.append(h('div', { class: 'tl-h l' }), h('div', { class: 'tl-h r' }));
     el.addEventListener('pointerdown', (e) => this._clipDown(e, c, tr, el));
@@ -556,7 +572,11 @@ export class Timeline {
       item('Duplikuj', () => a.duplicate()),
       item('Kopiuj', () => a.copy()),
       item('Wklej w miejscu głowicy', () => a.paste(), !a.canPaste()),
-      c.type === 'video' && m?.hasAudio ? item('Odłącz dźwięk', () => a.detachAudio(), c.muted) : null,
+      c.type === 'video' && m?.hasAudio && !c.muted ? item('Odłącz dźwięk (edytuj osobno)', () => a.detachAudio()) : null,
+      c.type === 'video' && a.linkedAudio(c) ? item('Przywróć dźwięk do filmu', () => a.restoreAudio(c)) : null,
+      c.type === 'audio' && c.fromClip && store.clip(c.fromClip) ? item('Przywróć dźwięk do filmu', () => a.restoreAudio(store.clip(c.fromClip))) : null,
+      (c.type === 'video' || c.type === 'audio') && m?.hasAudio ? item('Napisy automatyczne z klipu', () => a.autoCaptions(c.id)) : null,
+      c.type !== 'audio' ? item(c.kf?.length ? 'Klatka kluczowa (dodaj / usuń)  K' : 'Dodaj klatkę kluczową  K', () => a.toggleKeyframe()) : null,
       c.type !== 'text' && c.type !== 'audio' ? item('Zatrzymaj klatkę (3 s)', () => a.freezeFrame(), c.type !== 'video') : null,
       item('Przejdź do początku klipu', () => this.player.seek(c.start)),
       h('div', { class: 'ctx-sep' }),

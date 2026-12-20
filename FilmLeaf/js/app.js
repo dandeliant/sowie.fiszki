@@ -4,14 +4,16 @@ import { db } from './db.js';
 import * as media from './media.js';
 import {
   ASPECTS, newProject, migrateProject, makeClip, clipLen, clipEnd, findTrackFor, addTrack, trackAccepts,
-  kindForClip, isRangeFree, prevAdjacent, clipsOnTrack, MIN_CLIP,
+  kindForClip, isRangeFree, prevAdjacent, clipsOnTrack, MIN_CLIP, kfIndexAt, addKeyframe, removeKeyframe,
 } from './model.js';
 import { TEXT_STYLES } from './effects.js';
 import { Player } from './player.js';
 import { Timeline } from './timeline.js';
 import { Inspector } from './inspector.js';
 import { Library } from './library.js';
-import { openExportDialog } from './exporter.js';
+import { openExportDialog, renderAudioMix, encodeWav } from './exporter.js';
+import { openCaptionsDialog, exportSrt } from './captions.js';
+import { peakOf } from './audiofx.js';
 import { $, h, icon, iconBtn, uid, toast, modal, confirmDialog, downloadBlob, safeFileName, fmtTime, isTypingTarget } from './util.js';
 
 store.ui.magnet = localStorage.getItem('filmleaf:magnet') !== '0';
@@ -211,20 +213,90 @@ const A = {
     store.select(d.id);
   },
 
-  detachAudio() {
-    const c = store.selected;
+  /** Oddziela dźwięk filmu na osobną ścieżkę audio (do niezależnej edycji) */
+  detachAudio(clip) {
+    const c = clip || store.selected;
     const p = store.project;
     if (!c || c.type !== 'video' || !p.media[c.mediaId]?.hasAudio || c.muted) return;
     const a = makeClip('audio', {
       mediaId: c.mediaId, start: c.start, in: c.in, out: c.out, speed: c.speed,
-      volume: c.volume, fadeIn: c.fadeIn, fadeOut: c.fadeOut, name: (p.media[c.mediaId].name || '') + ' (dźwięk)',
+      volume: c.volume, fadeIn: c.fadeIn, fadeOut: c.fadeOut, afx: structuredClone(c.afx),
+      name: (p.media[c.mediaId].name || '') + ' (dźwięk)', fromClip: c.id,
     });
     store.mutate('detach', (pp) => {
       a.trackId = findTrackFor(pp, 'audio', a.start, clipLen(a)).id;
       pp.clips.push(a);
       c.muted = true;
+      c.audioLink = a.id;
     });
-    toast('Dźwięk odłączony na osobną ścieżkę.', 'ok');
+    store.select(a.id);
+    toast('Dźwięk odłączony — edytujesz go teraz osobno na ścieżce audio.', 'ok', 4000);
+  },
+
+  /** Odłączony dźwięk filmu (jeśli jest) */
+  linkedAudio(v) {
+    if (!v || v.type !== 'video' || !v.muted) return null;
+    const p = store.project;
+    return p.clips.find((x) => x.type === 'audio' && (x.id === v.audioLink || x.fromClip === v.id)) || null;
+  },
+
+  /** Przywraca dźwięk do filmu — także do wszystkich części filmu podzielonego po odłączeniu dźwięku */
+  restoreAudio(v) {
+    const a = A.linkedAudio(v);
+    const linkId = a?.id || v.audioLink;
+    store.mutate('restoreAudio', (p) => {
+      const vids = p.clips.filter((x) => x.type === 'video' && (x.id === v.id || (linkId && x.audioLink === linkId)));
+      const vidIds = new Set(vids.map((x) => x.id));
+      p.clips = p.clips.filter((x) => !(x.type === 'audio' && (x.id === linkId || vidIds.has(x.fromClip))));
+      for (const x of vids) {
+        x.muted = false;
+        delete x.audioLink;
+        if (a) { x.volume = a.volume; x.afx = structuredClone(a.afx); } // zachowaj ustawienia dźwięku
+      }
+    });
+    store.select(v.id);
+    toast('Dźwięk wrócił do filmu.', 'ok');
+  },
+
+  async normalizeAudio(c) {
+    if (!c) return;
+    const buf = await media.getAudioBuffer(c.mediaId);
+    if (!buf) { toast('Nie udało się odczytać dźwięku.', 'warn'); return; }
+    const pk = peakOf(buf, c.in, c.out);
+    if (pk < 1e-4) { toast('Ten fragment jest cichy — nie ma czego normalizować.', 'info'); return; }
+    const norm = Math.max(0.1, Math.min(12, 0.95 / pk));
+    store.checkpoint('norm:' + c.id);
+    c.afx.norm = Math.round(norm * 100) / 100;
+    store.changed();
+    inspector.render();
+    toast(`Normalizacja: głośność ×${c.afx.norm.toFixed(2)}`, 'ok');
+  },
+
+  async saveClipAudio(c) {
+    if (!c) return;
+    const p = migrateProject(structuredClone(store.project));
+    const cc = p.clips.find((x) => x.id === c.id);
+    cc.muted = false;
+    toast('Przygotowuję plik WAV…', 'info', 1500);
+    const mix = await renderAudioMix(p, clipLen(cc), { from: cc.start, filter: (x) => x.id === cc.id });
+    if (!mix) { toast('Ten klip nie ma dźwięku.', 'warn'); return; }
+    downloadBlob(encodeWav(mix), safeFileName((c.name || p.media[c.mediaId]?.name || 'dzwiek').replace(/\.[a-z0-9]+$/i, '')) + '.wav');
+  },
+
+  autoCaptions(clipId) { openCaptionsDialog(player, { clipId }); },
+  exportSrt() { exportSrt(); },
+
+  /** K — dodaj/usuń klatkę kluczową zaznaczonego klipu w miejscu głowicy */
+  toggleKeyframe() {
+    const c = store.selected;
+    if (!c || c.type === 'audio') return;
+    const lt = store.time - c.start;
+    if (lt < 0 || lt > clipLen(c)) { toast('Ustaw głowicę na zaznaczonym klipie.', 'info'); return; }
+    store.checkpoint('kf:' + c.id + ':' + Date.now());
+    const i = kfIndexAt(c, lt);
+    if (i >= 0) removeKeyframe(c, i); else addKeyframe(c, lt);
+    store.changed();
+    store.emit('transform');
   },
 
   async freezeFrame() {
@@ -527,6 +599,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === '+' || k === '=') { timeline.zoom(1.4); }
   else if (k === '-' || k === '_') { timeline.zoom(1 / 1.4); }
   else if (k === 'Escape') { store.select(null); }
+  else if (!ctrl && (k === 'k' || k === 'K')) { e.preventDefault(); A.toggleKeyframe(); }
 });
 
 // pliki upuszczone gdziekolwiek na okno

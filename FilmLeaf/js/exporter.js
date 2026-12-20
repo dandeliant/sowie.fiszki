@@ -4,6 +4,7 @@ import { computeLayers, drawFrame } from './render.js';
 import { projectDuration, clipLen, migrateProject } from './model.js';
 import * as media from './media.js';
 import { h, icon, modal, fmtDur, fmtBytes, downloadBlob, safeFileName, toast } from './util.js';
+import { buildAfx, afxSig } from './audiofx.js';
 
 let MB = null;
 const loadMB = async () => (MB ||= await import('../vendor/mediabunny.min.mjs'));
@@ -20,43 +21,110 @@ export function exportSize(s, short) {
 
 export const supportsWebCodecs = () => typeof window.VideoEncoder === 'function' && typeof window.VideoFrame === 'function';
 
-/* ---------- miks audio (OfflineAudioContext) ---------- */
-async function renderAudioMix(p, duration) {
-  const sr = media.SAMPLE_RATE;
+/* ---------- miks audio (OfflineAudioContext) ----------
+   o: { sr, channels, from (s osi), filter(clip) } — używane też do napisów automatycznych i zapisu dźwięku */
+export async function renderAudioMix(p, duration, o = {}) {
+  const sr = o.sr || media.SAMPLE_RATE, chs = o.channels || 2, from = o.from || 0;
   const clips = p.clips.filter((c) => {
     if (c.type !== 'video' && c.type !== 'audio') return false;
+    if (o.filter && !o.filter(c)) return false;
     const tr = p.tracks.find((t) => t.id === c.trackId);
     const m = p.media[c.mediaId];
     return m && !m.missing && m.hasAudio && !c.muted && !(tr && tr.muted) && c.volume > 0;
   });
-  if (!clips.length) return null;
-  const oac = new OfflineAudioContext(2, Math.max(1, Math.ceil(duration * sr)), sr);
+  if (!clips.length || duration <= 0) return null;
+  const oac = new OfflineAudioContext(chs, Math.max(1, Math.ceil(duration * sr)), sr);
   let any = false;
   for (const c of clips) {
     const buf = await media.getAudioBuffer(c.mediaId);
     if (!buf) continue;
+    const len = clipLen(c), sp = c.speed || 1;
+    const st = c.start - from;
+    if (st + len <= 0 || st >= duration || c.in >= buf.duration) continue;
     const src = oac.createBufferSource();
     src.buffer = buf;
-    src.playbackRate.value = c.speed || 1;
+    src.playbackRate.value = sp;
     const g = oac.createGain();
-    src.connect(g).connect(oac.destination);
-    const len = clipLen(c);
+    if (afxSig(c.afx)) {
+      const fx = buildAfx(oac, c.afx, Math.max(0, st));
+      src.connect(fx.input);
+      fx.output.connect(g);
+    } else src.connect(g);
+    g.connect(oac.destination);
     const vol = c.volume ?? 1;
     const fi = Math.min(c.fadeIn || 0, len / 2), fo = Math.min(c.fadeOut || 0, len / 2);
-    g.gain.setValueAtTime(fi > 0 ? 0 : vol, c.start);
-    if (fi > 0) g.gain.linearRampToValueAtTime(vol, c.start + fi);
-    if (fo > 0) {
-      g.gain.setValueAtTime(vol, c.start + len - fo);
-      g.gain.linearRampToValueAtTime(0, c.start + len);
+    const T = (x) => Math.max(0, x);
+    g.gain.setValueAtTime(fi > 0 && st >= 0 ? 0 : vol, T(st));
+    if (fi > 0 && st >= 0) g.gain.linearRampToValueAtTime(vol, st + fi);
+    if (fo > 0 && st + len - fo >= 0) {
+      g.gain.setValueAtTime(vol, T(st + len - fo));
+      g.gain.linearRampToValueAtTime(0, st + len);
     }
-    if (c.in < buf.duration) {
-      src.start(c.start, c.in);
-      src.stop(c.start + len);
-      any = true;
-    }
+    if (st >= 0) src.start(st, c.in);
+    else src.start(0, c.in + -st * sp);
+    src.stop(st + len);
+    any = true;
   }
   if (!any) return null;
   return await oac.startRendering();
+}
+
+/** AudioBuffer → plik WAV (PCM 16 bit) */
+export function encodeWav(buf) {
+  const ch = buf.numberOfChannels, sr = buf.sampleRate, n = buf.length;
+  const dv = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) dv.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, 'RIFF'); dv.setUint32(4, 36 + n * ch * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, ch, true); dv.setUint32(24, sr, true);
+  dv.setUint32(28, sr * ch * 2, true); dv.setUint16(32, ch * 2, true); dv.setUint16(34, 16, true);
+  w(36, 'data'); dv.setUint32(40, n * ch * 2, true);
+  const data = [];
+  for (let c = 0; c < ch; c++) data.push(buf.getChannelData(c));
+  let o = 44;
+  for (let i = 0; i < n; i++) {
+    for (let c = 0; c < ch; c++) {
+      const v = Math.max(-1, Math.min(1, data[c][i]));
+      dv.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+      o += 2;
+    }
+  }
+  return new Blob([dv.buffer], { type: 'audio/wav' });
+}
+
+/** Eksport samego dźwięku projektu: WAV albo M4A (AAC) */
+async function exportAudioOnly(opts, onProgress, signal) {
+  const p = migrateProject(structuredClone(store.project));
+  const duration = projectDuration(p);
+  if (duration <= 0) throw new Error('Oś czasu jest pusta.');
+  const t0 = performance.now();
+  onProgress({ stage: 'Miksowanie dźwięku…', frac: 0.1 });
+  const mix = await renderAudioMix(p, duration);
+  if (!mix) throw new Error('Projekt nie ma dźwięku (albo wszystkie klipy są wyciszone).');
+  if (signal?.aborted) throw new DOMException('Przerwano', 'AbortError');
+  if (opts.format === 'wav') {
+    onProgress({ stage: 'Zapisywanie WAV…', frac: 0.9 });
+    return { blob: encodeWav(mix), ext: 'wav', audioOnly: true, acodec: 'pcm', seconds: (performance.now() - t0) / 1000 };
+  }
+  if (!supportsWebCodecs()) throw new Error('Zapis M4A wymaga WebCodecs (Chrome, Edge, Opera). Wybierz WAV.');
+  await loadMB();
+  const acodec = await MB.getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: mix.sampleRate });
+  if (!acodec) throw new Error('Przeglądarka nie potrafi zakodować dźwięku AAC. Wybierz WAV.');
+  const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new MB.BufferTarget() });
+  const asrc = new MB.AudioBufferSource({ codec: acodec, bitrate: MB.QUALITY_HIGH });
+  output.addAudioTrack(asrc);
+  output.setMetadataTags?.({ title: p.name, comment: 'Utworzono w FilmLeaf' });
+  await output.start();
+  const sr = mix.sampleRate;
+  for (let pos = 0; pos < mix.length; pos += sr) {
+    if (signal?.aborted) { await output.cancel(); throw new DOMException('Przerwano', 'AbortError'); }
+    const n = Math.min(sr, mix.length - pos);
+    const chunk = new AudioBuffer({ numberOfChannels: 2, length: n, sampleRate: sr });
+    for (let ch = 0; ch < 2; ch++) chunk.copyToChannel(mix.getChannelData(Math.min(ch, mix.numberOfChannels - 1)).subarray(pos, pos + n), ch);
+    await asrc.add(chunk);
+    onProgress({ stage: 'Kodowanie dźwięku…', frac: 0.2 + 0.75 * (pos / mix.length) });
+  }
+  await output.finalize();
+  return { blob: new Blob([output.target.buffer], { type: 'audio/mp4' }), ext: 'm4a', audioOnly: true, acodec, seconds: (performance.now() - t0) / 1000 };
 }
 
 /* ---------- źródła klatek ---------- */
@@ -115,6 +183,7 @@ async function makeSource(clip, times) {
  * onProgress({stage, frac, frame, frames})
  */
 export async function exportProject(opts, onProgress, signal) {
+  if (opts.format === 'wav' || opts.format === 'm4a') return exportAudioOnly(opts, onProgress, signal);
   if (!supportsWebCodecs()) throw new Error('Ta przeglądarka nie obsługuje WebCodecs. Użyj aktualnego Chrome, Edge lub Opery.');
   await loadMB();
   const p = migrateProject(structuredClone(store.project));
@@ -245,16 +314,20 @@ export function openExportDialog(player) {
   const infoEl = h('p', { class: 'hint' });
   const info = () => {
     const { W, H } = exportSize(s, opt.short);
-    infoEl.textContent = `Plik: ${W}×${H}, ${opt.fps} kl/s, ${opt.format === 'webm' ? 'WebM (VP9/Opus)' : 'MP4 (H.264/AAC)'} • długość ${fmtDur(dur)}`;
+    const audioOnly = opt.format === 'wav' || opt.format === 'm4a';
+    form.classList.toggle('audio-only', audioOnly);
+    infoEl.textContent = audioOnly
+      ? `Plik: tylko dźwięk ${opt.format === 'wav' ? 'WAV (bez kompresji)' : 'M4A (AAC)'} • długość ${fmtDur(dur)}`
+      : `Plik: ${W}×${H}, ${opt.fps} kl/s, ${opt.format === 'webm' ? 'WebM (VP9/Opus)' : 'MP4 (H.264/AAC)'} • długość ${fmtDur(dur)}`;
   };
-  info();
   const form = h('div', { class: 'export-form' },
     h('div', { class: 'ctl' }, h('label', {}, 'Nazwa pliku'), name),
-    h('div', { class: 'ctl' }, h('label', {}, 'Rozdzielczość'), seg('short', RESOLUTIONS.map(([v, n]) => [v, n]))),
-    h('div', { class: 'ctl' }, h('label', {}, 'Klatki na sekundę'), seg('fps', [[24, '24'], [25, '25'], [30, '30'], [50, '50'], [60, '60']])),
-    h('div', { class: 'ctl' }, h('label', {}, 'Jakość'), seg('quality', [['low', 'Mniejszy plik'], ['std', 'Standard'], ['high', 'Wysoka']])),
-    h('div', { class: 'ctl' }, h('label', {}, 'Format'), seg('format', [['mp4', 'MP4 (zalecany)'], ['webm', 'WebM']])),
+    h('div', { class: 'ctl' }, h('label', {}, 'Format'), seg('format', [['mp4', 'MP4 (zalecany)'], ['webm', 'WebM'], ['m4a', 'Dźwięk M4A'], ['wav', 'Dźwięk WAV']])),
+    h('div', { class: 'ctl vid-only' }, h('label', {}, 'Rozdzielczość'), seg('short', RESOLUTIONS.map(([v, n]) => [v, n]))),
+    h('div', { class: 'ctl vid-only' }, h('label', {}, 'Klatki na sekundę'), seg('fps', [[24, '24'], [25, '25'], [30, '30'], [50, '50'], [60, '60']])),
+    h('div', { class: 'ctl vid-only' }, h('label', {}, 'Jakość'), seg('quality', [['low', 'Mniejszy plik'], ['std', 'Standard'], ['high', 'Wysoka']])),
     infoEl);
+  info();
   const actions = h('div', { class: 'modal-actions' });
   const body = h('div', {}, form, actions);
   const ctrl = new AbortController();
@@ -286,8 +359,10 @@ export function openExportDialog(player) {
       body.replaceChildren(h('div', { class: 'export-done' },
         h('div', { class: 'done-ic' }, icon('check', 30)),
         h('b', {}, 'Gotowe!'),
-        h('p', {}, `${fname} • ${fmtBytes(res.blob.size)} • ${res.W}×${res.H} • ${res.vcodec.toUpperCase()}${res.acodec ? ' + ' + res.acodec.toUpperCase() : ''} • ${fmtDur(res.seconds)} pracy`),
-        h('video', { src: url, controls: true, class: 'done-video' })),
+        h('p', {}, res.audioOnly
+          ? `${fname} • ${fmtBytes(res.blob.size)} • ${res.acodec.toUpperCase()} • ${fmtDur(res.seconds)} pracy`
+          : `${fname} • ${fmtBytes(res.blob.size)} • ${res.W}×${res.H} • ${res.vcodec.toUpperCase()}${res.acodec ? ' + ' + res.acodec.toUpperCase() : ''} • ${fmtDur(res.seconds)} pracy`),
+        res.audioOnly ? h('audio', { src: url, controls: true, class: 'done-audio' }) : h('video', { src: url, controls: true, class: 'done-video' })),
         h('div', { class: 'modal-actions' },
           h('button', { class: 'btn', onclick: () => { m.close(); URL.revokeObjectURL(url); } }, 'Zamknij'),
           h('button', { class: 'btn primary', onclick: () => downloadBlob(res.blob, fname) }, icon('download', 16), ' Pobierz plik')));

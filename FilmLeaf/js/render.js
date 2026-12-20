@@ -1,5 +1,5 @@
 // FilmLeaf — kompozytor klatek. Ten sam kod rysuje podgląd i eksport (WYSIWYG).
-import { clipLen, clipEnd, clipsOnTrack, srcTimeAt } from './model.js';
+import { clipLen, clipEnd, clipsOnTrack, srcTimeAt, transformAt } from './model.js';
 import { buildLook } from './effects.js';
 import { easings, hash01, clamp, hexToRgba } from './util.js';
 
@@ -64,8 +64,10 @@ function drawLayer(ctx, W, H, L, src) {
   const u = Math.min(W, H) / 1080;
   const len = clipLen(c);
   const lt = L.localT;
-  const m = { alpha: c.transform.opacity ?? 1, dx: 0, dy: 0, sMul: 1, rot: 0, blur: 0, hue: 0, typeP: 1 };
-  let reveal = null;
+  const tf = transformAt(c, lt);
+  const m = { tf, alpha: tf.opacity ?? 1, dx: 0, dy: 0, sMul: 1, sxMul: 1, rot: 0, blur: 0, hue: 0, typeP: 1, pixel: 0, glitch: 0 };
+  let reveal = null; // funkcja rysująca ścieżkę odsłaniania (przejścia z maską)
+  let evenOdd = false;
   let overlay = null;
 
   // --- animacje wejścia / wyjścia ---
@@ -108,6 +110,7 @@ function drawLayer(ctx, W, H, L, src) {
     const pp = clamp(tr.p, 0, 1);
     const e = easings.inOutCubic(pp);
     const isIn = tr.role === 'in';
+    const R = Math.hypot(W, H) / 2;
     switch (tr.type) {
       case 'dissolve': if (isIn) m.alpha *= pp; break;
       case 'fadeBlack': case 'fadeWhite': {
@@ -120,9 +123,45 @@ function drawLayer(ctx, W, H, L, src) {
       case 'slideRight': if (isIn) m.dx -= (1 - e) * W; else m.dx += e * W; break;
       case 'slideUp': if (isIn) m.dy += (1 - e) * H; else m.dy -= e * H; break;
       case 'coverLeft': if (isIn) m.dx += (1 - e) * W; break;
-      case 'wipeRight': if (isIn) reveal = { kind: 'rect', x: 0, y: 0, w: e * W, h: H }; break;
-      case 'wipeDown': if (isIn) reveal = { kind: 'rect', x: 0, y: 0, w: W, h: e * H }; break;
-      case 'circle': if (isIn) reveal = { kind: 'circle', r: e * Math.hypot(W, H) / 2 }; break;
+      case 'wipeRight': if (isIn) reveal = (x) => x.rect(0, 0, e * W, H); break;
+      case 'wipeDown': if (isIn) reveal = (x) => x.rect(0, 0, W, e * H); break;
+      case 'circle': if (isIn) reveal = (x) => x.arc(W / 2, H / 2, Math.max(0.1, e * R), 0, Math.PI * 2); break;
+      case 'slideDown': if (isIn) m.dy -= (1 - e) * H; else m.dy += e * H; break;
+      case 'coverRight': if (isIn) m.dx -= (1 - e) * W; break;
+      case 'coverUp': if (isIn) m.dy += (1 - e) * H; break;
+      case 'uncoverLeft': if (isIn) reveal = (x) => x.rect(W * (1 - e), 0, W * e + 1, H); else m.dx -= e * W; break;
+      case 'wipeLeft': if (isIn) reveal = (x) => x.rect(W * (1 - e), 0, W * e, H); break;
+      case 'wipeUp': if (isIn) reveal = (x) => x.rect(0, H * (1 - e), W, H * e); break;
+      case 'wipeDiag': if (isIn) reveal = (x) => { const d = e * (W + H) * 1.02; x.moveTo(0, 0); x.lineTo(d, 0); x.lineTo(0, d); x.closePath(); }; break;
+      case 'barnDoor': if (isIn) reveal = (x) => x.rect((W / 2) * (1 - e), 0, W * e, H); break;
+      case 'circleOut': if (isIn) { evenOdd = true; reveal = (x) => { const r = Math.max(0.1, (1 - e) * R); x.rect(0, 0, W, H); x.moveTo(W / 2 + r, H / 2); x.arc(W / 2, H / 2, r, 0, Math.PI * 2); }; } break;
+      case 'diamond': if (isIn) reveal = (x) => { const r = e * (W + H) * 0.52; x.moveTo(W / 2, H / 2 - r); x.lineTo(W / 2 + r, H / 2); x.lineTo(W / 2, H / 2 + r); x.lineTo(W / 2 - r, H / 2); x.closePath(); }; break;
+      case 'heart': if (isIn) reveal = (x) => heartPath(x, W / 2, H / 2, e * Math.max(W, H) * 2.6); break;
+      case 'clock': if (isIn) reveal = (x) => { x.moveTo(W / 2, H / 2); x.arc(W / 2, H / 2, R * 1.05, -Math.PI / 2, -Math.PI / 2 + e * Math.PI * 2); x.closePath(); }; break;
+      case 'blinds': if (isIn) reveal = (x) => { const n = 8, bh = H / n; for (let i = 0; i < n; i++) x.rect(0, i * bh, W, bh * e + 0.5); }; break;
+      case 'blindsV': if (isIn) reveal = (x) => { const n = 10, bw = W / n; for (let i = 0; i < n; i++) x.rect(i * bw, 0, bw * e + 0.5, H); }; break;
+      case 'cells': if (isIn) reveal = (x) => {
+        const cols = 14, rows = Math.max(1, Math.round((cols * H) / W)), cw = W / cols, ch = H / rows;
+        for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if (hash01(i * 7.13 + j * 13.37) < pp * 1.04) x.rect(i * cw, j * ch, cw + 0.6, ch + 0.6);
+      }; break;
+      case 'pixelate': { const peak = 1 - Math.abs(pp - 0.5) * 2; m.pixel = Math.max(m.pixel, 1 + peak * 46 * u); if (isIn) m.alpha *= clamp((pp - 0.42) / 0.16, 0, 1); break; }
+      case 'glitch': {
+        const peak = 1 - Math.abs(pp - 0.5) * 2;
+        m.glitch = Math.max(m.glitch, 0.35 + peak);
+        m.dx += (hash01(Math.floor(pp * 40) + 5) - 0.5) * 70 * u * peak;
+        if (isIn && pp < 0.5) m.alpha = 0;
+        break;
+      }
+      case 'flip':
+        if (isIn) { if (pp < 0.5) m.alpha = 0; else m.sxMul *= Math.max(0.001, easings.outCubic((pp - 0.5) * 2)); }
+        else if (pp < 0.5) m.sxMul *= Math.max(0.001, 1 - easings.inCubic(pp * 2)); else m.alpha = 0;
+        break;
+      case 'whip': { if (isIn) m.dx += (1 - e) * W * 1.1; else m.dx -= e * W * 1.1; m.blur += Math.sin(Math.PI * pp) * 40 * u; break; }
+      case 'bounce': if (isIn) m.dx += (1 - easings.outBack(pp)) * W; break;
+      case 'zoomThrough':
+        if (isIn) { m.sMul *= 1 + 1.5 * (1 - e); m.blur += (1 - e) * 22 * u; m.alpha *= clamp(pp * 2.2, 0, 1); }
+        else { m.sMul *= 1 + 2.5 * e; m.blur += e * 22 * u; }
+        break;
       case 'zoom': if (isIn) { m.sMul *= 0.6 + 0.4 * e; m.alpha *= e; } else { m.sMul *= 1 + 0.6 * e; m.alpha *= 1 - e; } break;
       case 'blur': if (isIn) { m.blur += (1 - e) * 30 * u; m.alpha *= e; } else m.blur += e * 30 * u; break;
       case 'spin': if (isIn) { m.rot -= (1 - e) * 180; m.sMul *= 0.5 + 0.5 * e; m.alpha *= e; } else { m.rot += e * 180; m.sMul *= 1 - 0.5 * e; m.alpha *= 1 - e; } break;
@@ -136,9 +175,8 @@ function drawLayer(ctx, W, H, L, src) {
   ctx.globalCompositeOperation = c.blend || 'source-over';
   if (reveal) {
     ctx.beginPath();
-    if (reveal.kind === 'rect') ctx.rect(reveal.x, reveal.y, reveal.w, reveal.h);
-    else ctx.arc(W / 2, H / 2, Math.max(0.1, reveal.r), 0, Math.PI * 2);
-    ctx.clip();
+    reveal(ctx);
+    ctx.clip(evenOdd ? 'evenodd' : 'nonzero');
   }
   let box = null;
   if (m.alpha > 0.002) {
@@ -153,6 +191,14 @@ function drawLayer(ctx, W, H, L, src) {
     ctx.restore();
   }
   return box;
+}
+
+function heartPath(x, cx, cy, s) {
+  const k = s / 2;
+  x.moveTo(cx, cy + k * 0.9);
+  x.bezierCurveTo(cx - k * 1.3, cy + k * 0.1, cx - k * 0.75, cy - k * 1.05, cx, cy - k * 0.4);
+  x.bezierCurveTo(cx + k * 0.75, cy - k * 1.05, cx + k * 1.3, cy + k * 0.1, cx, cy + k * 0.9);
+  x.closePath();
 }
 
 function applyAnim(m, type, k, isIn, W, H, u) {
@@ -183,7 +229,7 @@ function drawVisual(ctx, W, H, u, c, src, m, lt, I) {
   const sx = cr.l * sw0, sy = cr.t * sh0;
   const sw = sw0 * (1 - cr.l - cr.r), sh = sh0 * (1 - cr.t - cr.b);
   if (sw < 2 || sh < 2) return null;
-  const tf = c.transform;
+  const tf = m.tf || c.transform;
 
   // tło: rozmyta kopia / kolor (popularne przy pionowych filmach)
   if (c.bgFill === 'blur') {
@@ -208,7 +254,7 @@ function drawVisual(ctx, W, H, u, c, src, m, lt, I) {
 
   ctx.translate(cx, cy);
   ctx.rotate(angle);
-  ctx.scale(tf.flipH ? -1 : 1, tf.flipV ? -1 : 1);
+  ctx.scale((tf.flipH ? -1 : 1) * m.sxMul, tf.flipV ? -1 : 1);
 
   const look = buildLook(c, u, m.blur, m.hue);
   const ef = c.effect?.type || 'none';
@@ -216,11 +262,21 @@ function drawVisual(ctx, W, H, u, c, src, m, lt, I) {
   if (ef === 'vhs') filter = (filter === 'none' ? '' : filter + ' ') + `saturate(${1 - 0.35 * I}) contrast(${1 + 0.15 * I})`;
   ctx.filter = filter || 'none';
 
-  if (ef === 'glitch' && hash01(Math.floor(lt * 4) + 13) < 0.65) {
-    drawGlitch(ctx, src, sx, sy, sw, sh, w, hh, lt, I, u);
-  } else {
-    ctx.drawImage(src, sx, sy, sw, sh, -w / 2, -hh / 2, w, hh);
+  // źródło po obróbce: usunięcie tła kolorem, pikseloza
+  let img = src, ix = sx, iy = sy, iw = sw, ih = sh;
+  if (c.chroma?.on) {
+    const k = chromaKey(img, ix, iy, iw, ih, Math.abs(w), W, c.chroma);
+    if (k) { img = k; ix = 0; iy = 0; iw = k.width; ih = k.height; }
   }
+  if (m.pixel > 1.5) {
+    const pc = pixelCanvas(img, ix, iy, iw, ih, Math.abs(w), Math.abs(hh), m.pixel);
+    img = pc; ix = 0; iy = 0; iw = pc.width; ih = pc.height;
+    ctx.imageSmoothingEnabled = false;
+  }
+  const gl = Math.max(ef === 'glitch' && hash01(Math.floor(lt * 4) + 13) < 0.65 ? I : 0, m.glitch);
+  if (gl > 0) drawGlitch(ctx, img, ix, iy, iw, ih, w, hh, lt, gl, u);
+  else ctx.drawImage(img, ix, iy, iw, ih, -w / 2, -hh / 2, w, hh);
+  ctx.imageSmoothingEnabled = true;
   ctx.filter = 'none';
 
   // barwienie (filtr + temperatura)
@@ -278,6 +334,52 @@ function drawVisual(ctx, W, H, u, c, src, m, lt, I) {
   return { id: c.id, cx, cy, w: Math.abs(w), h: Math.abs(hh), rot: angle };
 }
 
+/* ---------- Usuwanie tła kolorem (chroma key, jak green screen) ---------- */
+let _key = null, _keyCtx = null;
+function chromaKey(src, sx, sy, sw, sh, drawW, W, ch) {
+  let kw = Math.round(Math.min(sw, Math.max(16, drawW), W * 1.5));
+  let kh = Math.round((kw * sh) / sw);
+  const maxPx = 2.4e6;
+  if (kw * kh > maxPx) { const f = Math.sqrt(maxPx / (kw * kh)); kw = Math.round(kw * f); kh = Math.round(kh * f); }
+  if (kw < 2 || kh < 2) return null;
+  if (!_key) { _key = document.createElement('canvas'); _keyCtx = _key.getContext('2d', { willReadFrequently: true }); }
+  if (_key.width !== kw || _key.height !== kh) { _key.width = kw; _key.height = kh; } else _keyCtx.clearRect(0, 0, kw, kh);
+  _keyCtx.drawImage(src, sx, sy, sw, sh, 0, 0, kw, kh);
+  const im = _keyCtx.getImageData(0, 0, kw, kh);
+  const d = im.data;
+  // kluczowanie „różnicą koloru”: o tym, czy piksel jest tłem, decyduje przewaga kanału tła (np. G) nad pozostałymi,
+  // względem tej samej przewagi w wybranym kolorze — biel, szarości i skóra zostają nietknięte
+  const n = parseInt(String(ch.color || '#00d639').slice(1), 16) || 0x00d639;
+  const K = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const keyCh = K[1] >= K[0] && K[1] >= K[2] ? 1 : K[2] >= K[0] ? 2 : 0;
+  const o1 = keyCh === 0 ? 1 : 0, o2 = keyCh === 2 ? 1 : 2;
+  const kDiff = Math.max(20, K[keyCh] - Math.max(K[o1], K[o2]));
+  const sim = ch.sim ?? 0.4, spill = ch.spill ?? 0.6;
+  const thr = Math.max(0.05, 1 - sim * 1.6);
+  const soft = Math.max(0.01, (ch.smooth ?? 0.08) * 2.5);
+  for (let i = 0; i < d.length; i += 4) {
+    const v = d[i + keyCh], mx = d[i + o1] > d[i + o2] ? d[i + o1] : d[i + o2];
+    if (v <= mx) continue; // kanał tła nie dominuje — na pewno nie tło
+    let a = (thr - (v - mx) / kDiff) / soft;
+    if (a <= 0) { d[i + 3] = 0; continue; }
+    if (spill > 0) d[i + keyCh] = v - (v - mx) * spill; // usuń poświatę koloru tła
+    if (a < 1) d[i + 3] = d[i + 3] * a;
+  }
+  _keyCtx.putImageData(im, 0, 0);
+  return _key;
+}
+
+let _pix = null;
+function pixelCanvas(src, sx, sy, sw, sh, dw, dh, px) {
+  const pw = Math.max(1, Math.round(dw / px)), ph = Math.max(1, Math.round(dh / px));
+  if (!_pix) _pix = document.createElement('canvas');
+  if (_pix.width !== pw || _pix.height !== ph) { _pix.width = pw; _pix.height = ph; }
+  const x = _pix.getContext('2d');
+  x.clearRect(0, 0, pw, ph);
+  x.drawImage(src, sx, sy, sw, sh, 0, 0, pw, ph);
+  return _pix;
+}
+
 function drawGlitch(ctx, src, sx, sy, sw, sh, w, hh, lt, I, u) {
   const seed = Math.floor(lt * 12);
   const n = 9;
@@ -320,7 +422,7 @@ export function textFont(T, u) {
 
 function drawText(ctx, W, H, u, c, m) {
   const T = c.text;
-  const tf = c.transform;
+  const tf = m.tf || c.transform;
   const content = T.uppercase ? String(T.content).toUpperCase() : String(T.content);
   const size = Math.max(1, T.size * u);
   ctx.font = textFont(T, u);
@@ -342,7 +444,7 @@ function drawText(ctx, W, H, u, c, m) {
   const angle = (((tf.rotation || 0) + m.rot) * Math.PI) / 180;
   ctx.translate(cx, cy);
   ctx.rotate(angle);
-  ctx.scale(scale * (tf.flipH ? -1 : 1), scale * (tf.flipV ? -1 : 1));
+  ctx.scale(scale * (tf.flipH ? -1 : 1) * m.sxMul, scale * (tf.flipV ? -1 : 1));
   if (m.blur > 0.05) ctx.filter = `blur(${m.blur.toFixed(1)}px)`;
 
   if (hasBg) {

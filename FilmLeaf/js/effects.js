@@ -115,6 +115,40 @@ export const TRANSITIONS = [
   { id: 'zoom', name: 'Zoom' },
   { id: 'blur', name: 'Rozmycie' },
   { id: 'spin', name: 'Wir' },
+  { id: 'slideDown', name: 'Przesunięcie ↓' },
+  { id: 'coverRight', name: 'Najazd →' },
+  { id: 'coverUp', name: 'Najazd ↑' },
+  { id: 'uncoverLeft', name: 'Odsłonięcie ←' },
+  { id: 'wipeLeft', name: 'Wymazanie ←' },
+  { id: 'wipeUp', name: 'Wymazanie ↑' },
+  { id: 'wipeDiag', name: 'Wymazanie ukośne' },
+  { id: 'barnDoor', name: 'Drzwi' },
+  { id: 'circleOut', name: 'Koło do środka' },
+  { id: 'diamond', name: 'Romb' },
+  { id: 'heart', name: 'Serce' },
+  { id: 'clock', name: 'Zegar' },
+  { id: 'blinds', name: 'Żaluzje' },
+  { id: 'blindsV', name: 'Żaluzje pionowe' },
+  { id: 'cells', name: 'Mozaika' },
+  { id: 'pixelate', name: 'Pikseloza' },
+  { id: 'glitch', name: 'Glitch' },
+  { id: 'flip', name: 'Obrót karty' },
+  { id: 'whip', name: 'Śmignięcie' },
+  { id: 'bounce', name: 'Wjazd z odbiciem' },
+  { id: 'zoomThrough', name: 'Przelot (zoom)' },
+];
+
+/** Efekty głosu / dźwięku (ten sam łańcuch Web Audio w podglądzie i eksporcie) */
+export const VOICE_FX = [
+  { id: 'none', name: 'Brak' },
+  { id: 'robot', name: '🤖 Robot' },
+  { id: 'echo', name: '🏔️ Echo' },
+  { id: 'hall', name: '⛪ Pogłos (sala)' },
+  { id: 'phone', name: '📞 Telefon' },
+  { id: 'radio', name: '📻 Radio' },
+  { id: 'megaphone', name: '📢 Megafon' },
+  { id: 'underwater', name: '🌊 Pod wodą' },
+  { id: 'vintage', name: '📀 Stara płyta' },
 ];
 
 export const BLENDS = [

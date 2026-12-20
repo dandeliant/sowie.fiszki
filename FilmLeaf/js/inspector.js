@@ -1,8 +1,11 @@
 // FilmLeaf — panel właściwości (prawy): klip / tekst / audio / ustawienia projektu
 import { store } from './store.js';
 import { h, icon, clamp, fmtDur } from './util.js';
-import { FILTERS, EFFECTS, ANIM_IN, ANIM_OUT, MOTIONS, TRANSITIONS, BLENDS, FONTS, TEXT_STYLES } from './effects.js';
-import { ASPECTS, clipLen, prevAdjacent, MIN_CLIP } from './model.js';
+import { FILTERS, EFFECTS, ANIM_IN, ANIM_OUT, MOTIONS, TRANSITIONS, BLENDS, FONTS, TEXT_STYLES, VOICE_FX } from './effects.js';
+import {
+  ASPECTS, clipLen, prevAdjacent, MIN_CLIP, transformAt, setTransformAt, kfIndexAt, addKeyframe, removeKeyframe, kfLocal,
+  defaultAfx, defaultChroma,
+} from './model.js';
 
 export class Inspector {
   constructor(root, player, actions) {
@@ -16,6 +19,11 @@ export class Inspector {
       if (what === 'select' || what === 'media' || what === 'settings') this.render();
       else if (what === 'project' && src !== 'inspector') this.render();
       else if (what === 'transform') this.refresh();
+      else if (what === 'time' && store.selected?.kf?.length) {
+        // w trakcie odtwarzania najwyżej ~8 razy na sekundę
+        const now = performance.now();
+        if (src !== 'play' || now - (this._kfT || 0) > 120) { this._kfT = now; this.refresh(); }
+      }
     });
   }
 
@@ -134,19 +142,24 @@ export class Inspector {
 
   /* ---------- sekcje wspólne ---------- */
   _basic(c) {
-    const T = (k) => ({ get: () => c.transform[k], key: 'tf.' + k });
+    // wartości w miejscu głowicy (z klatkami kluczowymi — interpolowane); zmiana tworzy/edytuje klatkę
+    const lt = () => store.time - c.start;
+    const now = () => transformAt(c, lt());
+    const T = (k) => ({ get: () => now()[k], key: 'tf.' + k });
+    const setTf = (patch) => (cc) => setTransformAt(cc, store.time - cc.start, patch);
     const rows = [
-      this.slider('Skala', { ...T('scale'), get: () => Math.round(c.transform.scale * 100), set: (c, v) => { c.transform.scale = v / 100; }, min: 5, max: 400, step: 1, unit: '%' }),
+      this._kfRow(c),
+      this.slider('Skala', { ...T('scale'), get: () => Math.round(now().scale * 100), set: (cc, v) => setTf({ scale: v / 100 })(cc), min: 5, max: 400, step: 1, unit: '%' }),
       h('div', { class: 'ctl-2' },
-        this.slider('Pozycja X', { ...T('x'), get: () => Math.round(c.transform.x * 1000) / 10, set: (c, v) => { c.transform.x = v / 100; }, min: -100, max: 100, step: 0.5, unit: '%' }),
-        this.slider('Pozycja Y', { ...T('y'), get: () => Math.round(c.transform.y * 1000) / 10, set: (c, v) => { c.transform.y = v / 100; }, min: -100, max: 100, step: 0.5, unit: '%' })),
-      this.slider('Obrót', { ...T('rotation'), set: (c, v) => { c.transform.rotation = v; }, min: -180, max: 180, step: 1, unit: '°' }),
-      this.slider('Krycie', { ...T('opacity'), get: () => Math.round(c.transform.opacity * 100), set: (c, v) => { c.transform.opacity = v / 100; }, min: 0, max: 100, step: 1, unit: '%' }),
+        this.slider('Pozycja X', { ...T('x'), get: () => Math.round(now().x * 1000) / 10, set: (cc, v) => setTf({ x: v / 100 })(cc), min: -100, max: 100, step: 0.5, unit: '%' }),
+        this.slider('Pozycja Y', { ...T('y'), get: () => Math.round(now().y * 1000) / 10, set: (cc, v) => setTf({ y: v / 100 })(cc), min: -100, max: 100, step: 0.5, unit: '%' })),
+      this.slider('Obrót', { ...T('rotation'), get: () => Math.round(now().rotation * 10) / 10, set: (cc, v) => setTf({ rotation: v })(cc), min: -180, max: 180, step: 1, unit: '°' }),
+      this.slider('Krycie', { ...T('opacity'), get: () => Math.round(now().opacity * 100), set: (cc, v) => setTf({ opacity: v / 100 })(cc), min: 0, max: 100, step: 1, unit: '%' }),
       h('div', { class: 'ctl-btns' },
         this.toggle('↔ Odbij', { get: () => c.transform.flipH, set: (c, v) => { c.transform.flipH = v; }, key: 'flipH' }),
         this.toggle('↕ Odbij', { get: () => c.transform.flipV, set: (c, v) => { c.transform.flipV = v; }, key: 'flipV' }),
-        h('button', { class: 'tog', onclick: () => this.apply('center', (c) => { c.transform.x = 0; c.transform.y = 0; }) }, '⊕ Wyśrodkuj'),
-        h('button', { class: 'tog', onclick: () => this.apply('resetTf', (c) => { Object.assign(c.transform, { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, flipH: false, flipV: false }); }) }, '↺ Reset')),
+        h('button', { class: 'tog', onclick: () => this.apply('center', setTf({ x: 0, y: 0 })) }, '⊕ Wyśrodkuj'),
+        h('button', { class: 'tog', onclick: () => this.apply('resetTf', (c) => { c.kf = []; Object.assign(c.transform, { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, flipH: false, flipV: false }); }) }, '↺ Reset')),
     ];
     if (c.type !== 'text') {
       rows.push(
@@ -157,6 +170,62 @@ export class Inspector {
       );
     }
     this.section('basic', 'Obraz i pozycja', 'image', true, ...rows);
+  }
+
+  /** Pasek klatek kluczowych: dodaj/usuń w miejscu głowicy, poprzednia/następna, płynność */
+  _kfRow(c) {
+    const lt = () => store.time - c.start;
+    const inClip = () => lt() >= -1e-3 && lt() <= clipLen(c) + 1e-3;
+    const tog = h('button', { class: 'tog kf-btn', title: 'Dodaj / usuń klatkę kluczową w miejscu głowicy (K)' });
+    const info = h('span', { class: 'kf-info' });
+    const nav = (dir) => {
+      const keys = (c.kf || []).map((k) => c.start + kfLocal(c, k.t)).filter((t) => t >= c.start - 1e-3 && t <= c.start + clipLen(c) + 1e-3);
+      const t = store.time;
+      const target = dir < 0 ? [...keys].reverse().find((x) => x < t - 0.01) : keys.find((x) => x > t + 0.01);
+      if (target !== undefined) this.player.seek(target);
+    };
+    const prev = h('button', { class: 'tog', title: 'Poprzednia klatka kluczowa', onclick: () => nav(-1) }, '‹');
+    const next = h('button', { class: 'tog', title: 'Następna klatka kluczowa', onclick: () => nav(1) }, '›');
+    const ease = this.toggle('Płynnie', { get: () => c.kfEase !== 'linear', set: (c, v) => { c.kfEase = v ? 'smooth' : 'linear'; }, key: 'kfEase' });
+    const clear = h('button', { class: 'tog', title: 'Usuń wszystkie klatki kluczowe', onclick: () => this.apply('kfClear', (cc) => { const cur = transformAt(cc, lt()); cc.kf = []; Object.assign(cc.transform, cur); }) }, 'Usuń wszystkie');
+    tog.addEventListener('click', () => {
+      if (!inClip()) { this.player.seek(Math.min(Math.max(store.time, c.start), c.start + clipLen(c) - 0.01)); }
+      this.apply('kf', (cc) => { const i = kfIndexAt(cc, lt()); if (i >= 0) removeKeyframe(cc, i); else addKeyframe(cc, lt()); });
+      store.emit('transform');
+    });
+    const draw = () => {
+      const n = c.kf?.length || 0;
+      const on = kfIndexAt(c, lt()) >= 0;
+      tog.classList.toggle('on', on);
+      tog.replaceChildren(icon('diamond', 14), on ? ' Usuń klatkę' : ' Klatka kluczowa');
+      info.textContent = n ? `${n} ${n === 1 ? 'klatka' : n < 5 ? 'klatki' : 'klatek'}` : 'animuj pozycję, skalę, obrót i krycie';
+      for (const b of [prev, next, ease, clear]) b.style.display = n ? '' : 'none';
+    };
+    draw();
+    this.refreshers.push(draw);
+    return h('div', { class: 'ctl kf-row' }, h('div', { class: 'ctl-btns' }, tog, prev, next, ease, clear), info);
+  }
+
+  _chroma(c) {
+    const C = (k) => ({ get: () => c.chroma[k], key: 'chroma.' + k });
+    const pick = window.EyeDropper ? h('button', { class: 'tog', title: 'Wskaż kolor tła na ekranie', onclick: async () => {
+      try { const r = await new window.EyeDropper().open(); this.apply('chroma.color', (cc) => { cc.chroma.color = r.sRGBHex; cc.chroma.on = true; }); this.render(); } catch {}
+    } }, '💧 Pobierz z ekranu') : null;
+    this.section('chroma', 'Usuń tło (green screen)', 'chroma', !!c.chroma.on,
+      h('div', { class: 'ctl-btns' },
+        this.toggle('Włącz usuwanie tła', { ...C('on'), set: (c, v) => { c.chroma.on = v; } }),
+        h('div', { class: 'ctl ctl-inline' }, h('label', {}, 'Kolor tła'), (() => {
+          const inp = h('input', { type: 'color', value: c.chroma.color });
+          inp.addEventListener('input', () => this.apply('chroma.color', (cc) => { cc.chroma.color = inp.value; cc.chroma.on = true; }));
+          this.refreshers.push(() => { inp.value = c.chroma.color; });
+          return inp;
+        })()),
+        pick),
+      this.slider('Tolerancja koloru', { get: () => Math.round(c.chroma.sim * 100), set: (c, v) => { c.chroma.sim = v / 100; }, min: 1, max: 90, unit: '%', key: 'chroma.sim' }),
+      this.slider('Wygładzenie krawędzi', { get: () => Math.round(c.chroma.smooth * 100), set: (c, v) => { c.chroma.smooth = v / 100; }, min: 1, max: 40, unit: '%', key: 'chroma.smooth' }),
+      this.slider('Usuwanie poświaty', { get: () => Math.round(c.chroma.spill * 100), set: (c, v) => { c.chroma.spill = v / 100; }, min: 0, max: 100, unit: '%', key: 'chroma.spill' }),
+      h('div', { class: 'ctl-btns' }, h('button', { class: 'tog', onclick: () => this.apply('chromaReset', (cc) => { cc.chroma = defaultChroma(); }) }, '↺ Domyślne')),
+      h('p', { class: 'hint' }, 'Nagraj osobę na zielonym (lub niebieskim) tle i umieść klip jako nakładkę nad innym filmem — tło zniknie.'));
   }
 
   _crop(c) {
@@ -220,6 +289,15 @@ export class Inspector {
 
   _audioSec(c, withDetach) {
     const maxF = () => Math.max(0, clipLen(c) / 2);
+    const linked = c.type === 'video' && this.actions.linkedAudio(c);
+    if (linked) {
+      this.section('audio', 'Dźwięk', 'volume', true,
+        h('p', { class: 'hint' }, 'Dźwięk tego filmu jest odłączony na osobnej ścieżce audio — tam możesz go przycinać, przesuwać i dodawać efekty.'),
+        h('div', { class: 'ctl-btns' },
+          h('button', { class: 'tog', onclick: () => store.select(linked.id) }, icon('music', 14), ' Pokaż dźwięk'),
+          h('button', { class: 'tog', onclick: () => this.actions.restoreAudio(c) }, '↩ Przywróć dźwięk do filmu')));
+      return;
+    }
     this.section('audio', 'Dźwięk', 'volume', c.type === 'audio',
       this.slider('Głośność', { get: () => Math.round(c.volume * 100), set: (c, v) => { c.volume = v / 100; }, min: 0, max: 200, unit: '%', key: 'vol' }),
       h('div', { class: 'ctl-2' },
@@ -227,7 +305,28 @@ export class Inspector {
         this.slider('Wyciszanie', { get: () => c.fadeOut, set: (c, v) => { c.fadeOut = Math.min(v, maxF()); }, min: 0, max: 10, step: 0.1, unit: 's', key: 'fadeOut' })),
       h('div', { class: 'ctl-btns' },
         this.toggle('🔇 Wycisz klip', { get: () => c.muted, set: (c, v) => { c.muted = v; }, key: 'mute' }),
-        withDetach ? h('button', { class: 'tog', onclick: () => this.actions.detachAudio() }, 'Odłącz dźwięk') : null));
+        withDetach ? h('button', { class: 'tog accent', title: 'Przenosi dźwięk filmu na osobną ścieżkę, gdzie edytujesz go niezależnie od obrazu', onclick: () => this.actions.detachAudio() }, icon('detach', 14), ' Odłącz dźwięk') : null),
+      h('div', { class: 'ctl-btns' },
+        h('button', { class: 'tog', onclick: () => this.actions.autoCaptions(c.id) }, icon('wand', 14), ' Napisy z tego klipu'),
+        h('button', { class: 'tog', onclick: () => this.actions.saveClipAudio(c) }, icon('download', 14), ' Zapisz dźwięk (WAV)')));
+    this._afx(c);
+  }
+
+  /** Efekty dźwięku: korektor, efekt głosu, filtr szumów, wyrównanie, panorama, normalizacja */
+  _afx(c) {
+    const A = (k) => ({ get: () => c.afx[k], key: 'afx.' + k });
+    const db = (k, n) => this.slider(n, { ...A(k), set: (c, v) => { c.afx[k] = v; }, min: -12, max: 12, step: 0.5, unit: 'dB' });
+    this.section('afx', 'Efekty dźwięku', 'eq', false,
+      this.select('Efekt głosu', { options: VOICE_FX.map((v) => [v.id, v.name]), ...A('voice'), set: (c, v) => { c.afx.voice = v; } }),
+      h('div', { class: 'ctl-sub' }, 'Korektor (EQ)'),
+      db('low', 'Basy'), db('mid', 'Środek'), db('high', 'Soprany'),
+      h('div', { class: 'ctl-btns' },
+        this.toggle('Filtr szumów', { ...A('denoise'), set: (c, v) => { c.afx.denoise = v; } }),
+        this.toggle('Wyrównaj głośność', { ...A('comp'), set: (c, v) => { c.afx.comp = v; } }),
+        h('button', { class: 'tog', title: 'Ustawia głośność tak, by najgłośniejsze miejsce było tuż pod maksimum', onclick: () => this.actions.normalizeAudio(c) }, 'Normalizuj')),
+      this.slider('Panorama (lewo – prawo)', { get: () => Math.round(c.afx.pan * 100), set: (c, v) => { c.afx.pan = v / 100; }, min: -100, max: 100, step: 5, key: 'afx.pan' }),
+      h('p', { class: 'hint', dataset: { norm: '' } }, c.afx.norm !== 1 ? `Normalizacja: ×${c.afx.norm.toFixed(2)}` : 'Efekty słychać od razu w podglądzie i trafiają do eksportu.'),
+      h('div', { class: 'ctl-btns' }, h('button', { class: 'tog', onclick: () => { this.apply('afxReset', (cc) => { cc.afx = defaultAfx(); }); this.render(); } }, '↺ Bez efektów')));
   }
 
   _duration(c) {
@@ -245,6 +344,7 @@ export class Inspector {
     this._effect(c);
     this._anim(c);
     this._transition(c);
+    this._chroma(c);
     this._crop(c);
     if (c.type === 'video') {
       this._speed(c);
@@ -254,6 +354,8 @@ export class Inspector {
 
   _audio(c) {
     this.header(c, 'Audio', 'music');
+    const src = c.fromClip && store.clip(c.fromClip);
+    if (src) this.root.append(h('div', { class: 'insp-note' }, '🎬 Dźwięk odłączony od filmu. ', h('button', { class: 'linkbtn', onclick: () => store.select(src.id) }, 'Pokaż film'), ' • ', h('button', { class: 'linkbtn', onclick: () => this.actions.restoreAudio(src) }, 'Przywróć do filmu')));
     this._audioSec(c, false);
     this._speed(c);
   }
@@ -329,7 +431,7 @@ export class Inspector {
       ['Spacja', 'Odtwórz / pauza'], ['S', 'Podziel klip'], ['Delete', 'Usuń'], ['Shift+Delete', 'Usuń i zamknij lukę'],
       ['Ctrl+Z / Ctrl+Y', 'Cofnij / ponów'], ['Ctrl+D', 'Duplikuj'], ['Ctrl+C / Ctrl+V', 'Kopiuj / wklej'],
       ['← / →', 'Klatka wstecz / dalej'], ['Shift+← / →', '1 sekunda'], ['Home / End', 'Początek / koniec'],
-      ['+ / −', 'Zoom osi czasu'], ['Ctrl+kółko', 'Zoom osi czasu'], ['Kółko na podglądzie', 'Skalowanie zaznaczonego'], ['Esc', 'Odznacz'],
+      ['+ / −', 'Zoom osi czasu'], ['Ctrl+kółko', 'Zoom osi czasu'], ['Kółko na podglądzie', 'Skalowanie zaznaczonego'], ['K', 'Klatka kluczowa'], ['Esc', 'Odznacz'],
     ];
     this.section('keys', 'Skróty klawiszowe', 'help', false,
       h('div', { class: 'keys' }, ...keys.map(([k, d]) => h('div', {}, h('kbd', {}, k), h('span', {}, d)))));

@@ -165,6 +165,11 @@ const P = {
   subtitles: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 13h4M13 13h4M7 16h7"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5h.01"/>',
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  diamond: '<path d="M12 3l7 9-7 9-7-9z"/>',
+  wand: '<path d="M4 20L15 9"/><path d="M14 4v3M12.5 5.5h3M19 9v3M17.5 10.5h3M18 3l1 1"/>',
+  eq: '<path d="M6 4v16M12 4v16M18 4v16"/><path d="M4 14h4M10 8h4M16 16h4"/>',
+  chroma: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 16c1-4 3-6 6-7"/><circle cx="16" cy="8" r="1.5"/>',
+  wave: '<path d="M3 12h2l2-6 3 12 3-9 2 5 2-2h4"/>',
 };
 
 export function icon(name, size = 18) {
