@@ -5,7 +5,7 @@
 //  cache-first dla fontow i CDN. Nowy SW czeka na zgode klienta
 //  (postMessage SKIP_WAITING) — pokaz banera "Nowa wersja dostepna".
 // ═══════════════════════════════════════════════════════
-const CACHE_NAME = 'sowie-fiszki-v1.319';
+const CACHE_NAME = 'sowie-fiszki-v1.320';
 // 📶 Dane do nauki offline (zdania z luką contexts/*.json) — osobna pamięć, która zostaje po aktualizacji
 // wersji (activate kasuje tylko stare „sowie-fiszki-…”). Zawsze najpierw sieć, kopia tylko bez internetu.
 const DATA_CACHE = 'sf-data-v1';
@@ -15,6 +15,8 @@ const PRECACHE_ASSETS = [
   './home.html',
   './index.html',
   './faq.html',
+  './filmy.html',
+  './filmy-data.js',
   './aktualnosci.html',
   './sklep.html',
   './regulamin.html',

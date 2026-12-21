@@ -1257,6 +1257,7 @@ body.nl-show-on{overflow:hidden}
 .gap-area{width:100%;margin-bottom:14px;display:none;}
 .gap-sentence{font-size:1rem;font-weight:600;color:var(--text);line-height:1.5;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:12px;margin-bottom:10px;text-align:center;}
 .gap-sentence .gap-blank{display:inline-block;min-width:60px;border-bottom:2.5px solid var(--accent);margin:0 4px;color:var(--accent);font-weight:800;}
+.gap-sentence .gap-ctx{color:var(--muted,#8a8f98);font-size:.9em;margin-bottom:6px;}
 .gap-hint{font-size:.78rem;color:var(--muted);font-weight:600;text-align:center;margin-bottom:10px;font-style:italic;}
 .gap-no-sentence{font-size:.82rem;color:var(--muted);font-weight:600;text-align:center;padding:20px;background:var(--surface);border-radius:12px;border:1px dashed var(--border);}
 .speed-study-timer{margin-bottom:10px;}
@@ -7648,7 +7649,11 @@ function getALang() { return studyDir === 'pl_en' ? 'en' : 'pl'; }
 function getQLabel() { return studyDir === 'pl_en' ? 'Polski' : 'English'; }
 function getALabel() { return studyDir === 'pl_en' ? 'English' : 'Polski'; }
 function getTranslLabel() { return studyDir === 'pl_en' ? 'Przetłumacz na angielski' : 'Przetłumacz na polski'; }
-function getTypeLabel()   { return studyDir === 'pl_en' ? 'Wpisz po angielsku' : 'Wpisz po polsku'; }
+function getTypeLabel()   {   // język podręcznika (FR / DE / RU — wcześniej zawsze „po angielsku”)
+  if (studyDir !== 'pl_en') return 'Wpisz po polsku';
+  const l = (BOOKS[currentBookId] && BOOKS[currentBookId].language) || 'en';
+  return 'Wpisz ' + ({ fr: 'po francusku', de: 'po niemiecku', es: 'po hiszpańsku', it: 'po włosku', ru: 'po rosyjsku' }[l] || 'po angielsku');
+}
 
 // ══════════════════════════════════════════════
 //  CUSTOM WORDS
@@ -14466,7 +14471,7 @@ function _tlClosest(u) {
 // w 📝 Luce — słowo z luki
 function _tlTarget() {
   const raw = String((mode === 'gap' ? gapAnswer : ctxAnswer()) || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-  if (/[.!?…]\s*$/.test(raw)) return raw;   // zwrot / zdanie — całość
+  if (/[.!?…]\s*$/.test(raw)) return _ansAlts(raw)[0];   // zwrot / zdanie — całość (z „A / B” — pierwszy wariant)
   const v = raw.split(/[,;/]|\blub\b|\balbo\b/i).map(x => x.trim()).filter(Boolean);
   return v[0] || raw;
 }
@@ -14574,7 +14579,7 @@ function checkType() {
     _logTypedAns(u, true, good);
     _typedDayProgress(good); // liczy do zaliczenia dnia (tylko pewne trafienia)
     document.getElementById('tSpeak').style.display = 'block';
-    spkForeign(hit);
+    spkForeign(_ansClosest(u, hit));   // 💬 wariant, który uczeń wpisał (forma męska / żeńska, „na ty” / grzecznościowa)
     // połowa liter = duża podpowiedź → słówko wraca za chwilę (bez XP); 🔊 / pierwsza litera → Trudne
     if (hint >= 3) { trackMissed(); sessErrorCount++; }
     const grade = good ? _gradeGood() : (hint >= 3 ? 'again' : 'hard');
@@ -14591,15 +14596,15 @@ function checkType() {
     owlR('hard'); _recordAnswerLogged(false); trackMissed(); sessErrorCount++;
     _logTypedAns(u, false);
     r.className = 'type-result err';
-    r.innerHTML = '✗ Poprawna odpowiedź: ' + _typeAnsHtml(cor) + '<span style="display:block">Twoja: ' + letterDiffHtml(u, cor) + '</span>';
+    r.innerHTML = '✗ Poprawna odpowiedź: ' + _typeAnsHtml(cor) + '<span style="display:block">Twoja: ' + letterDiffHtml(u, _ansClosest(u, cor)) + '</span>';
     document.getElementById('tSpeak').style.display = 'block';
-    spkForeign(cor);
+    spkForeign(_ansClosest(u, cor));
     rate('again', true);      // ocen teraz (lapse), ale NIE przechodz od razu
     _typeHoldAndAdvance();    // trzymaj poprawna odpowiedz + „Dalej” (można ją przepisać ✍️)
   } else {
     // 1. blad — podkresl literki, pozwol wpisac jeszcze raz
     r.className = 'type-result err';
-    r.innerHTML = '✗ Prawie! Popraw litery i spróbuj jeszcze raz:<br>' + letterDiffHtml(u, cor);
+    r.innerHTML = '✗ Prawie! Popraw litery i spróbuj jeszcze raz:<br>' + letterDiffHtml(u, _ansClosest(u, cor));
     setTimeout(() => { inp.focus(); inp.select(); }, 60);
   }
 }
@@ -14681,7 +14686,7 @@ function _typeCopyEnter() {
   if (_tlMatch(u)) { _typeCopyInput(); return; }
   inp.classList.add('wrong-inp');
   const m = document.getElementById(E.cm);
-  if (m) m.innerHTML = '✍️ Popraw litery: ' + letterDiffHtml(u, _tlClosest(u));
+  if (m) m.innerHTML = '✍️ Popraw litery: ' + letterDiffHtml(u, _ansClosest(u, _tlClosest(u)));
 }
 function _typeAdvance() {
   clearTimeout(_typeHoldTimer); _typeHoldTimer = null;
@@ -14877,7 +14882,9 @@ function _sentenceHintHtml(info) {
   const answerSent = promptIsPl ? sEn : sPl;
   let html = '';
   if (hintSent) html += '<div style="color:var(--muted,#8a8f98);font-style:italic">(' + esc(hintSent) + ')' + _sentSpkBtn('hint') + '</div>';
-  if (answerSent) {
+  if (answerSent && _phrBook()) {   // 💬 rozmówki: „zdanie” to kwestia rozmówcy — całe, bez luki (i bez zaliczanej formy z luki)
+    html += '<div style="margin-top:4px;color:var(--text)">💬 ' + esc(answerSent) + _sentSpkBtn('gap') + '</div>';
+  } else if (answerSent) {
     const gapped = _gapSentence(answerSent, ans, !promptIsPl, info);
     if (gapped) html += '<div style="margin-top:4px;color:var(--text)">' + gapped + _sentSpkBtn('gap') + '</div>';
   }
@@ -14920,6 +14927,7 @@ function _frontSentenceSpeech(kind) {
     return s ? { lang: promptIsPl ? 'pl-PL' : tgt, parts: [s] } : null;
   }
   const answerSent = promptIsPl ? sEn : sPl;
+  if (answerSent && _phrBook()) return { lang: promptIsPl ? tgt : 'pl-PL', parts: [answerSent] };   // 💬 kwestia rozmówcy — całość
   const gapped = answerSent && _gapSentence(answerSent, getA(curIdx), !promptIsPl);
   return gapped ? { lang: promptIsPl ? tgt : 'pl-PL', parts: gapped.split(_GAP_HTML).map(plain) } : null;
 }
@@ -14996,12 +15004,12 @@ function checkMissing() {
     revealed = true; inp.disabled = true; document.getElementById('btnMissChk').disabled = true;
     owlR('hard'); _recordAnswerLogged(false); trackMissed(); sessErrorCount++;
     r.className = 'type-result err';
-    r.innerHTML = '✗ Poprawna odpowiedź: <span class="ar">' + esc(cor) + '</span>' + (junkEnd ? '' : '<br>Twoja: ' + letterDiffHtml(u, cor));
+    r.innerHTML = '✗ Poprawna odpowiedź: <span class="ar">' + esc(cor) + '</span>' + (junkEnd ? '' : '<br>Twoja: ' + letterDiffHtml(u, _ansClosest(u, cor)));
     spkForeign(cor);
     afterSpeech(() => rate('again'), 1600);   // 🔊 po wymowie
   } else {
     r.className = 'type-result err';
-    r.innerHTML = '✗ Prawie! Popraw litery i spróbuj jeszcze raz:<br>' + letterDiffHtml(u, cor);
+    r.innerHTML = '✗ Prawie! Popraw litery i spróbuj jeszcze raz:<br>' + letterDiffHtml(u, _ansClosest(u, cor));
     setTimeout(() => { inp.focus(); inp.select(); }, 60);
   }
 }
@@ -15048,12 +15056,12 @@ function checkDictation() {
     revealed = true; inp.disabled = true; document.getElementById('btnDictChk').disabled = true;
     owlR('hard'); _recordAnswerLogged(false); trackMissed(); sessErrorCount++;
     r.className = 'type-result err';
-    r.innerHTML = '✗ Poprawna odpowiedź: <span class="ar">' + esc(cor) + '</span>' + (junkEnd ? '' : '<br>Twoja: ' + letterDiffHtml(u, cor));
+    r.innerHTML = '✗ Poprawna odpowiedź: <span class="ar">' + esc(cor) + '</span>' + (junkEnd ? '' : '<br>Twoja: ' + letterDiffHtml(u, _ansClosest(u, cor)));
     document.getElementById('dictSpeak').style.display = 'block';
     setTimeout(() => rate('again'), 1600);
   } else {
     r.className = 'type-result err';
-    r.innerHTML = '✗ Prawie! Posłuchaj jeszcze raz, popraw litery i spróbuj ponownie:<br>' + letterDiffHtml(u, cor);
+    r.innerHTML = '✗ Prawie! Posłuchaj jeszcze raz, popraw litery i spróbuj ponownie:<br>' + letterDiffHtml(u, _ansClosest(u, cor));
     setTimeout(() => { inp.focus(); inp.select(); }, 60);
   }
 }
@@ -15992,7 +16000,8 @@ function spk(txt, lang, rate) {
   speechSynthesis.speak(u);
 }
 // Lektor: wzory „admit + -ing”, „decide + to” (Gerund / Infinitive, Link) — bez czytania „plus”.
-function _ttsTidy(t) { return String(t == null ? '' : t).replace(/\s*\+\s*-?\s*/g, ' ').replace(/\s{2,}/g, ' ').trim(); }
+// „ / ” między wariantami (forma męska / żeńska, „na ty” / grzecznościowa) — pauza zamiast „slash”
+function _ttsTidy(t) { return String(t == null ? '' : t).replace(/\s*\+\s*-?\s*/g, ' ').replace(/([.!?…])\s+\/\s+/g, '$1 ').replace(/\s+\/\s+/g, ', ').replace(/\s{2,}/g, ' ').trim(); }
 // Direction-aware TTS — używa języka aktywnego podręcznika
 function speakQCurr(e) { if (e) e.stopPropagation(); if (curIdx !== null) { if (studyDir==='pl_en') spkPl(activeWords[curIdx][0]); else _speakTargetCurr(); } }
 function speakACurr(e) { if (e) e.stopPropagation(); if (curIdx !== null) { if (studyDir==='pl_en') _speakTargetCurr(); else spkPl(activeWords[curIdx][0]); } }
@@ -18551,7 +18560,14 @@ function lev(a,b){const m=a.length,n=b.length,dp=Array.from({length:m+1},(_,i)=>
 // usunięcie interpunkcji (. , ! ? … ' " „ ” ; : ( ) [ ] { } * _ itp.),
 // zwinięcie spacji. Zachowuje litery (w tym polskie i akcentowane).
 function norm(s){return String(s||'').toLowerCase().replace(/[\/\-–—+]+/g,' ').replace(/[.,!?…'"''"„”;:()\[\]{}*_\\]/g,'').replace(/\s+/g,' ').trim();}
-function fuzzy(u,c){const un=norm(u),cn=norm(c);if(un===cn)return true;return lev(un,cn)<=Math.max(1,Math.floor(cn.length*.13));}
+// Z tolerancją literówek (~13%). Zwrot / zdanie z wariantami „A / B” (kursy „… na co dzień”) — wystarczy jeden wariant;
+// ё = е i angielskie skróty (I'm = I am) jak w wordMatchStrict.
+function fuzzy(u,c){
+  const one=x=>{const un=norm(u),cn=norm(x);if(un===cn||_cmpNorm(u)===_cmpNorm(x))return true;return lev(un,cn)<=Math.max(1,Math.floor(cn.length*.13));};
+  if(one(c))return true;
+  const r=String(c||'');
+  return /\s\/\s/.test(r)&&/[.!?…]\s*$/.test(r)&&_ansAlts(r).some(one);
+}
 // ŚCISŁE dopasowanie słowa (tryb „Wpisz"): ignoruje tylko interpunkcję,
 // ale WYMAGA poprawności słowa (brak tolerancji literówek). Akceptuje
 // dowolny z wariantów tłumaczenia oddzielonych „,", „;", „/", „lub", „albo".
@@ -18568,13 +18584,44 @@ function wordMatchStrict(u, c){
   // się interpunkcją zdaniową (. ! ? …) wymagają wpisania CAŁOŚCI — inaczej
   // „Actually, I'm busy." zaliczało się po wpisaniu samego „Actually".
   const isPhrase = /[.!?…]\s*$/.test(raw) || /\.\.\.\s*$/.test(raw);
+  // Każdy tekst porównujemy w dwóch postaciach: norm (jak dawniej — „Im fine” = „I'm fine”) i _cmpNorm
+  // (ё = е, „I am” = „I'm”, „do not” = „don't”).
+  const add = x => [norm(x), _cmpNorm(x)].forEach(n => { if (n && !alts.includes(n)) alts.push(n); });
   if (isPhrase) {
-    bases.forEach(b => { const n = norm(b); if (n && !alts.includes(n)) alts.push(n); });
+    // Zwrot / zdanie: całość albo jeden z wariantów rozdzielonych „ / ” (forma męska / żeńska, „na ty” / grzecznościowa —
+    // kursy „… na co dzień”); ukośnik w wyrazie — „Jak się Pan/Pani nazywa?” → „Jak się Pan nazywa?”, „Jak się Pani nazywa?”.
+    bases.forEach(b => { add(b); b.split(/\s+\/\s+/).forEach(p => _gapSlashWords(p.trim()).forEach(add)); });
   } else {
-    bases.forEach(b => b.split(/[,;/]|\blub\b|\balbo\b/i).forEach(x => { const n = norm(x); if (n && !alts.includes(n)) alts.push(n); }));
+    bases.forEach(b => b.split(/[,;/]|\blub\b|\balbo\b/i).forEach(add));
   }
-  return alts.includes(un);
+  return alts.includes(un) || alts.includes(_cmpNorm(u));
 }
+// Postać do porównań odpowiedzi: ё = е, angielskie skróty rozwinięte (I'm → I am, don't → do not, can't / cannot → can not,
+// what's → what is; „Adam's” zostaje — dopełniacz). Uzupełnia norm (nie zastępuje — patrz wordMatchStrict).
+function _cmpNorm(s) {
+  let t = String(s || '').toLowerCase().replace(/[’‘`´]/g, "'").replace(/ё/g, 'е');
+  if (t.indexOf("'") >= 0) t = t.replace(/\bwon't\b/g, 'will not').replace(/\bcan't\b/g, 'can not').replace(/\bshan't\b/g, 'shall not')
+    .replace(/([a-z])n't\b/g, '$1 not').replace(/\bi'm\b/g, 'i am').replace(/([a-z])'re\b/g, '$1 are').replace(/([a-z])'ve\b/g, '$1 have')
+    .replace(/([a-z])'ll\b/g, '$1 will').replace(/([a-z])'d\b/g, '$1 would')
+    .replace(/\b(it|that|what|where|when|who|how|there|here|he|she|this|name|everything|nothing|something|everyone)'s\b/g, '$1 is');
+  return norm(t.replace(/\bcannot\b/g, 'can not'));
+}
+// Warianty odpowiedzi do pokazania / podkreślenia liter: „A / B” → A, B; „Pan/Pani” w zdaniu → obie formy
+function _ansAlts(c) {
+  const out = [];
+  String(c || '').split(/\s+\/\s+/).forEach(p => _gapSlashWords(p.trim()).forEach(x => { x = x.trim(); if (x && !out.includes(x)) out.push(x); }));
+  return out.length ? out : [String(c || '')];
+}
+// Wariant odpowiedzi najbliższy wpisowi (do podkreślenia liter i do lektora)
+function _ansClosest(u, c) {
+  const a = _ansAlts(c), un = norm(u);
+  if (a.length < 2) return a[0];
+  let best = a[0], bd = Infinity;
+  a.forEach(x => { const d = lev(un, norm(x).slice(0, un.length + 2)); if (d < bd) { bd = d; best = x; } });   // początek wariantu ~ długości wpisu
+  return best;
+}
+// 💬 Kursy rozmówek „… na co dzień” (phrases w data.js): karta = zdanie, „zdanie przykładowe” = kwestia rozmówcy
+function _phrBook(bId) { const b = BOOKS[bId || currentBookId]; return !!(b && b.phrases); }
 // Porownuje wpisany tekst z poprawnym znak po znaku i zwraca HTML, w ktorym
 // litery zgodne sa zielone, a bledne/nadmiarowe — czerwone. Uzywane w trybach
 // z wpisywaniem przy 1. blednej probie ("podkresl konkretne literki").
@@ -18625,7 +18672,7 @@ function _junkAlts(cor) {
   const isPhrase = /[.!?…]\s*$/.test(raw);   // zdania: bez dzielenia po przecinku (jak wordMatchStrict)
   const out = [];
   [raw, raw.replace(/\([^)]*\)/g, ' ')].forEach(b => {
-    (isPhrase ? [b] : [b].concat(b.split(/[,;/]|\blub\b|\balbo\b/i))).forEach(x => {
+    (isPhrase ? [b].concat(b.split(/\s+\/\s+/)) : [b].concat(b.split(/[,;/]|\blub\b|\balbo\b/i))).forEach(x => {   // zdania: też każdy wariant „A / B”
       const n = _junkPrep(x); if (n && !out.includes(n)) out.push(n);
     });
   });
@@ -28277,6 +28324,17 @@ function buildGapMode() {
   document.getElementById('btnGapReveal').style.display = '';
   res.className = 'type-result'; res.innerHTML = '';
 
+  if (_phrBook()) {   // 💬 rozmówki: kwestia rozmówcy jako kontekst, luka = całe zdanie karty (każdy wariant „A / B”)
+    sentenceEl.innerHTML = (s && s.sentence_target ? '<div class="gap-ctx">💬 ' + esc(s.sentence_target) + '</div>' : '')
+      + '<div>→ <span class="gap-blank">______</span></div>';
+    hintEl.textContent = '🇵🇱 ' + wordPl;
+    gapAnswer = wordTarget;
+    inp.placeholder = 'Wpisz zdanie…';
+    _typeLadderReset();
+    buildAlphaKeys('gapInp', wordTarget);
+    setTimeout(() => inp.focus(), 120);
+    return;
+  }
   if (!s || !s.sentence_target) {
     sentenceEl.innerHTML = '<div class="gap-no-sentence">Brak zdania dla tego słowa.<br>Admin może dodać zdanie z poziomu fiszki (tryb 🃏 Fiszki → ✏️ Edytuj zdanie).</div>';
     hintEl.textContent = wordPl + ' → ' + wordTarget;
@@ -28355,7 +28413,7 @@ function _gapFormsHtml(other) { return other ? '<span class="tr-forms">forma sł
 // (w trakcie pisania „smilin” nie może się zaliczyć jako „smiling”); zawsze podzbiór `ok` z checkGap.
 function _gapMatch(u) {
   const un = norm(u), o = _gapOther();
-  return !!un && (un === norm(gapAnswer) || (!!o && wordMatchStrict(u, o)));
+  return !!un && (un === norm(gapAnswer) || (_phrBook() && wordMatchStrict(u, gapAnswer)) || (!!o && wordMatchStrict(u, o)));
 }
 // Auto-zaliczanie: uczeń wpisał poprawną odpowiedź — system sam „klika Sprawdź” (jak ✏️ Wpisz, _typeAutoCheck)
 function _gapAutoCheck() {
@@ -28370,8 +28428,9 @@ function checkGap() {
   if (!u) return;
   revealed = true; inp.disabled = true; document.getElementById('btnGapChk').disabled = true;
   document.getElementById('btnGapReveal').style.display = 'none';
-  const cor = gapAnswer, other = _gapOther();
-  const ok = fuzzy(u, cor) || (!!other && wordMatchStrict(u, other));
+  const cor = gapAnswer, other = _gapOther(), phr = _phrBook();
+  const ok = fuzzy(u, cor) || (!!other && wordMatchStrict(u, other))
+    || (phr && (wordMatchStrict(u, cor) || _ansAlts(cor).some(a => fuzzy(u, a))));   // 💬 rozmówki: dowolny wariant „A / B”
   // 💡 trafienie z podpowiedzią (drabinka „🙈 Nie wiem…”) nie jest „za 1. razem” — jak w ✏️ Wpisz:
   // po 🔊 / pierwszej literze — „Trudne”, po połowie liter — jak błąd (słówko wróci za chwilę); bez XP
   const hint = _tl.step, good = ok && !hint;
@@ -28403,12 +28462,12 @@ function checkGap() {
   // ocena z chwili odpowiedzi (szybko = Łatwe) — przejście czeka jeszcze na lektora
   const grade = !ok ? 'again' : good ? _gradeGood() : (hint >= 3 ? 'again' : 'hard');
   if (!ok) {   // ⏳ zła odpowiedź: poprawna zostaje na ekranie (10 s, „Dalej”, ✍️ można ją przepisać) — jak ✏️ Wpisz
-    spkForeign(cor);
+    spkForeign(_ansClosest(u, cor));
     rate('again', true);
     _typeHoldAndAdvance();
     return;
   }
-  fxSaySentence(fxSentTarget() || cor);   // 🔊 dobrze — lektor czyta całe zdanie (bez zdania: słówko)
+  fxSaySentence(phr ? _ansClosest(u, cor) : (fxSentTarget() || cor));   // 🔊 dobrze — lektor czyta całe zdanie (bez zdania: słówko; 💬 rozmówki — wpisany wariant)
   if (hint || formsHtml) fxLater(() => rate(grade), FX_NOTE_MS, 'gapArea');   // ⏳ uwaga („forma słownikowa”, „z podpowiedzią”)
   else afterSpeech(() => rate(grade), 1500);   // 🔊 nowa karta dopiero po wymowie (jak ✏️ Wpisz)
 }
@@ -28602,7 +28661,11 @@ function buildSentScramble() {
   document.getElementById('btnSentScrChk').disabled = false;
 
   let sentence;
-  if (s && s.sentence_target) {
+  const phr = _phrBook();
+  if (phr) {
+    // 💬 rozmówki: układamy zdanie z karty (pierwszy wariant „A / B”), a nie kwestię rozmówcy; „ ?” / „ !” (francuski) przy wyrazie
+    sentence = wordEn.split(/\s+\/\s+/)[0].replace(/\s+([?!:;])/g, '$1');
+  } else if (s && s.sentence_target) {
     sentence = s.sentence_target;
   } else {
     // Fallback: użyj samego słowa EN jako "zdanie"
@@ -28614,10 +28677,13 @@ function buildSentScramble() {
   sentScrUserWords = [];
 
   document.getElementById('sentScrLabel').textContent = '📜 Ułóż słowa w prawidłowej kolejności';
-  document.getElementById('sentScrClue').textContent = '🇵🇱 ' + ((s && s.sentence_pl) || wordPl);
-  if (s && s.sentence_target) document.getElementById('sentScrHint').textContent = sentScrAnswer.length + ' słów · ' + wordPl + ' → ' + wordEn;
+  const _pp = wordPl.split(/\s+\/\s+/);   // 💬 ten sam układ wariantów po polsku → podpowiedź = pierwszy wariant
+  const clue = phr ? (_pp.length === wordEn.split(/\s+\/\s+/).length ? _pp[0] : wordPl) : ((s && s.sentence_pl) || wordPl);
+  document.getElementById('sentScrClue').textContent = '🇵🇱 ' + clue;
+  if (phr) document.getElementById('sentScrHint').textContent = sentScrAnswer.length + ' słów' + (s && s.sentence_target ? ' · 💬 ' + s.sentence_target : '');
+  else if (s && s.sentence_target) document.getElementById('sentScrHint').textContent = sentScrAnswer.length + ' słów · ' + wordPl + ' → ' + wordEn;
   // podpowiedź głosowa — po skończeniu czytania zdania z poprzedniej karty (fxAfterSay)
-  if (autoVoice) { const say = (s && s.sentence_pl) || wordPl; fxAfterSay(() => { try { spkPl(say); } catch(e){} }, 240); }
+  if (autoVoice) { const say = clue; fxAfterSay(() => { try { spkPl(say); } catch(e){} }, 240); }
 
   // Posortuj słowa alfabetycznie
   const sorted = [...sentScrAnswer].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
