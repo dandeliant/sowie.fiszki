@@ -2896,7 +2896,7 @@ const BOOKS = {
     }
   }
 
-  // ─── 💬 NA CO DZIEŃ — kursy rozmówek (pytanie + 3 odpowiedzi; generator: scratchpad/everyday/gen_data.py) ───
+  // ─── 💬 NA CO DZIEŃ — kursy rozmówek (pytanie + 3 odpowiedzi; treść: _SF_EVERYDAY na końcu pliku) ───
   ,everydayEn: {
     id: 'everydayEn',
     language: 'en', schoolType: 'courses',
