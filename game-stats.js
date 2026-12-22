@@ -188,10 +188,10 @@
   }
 
   // ── XP na konto za poprawne odpowiedzi w grach (od SW v1.219): +5, w weekend i w 🎈 Dzień Dziecka (1.06) ×2 ──
-  // Skoczek, Most, Motyle, Słówkoło, Przejście, Inwazja obcych, Głodomorek. Zła odpowiedź — 0.
+  // Skoczek, Most, Motyle, Słówkoło, Przejście, Inwazja obcych, Głodomorek, The World of Bugs. Zła odpowiedź — 0.
   // XP trafia do kolejki localStorage['fiszki_xp_pending_<uid>'] (tej samej co w db.js)
   // i jest wysyłane RPC add_my_xp (#85). Gdy się nie uda — wyśle je app.html przy starcie.
-  const XP_GAMES = { jump: 1, bridge: 1, butterfly: 1, wheel: 1, crossing: 1, alien: 1, feed: 1 };
+  const XP_GAMES = { jump: 1, bridge: 1, butterfly: 1, wheel: 1, crossing: 1, alien: 1, feed: 1, worldofbugs: 1 };
   const XP_PER_CORRECT = 5;
   function sbCfg() {
     try { if (typeof SUPABASE_URL !== 'undefined' && typeof SUPABASE_ANON_KEY !== 'undefined') return { u: SUPABASE_URL, k: SUPABASE_ANON_KEY }; } catch (e) {}

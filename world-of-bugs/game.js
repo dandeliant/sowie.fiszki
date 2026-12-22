@@ -561,7 +561,7 @@ function spawnBubbles(words) {
 function targetBubble() { return mission && mission.target ? bubbles.find(b => b.alive && b.w === mission.target) : null; }
 function nextTarget() {
   const left = bubbles.filter(b => b.alive);
-  mission.hint = false;
+  mission.hint = mission.miss = false;
   if (!left.length) { mission.target = null; unlockQuiz(); updateHUD(); return; }
   const q = mission.queue.filter(w => left.some(b => b.w === w));
   mission.target = q[0] || left[0].w;
@@ -583,7 +583,7 @@ function updateBubbles(dt, t, live) {
     b.cool -= dt;
     b.g.position.y = b.base + Math.sin(t * 1.4 + b.ph) * 0.28;
     b.sph.rotation.y += dt * 0.4; const s = 1.1 + Math.sin(t * 2.3 + b.ph) * 0.04; b.sph.scale.set(s, s * 0.97, s);
-    if (!live || b.cool > 0) continue;
+    if (!live || b.cool > 0 || !mission.target) continue;
     const d = Math.hypot(b.g.position.x - bx, b.g.position.y - by, b.g.position.z - bz);
     if (d < 1.95) hitBubble(b);
   }
@@ -592,7 +592,7 @@ function hitBubble(b) {
   if (b.w === mission.target) {
     b.alive = false; W.group.remove(b.g); b.lab.material.map.dispose(); b.lab.material.dispose();
     burst(b.g.position, 0x9fefff, 46, 5, 1.5, -4, 1.0, 0.42); burst(b.g.position, 0xffffff, 18, 2.5, 2, -2, 0.8, 0.6);
-    SFX.pop(); correctTotal++;
+    SFX.pop(); if (!mission.hint && !mission.miss) correctTotal++;   // XP (game-stats.js) tylko za samodzielne trafienie za 1. razem
     const pts = mission.hint ? 5 : 10; addScore(pts, '🫧');
     mission.found.push(b.w);
     toast(`✅ <b>${esc(cleanEN(b.w.en))}</b> = ${esc(b.w.pl)}`, 1800);
@@ -600,7 +600,7 @@ function hitBubble(b) {
     setTimeout(() => { if (mission && running) nextTarget(); }, 1400);
     mission.target = null; updateHUD();
   } else {
-    b.cool = 1.6; mission.wrong++;
+    b.cool = 1.6; mission.wrong++; mission.miss = true;
     const dx = betty.pos.x - b.g.position.x, dz = betty.pos.z - b.g.position.z, d = Math.hypot(dx, dz) || 1;
     betty.vel.x = dx / d * 11; betty.vel.z = dz / d * 11;
     burst(b.g.position, 0xff8a7a, 16, 2.5, 0.5, -2, 0.6, 0.35);
@@ -800,8 +800,6 @@ function updateArrow(t) {
     else { let bd = 1e9; for (const b of bubbles) if (b.alive) { const d = Math.hypot(b.g.position.x - betty.pos.x, b.g.position.z - betty.pos.z); if (d < bd) { bd = d; tg = b.g.position; } } }
   }
   if (!tg) { arrow.visible = false; return; }
-  const gold = !!((marker && marker.on) || (mission && mission.hint)), am = arrow.children[0].material;
-  if (am.userData.gold !== gold) { am.userData.gold = gold; am.color.setHex(gold ? 0xffd25a : 0x8fe8ff); am.emissive.setHex(gold ? 0xffa000 : 0x2aa8d0); }
   const dx = tg.x - betty.pos.x, dz = tg.z - betty.pos.z, d = Math.hypot(dx, dz);
   arrow.visible = d > 6;
   const ay = Math.atan2(dx, dz);
@@ -987,7 +985,7 @@ function startMosquito(mo) {
   renderMozQ(); $('mozModal').classList.add('on');
 }
 function renderMozQ() {
-  moz.cur = moz.list[moz.idx % moz.list.length]; moz.fails = 0;
+  moz.cur = moz.list[moz.idx % moz.list.length]; moz.fails = 0; moz.lock = false;
   $('mozEm').textContent = moz.cur.em || ''; $('mozWord').textContent = moz.cur.pl; $('mozInput').value = ''; $('mozFeed').hidden = true;
   $('mozHelp').hidden = true; $('mozGiveUp').hidden = true;
   renderProg('mozProg', Array(moz.ok).fill(true), MOZ_NEED);
@@ -998,11 +996,12 @@ function mozHelp(level) {
   el.innerHTML = level >= 2 ? `Odpowiedź: <b>${esc(a)}</b> — przepisz ją.` : 'Podpowiedź: <b>' + esc(a.split('').map((ch, i) => i === 0 || ch === ' ' || ch === "'" ? ch : '_').join(' ')) + '</b>';
 }
 function submitMoz() {
-  if (!moz) return;
+  if (!moz || moz.lock) return;      // lock: drugi Enter przed następnym słówkiem nie zalicza tego samego
   const u = normEN($('mozInput').value); if (!u) return;
   const ok = answersOf(moz.cur.en).has(u), fb = $('mozFeed'); fb.hidden = false;
   if (ok) {
-    moz.ok++; correctTotal++; speak(cleanEN(moz.cur.en), false, true); addScore(5); SFX.good();
+    moz.ok++; moz.lock = true; if (moz.fails < 4) correctTotal++;   // po pokazaniu odpowiedzi (4 błędy) bez XP
+    speak(cleanEN(moz.cur.en), false, true); addScore(5); SFX.good();
     fb.textContent = '✅ Dobrze!'; fb.style.color = '#8affc0';
     renderProg('mozProg', Array(moz.ok).fill(true), MOZ_NEED);
     if (moz.ok >= MOZ_NEED) { setTimeout(endMoz, 700); return; }
@@ -1071,8 +1070,8 @@ function toMenu(units2) {
 }
 $('unitsBack').onclick = () => { $('unitsView').hidden = true; $('booksView').hidden = false; renderBooks(); };
 
-// ---------- podgląd do testów (konsola) ----------
-WB.dbg = {
+// ---------- podgląd do testów (konsola) — tylko na adresie testowym (gra daje XP) ----------
+if (/(^|\.)localhost$/.test(location.hostname)) WB.dbg = {
   cam(yaw, pitch, dist) { if (yaw != null) camYaw = yaw; if (pitch != null) camPitch = pitch; if (dist != null) camDist = camDistT = dist; },
   state() { return { running, paused, score, correctTotal, unitIdx, map: mission && mission.theme.key, target: mission && mission.target && mission.target.pl,
     bubbles: bubbles.filter(b => b.alive).map(b => cleanEN(b.w.en)), quiz: !!(marker && marker.on), betty: betty.pos.toArray().map(v => +v.toFixed(2)), model: !!betty.model,
@@ -1080,6 +1079,7 @@ WB.dbg = {
     animals: animals.length, mosquitoes: mosquitoes.length, colliders: W && W.colliders.length, tris: renderer.info.render.triangles, calls: renderer.info.render.calls }; },
   tp(x, z) { betty.pos.x = x; betty.pos.z = z; betty.pos.y = Math.max(W.H(x, z), 0); },
   goTarget() { const b = targetBubble(); if (b) { betty.pos.copy(b.g.position); betty.pos.y -= 0.45; } return !!b; },
+  goWrong() { const b = bubbles.find(q => q.alive && mission && q.w !== mission.target); if (b) { b.cool = 0; betty.pos.copy(b.g.position); betty.pos.y -= 0.45; } return !!b; },
   goQuiz() { if (marker) { betty.pos.set(marker.x + 3, Math.max(W.H(marker.x + 3, marker.z), 0), marker.z); } },
   mozNear() { const m = mosquitoes[0]; if (m) m.g.position.set(betty.pos.x + 3, betty.pos.y + 1, betty.pos.z); betty.cooldown = 0; m.cool = 0; },
   fly(v) { betty.flyLock = !!v; },
