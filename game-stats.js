@@ -48,6 +48,7 @@
     crossing:    { n: 'Przejście',          i: '🚦' },
     alien:       { n: 'Inwazja obcych',     i: '🛸' },
     grammarcity: { n: 'Grammar City',       i: '🏙️' },
+    worldofbugs: { n: 'The World of Bugs',  i: '🐞' },
     pizza:       { n: 'Pizza Chef',         i: '🍕' },
     superguy:    { n: 'Labirynt',           i: '👾' },
     whackamole:  { n: 'Grzmotek',           i: '🔨' },
@@ -101,7 +102,8 @@
     'gra-planszowa.html':  ['planszowa',   () => score,        () => correctCount],
     'waz.html':            ['waz',         () => score,        () => correctCount],
     'tracing.html':        ['tracing',     () => score,        () => correctCount],   // tylko tryb gry ?play=1 (niżej)
-    'grammar-city':        ['grammarcity', () => window.GC_STATS_XP()]
+    'grammar-city':        ['grammarcity', () => window.GC_STATS_XP()],
+    'world-of-bugs':       ['worldofbugs', () => window.WOB_STATS.score, () => window.WOB_STATS.correct]
   };
 
   const num = (fn) => {
@@ -384,8 +386,8 @@
 
   // Samodzielne pliki gier — start automatycznie po załadowaniu strony.
   const path = location.pathname;
-  let file = path.includes('/grammar-city/') ? 'grammar-city' : (path.split('/').pop() || '');
-  if (file && file !== 'grammar-city' && file.indexOf('.') < 0) file += '.html';   // Vercel: /car-racer
+  let file = path.includes('/grammar-city/') ? 'grammar-city' : path.includes('/world-of-bugs/') ? 'world-of-bugs' : (path.split('/').pop() || '');
+  if (file && file !== 'grammar-city' && file !== 'world-of-bugs' && file.indexOf('.') < 0) file += '.html';   // Vercel: /car-racer
   let page = PAGES[file];
   // ✍️ tracing.html: wydruk (bez ?play=1) bez blokady, filtra 🙈 i licznika — tylko tryb gry na ekranie.
   if (file === 'tracing.html' && new URLSearchParams(location.search).get('play') !== '1') page = null;
@@ -417,7 +419,7 @@
   function showGate(st) {
     const p = new URLSearchParams(location.search);
     const book = p.get('book'), unit = p.get('unit');
-    const root = file === 'grammar-city' ? '../' : '';
+    const root = (file === 'grammar-city' || file === 'world-of-bugs') ? '../' : '';
     const back = root + 'app.html' + (book ? '#/book/' + encodeURIComponent(book) + (unit && unit !== 'all' ? '/' + encodeURIComponent(unit) : '') : '');
     const ov = document.createElement('div');
     ov.id = 'sfGameGate';

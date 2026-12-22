@@ -5,7 +5,7 @@
 //  cache-first dla fontow i CDN. Nowy SW czeka na zgode klienta
 //  (postMessage SKIP_WAITING) — pokaz banera "Nowa wersja dostepna".
 // ═══════════════════════════════════════════════════════
-const CACHE_NAME = 'sowie-fiszki-v1.321';
+const CACHE_NAME = 'sowie-fiszki-v1.322';
 // 📶 Dane do nauki offline (zdania z luką contexts/*.json) — osobna pamięć, która zostaje po aktualizacji
 // wersji (activate kasuje tylko stare „sowie-fiszki-…”). Zawsze najpierw sieć, kopia tylko bez internetu.
 const DATA_CACHE = 'sf-data-v1';
@@ -57,6 +57,8 @@ const PRECACHE_ASSETS = [
   './at_in_on.html',
   './world-of-bugs/index.html',
   './world-of-bugs/game.js',
+  './world-of-bugs/wob-world.js',
+  './world-of-bugs/wob-animals.js',
   './penpal/index.html',
   './penpal/admin.html',
   './penpal/assets/style.css',

@@ -1,609 +1,1103 @@
-/* The World of Bugs — gra 3D (Three.js r128).
-   Sekwencyjne, tematyczne mapy: 1 Unit = 1 mapa = 1 misja (quiz PL→EN).
-   Betty (biedronka) chodzi/lata · zwierzęta z dialogami · Dzikie Komary · punkty.
-   Słownictwo z ../data.js (const BOOKS): joinbugsteam1 / bugsteam2 / bugsteam3. */
+/* The World of Bugs — gra 3D (three.js r160, moduły: wob-world.js, wob-animals.js).
+   1 Unit = 1 mapa: Betty (biedronka, model models/betty.glb) zbiera 6 baniek ze słówkami
+   (na górze polskie słowo → wleć w bańkę z angielskim), potem quiz przy 📚. Zwierzęta z dialogami,
+   Dzikie Komary (gonią — wpisz 3 słówka, żeby uciec), gwiazdki i zapis postępu na urządzeniu.
+   Słownictwo z ../data.js (BOOKS): joinbugsteam1 / bugsteam2 / bugsteam3. */
 (function () {
 'use strict';
-const T = window.THREE;
+const T = window.THREE, WB = window.WOB;
 const $ = id => document.getElementById(id);
-const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
-const rand = (a,b)=>a+Math.random()*(b-a);
-const pick = arr=>arr[Math.floor(Math.random()*arr.length)];
+if (!T || !WB || !WB.buildWorld) { const l = $('loading'); if (l) l.textContent = '😕 Nie udało się wczytać gry. Odśwież stronę.'; return; }
+const { clamp, rand, pick, smooth } = WB.U;
+const MAPR = WB.MAPR;
+const LOW = WB.LOW = matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) < 560 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+const FLY_H = 4.4, BUBBLES = 6;
+const SUN_DIR = new T.Vector3(0.5, 0.78, 0.38).normalize();
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const MAPR = 58;               // połowa boku kwadratowej mapy
-
-// ---------- zwierzęta + dialogi ----------
-const ANIMALS = {
-  lion:{em:'🦁',name:'Lion',color:0xd9a441,kind:'cat',lines:[['I am a lion, the king of the savanna.','Jestem lwem, królem sawanny.'],['I live in a group called a pride.','Żyję w grupie zwanej stadem.']]},
-  giraffe:{em:'🦒',name:'Giraffe',color:0xe0b24a,kind:'tall',lines:[['I am a giraffe. I have a very long neck.','Jestem żyrafą. Mam bardzo długą szyję.'],['I eat leaves from tall trees.','Jem liście z wysokich drzew.']]},
-  zebra:{em:'🦓',name:'Zebra',color:0xeeeeee,kind:'horse',lines:[['I am a zebra. I have black and white stripes.','Jestem zebrą. Mam czarno-białe paski.'],['Every zebra has different stripes.','Każda zebra ma inne paski.']]},
-  elephant:{em:'🐘',name:'Elephant',color:0x9aa0a6,kind:'big',lines:[['I am an elephant. I am very big.','Jestem słoniem. Jestem bardzo duży.'],['I use my long trunk to drink water.','Używam długiej trąby, żeby pić wodę.']]},
-  cheetah:{em:'🐆',name:'Cheetah',color:0xe4c25a,kind:'cat',lines:[['I am a cheetah, the fastest animal on land.','Jestem gepardem, najszybszym zwierzęciem na lądzie.'],['I can run 100 km/h!','Umiem biec 100 km/h!']]},
-  rhino:{em:'🦏',name:'Rhino',color:0x9098a0,kind:'big',lines:[['I am a rhino. I have a big horn.','Jestem nosorożcem. Mam wielki róg.'],['I eat grass and I love mud.','Jem trawę i uwielbiam błoto.']]},
-  gorilla:{em:'🦍',name:'Gorilla',color:0x3a3a3a,kind:'cat',lines:[['I am a gorilla. I live in the jungle.','Jestem gorylem. Mieszkam w dżungli.'],['I am very strong and I eat fruit.','Jestem bardzo silny i jem owoce.']]},
-  monkey:{em:'🐒',name:'Monkey',color:0x8a5a2b,kind:'small',lines:[['I am a monkey. I can climb trees.','Jestem małpą. Umiem wspinać się po drzewach.'],['I love bananas!','Uwielbiam banany!']]},
-  tiger:{em:'🐅',name:'Tiger',color:0xe08a2b,kind:'cat',lines:[['I am a tiger with orange fur and black stripes.','Jestem tygrysem o pomarańczowym futrze w czarne paski.'],['I am a big cat and a great swimmer.','Jestem wielkim kotem i świetnie pływam.']]},
-  crocodile:{em:'🐊',name:'Crocodile',color:0x3f6f3a,kind:'croc',lines:[['I am a crocodile. I live in the water.','Jestem krokodylem. Mieszkam w wodzie.'],['I have very sharp teeth!','Mam bardzo ostre zęby!']]},
-  whale:{em:'🐋',name:'Whale',color:0x3a6fae,kind:'fish',lines:[['I am a whale, the biggest animal in the sea.','Jestem wielorybem, największym zwierzęciem w morzu.'],['I breathe air at the surface.','Oddycham powietrzem na powierzchni.']]},
-  shark:{em:'🦈',name:'Shark',color:0x6f8fa6,kind:'fish',lines:[['I am a shark. I have many sharp teeth.','Jestem rekinem. Mam wiele ostrych zębów.'],['I am a very good hunter.','Jestem bardzo dobrym myśliwym.']]},
-  fish:{em:'🐟',name:'Fish',color:0x4fb3d9,kind:'fish',lines:[['I am a fish. I swim in big groups.','Jestem rybą. Pływam w ławicach.'],['I breathe with my gills.','Oddycham skrzelami.']]},
-  lizard:{em:'🦎',name:'Lizard',color:0x6fae4a,kind:'small',lines:[['I am a lizard. I like warm rocks in the sun.','Jestem jaszczurką. Lubię ciepłe kamienie w słońcu.'],['I can run very fast!','Umiem bardzo szybko biegać!']]},
-  snake:{em:'🐍',name:'Snake',color:0x6a9b3a,kind:'snake',lines:[['I am a snake. I have no legs.','Jestem wężem. Nie mam nóg.'],['I move by sliding on the ground.','Poruszam się, ślizgając po ziemi.']]},
-  camel:{em:'🐫',name:'Camel',color:0xcaa066,kind:'big',lines:[['I am a camel. I live in the desert.','Jestem wielbłądem. Mieszkam na pustyni.'],['I can go a long time without water.','Mogę długo wytrzymać bez wody.']]},
-  rabbit:{em:'🐰',name:'Rabbit',color:0xd8d2c8,kind:'small',lines:[['I am a rabbit. I have long ears.','Jestem królikiem. Mam długie uszy.'],['I love carrots and I can jump high.','Uwielbiam marchewki i wysoko skaczę.']]},
-  frog:{em:'🐸',name:'Frog',color:0x4fae5a,kind:'small',lines:[['I am a frog. I live near the water.','Jestem żabą. Mieszkam przy wodzie.'],['I catch flies with my long tongue.','Łapię muchy długim językiem.']]},
-  bird:{em:'🐦',name:'Bird',color:0x5aa0e0,kind:'small',lines:[['I am a bird. I can fly in the sky.','Jestem ptakiem. Umiem latać po niebie.'],['I build a nest and I sing.','Buduję gniazdo i śpiewam.']]},
-  crab:{em:'🦀',name:'Crab',color:0xe0503a,kind:'small',lines:[['I am a crab. I live on the beach.','Jestem krabem. Mieszkam na plaży.'],['I walk sideways!','Chodzę bokiem!']]},
-};
-const WATER_KEYS = { whale:1, shark:1, fish:1 };
-
-// ---------- tematy map (kolejno wg Unitów) ----------
-const THEMES = [
-  { name:'Sawanna',      decor:'savanna', sky:0xbfe6ff, ground:0xcaa64e,
-    water:{x0:18,x1:50,z0:-18,z1:18,color:0x2f8fc9},
-    animals:{ lion:2, zebra:3, giraffe:2, elephant:1, cheetah:2 } },
-  { name:'Pustynia',     decor:'desert',  sky:0xffe6b0, ground:0xe4c483, water:null,
-    animals:{ lizard:5, snake:3, camel:2 } },
-  { name:'Łąka i rzeka', decor:'meadow',  sky:0xd0efff, ground:0x67bf46,
-    water:{x0:-50,x1:-30,z0:-MAPR,z1:MAPR,color:0x3f9fd0},
-    animals:{ rabbit:4, frog:3, bird:4, fish:3 } },
-  { name:'Dżungla',      decor:'jungle',  sky:0x9fd8c0, ground:0x2f7d3a, water:null,
-    animals:{ gorilla:1, monkey:3, tiger:2, snake:2, bird:3 } },
-  { name:'Miasto',       decor:'city',    sky:0xbcd0e0, ground:0x8b9199, water:null,
-    animals:{ bird:6, rabbit:2, monkey:1 } },
-  { name:'Plaża i morze',decor:'beach',   sky:0x8fd3ff, ground:0xe8d59a,
-    water:{x0:-6,x1:MAPR,z0:-MAPR,z1:MAPR,color:0x2f9fd9},
-    animals:{ whale:1, shark:2, fish:5, crab:3 } },
+// ---------- podręczniki ----------
+const BOOK_DEFS = [
+  { id: 'joinbugsteam1', lv: 'Bugs Team 1', em: '🐛', cls: 'b1', desc: 'Szkoła, zabawki, jedzenie, rodzina, zwierzęta…' },
+  { id: 'bugsteam2', lv: 'Bugs Team 2', em: '🐝', cls: 'b2', desc: 'Ubrania, dom, czynności, miasto…' },
+  { id: 'bugsteam3', lv: 'Bugs Team 3', em: '🦋', cls: 'b3', desc: 'Zwierzęta, przyroda, przymiotniki…' },
 ];
+const EMO = /\p{Extended_Pictographic}/u;
+function wordObj(w) {
+  const e = w[2];
+  const em = (typeof e === 'string' && e.length <= 14 && EMO.test(e) && !/[a-ząćęłńóśźż]{2}/i.test(e)) ? e : '';
+  return { pl: String(w[0]).trim(), en: String(w[1]).trim(), em };
+}
+function unitKeysOf(b) { return Object.keys(b.units || {}).filter(k => /^unit\d+$/.test(k)).sort((a, c) => (+a.slice(4)) - (+c.slice(4))); }
+function unitWords(b, uk) { return ((b.units[uk] || {}).words || []).filter(w => w && w[0] && w[1]).map(wordObj); }
+// angielski do wyświetlania: pierwszy wariant (/); zdania (z . ? !) zostają w całości
+function cleanEN(en) { let s = String(en || '').split('/')[0].trim(); if (!/[.?!]/.test(s) && s.includes(',')) s = s.split(',')[0].trim(); return s; }
+function normEN(s) { return String(s || '').toLowerCase().replace(/[’`´]/g, "'").replace(/[.!?,;:"]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(a|an|the|to) /, ''); }
+function answersOf(en) {
+  const out = new Set(), raw = String(en || ''), sentence = /[.?!]/.test(raw);
+  for (const a of raw.split('/')) {
+    const parts = sentence ? [a] : a.split(',').concat([a]);
+    for (const p of parts) for (const v of [p, p.replace(/\([^)]*\)/g, ' '), p.replace(/[()]/g, '')]) { const n = normEN(v); if (n) out.add(n); }
+  }
+  return out;
+}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-// ---------- Three.js ----------
-let renderer, scene, camera, sun;
-const clock = new T.Clock();
-let running=false, book=null;
-let units=[], unitIdx=0, mission=null;   // aktualna misja
-let animals=[], mosquitoes=[], worldGroup=null, marker=null;
-const key = {};
-let camYaw=0, camPitch=0.55, camDist=11, flyHeld=false;
-let paused=false;
-let score=0, combo=0;
-const talked = new Set();
-const betty = { g:null, pos:new T.Vector3(0,0.7,MAPR-12), vel:new T.Vector3(), yaw:0, flying:false, wingPhase:0, walkPhase:0, cooldown:0, wL:null, wR:null, legs:[], label:null };
-let interactTarget=null;
-
-function initThree(){
-  renderer=new T.WebGLRenderer({canvas:$('game'),antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
-  renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap;
-  scene=new T.Scene(); scene.background=new T.Color(0x9fd8ff); scene.fog=new T.Fog(0xbfe6ff,90,240);
-  camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,0.1,600);
-  scene.add(new T.HemisphereLight(0xffffff,0x557045,0.95));
-  sun=new T.DirectionalLight(0xfff3d0,0.9); sun.position.set(40,90,30); sun.castShadow=true;
-  sun.shadow.mapSize.set(1024,1024); const sc=sun.shadow.camera; sc.left=-70;sc.right=70;sc.top=70;sc.bottom=-70;sc.near=5;sc.far=260;
-  scene.add(sun); scene.add(sun.target);
-  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+// ---------- postęp (gwiazdki) na urządzeniu ----------
+function login() { try { return sessionStorage.getItem('fiszki_user') || localStorage.getItem('fiszki_user_persist') || ''; } catch (e) { return ''; } }
+const progKey = () => 'wob_progress_v2_' + (login() || 'guest');
+function loadProg() { try { return JSON.parse(localStorage.getItem(progKey()) || '{}') || {}; } catch (e) { return {}; } }
+function saveStars(bookId, uk, stars) {
+  const p = loadProg(); p[bookId] = p[bookId] || {};
+  if ((p[bookId][uk] || 0) < stars) p[bookId][uk] = stars;
+  try { localStorage.setItem(progKey(), JSON.stringify(p)); } catch (e) {}
 }
 
-// ---------- label sprite (emoji + nazwa) ----------
-function makeLabel(text, sub){
-  const c=document.createElement('canvas'); c.width=256; c.height=128; const g=c.getContext('2d');
-  g.font='84px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,128,sub?52:64);
-  if(sub){ g.font='700 30px Nunito, system-ui'; g.fillStyle='#fff'; g.strokeStyle='#0009'; g.lineWidth=6; g.strokeText(sub,128,104); g.fillText(sub,128,104); }
-  const tex=new T.CanvasTexture(c); tex.anisotropy=4;
-  const sp=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false})); sp.scale.set(3.2,1.6,1); return sp;
+// ---------- stan ----------
+let renderer, scene, camera, sun, hemi, sky = null, envRT = null, pmrem;
+let W = null, book = null, units = [], unitIdx = 0, mission = null;
+let animals = [], mosquitoes = [], bubbles = [], marker = null, arrow = null, pollen = null;
+let running = false, paused = false, score = 0, combo = 0, correctTotal = 0, gameT = 0;
+const talked = new Set();
+window.WOB_STATS = { get score() { return score; }, get correct() { return correctTotal; } };   // game-stats.js
+const clock = new T.Clock();
+const key = {};
+let camYaw = 0, camPitch = 0.4, camDist = 10, camDistT = 10;
+const camTarget = new T.Vector3();
+const tmpV = new T.Vector3();
+
+// ---------- renderer ----------
+function initThree() {
+  renderer = new T.WebGLRenderer({ canvas: $('game'), antialias: !(LOW && devicePixelRatio >= 2), powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 1.4 : 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  scene = new T.Scene();
+  camera = new T.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 1200);
+  hemi = new T.HemisphereLight(0xdfeeff, 0x6b6a4c, 0.7); scene.add(hemi);
+  sun = new T.DirectionalLight(0xfff1d6, 3.0); sun.castShadow = true;
+  const S = LOW ? 1024 : 2048; sun.shadow.mapSize.set(S, S);
+  const sc = sun.shadow.camera; sc.left = -36; sc.right = 36; sc.top = 36; sc.bottom = -36; sc.near = 1; sc.far = 220;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+  scene.add(sun, sun.target);
+  pmrem = new T.PMREMGenerator(renderer);
+  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); sizeMini(); });
+}
+function setAtmosphere(th) {
+  if (sky) { scene.remove(sky); sky.geometry.dispose(); sky.material.dispose(); }
+  sky = WB.makeSky(th.sky, SUN_DIR); scene.add(sky);
+  scene.fog = new T.Fog(th.sky.hor, th.fog[0], th.fog[1]);
+  scene.background = new T.Color(th.sky.hor);
+  renderer.toneMappingExposure = th.exposure || 1;
+  hemi.color.set(th.sky.hor).lerp(new T.Color(0xffffff), 0.4); hemi.groundColor.set(th.ground.b).multiplyScalar(0.55);
+  sun.color.set(th.sky.sun || 0xfff1d6);
+  // mapa otoczenia (odbicia w pancerzu Betty, wodzie i bańkach)
+  if (envRT) { envRT.dispose(); envRT = null; }
+  const es = new T.Scene(), sk = WB.makeSky(th.sky, SUN_DIR); es.add(sk);
+  const gnd = new T.Mesh(new T.CircleGeometry(400, 24), new T.MeshBasicMaterial({ color: th.ground.a })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -30; es.add(gnd);
+  envRT = pmrem.fromScene(es, 0, 0.1, 1000); scene.environment = envRT.texture;
+  sk.geometry.dispose(); sk.material.dispose(); gnd.geometry.dispose(); gnd.material.dispose();
+}
+
+// ---------- napisy (sprite) ----------
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function wrapText(s, max) {
+  if (s.length <= max) return [s];
+  const words = s.split(' '); let best = [s], bd = 1e9;
+  for (let i = 1; i < words.length; i++) { const a = words.slice(0, i).join(' '), b = words.slice(i).join(' '), d = Math.abs(a.length - b.length); if (d < bd) { bd = d; best = [a, b]; } }
+  return best;
+}
+function textSprite(text, o) {
+  o = o || {};
+  const fs = o.fs || 58, pad = fs * 0.5, font = `800 ${fs}px Nunito, system-ui, sans-serif`;
+  const c = document.createElement('canvas'), g = c.getContext('2d'); g.font = font;
+  const lines = wrapText(String(text), o.max || 20), lh = fs * 1.2;
+  const w = Math.min(1600, Math.ceil(Math.max(...lines.map(l => g.measureText(l).width)) + pad * 2)), h = Math.ceil(lines.length * lh + pad * 1.1);
+  c.width = w; c.height = h; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (o.bg !== false) { roundRect(g, 4, 4, w - 8, h - 8, Math.min(h / 2 - 4, 46)); g.fillStyle = o.bg || 'rgba(8,30,44,.8)'; g.fill(); g.lineWidth = 6; g.strokeStyle = o.border || 'rgba(143,232,255,.95)'; g.stroke(); }
+  else { g.lineWidth = 10; g.strokeStyle = 'rgba(0,0,0,.55)'; lines.forEach((l, i) => g.strokeText(l, w / 2, pad * 0.55 + lh * (i + 0.5))); }
+  g.fillStyle = o.color || '#fff'; lines.forEach((l, i) => g.fillText(l, w / 2, pad * 0.55 + lh * (i + 0.5)));
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  const hh = (o.h || 0.75) * (h / (lh + pad * 1.1)); sp.scale.set(hh * w / h, hh, 1); sp.renderOrder = 5;
+  return sp;
 }
 
 // ---------- Betty ----------
-function buildBetty(){
-  const g=new T.Group();
-  const red=new T.MeshLambertMaterial({color:0xe8382f}), black=new T.MeshLambertMaterial({color:0x161616});
-  const body=new T.Mesh(new T.SphereGeometry(0.9,20,16,0,Math.PI*2,0,Math.PI*0.62),red); body.scale.set(1,0.8,1.15); body.position.y=0.55; body.castShadow=true; g.add(body);
-  const belly=new T.Mesh(new T.SphereGeometry(0.9,16,8,0,Math.PI*2,Math.PI*0.55,Math.PI*0.5),black); belly.scale.set(1,0.8,1.15); belly.position.y=0.55; g.add(belly);
-  const line=new T.Mesh(new T.BoxGeometry(0.06,0.5,1.9),black); line.position.set(0,0.9,0.05); g.add(line);
-  [[0.4,0.5],[-0.4,0.5],[0.55,-0.1],[-0.55,-0.1],[0.35,-0.6],[-0.35,-0.6]].forEach(([sx,sz])=>{const d=new T.Mesh(new T.SphereGeometry(0.17,10,8),black);d.position.set(sx,1.02,sz);d.scale.y=0.5;g.add(d);});
-  const head=new T.Mesh(new T.SphereGeometry(0.42,16,12),black); head.position.set(0,0.72,1.02); head.castShadow=true; g.add(head);
-  for(const s of[-1,1]){const e=new T.Mesh(new T.SphereGeometry(0.11,10,8),new T.MeshLambertMaterial({color:0xffffff}));e.position.set(s*0.17,0.85,1.34);g.add(e);const p=new T.Mesh(new T.SphereGeometry(0.05,8,6),black);p.position.set(s*0.17,0.85,1.42);g.add(p);}
-  for(const s of[-1,1]){const a=new T.Mesh(new T.CylinderGeometry(0.03,0.03,0.5,6),black);a.position.set(s*0.15,1.05,1.18);a.rotation.set(-0.5,0,s*0.25);g.add(a);const tip=new T.Mesh(new T.SphereGeometry(0.09,8,6),black);tip.position.set(s*0.24,1.28,1.32);g.add(tip);}
-  const wm=new T.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:0.55});
-  const mkWing=(s)=>{const w=new T.Mesh(new T.SphereGeometry(0.8,12,8,0,Math.PI,0,Math.PI),wm);w.scale.set(0.6,0.15,1);const pv=new T.Group();pv.position.set(s*0.15,1.0,0.1);pv.add(w);w.position.set(s*0.5,0,-0.2);g.add(pv);return pv;};
-  betty.wL=mkWing(-1); betty.wR=mkWing(1);
-  betty.legs=[]; const legPos=[[-0.55,1.0],[-0.6,0],[-0.55,-1.0],[0.55,1.0],[0.6,0],[0.55,-1.0]];
-  legPos.forEach(([lx,lz])=>{const pv=new T.Group();pv.position.set(lx*0.55,0.35,lz*0.5);const l=new T.Mesh(new T.CylinderGeometry(0.05,0.04,0.6,6),black);l.position.y=-0.3;pv.add(l);g.add(pv);betty.legs.push(pv);});
-  const lab=makeLabel('🐞','Betty'); lab.position.set(0,2.4,0); lab.scale.set(2.4,1.2,1); g.add(lab); betty.label=lab;
-  scene.add(g); betty.g=g;
+const betty = { root: null, tilt: null, holder: null, pos: new T.Vector3(), vel: new T.Vector3(), yaw: 0, prevYaw: 0, fly: 0, flyHeld: false, flyLock: false,
+  walkPh: 0, cooldown: 0, elytra: [], wings: [], mixer: null, legs: [], ants: [], model: null, fallback: null };
+const B_S = 0.72, B_LIFT = 0.3;     // skala modelu, uniesienie ciała na nogach (jednostki modelu)
+const IDQ = new T.Quaternion();
+function seg(mat, r, len, a, d) {
+  const m = new T.Mesh(SEG_GEO, mat), dir = d.clone().normalize();
+  m.scale.set(r, len, r); m.position.copy(a).addScaledVector(dir, len / 2); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir); m.castShadow = true; return m;
 }
-
-// ---------- świat / dekoracje ----------
-function tree(group,x,z,h,r,col,trunkCol){
-  const gr=new T.Group();
-  const tr=new T.Mesh(new T.CylinderGeometry(h*0.09,h*0.13,h,7),new T.MeshLambertMaterial({color:trunkCol||0x6b4a2b})); tr.position.y=h/2; tr.castShadow=true; gr.add(tr);
-  const can=new T.Mesh(new T.SphereGeometry(r,10,8),new T.MeshLambertMaterial({color:col})); can.position.y=h+r*0.6; can.scale.y=0.9; can.castShadow=true; gr.add(can);
-  gr.position.set(x,0,z); group.add(gr);
-}
-function inWater(theme,x,z){ const w=theme.water; return w && x>=w.x0 && x<=w.x1 && z>=w.z0 && z<=w.z1; }
-function randLand(theme){ for(let i=0;i<40;i++){ const x=rand(-MAPR+6,MAPR-6),z=rand(-MAPR+6,MAPR-6); if(!inWater(theme,x,z)) return {x,z}; } return {x:0,z:0}; }
-function randWater(theme){ const w=theme.water; return { x:rand(w.x0+2,w.x1-2), z:rand(Math.max(w.z0,-MAPR+4),Math.min(w.z1,MAPR-4)) }; }
-
-function buildWorld(theme){
-  if(worldGroup){ scene.remove(worldGroup); disposeGroup(worldGroup); }
-  worldGroup=new T.Group(); scene.add(worldGroup);
-  scene.background.set(theme.sky); scene.fog.color.set(theme.sky);
-  // podłoże
-  const ground=new T.Mesh(new T.PlaneGeometry(MAPR*2,MAPR*2),new T.MeshLambertMaterial({color:theme.ground}));
-  ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; worldGroup.add(ground);
-  // woda
-  if(theme.water){ const w=theme.water; const wm=new T.Mesh(new T.PlaneGeometry(w.x1-w.x0,w.z1-w.z0),new T.MeshLambertMaterial({color:theme.water.color,transparent:true,opacity:0.75}));
-    wm.rotation.x=-Math.PI/2; wm.position.set((w.x0+w.x1)/2,0.12,(w.z0+w.z1)/2); worldGroup.add(wm); }
-  // granica
-  const edge=new T.MeshLambertMaterial({color:0x2b4a35}); const eh=2.4;
-  const strip=(w,d,x,z)=>{const e=new T.Mesh(new T.BoxGeometry(w,eh,d),edge);e.position.set(x,eh/2,z);worldGroup.add(e);};
-  strip(MAPR*2,1.2,0,-MAPR); strip(MAPR*2,1.2,0,MAPR); strip(1.2,MAPR*2,-MAPR,0); strip(1.2,MAPR*2,MAPR,0);
-  decorTheme(theme);
-}
-function decorTheme(theme){
-  const G=worldGroup, rl=()=>randLand(theme);
-  const d=theme.decor;
-  if(d==='savanna'){
-    for(let i=0;i<12;i++){const p=rl();const gr=new T.Group();const tr=new T.Mesh(new T.CylinderGeometry(0.25,0.4,5,7),new T.MeshLambertMaterial({color:0x7a5a34}));tr.position.y=2.5;tr.castShadow=true;gr.add(tr);const can=new T.Mesh(new T.CylinderGeometry(3.4,3.4,0.7,12),new T.MeshLambertMaterial({color:0x5f7d3a}));can.position.y=5.2;can.castShadow=true;gr.add(can);gr.position.set(p.x,0,p.z);G.add(gr);}
-    for(let i=0;i<50;i++){const p=rl();const g=new T.Mesh(new T.ConeGeometry(0.28,1,5),new T.MeshLambertMaterial({color:0xb8a24e}));g.position.set(p.x,0.5,p.z);G.add(g);}
-  } else if(d==='desert'){
-    for(let i=0;i<12;i++){const p=rl();const dn=new T.Mesh(new T.SphereGeometry(rand(4,8),12,6,0,Math.PI*2,0,Math.PI/2),new T.MeshLambertMaterial({color:0xdcb877}));dn.position.set(p.x,0,p.z);dn.scale.y=0.26;G.add(dn);}
-    for(let i=0;i<12;i++){const p=rl();const gr=new T.Group();const b1=new T.Mesh(new T.CylinderGeometry(0.35,0.4,2.6,8),new T.MeshLambertMaterial({color:0x3f8b4a}));b1.position.y=1.3;b1.castShadow=true;gr.add(b1);const arm=new T.Mesh(new T.CylinderGeometry(0.2,0.22,1.1,7),new T.MeshLambertMaterial({color:0x3f8b4a}));arm.position.set(0.5,1.6,0);arm.rotation.z=-0.5;gr.add(arm);gr.position.set(p.x,0,p.z);G.add(gr);}
-    for(let i=0;i<10;i++){const p=rl();const r=new T.Mesh(new T.DodecahedronGeometry(rand(0.6,1.4)),new T.MeshLambertMaterial({color:0xc9a06a}));r.position.set(p.x,0.4,p.z);G.add(r);}
-  } else if(d==='meadow'){
-    for(let i=0;i<14;i++){const p=rl();tree(G,p.x,p.z,rand(4,7),rand(1.8,3),pick([0x3fae4f,0x54c063,0x2f9b45]));}
-    for(let i=0;i<70;i++){const p=rl();const c=new T.Mesh(new T.SphereGeometry(0.18,6,5),new T.MeshLambertMaterial({color:pick([0xff6b9d,0xffe14a,0xff9d3a,0xffffff,0xb07dff])}));c.position.set(p.x,0.5,p.z);G.add(c);const st=new T.Mesh(new T.CylinderGeometry(0.02,0.02,0.5,4),new T.MeshLambertMaterial({color:0x2f8b3a}));st.position.set(p.x,0.25,p.z);G.add(st);}
-    for(let i=0;i<18;i++){const p=rl();const r=new T.Mesh(new T.DodecahedronGeometry(rand(0.4,0.9)),new T.MeshLambertMaterial({color:0x8a9090}));r.position.set(p.x,0.3,p.z);G.add(r);}
-  } else if(d==='jungle'){
-    for(let i=0;i<30;i++){const p=rl();tree(G,p.x,p.z,rand(6,11),rand(2.6,4),pick([0x1f7a34,0x2e8b3f,0x176b2c]));}
-    for(let i=0;i<20;i++){const p=rl();const b=new T.Mesh(new T.SphereGeometry(rand(0.9,1.6),8,6),new T.MeshLambertMaterial({color:0x2f9b45}));b.position.set(p.x,0.6,p.z);b.castShadow=true;G.add(b);}
-  } else if(d==='city'){
-    // trawniki
-    for(let i=0;i<8;i++){const p=rl();const gr=new T.Mesh(new T.PlaneGeometry(rand(6,12),rand(6,12)),new T.MeshLambertMaterial({color:0x4f8b45}));gr.rotation.x=-Math.PI/2;gr.position.set(p.x,0.02,p.z);G.add(gr);}
-    for(let i=0;i<26;i++){const p=rl();const h=rand(6,26),w=rand(4,7);const col=pick([0xcdd6e0,0x9fb0c0,0xb9c2cc,0x8fa0b0,0xd8cbb0]);
-      const b=new T.Mesh(new T.BoxGeometry(w,h,w),new T.MeshLambertMaterial({color:col}));b.position.set(p.x,h/2,p.z);b.castShadow=true;G.add(b);
-      const roof=new T.Mesh(new T.BoxGeometry(w*0.5,0.6,w*0.5),new T.MeshLambertMaterial({color:0x556}));roof.position.set(p.x,h+0.3,p.z);G.add(roof);}
-    for(let i=0;i<12;i++){const p=rl();const post=new T.Mesh(new T.CylinderGeometry(0.08,0.12,4,6),new T.MeshLambertMaterial({color:0x333}));post.position.set(p.x,2,p.z);G.add(post);const lamp=new T.Mesh(new T.SphereGeometry(0.25,8,6),new T.MeshLambertMaterial({color:0xffe9a0}));lamp.position.set(p.x,4,p.z);G.add(lamp);}
-  } else if(d==='beach'){
-    for(let i=0;i<10;i++){const p=randLand(theme);const gr=new T.Group();const tr=new T.Mesh(new T.CylinderGeometry(0.18,0.28,6,7),new T.MeshLambertMaterial({color:0x9a6b3a}));tr.position.y=3;tr.rotation.z=rand(-0.15,0.15);tr.castShadow=true;gr.add(tr);for(let k=0;k<5;k++){const lf=new T.Mesh(new T.ConeGeometry(0.4,2.4,4),new T.MeshLambertMaterial({color:0x3fae4f}));lf.position.set(0,6,0);lf.rotation.set(1.1,k*1.26,0);gr.add(lf);}gr.position.set(p.x,0,p.z);G.add(gr);}
-    for(let i=0;i<16;i++){const p=randLand(theme);const s=new T.Mesh(new T.SphereGeometry(rand(0.2,0.5),6,5),new T.MeshLambertMaterial({color:0xf0e0b0}));s.position.set(p.x,0.2,p.z);G.add(s);}
-    for(let i=0;i<8;i++){const w=theme.water;const st=new T.Mesh(new T.ConeGeometry(0.4,0.15,5),new T.MeshLambertMaterial({color:0xff8a4a}));st.rotation.x=-Math.PI/2;st.position.set(rand(w.x0,w.x1),0.14,rand(-MAPR+4,MAPR-4));G.add(st);}
+const SEG_GEO = new T.CylinderGeometry(1, 0.8, 1, 8);
+function buildBettyRig() {
+  const root = new T.Group(), tilt = new T.Group(), holder = new T.Group();
+  root.add(tilt); tilt.add(holder);
+  holder.rotation.y = Math.PI;                       // w modelu głowa jest w −z, gra patrzy w +z
+  holder.scale.setScalar(B_S); holder.position.y = B_LIFT * B_S;
+  scene.add(root); Object.assign(betty, { root, tilt, holder });
+  const black = new T.MeshStandardMaterial({ color: 0x141214, roughness: 0.38, metalness: 0.1 });
+  // 6 nóg (model ich nie ma) — chód trójpodporowy
+  const SPOTS = [[-1, -0.48], [-1, 0.06], [-1, 0.58], [1, -0.48], [1, 0.06], [1, 0.58]];
+  SPOTS.forEach(([s, z], i) => {
+    const hip = new T.Group(); hip.position.set(s * 0.66, 0.16, z); holder.add(hip);
+    const fz = z < -0.2 ? -0.22 : z > 0.3 ? 0.26 : 0.02;
+    const knee = new T.Vector3(s * 0.32, 0.1, fz * 0.5), foot = new T.Vector3(s * 0.48, -0.16 - B_LIFT, fz);
+    hip.add(seg(black, 0.05, knee.length(), new T.Vector3(), knee));
+    hip.add(seg(black, 0.038, knee.distanceTo(foot), knee, foot.clone().sub(knee)));
+    const toe = new T.Mesh(new T.SphereGeometry(0.05, 8, 6), black); toe.position.copy(foot); hip.add(toe);
+    betty.legs.push({ hip, s, grp: [0, 1, 0, 1, 0, 1][i] });
+  });
+  // czułki z buławkami
+  for (const s of [-1, 1]) {
+    const a = new T.Group(); a.position.set(s * 0.16, 0.47, -1.2); holder.add(a);
+    const p1 = new T.Vector3(s * 0.12, 0.2, -0.24), p2 = new T.Vector3(s * 0.22, 0.24, -0.42);
+    a.add(seg(black, 0.028, p1.length(), new T.Vector3(), p1));
+    a.add(seg(black, 0.024, p1.distanceTo(p2), p1, p2.clone().sub(p1)));
+    const club = new T.Mesh(new T.SphereGeometry(0.06, 10, 8), black); club.scale.set(1, 0.8, 1.5); club.position.copy(p2); a.add(club);
+    betty.ants.push(a);
   }
-  // tabliczka tematu
-  const lab=makeLabel(themeEmoji(theme.decor),theme.name); lab.position.set(0,9,-MAPR+8); lab.scale.set(11,5.5,1); worldGroup.add(lab);
 }
-function themeEmoji(d){ return {savanna:'🦁',desert:'🌵',meadow:'🌸',jungle:'🌴',city:'🏙️',beach:'🏖️'}[d]||'🐞'; }
+function loadBetty() {
+  const done = m => { if (betty.fallback) { betty.holder.remove(betty.fallback); betty.fallback = null; } betty.holder.add(m); betty.model = m; };
+  try {
+    new T.GLTFLoader().load('models/betty.glb', gltf => {
+      const m = gltf.scene;
+      m.traverse(o => {
+        if (!o.isMesh) return;
+        o.castShadow = true;
+        const mat = o.material;
+        if (mat && /vermilion/i.test(mat.name)) o.material = new T.MeshPhysicalMaterial({ color: mat.color, roughness: 0.28, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06, side: T.DoubleSide, envMapIntensity: 1.3 });
+        else if (mat && /silk/i.test(mat.name)) { mat.depthWrite = false; o.castShadow = false; o.renderOrder = 3; }
+        else if (mat && /chitin|obsidian|eyes/i.test(mat.name)) mat.envMapIntensity = 1.2;
+      });
+      m.traverse(o => {
+        if (/^Elytron/i.test(o.name)) betty.elytra.push({ n: o, open: o.quaternion.clone() });
+        else if (/^Wing/i.test(o.name)) betty.wings.push({ n: o, s: o.scale.clone() });   // węzły Wing / Wing001 (dzieci mają nazwy siatek)
+      });
+      betty.mixer = new T.AnimationMixer(m);
+      const clip = gltf.animations.find(a => /flight/i.test(a.name)) || gltf.animations[0];
+      if (clip) betty.mixer.clipAction(clip).play();
+      done(m);
+    }, undefined, err => { console.warn('[WoB] betty.glb', err); fallbackBetty(); });
+  } catch (e) { fallbackBetty(); }
+}
+function fallbackBetty() {          // gdy model się nie wczyta — prosta biedronka z brył
+  if (betty.model || betty.fallback) return;
+  const g = new T.Group(), red = new T.MeshPhysicalMaterial({ color: 0xd8241c, roughness: 0.3, clearcoat: 1 }), black = new T.MeshStandardMaterial({ color: 0x151515, roughness: 0.4 });
+  const body = new T.Mesh(new T.SphereGeometry(1.05, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), red); body.scale.set(1.1, 0.75, 1.25); body.position.z = 0.15; g.add(body);
+  const under = new T.Mesh(new T.SphereGeometry(1, 20, 10), black); under.scale.set(1.05, 0.3, 1.25); under.position.set(0, 0.12, 0.15); g.add(under);
+  const head = new T.Mesh(new T.SphereGeometry(0.5, 18, 12), black); head.position.set(0, 0.35, -1.15); g.add(head);
+  for (const [x, z] of [[0.45, -0.3], [-0.45, -0.3], [0.6, 0.35], [-0.6, 0.35], [0.35, 0.9], [-0.35, 0.9]]) { const d = new T.Mesh(new T.SphereGeometry(0.17, 10, 8), black); d.position.set(x, 0.66, z); d.scale.y = 0.45; g.add(d); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  betty.holder.add(g); betty.fallback = g;
+}
+function placeBetty(x, z, yaw) {
+  betty.pos.set(x, Math.max(W.H(x, z), 0), z); betty.vel.set(0, 0, 0); betty.yaw = betty.prevYaw = yaw; betty.fly = 0;
+  betty.root.position.copy(betty.pos); betty.root.rotation.y = yaw;
+  camYaw = yaw; camTarget.set(x, betty.pos.y + 1, z);
+}
+
+// ---------- kolizje ----------
+function collide(x, z, y) {
+  const R = 0.8;
+  for (const c of W.colliders) {
+    if (y + 0.1 > c.h) continue;
+    const dx = x - c.x, dz = z - c.z, rr = c.r + R, d2 = dx * dx + dz * dz;
+    if (d2 < rr * rr) { const d = Math.sqrt(d2) || 0.001; x = c.x + dx / d * rr; z = c.z + dz / d * rr; }
+  }
+  for (const b of W.boxes) {
+    if (y + 0.1 > b.h) continue;
+    if (x > b.x0 - R && x < b.x1 + R && z > b.z0 - R && z < b.z1 + R) {
+      const a = x - (b.x0 - R), c2 = (b.x1 + R) - x, d = z - (b.z0 - R), e = (b.z1 + R) - z, m = Math.min(a, c2, d, e);
+      if (m === a) x = b.x0 - R; else if (m === c2) x = b.x1 + R; else if (m === d) z = b.z0 - R; else z = b.z1 + R;
+    }
+  }
+  const L = MAPR - 1.5;
+  return [clamp(x, -L, L), clamp(z, -L, L)];
+}
+function obstacleTop(x, z, r) {
+  let top = -1e9;
+  for (const c of W.colliders) { const rr = c.r + r; if ((x - c.x) ** 2 + (z - c.z) ** 2 < rr * rr && c.h > top) top = c.h; }
+  for (const b of W.boxes) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && b.h > top) top = b.h;
+  return top;
+}
+
+// ---------- ruch Betty ----------
+function bettyInput() {
+  let f = 0, r = 0;
+  if (key.w || key.arrowup) f += 1; if (key.s || key.arrowdown) f -= 1;
+  if (key.d || key.arrowright) r += 1; if (key.a || key.arrowleft) r -= 1;
+  f += -stickV.y; r += stickV.x;
+  return [f, r];
+}
+function updateBetty(dt, t, live) {
+  const P = betty.pos;
+  let f = 0, r = 0;
+  if (live) [f, r] = bettyInput();
+  const flyWant = live && (betty.flyHeld || betty.flyLock);
+  const mag = Math.hypot(f, r), vmax = flyWant ? 15 : 8;
+  let tx = 0, tz = 0;
+  if (mag > 0.05) { const k = Math.max(1, mag); f /= k; r /= k; const s = Math.sin(camYaw), c = Math.cos(camYaw); tx = s * f - c * r; tz = c * f + s * r; }
+  const kk = Math.min(1, dt * (mag > 0.05 ? 6 : 7));
+  betty.vel.x += (tx * vmax - betty.vel.x) * kk; betty.vel.z += (tz * vmax - betty.vel.z) * kk;
+  const [nx, nz] = collide(P.x + betty.vel.x * dt, P.z + betty.vel.z * dt, P.y);
+  P.x = nx; P.z = nz;
+  const spd = Math.hypot(betty.vel.x, betty.vel.z);
+  betty.prevYaw = betty.yaw;
+  if (spd > 0.4 && mag > 0.05) betty.yaw = WB.dampYaw(betty.yaw, Math.atan2(betty.vel.x, betty.vel.z), Math.min(1, dt * 9));
+  // wysokość: chodzi po terenie, lata nad nim (i nad przeszkodami), nad wodą unosi się
+  const gRaw = W.H(P.x, P.z), wet = gRaw < 0.03, g0 = Math.max(gRaw, 0);
+  let ty;
+  if (flyWant) { ty = g0 + FLY_H; const top = obstacleTop(P.x, P.z, 2.4); if (top > ty - 0.8) ty = Math.min(top + 0.9, 36); }
+  else if (wet) ty = 1.0;
+  else ty = gRaw;
+  const air = flyWant || wet || P.y > gRaw + 0.35;
+  P.y += (ty - P.y) * Math.min(1, dt * (air ? 3.2 : 16));
+  if (P.y < g0) P.y = g0;
+  betty.fly += ((air ? 1 : 0) - betty.fly) * Math.min(1, dt * 5);
+  betty.root.position.copy(P); betty.root.rotation.y = betty.yaw;
+  // pochylenie: na ziemi wg zbocza, w locie — przechył na zakrętach
+  const fb = smooth(0, 1, betty.fly);
+  let yr = betty.yaw - betty.prevYaw; yr = ((yr + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  const s = Math.sin(betty.yaw), c = Math.cos(betty.yaw);
+  const slopeP = Math.atan2(W.H(P.x + s * 0.8, P.z + c * 0.8) - W.H(P.x - s * 0.8, P.z - c * 0.8), 1.6);
+  const slopeR = Math.atan2(W.H(P.x - c * 0.7, P.z + s * 0.7) - W.H(P.x + c * 0.7, P.z - s * 0.7), 1.4);
+  const tp = -slopeP * (1 - fb) + (spd / 15) * 0.22 * fb, tr = slopeR * (1 - fb) + clamp(-yr / Math.max(dt, 1e-3) * 0.09, -0.55, 0.55) * fb;
+  betty.tilt.rotation.x += (tp - betty.tilt.rotation.x) * Math.min(1, dt * 8);
+  betty.tilt.rotation.z += (tr - betty.tilt.rotation.z) * Math.min(1, dt * 6);
+  animateBetty(dt, t, spd, fb);
+}
+function animateBetty(dt, t, spd, fb) {
+  for (const e of betty.elytra) e.n.quaternion.copy(IDQ).slerp(e.open, fb);
+  const wv = fb > 0.03;
+  for (const w of betty.wings) { w.n.visible = wv; const k = Math.max(0.001, fb); w.n.scale.set(w.s.x * k, w.s.y * k, w.s.z * k); }
+  if (betty.mixer && wv) betty.mixer.update(dt * 0.75);
+  betty.holder.position.y = B_LIFT * B_S + Math.sin(t * 7) * 0.07 * fb + (1 - fb) * Math.sin(t * 2.2) * 0.006;
+  const walk = (1 - fb) * Math.min(1, spd / 3);
+  betty.walkPh += dt * spd * 2.3 * (1 - fb);
+  for (const L of betty.legs) {
+    const p = betty.walkPh + (L.grp ? Math.PI : 0);
+    const fw = Math.cos(p) * walk, lift = Math.max(0, -Math.sin(p)) * 0.38 * walk;
+    const swing = fw * (1 - fb) - 0.35 * fb, raise = lift * (1 - fb) - 0.12 * fb;
+    L.hip.rotation.y = L.s * swing * 0.42; L.hip.rotation.z = L.s * raise;
+  }
+  betty.ants.forEach((a, i) => { a.rotation.x = Math.sin(t * 3.1 + i) * 0.1 - fb * 0.25; a.rotation.y = Math.sin(t * 1.7 + i * 2) * 0.12; });
+}
+
+// ---------- kamera ----------
+function updateCamera(dt) {
+  camDist += (camDistT - camDist) * Math.min(1, dt * 6);
+  camTarget.lerp(tmpV.set(betty.pos.x, betty.pos.y + 1.0, betty.pos.z), Math.min(1, dt * 10));
+  const cp = Math.cos(camPitch);
+  const cx = camTarget.x - Math.sin(camYaw) * cp * camDist, cz = camTarget.z - Math.cos(camYaw) * cp * camDist;
+  let cy = camTarget.y + Math.sin(camPitch) * camDist;
+  const gmin = Math.max(W.H(cx, cz), 0) + 0.8; if (cy < gmin) cy = gmin;
+  camera.position.set(cx, cy, cz); camera.lookAt(camTarget);
+  if (sky) sky.position.copy(camera.position);
+  sun.position.copy(betty.pos).addScaledVector(SUN_DIR, 90); sun.target.position.copy(betty.pos);
+}
+
+// ---------- efekty ----------
+const DOT = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c);
+})();
+const bursts = [];
+function burst(p, col, n, spd, up, grav, life, size, additive) {
+  const pos = new Float32Array(n * 3), vel = [];
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+    const a = rand(0, 6.28), e = rand(-0.4, 1);
+    vel.push(new T.Vector3(Math.cos(a) * spd * rand(0.3, 1), up + e * spd * 0.7, Math.sin(a) * spd * rand(0.3, 1)));
+  }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const mat = new T.PointsMaterial({ color: col, size: size || 0.35, map: DOT, transparent: true, depthWrite: false, blending: additive === false ? T.NormalBlending : T.AdditiveBlending });
+  const pts = new T.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
+  bursts.push({ pts, vel, t: 0, life: life || 0.9, grav: grav == null ? -6 : grav });
+}
+function updateBursts(dt) {
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const b = bursts[i]; b.t += dt; const a = b.pts.geometry.attributes.position;
+    for (let k = 0; k < b.vel.length; k++) { const v = b.vel[k]; v.y += b.grav * dt; a.array[k * 3] += v.x * dt; a.array[k * 3 + 1] += v.y * dt; a.array[k * 3 + 2] += v.z * dt; }
+    a.needsUpdate = true; b.pts.material.opacity = 1 - b.t / b.life;
+    if (b.t >= b.life) { scene.remove(b.pts); b.pts.geometry.dispose(); b.pts.material.dispose(); bursts.splice(i, 1); }
+  }
+}
+// strumień wody (fontanna, plusk wodospadu) — cząsteczki krążą w kółko
+function makeJet(x, y, z, n, vy, spread, size) {
+  const pos = new Float32Array(n * 3), vel = new Float32Array(n * 3), age = new Float32Array(n);
+  for (let i = 0; i < n; i++) { age[i] = rand(0, 1.3); pos[i * 3 + 1] = -99; }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const pts = new T.Points(geo, new T.PointsMaterial({ color: 0xe8f6ff, size: size || 0.28, map: DOT, transparent: true, opacity: 0.85, depthWrite: false }));
+  pts.frustumCulled = false; W.group.add(pts);
+  W.anim.push(dt => {
+    for (let i = 0; i < n; i++) {
+      age[i] += dt;
+      if (age[i] > 1.3) { age[i] = 0; pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; const a = rand(0, 6.28), s = rand(0.2, 1) * spread; vel[i * 3] = Math.cos(a) * s; vel[i * 3 + 1] = vy * rand(0.75, 1.1); vel[i * 3 + 2] = Math.sin(a) * s; }
+      vel[i * 3 + 1] -= 9.8 * dt;
+      pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
+      if (pos[i * 3 + 1] < 0.05) pos[i * 3 + 1] = -99;
+    }
+    geo.attributes.position.needsUpdate = true;
+  });
+}
+function makePollen(col) {
+  if (pollen) { scene.remove(pollen.pts); pollen.pts.geometry.dispose(); pollen.pts.material.dispose(); pollen = null; }
+  if (col == null) return;
+  const n = LOW ? 90 : 180, pos = new Float32Array(n * 3), ph = new Float32Array(n);
+  for (let i = 0; i < n; i++) { pos[i * 3] = rand(-26, 26); pos[i * 3 + 1] = rand(0.3, 9); pos[i * 3 + 2] = rand(-26, 26); ph[i] = rand(0, 6.28); }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const pts = new T.Points(geo, new T.PointsMaterial({ color: col, size: 0.13, map: DOT, transparent: true, opacity: 0.75, depthWrite: false, blending: T.AdditiveBlending }));
+  pts.frustumCulled = false; scene.add(pts);
+  pollen = { pts, n, ph };
+}
+function updatePollen(dt, t) {
+  if (!pollen) return;
+  const a = pollen.pts.geometry.attributes.position.array, bx = betty.pos.x, bz = betty.pos.z;
+  for (let i = 0; i < pollen.n; i++) {
+    a[i * 3] += Math.sin(t * 0.4 + pollen.ph[i]) * dt * 0.6 + dt * 0.35; a[i * 3 + 1] += Math.sin(t * 0.9 + pollen.ph[i] * 2) * dt * 0.25; a[i * 3 + 2] += Math.cos(t * 0.3 + pollen.ph[i]) * dt * 0.5;
+    if (a[i * 3] - bx > 26) a[i * 3] -= 52; else if (a[i * 3] - bx < -26) a[i * 3] += 52;
+    if (a[i * 3 + 2] - bz > 26) a[i * 3 + 2] -= 52; else if (a[i * 3 + 2] - bz < -26) a[i * 3 + 2] += 52;
+  }
+  pollen.pts.geometry.attributes.position.needsUpdate = true;
+}
+function buildArrow() {          // płaska strzałka nad Betty — wskazuje cel (czytelna z kamery za plecami)
+  const sh = new T.Shape();
+  sh.moveTo(0, 0.75); sh.lineTo(0.55, 0.05); sh.lineTo(0.2, 0.05); sh.lineTo(0.2, -0.55); sh.lineTo(-0.2, -0.55); sh.lineTo(-0.2, 0.05); sh.lineTo(-0.55, 0.05); sh.closePath();
+  const geo = new T.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 });
+  geo.translate(0, 0, -0.05); geo.rotateX(Math.PI / 2);       // kształt leży płasko, grot w stronę +z (kierunek celu)
+  const m = new T.MeshStandardMaterial({ color: 0x8fe8ff, emissive: 0x2aa8d0, emissiveIntensity: 0.8, roughness: 0.35, transparent: true, opacity: 0.92 });
+  const mesh = new T.Mesh(geo, m), g = new T.Group(); mesh.scale.setScalar(1.35); g.add(mesh); g.visible = false; scene.add(g); return g;
+}
+
+// ---------- dźwięki (WebAudio, bez plików) ----------
+let AC = null, muted = (() => { try { return localStorage.getItem('wob_mute') === '1'; } catch (e) { return false; } })();
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+  if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
+  return AC;
+}
+function tone(freq, dur, type, vol, slide, delay) {
+  const a = ac(); if (!a || muted) return;
+  const t0 = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.15, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.03);
+}
+const SFX = {
+  pop() { tone(480, 0.12, 'sine', 0.2, 1300); tone(990, 0.2, 'triangle', 0.12, 1480, 0.07); },
+  wrong() { tone(200, 0.28, 'square', 0.07, 120); },
+  good() { tone(660, 0.12, 'triangle', 0.14); tone(990, 0.2, 'triangle', 0.12, null, 0.09); },
+  bad() { tone(240, 0.32, 'sawtooth', 0.06, 150); },
+  unlock() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.24, 'triangle', 0.12, null, i * 0.09)); },
+  alert() { tone(880, 0.12, 'square', 0.045, 660); tone(880, 0.12, 'square', 0.045, 660, 0.16); },
+  win() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.34, 'triangle', 0.13, null, i * 0.11)); },
+  talk() { tone(740, 0.08, 'sine', 0.1, 980); },
+  escape() { [784, 988, 1318].forEach((f, i) => tone(f, 0.18, 'triangle', 0.12, null, i * 0.08)); },
+};
+let buzzO = null, buzzG = null, buzzV = 0;
+function buzzSet(v) {
+  v = muted ? 0 : v;
+  if (Math.abs(v - buzzV) < 0.004) return; buzzV = v;
+  const a = ac(); if (!a) return;
+  if (!buzzO) {
+    buzzO = a.createOscillator(); buzzO.type = 'sawtooth'; buzzO.frequency.value = 540;
+    const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 29; lg.gain.value = 36; lfo.connect(lg).connect(buzzO.frequency);
+    const flt = a.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 950; flt.Q.value = 1.4;
+    buzzG = a.createGain(); buzzG.gain.value = 0; buzzO.connect(flt).connect(buzzG).connect(a.destination); buzzO.start(); lfo.start();
+  }
+  buzzG.gain.setTargetAtTime(v, a.currentTime, 0.08);
+}
+// lektor (EN-GB i PL)
+let voiceUK = null, voicePL = null;
+function pickVoices() { try { const vs = speechSynthesis.getVoices();
+  voiceUK = vs.find(v => /en[-_]?GB/i.test(v.lang) && /google|natural|online/i.test(v.name)) || vs.find(v => /en[-_]?GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null;
+  voicePL = vs.find(v => /^pl/i.test(v.lang) && /google|natural|online/i.test(v.name)) || vs.find(v => /^pl/i.test(v.lang)) || null; } catch (e) {} }
+if ('speechSynthesis' in window) { pickVoices(); speechSynthesis.onvoiceschanged = pickVoices; }
+function speak(t, pl, manual) {
+  try { if (!('speechSynthesis' in window) || (muted && !manual)) return; speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t); u.lang = pl ? 'pl-PL' : 'en-GB'; const v = pl ? voicePL : voiceUK; if (v) u.voice = v; u.rate = pl ? 0.98 : 0.9; speechSynthesis.speak(u); } catch (e) {}
+}
+function setMuted(m) {
+  muted = m; try { localStorage.setItem('wob_mute', m ? '1' : '0'); } catch (e) {}
+  ['btnMute', 'pMute'].forEach(id => { const b = $(id); if (b) b.textContent = m ? '🔇' + (id === 'pMute' ? ' Dźwięk wyłączony' : '') : '🔊' + (id === 'pMute' ? ' Dźwięk włączony' : ''); });
+  if (m) { buzzSet(0); try { speechSynthesis.cancel(); } catch (e) {} }
+}
+
+// ---------- komunikaty ----------
+function toast(msg, ms) { const el = $('toast'); el.innerHTML = msg; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), ms || 2400); }
+function scorePop(txt, bad) { const el = $('pop'); el.textContent = txt; el.className = 'on' + (bad ? ' bad' : ''); void el.offsetWidth; clearTimeout(el._t); el._t = setTimeout(() => el.className = '', 1000); }
+function addScore(n, label) { score = Math.max(0, score + n); updateHUD(); scorePop((n >= 0 ? '+' : '') + n + (label ? ' ' + label : ''), n < 0); }
 
 // ---------- zwierzęta ----------
-function beast(def){
-  const g=new T.Group(); const mat=new T.MeshLambertMaterial({color:def.color});
-  if(def.kind==='fish'){
-    const body=new T.Mesh(new T.SphereGeometry(1,14,10),mat);body.scale.set(1.7,1,0.8);body.castShadow=true;g.add(body);
-    const tail=new T.Mesh(new T.ConeGeometry(0.7,1.1,4),mat);tail.rotation.z=Math.PI/2;tail.position.x=-2;g.add(tail);
-    g.scale.setScalar(def.name==='Whale'?2.1:def.name==='Shark'?1.4:0.85);
-  } else if(def.kind==='snake'){
-    for(let i=0;i<6;i++){const s=new T.Mesh(new T.SphereGeometry(0.35-i*0.03,10,8),mat);s.position.set(0,0.35,i*0.5);g.add(s);}
-    const h=new T.Mesh(new T.SphereGeometry(0.4,10,8),mat);h.position.set(0,0.4,-0.5);g.add(h);
-  } else {
-    const sz=def.kind==='big'?1.7:def.kind==='tall'?1.2:def.kind==='small'?0.55:1;
-    const body=new T.Mesh(new T.SphereGeometry(1,14,10),mat);body.scale.set(1.5,1,0.95);body.position.y=1.1*sz;body.castShadow=true;g.add(body);
-    const head=new T.Mesh(new T.SphereGeometry(0.6,12,10),mat);head.position.set(1.3,(def.kind==='tall'?2.4:1.4)*sz,0);head.castShadow=true;g.add(head);
-    if(def.kind==='tall'){const neck=new T.Mesh(new T.CylinderGeometry(0.28,0.34,2*sz,8),mat);neck.position.set(0.9,1.9*sz,0);neck.rotation.z=-0.5;g.add(neck);}
-    for(const sx of[-1,1])for(const sz2 of[-1,1]){const l=new T.Mesh(new T.CylinderGeometry(0.16,0.13,1.1*sz,6),mat);l.position.set(0.7*sx,0.55*sz,0.5*sz2);l.castShadow=true;g.add(l);}
-    g.scale.setScalar(sz);
+function landSpot(minS, maxS, minSpawn) {
+  for (let i = 0; i < 80; i++) {
+    const x = rand(-MAPR + 6, MAPR - 6), z = rand(-MAPR + 6, MAPR - 6), s = W.waterSD(x, z);
+    if (s < minS || (maxS != null && s > maxS)) continue;
+    if (Math.hypot(x - W.spawn.x, z - W.spawn.z) < (minSpawn || 10)) continue;
+    if (WB.blocked(W, x, z, 1.6)) continue;
+    return { x, z };
   }
-  return g;
+  return null;
 }
-function spawnAnimals(theme){
-  animals.forEach(a=>{ worldGroup.remove(a.g); disposeGroup(a.g); }); animals=[];
-  for(const key in theme.animals){
-    const def=ANIMALS[key]; if(!def) continue; const count=theme.animals[key];
-    for(let i=0;i<count;i++){
-      const g=beast(def);
-      const water=WATER_KEYS[key] && theme.water;
-      const p = water?randWater(theme):randLand(theme);
-      const y = def.kind==='fish'?1.4:0;
-      g.position.set(p.x,y,p.z); g.rotation.y=rand(0,6.28);
-      const lab=makeLabel(def.em,def.name); lab.position.set(0,def.kind==='fish'?2.6:(def.kind==='big'||def.kind==='tall'?4.4:3),0); lab.scale.set(3,1.5,1); g.add(lab);
-      worldGroup.add(g);
-      animals.push({def,key,g,base:new T.Vector3(p.x,y,p.z),t:rand(0,6)});
+function waterSpot(minDepth) {
+  for (let i = 0; i < 120; i++) {
+    const x = rand(-MAPR + 5, MAPR - 5), z = rand(-MAPR + 5, MAPR - 5);
+    if (W.waterSD(x, z) < -minDepth && W.H(x, z) < -0.6) return { x, z };
+  }
+  return null;
+}
+function spawnAnimals(th, few) {
+  for (const k in th.animals) {
+    const n = few ? Math.min(1, th.animals[k]) : LOW ? Math.ceil(th.animals[k] / 2) : th.animals[k];
+    for (let i = 0; i < n; i++) {
+      const an = WB.buildAnimal(k); if (!an) continue;
+      let p;
+      if (WB.WATER_ANIMALS[k]) {
+        p = waterSpot(k === 'whale' ? 9 : th.sea ? 4 : 2); if (!p) continue;
+        an.depth = k === 'whale' ? -0.95 : k === 'shark' ? -0.6 : -0.32;
+        an.R = k === 'whale' ? 11 : th.sea ? rand(3, 7) : rand(1.8, 2.8);
+        an.dir = Math.random() < 0.5 ? -1 : 1;
+      } else p = (k === 'crocodile' || k === 'frog') ? (landSpot(1.2, 6) || landSpot(2)) : k === 'crab' ? (landSpot(1, 9) || landSpot(1)) : landSpot(3);
+      if (!p) continue;
+      an.home = { x: p.x, z: p.z };
+      an.g.position.set(p.x, WB.WATER_ANIMALS[k] ? an.depth : Math.max(W.H(p.x, p.z), 0), p.z);
+      const lab = textSprite(an.def.em + ' ' + an.def.name, { fs: 52, h: 0.62, bg: 'rgba(20,24,16,.72)', border: 'rgba(255,214,120,.9)' });
+      lab.position.y = (WB.WATER_ANIMALS[k] ? 2.2 - an.depth : an.h + 0.7); lab.visible = false; an.g.add(lab); an.label = lab;
+      W.group.add(an.g); animals.push(an);
     }
   }
 }
 
 // ---------- komary ----------
-function buildMosquito(){
-  const g=new T.Group(); const dark=new T.MeshLambertMaterial({color:0x1c1c22});
-  const body=new T.Mesh(new T.SphereGeometry(0.5,12,10),dark);body.scale.set(1,0.8,1.7);g.add(body);
-  const head=new T.Mesh(new T.SphereGeometry(0.3,10,8),dark);head.position.z=0.9;g.add(head);
-  const nose=new T.Mesh(new T.CylinderGeometry(0.03,0.01,1,5),dark);nose.rotation.x=Math.PI/2;nose.position.z=1.5;g.add(nose);
-  const wm=new T.MeshLambertMaterial({color:0xbfe0ff,transparent:true,opacity:0.5});
-  for(const s of[-1,1]){const w=new T.Mesh(new T.SphereGeometry(0.6,8,6,0,Math.PI),wm);w.scale.set(0.5,0.1,1);w.position.set(s*0.5,0.3,0);w.rotation.z=s*0.3;g.add(w);}
-  const lab=makeLabel('🦟',''); lab.position.set(0,1.4,0); lab.scale.set(1.8,1.8,1); g.add(lab);
-  g.scale.setScalar(1.3); scene.add(g); return g;
+function spawnMosquitoes(n) {
+  for (let i = 0; i < n; i++) {
+    const parts = WB.buildMosquito();
+    const p = landSpot(-99, null, 32) || { x: rand(-40, 40), z: rand(-40, 0) };
+    parts.g.position.set(p.x, Math.max(W.H(p.x, p.z), 0) + 3, p.z);
+    W.group.add(parts.g);
+    mosquitoes.push({ g: parts.g, parts, seed: rand(0, 100), state: 'wander', target: null, re: 0, cool: 3 });
+  }
 }
-function spawnMosquitoes(n){
-  mosquitoes.forEach(m=>scene.remove(m.g)); mosquitoes=[];
-  for(let i=0;i<n;i++){ const g=buildMosquito(); const p=randMapPos(); g.position.set(p.x,3,p.z);
-    mosquitoes.push({g,target:randMapPos(),reTarget:0,teleport:60}); }
+function moveMozAway(mo) {
+  burst(mo.g.position, 0x555560, 26, 3, 1, -1, 0.8, 0.5, false);
+  for (let i = 0; i < 30; i++) {
+    const x = rand(-MAPR + 6, MAPR - 6), z = rand(-MAPR + 6, MAPR - 6);
+    if (Math.hypot(x - betty.pos.x, z - betty.pos.z) > 34) { mo.g.position.set(x, Math.max(W.H(x, z), 0) + 3, z); break; }
+  }
+  mo.state = 'wander'; mo.cool = 5; mo.target = null;
 }
-function randMapPos(){ return {x:rand(-MAPR+8,MAPR-8),z:rand(-MAPR+8,MAPR-8)}; }
+function updateMosquitoes(dt, t, live) {
+  let loud = 0, chasing = false;
+  const by = betty.pos.y + 0.45;
+  for (const mo of mosquitoes) {
+    const g = mo.g.position; mo.cool -= dt; mo.re -= dt;
+    const dx = betty.pos.x - g.x, dz = betty.pos.z - g.z, d = Math.hypot(dx, dz);
+    if (live && mo.state === 'wander' && d < 14 && betty.cooldown <= 0 && mo.cool <= 0) { mo.state = 'chase'; SFX.alert(); }
+    if (mo.state === 'chase' && (!live || d > 24 || betty.cooldown > 0)) { mo.state = 'wander'; mo.target = null; }
+    let tx, tz, ty, sp;
+    if (mo.state === 'chase') { tx = betty.pos.x; tz = betty.pos.z; ty = by + 0.3; sp = 6.8; chasing = true; }
+    else {
+      if (!mo.target || mo.re <= 0 || Math.hypot(mo.target.x - g.x, mo.target.z - g.z) < 1) { mo.target = { x: rand(-MAPR + 8, MAPR - 8), z: rand(-MAPR + 8, MAPR - 8) }; mo.re = rand(4, 8); }
+      tx = mo.target.x; tz = mo.target.z; ty = Math.max(W.H(g.x, g.z), 0) + 3 + Math.sin(t * 1.3 + mo.seed) * 0.6; sp = 3.2;
+    }
+    const mx = tx - g.x, mz = tz - g.z, md = Math.hypot(mx, mz);
+    if (md > 0.3) { g.x += mx / md * sp * dt; g.z += mz / md * sp * dt; mo.g.rotation.y = WB.dampYaw(mo.g.rotation.y, Math.atan2(mx, mz), Math.min(1, dt * 6)); }
+    g.y += (ty - g.y) * Math.min(1, dt * 2.5) + Math.sin(t * 9 + mo.seed) * 0.01;
+    const top = obstacleTop(g.x, g.z, 0.5); if (g.y < top + 0.8) g.y += (top + 0.8 - g.y) * Math.min(1, dt * 6);
+    WB.animateMosquito(mo, t, mo.state === 'chase');
+    const d3 = Math.hypot(dx, by - g.y, dz);
+    if (mo.state === 'chase') loud = Math.max(loud, clamp(1 - d3 / 22, 0, 1));
+    else if (d3 < 12) loud = Math.max(loud, (1 - d3 / 12) * 0.35);
+    if (live && betty.cooldown <= 0 && d3 < 2.2) { startMosquito(mo); return; }
+  }
+  $('mozWarn').hidden = !(live && chasing);
+  buzzSet(live ? loud * 0.06 : 0);
+}
 
-// ---------- misja / znacznik ----------
-function unitKeysOf(b){ return Object.keys(b.units||{}).filter(k=>/^unit\d+$/.test(k)).sort((a,c)=>(+a.replace('unit',''))-(+c.replace('unit',''))); }
-function cleanEN(en){ return String(en||'').split('/')[0].split(',')[0].trim(); }
-
-function loadUnit(idx){
-  unitIdx=idx;
-  if(idx>=units.length){ levelComplete(); return; }
-  const uk=units[idx];
-  const theme=THEMES[idx % THEMES.length];
-  const words=(book.data.units[uk].words||[]).filter(w=>w[0]&&w[1]).map(w=>({pl:w[0],en:w[1]}));
-  mission={ uk, idx, theme, words, done:false };
-  buildWorld(theme);
-  spawnAnimals(theme);
-  spawnMosquitoes(3);
-  // znacznik misji — z dala od startu Betty
-  if(marker){ /* w worldGroup, już usunięty */ }
-  marker=buildMarker(idx+1);
-  worldGroup.add(marker.g);
-  betty.pos.set(0,0.7,MAPR-12); betty.g.position.copy(betty.pos); betty.yaw=0;
-  camYaw=0;
+// ---------- bańki ze słówkami ----------
+const BUB_GEO = new T.SphereGeometry(1, 32, 20);
+const BEAM_GEO = new T.CylinderGeometry(0.06, 0.55, 1, 12, 1, true);
+let bubMat = null, bubGold = null, beamMat = null, beamGold = null;
+function bubbleMats() {
+  if (bubMat) return;
+  bubMat = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.34, iridescence: 1, iridescenceIOR: 1.32,
+    iridescenceThicknessRange: [140, 460], clearcoat: 1, envMapIntensity: 2.2, emissive: 0x2a7a9a, emissiveIntensity: 0.18, depthWrite: false });
+  bubGold = bubMat.clone(); bubGold.emissive.set(0xffb020); bubGold.emissiveIntensity = 0.55; bubGold.opacity = 0.5;
+  beamMat = new T.MeshBasicMaterial({ color: 0x8fe8ff, transparent: true, opacity: 0.13, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+  beamGold = beamMat.clone(); beamGold.color.set(0xffc53a); beamGold.opacity = 0.3;
+}
+function spawnBubbles(words) {
+  bubbleMats();
+  const pts = [];
+  words.forEach((w, i) => {
+    const high = i % 2 === 1;
+    let p = null;
+    for (let k = 0; k < 120 && !p; k++) {
+      const x = rand(-MAPR + 8, MAPR - 8), z = rand(-MAPR + 8, MAPR - 8);
+      if (Math.hypot(x - W.spawn.x, z - W.spawn.z) < 14) continue;
+      if (pts.some(q => Math.hypot(q.x - x, q.z - z) < Math.max(8, 17 - k * 0.08))) continue;
+      if (!high && W.waterSD(x, z) < 1.5) continue;
+      if (WB.blocked(W, x, z, 1.8)) continue;
+      p = { x, z };
+    }
+    if (!p) p = { x: rand(-30, 30), z: rand(-30, 20) };
+    pts.push(p);
+    const g0 = Math.max(W.H(p.x, p.z), 0), y = high ? g0 + FLY_H + 0.25 : g0 + 1.35;
+    const g = new T.Group(); g.position.set(p.x, y, p.z);
+    const sph = new T.Mesh(BUB_GEO, bubMat); sph.scale.setScalar(1.1); sph.renderOrder = 4; g.add(sph);
+    const lab = textSprite(cleanEN(w.en), { fs: 60, h: 0.78, max: 18 }); lab.position.y = 1.85; g.add(lab);
+    const beam = new T.Mesh(BEAM_GEO, beamMat); beam.scale.set(1, 16, 1); beam.position.y = g0 - y + 8; g.add(beam);
+    W.group.add(g);
+    bubbles.push({ g, sph, lab, beam, w, base: y, ph: rand(0, 6), cool: 0, alive: true, high });
+  });
+}
+function targetBubble() { return mission && mission.target ? bubbles.find(b => b.alive && b.w === mission.target) : null; }
+function nextTarget() {
+  const left = bubbles.filter(b => b.alive);
+  mission.hint = false;
+  if (!left.length) { mission.target = null; unlockQuiz(); updateHUD(); return; }
+  const q = mission.queue.filter(w => left.some(b => b.w === w));
+  mission.target = q[0] || left[0].w;
+  bubbles.forEach(b => { b.sph.material = bubMat; b.beam.material = beamMat; });
   updateHUD();
-  bigToast(`Unit ${idx+1}: ${theme.name}`);
+  speak(mission.target.pl, true);
 }
-function buildMarker(num){
-  const g=new T.Group();
-  const beam=new T.Mesh(new T.CylinderGeometry(1.7,1.7,22,20,1,true),new T.MeshBasicMaterial({color:0xffc53a,transparent:true,opacity:0.3,side:T.DoubleSide})); beam.position.y=11; g.add(beam);
-  const ring=new T.Mesh(new T.TorusGeometry(1.8,0.2,10,26),new T.MeshLambertMaterial({color:0xffc53a})); ring.rotation.x=Math.PI/2; ring.position.y=0.35; g.add(ring);
-  const lab=makeLabel('📚','Quiz'); lab.position.set(0,3.4,0); lab.scale.set(3.4,1.7,1); g.add(lab);
-  // pozycja: losowa, z dala od Betty startu (0, MAPR-12)
-  let x,z; for(let i=0;i<40;i++){ x=rand(-MAPR+12,MAPR-12); z=rand(-MAPR+12,MAPR-22); if(Math.hypot(x-0,z-(MAPR-12))>28) break; }
-  g.position.set(x,0,z);
-  return {g,ring,x,z};
+function useHint() {
+  if (!running || paused || !mission || !mission.target || mission.hint) return;
+  mission.hint = true; const b = targetBubble();
+  if (b) { b.sph.material = bubGold; b.beam.material = beamGold; }
+  toast('💡 Złota bańka i strzałka pokazują drogę — za to słówko dostaniesz <b>+5</b> zamiast +10.', 2800);
+  updateHUD();
 }
-function updateHUD(){
-  $('objT').textContent=`${book.label} · ⭐ ${score}`;
-  const t = mission?mission.theme.name:'';
-  $('objP').textContent=`Unit ${unitIdx+1}/${units.length} · ${t}` + (mission&&mission.done?' ✅':'');
+function updateBubbles(dt, t, live) {
+  const bx = betty.pos.x, by = betty.pos.y + 0.45, bz = betty.pos.z;
+  for (const b of bubbles) {
+    if (!b.alive) continue;
+    b.cool -= dt;
+    b.g.position.y = b.base + Math.sin(t * 1.4 + b.ph) * 0.28;
+    b.sph.rotation.y += dt * 0.4; const s = 1.1 + Math.sin(t * 2.3 + b.ph) * 0.04; b.sph.scale.set(s, s * 0.97, s);
+    if (!live || b.cool > 0) continue;
+    const d = Math.hypot(b.g.position.x - bx, b.g.position.y - by, b.g.position.z - bz);
+    if (d < 1.95) hitBubble(b);
+  }
 }
-function levelComplete(){
-  running=false;
-  $('quizTitle').textContent='🏆 Ukończono poziom!';
-  $('quizSub').textContent=`${book.label} — wszystkie misje zaliczone!`;
-  $('quizWord').textContent=`⭐ ${score} pkt`; $('quizHint').textContent='Świetna robota, Betty!';
-  $('quizOpts').innerHTML=''; $('quizProg').innerHTML=''; $('quizResult').hidden=true;
-  $('quizFooter').hidden=false; $('quizAgain').hidden=true; $('quizExit').textContent='← Menu';
-  $('quizExit').onclick=()=>location.reload();
-  paused=true; $('quizModal').classList.add('on');
+function hitBubble(b) {
+  if (b.w === mission.target) {
+    b.alive = false; W.group.remove(b.g); b.lab.material.map.dispose(); b.lab.material.dispose();
+    burst(b.g.position, 0x9fefff, 46, 5, 1.5, -4, 1.0, 0.42); burst(b.g.position, 0xffffff, 18, 2.5, 2, -2, 0.8, 0.6);
+    SFX.pop(); correctTotal++;
+    const pts = mission.hint ? 5 : 10; addScore(pts, '🫧');
+    mission.found.push(b.w);
+    toast(`✅ <b>${esc(cleanEN(b.w.en))}</b> = ${esc(b.w.pl)}`, 1800);
+    speak(cleanEN(b.w.en));
+    setTimeout(() => { if (mission && running) nextTarget(); }, 1400);
+    mission.target = null; updateHUD();
+  } else {
+    b.cool = 1.6; mission.wrong++;
+    const dx = betty.pos.x - b.g.position.x, dz = betty.pos.z - b.g.position.z, d = Math.hypot(dx, dz) || 1;
+    betty.vel.x = dx / d * 11; betty.vel.z = dz / d * 11;
+    burst(b.g.position, 0xff8a7a, 16, 2.5, 0.5, -2, 0.6, 0.35);
+    SFX.wrong();
+    toast(`🫧 To jest <b>${esc(cleanEN(b.w.en))}</b> = ${esc(b.w.pl)}. Szukaj: <b>${esc(mission.target ? mission.target.pl : '')}</b>`, 2600);
+    speak(cleanEN(b.w.en));
+  }
 }
 
-// ---------- punktacja ----------
-function addScore(n, label){
-  score=Math.max(0,score+n); updateHUD();
-  scorePop((n>=0?'+':'')+n+(label?' '+label:''));
+// ---------- 📚 quiz (znacznik) ----------
+function buildMarker() {
+  const g = new T.Group();
+  const gold = new T.MeshStandardMaterial({ color: 0xffc53a, emissive: 0xffa000, emissiveIntensity: 0.6, roughness: 0.35, metalness: 0.3 });
+  const beam = new T.Mesh(new T.CylinderGeometry(1.7, 1.7, 30, 28, 1, true), new T.MeshBasicMaterial({ color: 0xffd25a, transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
+  beam.position.y = 15; g.add(beam);
+  const ring = new T.Mesh(new T.TorusGeometry(2.1, 0.16, 12, 48), gold); ring.rotation.x = Math.PI / 2; ring.position.y = 0.35; g.add(ring);
+  const ped = new T.Mesh(new T.CylinderGeometry(0.9, 1.2, 1.0, 20), new T.MeshStandardMaterial({ color: 0xd8cfb8, roughness: 0.7 })); ped.position.y = 0.5; ped.castShadow = true; ped.receiveShadow = true; g.add(ped);
+  const bk = new T.Group(); bk.position.y = 2.1; g.add(bk);
+  const cover = new T.Mesh(new T.BoxGeometry(1.3, 0.22, 0.95), new T.MeshStandardMaterial({ color: 0x2f6fd0, roughness: 0.5 })); bk.add(cover);
+  const pages = new T.Mesh(new T.BoxGeometry(1.2, 0.16, 0.9), new T.MeshStandardMaterial({ color: 0xfff8e8, roughness: 0.9 })); pages.position.y = 0.06; bk.add(pages);
+  bk.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const lab = textSprite('📚 Quiz', { fs: 64, h: 0.9, bg: 'rgba(60,40,0,.78)', border: 'rgba(255,214,90,1)' }); lab.position.y = 3.4; g.add(lab);
+  let p = null;
+  for (let i = 0; i < 80 && !p; i++) { const q = landSpot(3, null, 24); if (q && bubbles.every(b => Math.hypot(b.g.position.x - q.x, b.g.position.z - q.z) > 6)) p = q; }
+  if (!p) p = landSpot(1, null, 12) || { x: 0, z: 0 };
+  g.position.set(p.x, Math.max(W.H(p.x, p.z), 0), p.z); g.visible = false;
+  W.group.add(g);
+  return { g, ring, bk, x: p.x, z: p.z, on: false, auto: true };
 }
-let popEl;
-function scorePop(txt){
-  if(!popEl){ popEl=document.createElement('div'); popEl.style.cssText='position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:74;font-family:Fredoka,sans-serif;font-weight:700;color:#ffe14a;font-size:24px;text-shadow:0 2px 8px #000a;transition:opacity .5s,top .5s;pointer-events:none'; document.body.appendChild(popEl); }
-  popEl.textContent=txt; popEl.style.opacity='1'; popEl.style.top='14%';
-  clearTimeout(popEl._t); popEl._t=setTimeout(()=>{popEl.style.opacity='0';popEl.style.top='10%';},900);
+function unlockQuiz() {
+  if (!marker || marker.on) return;
+  marker.on = true; marker.g.visible = true; SFX.unlock();
+  burst(tmpV.set(marker.x, marker.g.position.y + 2, marker.z), 0xffd25a, 60, 6, 3, -3, 1.4, 0.5);
+  toast('🎉 Wszystkie słówka zebrane! Leć do <b>📚 Quiz</b> — strzałka pokaże drogę.', 3200);
 }
 
-// ---------- input ----------
-function typing(){ const a=document.activeElement; return a && (a.tagName==='INPUT'||a.tagName==='TEXTAREA'); }
-addEventListener('keydown',e=>{
-  if(typing()) return;                 // nie przechwytuj klawiszy podczas pisania (m.in. spacja w komarze!)
-  const k=e.key.toLowerCase();
-  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
-  key[k]=true; if(k==='shift'||k===' ')flyHeld=true;
-  if(k==='e') tryInteract();
-});
-addEventListener('keyup',e=>{ if(typing())return; const k=e.key.toLowerCase(); key[k]=false; if(k==='shift'||k===' ')flyHeld=false; });
+// ---------- interakcja ----------
+let interact = null;
+function findInteract() {
+  let best = null, bd = 1e9;
+  for (const an of animals) {
+    const d = Math.hypot(an.g.position.x - betty.pos.x, an.g.position.z - betty.pos.z);
+    an.label.visible = d < 22;
+    const lim = 4.2 + an.r * 0.6;
+    if (d < lim && d < bd) { bd = d; best = { type: 'animal', ref: an }; }
+  }
+  if (marker && marker.on) {
+    const d = Math.hypot(marker.x - betty.pos.x, marker.z - betty.pos.z);
+    if (d < 4.5) { best = { type: 'quiz' }; if (d < 2.2 && marker.auto) { marker.auto = false; openQuiz(); } }
+    if (d > 6) marker.auto = true;
+  }
+  interact = best;
+  const pr = $('prompt'), ab = $('btnAct');
+  if (best && running && !paused) {
+    pr.classList.add('on'); ab.classList.add('on');
+    $('promptTxt').innerHTML = best.type === 'animal' ? `Porozmawiaj: ${best.ref.def.em} <b>${best.ref.def.name}</b>` : 'Rozwiąż <b>📚 Quiz</b>';
+  } else { pr.classList.remove('on'); ab.classList.remove('on'); }
+}
+function tryInteract() {
+  if (!running || paused || !interact) return;
+  if (interact.type === 'animal') openDialogue(interact.ref); else openQuiz();
+}
 
-// --- KAMERA: mysz/rysik (pointer events, TYLKO nie-dotyk) ---
-let dragging=false,lastX=0,lastY=0;
-$('game').addEventListener('pointerdown',e=>{ if(e.pointerType==='touch')return; if(e.target.closest&&e.target.closest('#touch'))return; dragging=true;lastX=e.clientX;lastY=e.clientY; });
-addEventListener('pointerup',e=>{ if(e.pointerType==='touch')return; dragging=false; });
-addEventListener('pointermove',e=>{ if(e.pointerType==='touch'||!dragging)return; camYaw-=(e.clientX-lastX)*0.005; camPitch=clamp(camPitch+(e.clientY-lastY)*0.004,0.12,1.25); lastX=e.clientX;lastY=e.clientY; });
-// --- KAMERA: dotyk (natywny, sledzony po identifier — jak w Grammar City) ---
-// Gałka (#stick) jest osobnym elementem z pointer-events:auto, wiec jej dotyk
-// NIE dociera do canvasu. Palec na pustym obszarze przechodzi przez #touch
-// (pointer-events:none) do canvasu i obraca kamere — niezaleznie od gałki.
-let camTouch=null;
-const _cvs=$('game');
-_cvs.addEventListener('touchstart',e=>{ if(camTouch)return; const t=e.changedTouches[0]; if(!t)return; camTouch={id:t.identifier,x:t.clientX,y:t.clientY}; },{passive:true});
-_cvs.addEventListener('touchmove',e=>{ if(!camTouch)return; for(const t of e.changedTouches){ if(t.identifier===camTouch.id){ camYaw-=(t.clientX-camTouch.x)*0.006; camPitch=clamp(camPitch+(t.clientY-camTouch.y)*0.004,0.12,1.25); camTouch.x=t.clientX; camTouch.y=t.clientY; } } },{passive:true});
-const _camEnd=e=>{ if(!camTouch)return; for(const t of e.changedTouches) if(t.identifier===camTouch.id){ camTouch=null; break; } };
-_cvs.addEventListener('touchend',_camEnd); _cvs.addEventListener('touchcancel',_camEnd);
+// ---------- HUD ----------
+function updateHUD() {
+  if (!mission) return;
+  $('objT').innerHTML = `${esc(book.def.lv)} · ⭐ <b>${score}</b>`;
+  const found = mission.found.length, tot = mission.words.length;
+  $('objP').textContent = `Mapa ${unitIdx + 1}/${units.length}: ${mission.theme.name} · ${mission.unitName}`;
+  const tg = mission.target;
+  if (tg) {
+    $('tgtLab').textContent = '🎯 Znajdź po angielsku:';
+    $('tgtEm').textContent = tg.em || ''; $('tgtWord').textContent = tg.pl;
+    $('tgtSay').hidden = false; $('tgtHint').hidden = mission.hint;
+  } else if (marker && marker.on) {
+    $('tgtLab').textContent = '📚 Wszystko zebrane!'; $('tgtEm').textContent = ''; $('tgtWord').textContent = 'Leć do quizu';
+    $('tgtSay').hidden = true; $('tgtHint').hidden = true;
+  } else { $('tgtLab').textContent = '🫧'; $('tgtEm').textContent = ''; $('tgtWord').textContent = '…'; $('tgtSay').hidden = true; $('tgtHint').hidden = true; }
+  $('tgtCount').textContent = `${found}/${tot}`;
+  const dots = $('tgtDots'); dots.innerHTML = '';
+  for (let i = 0; i < tot; i++) { const s = document.createElement('i'); if (i < found) s.className = 'ok'; dots.appendChild(s); }
+}
 
-const stick=$('stick'),nub=$('nub'); let stickId=null,mv={x:0,y:0};
-function sStart(e){const t=e.changedTouches?e.changedTouches[0]:e;stickId=t.identifier??'m';sMove(e);}
-function sMove(e){const t=[...(e.changedTouches||[e])].find(x=>(x.identifier??'m')===stickId);if(!t)return;const r=stick.getBoundingClientRect();let dx=t.clientX-(r.left+r.width/2),dy=t.clientY-(r.top+r.height/2);const mag=Math.hypot(dx,dy),max=r.width/2;if(mag>max){dx*=max/mag;dy*=max/mag;}nub.style.left=(40+dx)+'px';nub.style.top=(40+dy)+'px';mv.x=dx/max;mv.y=dy/max;}
-function sEnd(){stickId=null;mv.x=0;mv.y=0;nub.style.left='40px';nub.style.top='40px';}
-stick.addEventListener('touchstart',e=>{e.preventDefault();sStart(e);},{passive:false});
-stick.addEventListener('touchmove',e=>{e.preventDefault();sMove(e);},{passive:false});
-stick.addEventListener('touchend',sEnd); stick.addEventListener('touchcancel',sEnd);
-$('btnFly').addEventListener('touchstart',e=>{e.preventDefault();flyHeld=true;},{passive:false});
-$('btnFly').addEventListener('touchend',e=>{e.preventDefault();flyHeld=false;});
-$('btnAct').addEventListener('touchstart',e=>{e.preventDefault();tryInteract();},{passive:false});
-$('btnAct').addEventListener('click',()=>tryInteract());
-if(matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
+// ---------- minimapa (obraca się z kamerą) ----------
+const mini = $('mini'), mg = mini.getContext('2d');
+let miniPx = 150;
+function sizeMini() { miniPx = Math.round(mini.getBoundingClientRect().width || 150); const d = Math.min(devicePixelRatio, 2); mini.width = miniPx * d; mini.height = miniPx * d; mg.setTransform(d, 0, 0, d, 0, 0); }
+function drawMini() {
+  if (!running || !W || !W.miniBg) return;
+  const S = miniPx, c0 = S / 2, z = S / 2 / 34;
+  const s = Math.sin(camYaw), c = Math.cos(camYaw), bx = betty.pos.x, bz = betty.pos.z;
+  const toS = (x, wz) => { const rx = x - bx, rz = wz - bz; return [c0 + (-c * rx + s * rz) * z, c0 + (-(s * rx + c * rz)) * z]; };
+  mg.save(); mg.clearRect(0, 0, S, S);
+  mg.beginPath(); mg.arc(c0, c0, c0 - 1, 0, 7); mg.clip();
+  mg.fillStyle = '#1c3a24'; mg.fillRect(0, 0, S, S);
+  mg.save(); mg.translate(c0, c0); mg.transform(-c * z, -s * z, s * z, -c * z, 0, 0);
+  mg.drawImage(W.miniBg, -MAPR - bx, -MAPR - bz, MAPR * 2, MAPR * 2); mg.restore();
+  const dot = (x, wz, r, col, ring) => { const [px, py] = toS(x, wz); mg.beginPath(); mg.arc(px, py, r, 0, 7); mg.fillStyle = col; mg.fill(); if (ring) { mg.lineWidth = 1.5; mg.strokeStyle = ring; mg.stroke(); } return [px, py]; };
+  for (const an of animals) dot(an.g.position.x, an.g.position.z, 2, 'rgba(90,58,26,.9)');
+  const tg = targetBubble();
+  for (const b of bubbles) if (b.alive) dot(b.g.position.x, b.g.position.z, b === tg && mission.hint ? 5 : 3.6, b === tg && mission.hint ? '#ffc53a' : '#8fe8ff', '#0b3a4a');
+  if (marker && marker.on) { const [px, py] = dot(marker.x, marker.z, 6, '#ffc53a', '#5a3a00'); mg.font = '10px system-ui'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('📚', px, py); }
+  for (const mo of mosquitoes) dot(mo.g.position.x, mo.g.position.z, 3, mo.state === 'chase' ? '#ff3b30' : '#111', mo.state === 'chase' ? '#fff' : null);
+  // Betty — strzałka w kierunku ruchu
+  const a = betty.yaw - camYaw;
+  mg.translate(c0, c0); mg.rotate(-a); mg.beginPath(); mg.moveTo(0, -7); mg.lineTo(5, 5); mg.lineTo(0, 2.5); mg.lineTo(-5, 5); mg.closePath();
+  mg.fillStyle = '#e8382f'; mg.fill(); mg.lineWidth = 1.5; mg.strokeStyle = '#fff'; mg.stroke();
+  mg.restore();
+  mg.beginPath(); mg.arc(c0, c0, c0 - 1.5, 0, 7); mg.lineWidth = 2; mg.strokeStyle = 'rgba(255,255,255,.35)'; mg.stroke();
+}
 
-function tryInteract(){
-  if(paused||!running||!interactTarget) return;
-  if(interactTarget.type==='animal') openDialogue(interactTarget.ref);
-  else if(interactTarget.type==='mission') openQuiz();
+// ---------- mapa (Unit) ----------
+function clearMap() {
+  animals = []; mosquitoes = []; bubbles = []; marker = null; mission = null; interact = null;
+  for (const b of bursts) { scene.remove(b.pts); b.pts.geometry.dispose(); b.pts.material.dispose(); } bursts.length = 0;
+  if (W) { W.dispose(); W = null; }
+}
+function buildMapWorld(th, menu) {
+  clearMap();
+  W = WB.buildWorld(th, scene);
+  setAtmosphere(th);
+  if (W.fountain) makeJet(W.fountain.x, 3.0, W.fountain.z, LOW ? 70 : 140, 6.5, 0.9, 0.24);
+  if (W.splash) makeJet(W.splash.x, 0.2, W.splash.z, LOW ? 50 : 100, 3, 2.2, 0.4);
+  spawnAnimals(th, menu);
+  makePollen(th.pollen);
+  placeBetty(W.spawn.x, W.spawn.z, Math.atan2(-W.spawn.x, -W.spawn.z));
+}
+function buildMenuWorld() {
+  buildMapWorld(WB.THEMES[Math.floor(Math.random() * WB.THEMES.length)], true);
+  camPitch = 0.3; camDistT = camDist = 9;
+}
+function loadUnit(idx) {
+  unitIdx = idx;
+  const th = WB.THEMES[idx % WB.THEMES.length];
+  $('mapLoadEm').textContent = th.em; $('mapLoadT').textContent = `Mapa ${idx + 1}: ${th.name}`;
+  $('mapLoad').classList.add('on'); $('start').hidden = true; closeModals();
+  running = false; paused = false;
+  setTimeout(() => {
+    try { buildMap(idx, th); } catch (e) { console.error(e); toast('😕 Nie udało się zbudować mapy.'); }
+    $('mapLoad').classList.remove('on');
+  }, 60);
+}
+function buildMap(idx, th) {
+  buildMapWorld(th, false);
+  const uk = units[idx], ud = book.data.units[uk] || {};
+  const all = unitWords(book.data, uk);
+  // do baniek: krótsze angielskie słowa (zdania zostają do quizu)
+  const short = shuffle(all.filter(w => cleanEN(w.en).length <= 22)), long = shuffle(all.filter(w => cleanEN(w.en).length > 22));
+  const seen = new Set(), words = [];
+  for (const w of short.concat(long)) { const k = cleanEN(w.en).toLowerCase(); if (seen.has(k) || seen.has('pl:' + w.pl.toLowerCase())) continue; seen.add(k); seen.add('pl:' + w.pl.toLowerCase()); words.push(w); if (words.length >= BUBBLES) break; }
+  mission = { uk, idx, theme: th, unitName: (ud.icon ? ud.icon + ' ' : '') + (ud.name || ('Unit ' + uk.slice(4))), all, words, queue: shuffle(words.slice()), found: [], wrong: 0, target: null, hint: false };
+  spawnBubbles(words);
+  spawnMosquitoes(3);
+  marker = buildMarker();
+  camPitch = 0.4; camDistT = camDist = 10;
+  betty.cooldown = 4; combo = 0;
+  running = true; paused = false;
+  document.body.classList.add('playing');
+  nextTarget();
+  $('hint').classList.add('on'); clearTimeout($('hint')._t); $('hint')._t = setTimeout(() => $('hint').classList.remove('on'), 9000);
+  toast(`${th.em} <b>Mapa ${idx + 1}: ${esc(th.name)}</b><br>Znajdź ${words.length} baniek ze słówkami!`, 3000);
 }
 
 // ---------- pętla ----------
-function loop(){ requestAnimationFrame(loop); const dt=Math.min(clock.getDelta(),0.05); if(running&&!paused)update(dt); updateCamera(); renderer.render(scene,camera); drawMini(); }
-function update(dt){
-  betty.cooldown=Math.max(0,betty.cooldown-dt);
-  // wektor ruchu: f=przód(+W), r=prawo(+D)
-  let f=0,r=0;
-  if(key['w']||key['arrowup'])f+=1; if(key['s']||key['arrowdown'])f-=1;
-  if(key['d']||key['arrowright'])r+=1; if(key['a']||key['arrowleft'])r-=1;
-  f+=-mv.y; r+=mv.x;
-  const flying=flyHeld; betty.flying=flying; const speed=flying?24:11;
-  const mag=Math.hypot(f,r);
-  if(mag>0.05){
-    f/=Math.max(1,mag); r/=Math.max(1,mag);
-    const s=Math.sin(camYaw),c=Math.cos(camYaw);
-    // przód F=(sin,cos) (w głąb ekranu), prawo R=F obrócone o +90° = (-cos,sin)
-    const dx=s*f - c*r, dz=c*f + s*r;
-    betty.pos.x=clamp(betty.pos.x+dx*speed*dt,-MAPR+3,MAPR-3);
-    betty.pos.z=clamp(betty.pos.z+dz*speed*dt,-MAPR+3,MAPR-3);
-    betty.yaw=Math.atan2(dx,dz);
-    betty.walkPhase+=dt*(flying?0:12);
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (!W) return;
+  const live = running && !paused;
+  if (!paused) gameT += dt;
+  const t = gameT;
+  if (!paused) {
+    if (!running) camYaw += dt * 0.07;
+    updateBetty(dt, t, live);
+    betty.cooldown = Math.max(0, betty.cooldown - dt);
+    W.update(dt, t);
+    for (const an of animals) {
+      WB.updateAnimal(an, dt, W, betty.pos.x, betty.pos.z, betty.pos.y);
+      if (an.spout) { an.spout = false; burst(tmpV.set(an.g.position.x, 0.6, an.g.position.z).addScaledVector(new T.Vector3(Math.sin(an.yaw), 0, Math.cos(an.yaw)), 1.6), 0xeaf8ff, 50, 1.2, 7, -9, 1.2, 0.45, false); }
+    }
+    if (running) { updateBubbles(dt, t, live); updateMosquitoes(dt, t, live); }
+    if (marker && marker.on) { marker.ring.rotation.z += dt * 1.4; marker.bk.rotation.y += dt * 0.9; marker.bk.position.y = 2.1 + Math.sin(t * 2) * 0.15; }
+    updateBursts(dt); updatePollen(dt, t);
+    updateArrow(t);
+    if (running) findInteract();
   }
-  const ty=flying?5.5:0.7; betty.pos.y+=(ty-betty.pos.y)*Math.min(1,dt*6);
-  betty.g.position.copy(betty.pos); betty.g.rotation.y=betty.yaw;
-  betty.wingPhase+=dt*(flying?40:0);
-  const wf=flying?Math.sin(betty.wingPhase)*0.6+0.4:0.05;
-  if(betty.wL){betty.wL.rotation.z=wf;betty.wR.rotation.z=-wf;betty.wL.visible=betty.wR.visible=flying;}
-  betty.legs.forEach((lg,i)=>{lg.rotation.x=flying?0.4:Math.sin(betty.walkPhase+i)*0.5*Math.min(1,mag);});
-  if(sun){sun.position.set(betty.pos.x+40,90,betty.pos.z+30);sun.target.position.copy(betty.pos);}
-
-  for(const an of animals){ an.t+=dt;
-    if(an.def.kind==='fish'){an.g.position.y=an.base.y+Math.sin(an.t*1.5)*0.35;an.g.position.x=an.base.x+Math.sin(an.t*0.4)*3;}
-    else {an.g.position.y=an.base.y+Math.abs(Math.sin(an.t*2))*0.08;}
+  updateCamera(dt);
+  renderer.render(scene, camera);
+  drawMini();
+}
+function updateArrow(t) {
+  if (!arrow) return;
+  let tg = null;
+  if (running && mission) {
+    if (marker && marker.on) tg = marker.g.position;
+    else if (mission.hint && targetBubble()) tg = targetBubble().g.position;
+    else { let bd = 1e9; for (const b of bubbles) if (b.alive) { const d = Math.hypot(b.g.position.x - betty.pos.x, b.g.position.z - betty.pos.z); if (d < bd) { bd = d; tg = b.g.position; } } }
   }
-  if(marker) marker.ring.rotation.z+=dt*1.6;
-
-  for(const mo of mosquitoes){
-    mo.reTarget-=dt; mo.teleport-=dt;
-    if(mo.teleport<=0){const p=randMapPos();mo.g.position.set(p.x,3,p.z);mo.target=randMapPos();mo.teleport=60;puff(mo.g.position);}
-    if(mo.reTarget<=0){mo.target=randMapPos();mo.reTarget=rand(3,6);}
-    const dx=mo.target.x-mo.g.position.x,dz=mo.target.z-mo.g.position.z,d=Math.hypot(dx,dz);
-    if(d>0.5){mo.g.position.x+=dx/d*3*dt;mo.g.position.z+=dz/d*3*dt;mo.g.rotation.y=Math.atan2(dx,dz);}
-    mo.g.position.y=3+Math.sin(performance.now()*0.004+mo.g.id)*0.4;
-    if(betty.cooldown<=0 && Math.hypot(mo.g.position.x-betty.pos.x,mo.g.position.z-betty.pos.z)<2.2) startMosquito(mo);
-  }
-  findInteract();
-}
-function updateCamera(){
-  const tx=betty.pos.x,ty=betty.pos.y+1.4,tz=betty.pos.z;
-  const cx=tx-Math.sin(camYaw)*Math.cos(camPitch)*camDist;
-  const cz=tz-Math.cos(camYaw)*Math.cos(camPitch)*camDist;
-  const cy=ty+Math.sin(camPitch)*camDist;
-  camera.position.set(cx,cy,cz); camera.lookAt(tx,ty,tz);
-  for(const p of puffs){p.t+=0.03;p.m.scale.setScalar(1+p.t*4);p.m.material.opacity=0.6*(1-p.t);}
-  puffs=puffs.filter(p=>{if(p.t>=1){scene.remove(p.m);return false;}return true;});
-}
-let puffs=[];
-function puff(pos){const p=new T.Mesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0x333340,transparent:true,opacity:0.6}));p.position.copy(pos);scene.add(p);puffs.push({m:p,t:0});}
-
-function findInteract(){
-  let best=null,bd=4.8;
-  for(const an of animals){const d=Math.hypot(an.g.position.x-betty.pos.x,an.g.position.z-betty.pos.z);if(d<bd){bd=d;best={type:'animal',ref:an};}}
-  if(marker && !mission.done){const d=Math.hypot(marker.x-betty.pos.x,marker.z-betty.pos.z);if(d<bd){bd=d;best={type:'mission'};}}
-  interactTarget=best;
-  const pr=$('prompt'),ab=$('btnAct');
-  if(best){pr.style.display='flex';ab.style.display='grid';
-    if(best.type==='animal') $('promptTxt').innerHTML=`Porozmawiaj z ${best.ref.def.em} <b>${best.ref.def.name}</b>`;
-    else $('promptTxt').innerHTML=`Rozpocznij misję 📚 <b>Unit ${unitIdx+1}</b>`;
-  } else {pr.style.display='none';ab.style.display='none';}
+  if (!tg) { arrow.visible = false; return; }
+  const gold = !!((marker && marker.on) || (mission && mission.hint)), am = arrow.children[0].material;
+  if (am.userData.gold !== gold) { am.userData.gold = gold; am.color.setHex(gold ? 0xffd25a : 0x8fe8ff); am.emissive.setHex(gold ? 0xffa000 : 0x2aa8d0); }
+  const dx = tg.x - betty.pos.x, dz = tg.z - betty.pos.z, d = Math.hypot(dx, dz);
+  arrow.visible = d > 6;
+  const ay = Math.atan2(dx, dz);
+  arrow.position.set(betty.pos.x + Math.sin(ay) * 1.4, betty.pos.y + 1.7 + Math.sin(t * 3) * 0.1, betty.pos.z + Math.cos(ay) * 1.4);
+  arrow.rotation.y = ay;
+  arrow.children.forEach(m => { m.material.color.set(mission.hint || (marker && marker.on) ? 0xffc53a : 0x8fe8ff); m.material.emissive.set(mission.hint || (marker && marker.on) ? 0xffa000 : 0x2aa8d0); });
 }
 
-// ---------- minimapa ----------
-const mini=$('mini'),mg=mini.getContext('2d');
-function drawMini(){
-  if(mini.hidden||!mission) return; const W=150,H=150; mg.clearRect(0,0,W,H);
-  const s=W/(MAPR*2); const toX=x=>(x+MAPR)*s,toZ=z=>(z+MAPR)*s;
-  mg.fillStyle='#'+mission.theme.ground.toString(16).padStart(6,'0'); mg.fillRect(0,0,W,H);
-  if(mission.theme.water){const w=mission.theme.water;mg.fillStyle='#'+mission.theme.water.color.toString(16).padStart(6,'0');mg.fillRect(toX(w.x0),toZ(w.z0),(w.x1-w.x0)*s,(w.z1-w.z0)*s);}
-  for(const an of animals){mg.fillStyle='#5a3a1a';mg.beginPath();mg.arc(toX(an.g.position.x),toZ(an.g.position.z),2,0,7);mg.fill();}
-  if(marker&&!mission.done){mg.fillStyle='#ffc53a';mg.beginPath();mg.arc(toX(marker.x),toZ(marker.z),4,0,7);mg.fill();}
-  for(const mo of mosquitoes){mg.fillStyle='#111';mg.beginPath();mg.arc(toX(mo.g.position.x),toZ(mo.g.position.z),2.6,0,7);mg.fill();}
-  mg.fillStyle='#e8382f';mg.beginPath();mg.arc(toX(betty.pos.x),toZ(betty.pos.z),3.6,0,7);mg.fill();
-  mg.strokeStyle='#fff';mg.lineWidth=1.4;mg.beginPath();mg.moveTo(toX(betty.pos.x),toZ(betty.pos.z));mg.lineTo(toX(betty.pos.x)+Math.sin(betty.yaw)*8,toZ(betty.pos.z)+Math.cos(betty.yaw)*8);mg.stroke();
-}
+// ---------- sterowanie ----------
+function typing() { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); }
+addEventListener('keydown', e => {
+  if (typing()) return;                 // nie przechwytuj klawiszy podczas pisania (spacja w komarze!)
+  const k = e.key.toLowerCase();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+  if (k === 'escape' || k === 'p') { if (anyModal()) { if (k === 'escape' && $('htpModal').classList.contains('on')) closeHtp(); else if (k === 'escape' && $('pauseModal').classList.contains('on')) resume(); return; } if (running) pauseGame(); return; }
+  if (!running || paused) return;
+  key[k] = true;
+  if (k === 'shift' || k === ' ') betty.flyHeld = true;
+  if (k === 'f') { betty.flyLock = !betty.flyLock; syncFlyBtn(); }
+  if (k === 'e' || k === 'enter') tryInteract();
+  if (k === 'h') useHint();
+  if (k === 'm') setMuted(!muted);
+});
+addEventListener('keyup', e => { const k = e.key.toLowerCase(); key[k] = false; if (k === 'shift' || k === ' ') betty.flyHeld = false; });
+addEventListener('blur', () => { for (const k in key) key[k] = false; betty.flyHeld = false; });
+document.addEventListener('visibilitychange', () => { if (document.hidden && running && !paused) pauseGame(); });
 
-// ---------- TTS (EN-GB + PL) ----------
-let voiceUK=null,voicePL=null;
-function pv(){ try{const vs=speechSynthesis.getVoices();
-  voiceUK=vs.find(v=>/en[-_]?GB/i.test(v.lang)&&/google/i.test(v.name))||vs.find(v=>/en[-_]?GB/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null;
-  voicePL=vs.find(v=>/pl/i.test(v.lang)&&/google/i.test(v.name))||vs.find(v=>/pl/i.test(v.lang))||null;
-}catch(e){} }
-if('speechSynthesis'in window){pv();speechSynthesis.onvoiceschanged=pv;}
-function say(t){try{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';if(voiceUK)u.voice=voiceUK;u.rate=.92;speechSynthesis.speak(u);}catch(e){}}
-function sayPL(t){try{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pl-PL';if(voicePL)u.voice=voicePL;u.rate=.98;speechSynthesis.speak(u);}catch(e){}}
+const cvs = $('game');
+let dragging = false, lastX = 0, lastY = 0;
+cvs.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; dragging = true; lastX = e.clientX; lastY = e.clientY; ac(); });
+addEventListener('pointerup', e => { if (e.pointerType !== 'touch') dragging = false; });
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch' || !dragging) return;
+  camYaw -= (e.clientX - lastX) * 0.005; camPitch = clamp(camPitch + (e.clientY - lastY) * 0.004, 0.05, 1.25); lastX = e.clientX; lastY = e.clientY;
+});
+cvs.addEventListener('wheel', e => { e.preventDefault(); camDistT = clamp(camDistT + e.deltaY * 0.01, 5, 24); }, { passive: false });
+// dotyk: jeden palec — kamera, dwa — przybliżanie
+let camTouch = null, pinch = null;
+cvs.addEventListener('touchstart', e => {
+  ac();
+  if (e.touches.length >= 2) { const [a, b] = [e.touches[0], e.touches[1]]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), base: camDistT }; camTouch = null; return; }
+  if (camTouch) return; const t = e.changedTouches[0]; if (t) camTouch = { id: t.identifier, x: t.clientX, y: t.clientY };
+}, { passive: true });
+cvs.addEventListener('touchmove', e => {
+  if (pinch && e.touches.length >= 2) { const [a, b] = [e.touches[0], e.touches[1]]; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); camDistT = clamp(pinch.base * pinch.d / Math.max(d, 20), 5, 24); return; }
+  if (!camTouch) return;
+  for (const t of e.changedTouches) if (t.identifier === camTouch.id) { camYaw -= (t.clientX - camTouch.x) * 0.006; camPitch = clamp(camPitch + (t.clientY - camTouch.y) * 0.004, 0.05, 1.25); camTouch.x = t.clientX; camTouch.y = t.clientY; }
+}, { passive: true });
+const camEnd = e => { if (e.touches.length < 2) pinch = null; if (!camTouch) return; for (const t of e.changedTouches) if (t.identifier === camTouch.id) { camTouch = null; break; } };
+cvs.addEventListener('touchend', camEnd); cvs.addEventListener('touchcancel', camEnd);
+// gałka
+const stick = $('stick'), nub = $('nub'); let stickId = null; const stickV = { x: 0, y: 0 };
+function sMove(e) {
+  const t = [...(e.changedTouches || [e])].find(x => (x.identifier ?? 'm') === stickId); if (!t) return;
+  const r = stick.getBoundingClientRect(); let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+  const m = Math.hypot(dx, dy), max = r.width / 2; if (m > max) { dx *= max / m; dy *= max / m; }
+  nub.style.transform = `translate(${dx}px,${dy}px)`; stickV.x = dx / max; stickV.y = dy / max;
+}
+function sEnd() { stickId = null; stickV.x = stickV.y = 0; nub.style.transform = ''; }
+stick.addEventListener('touchstart', e => { e.preventDefault(); ac(); const t = e.changedTouches[0]; stickId = t.identifier; sMove(e); }, { passive: false });
+stick.addEventListener('touchmove', e => { e.preventDefault(); sMove(e); }, { passive: false });
+stick.addEventListener('touchend', sEnd); stick.addEventListener('touchcancel', sEnd);
+function syncFlyBtn() { $('btnFly').classList.toggle('lock', betty.flyLock); $('btnFly').textContent = betty.flyLock ? 'LĄDUJ' : 'LATAJ'; }
+$('btnFly').addEventListener('click', () => { betty.flyLock = !betty.flyLock; syncFlyBtn(); });
+$('btnAct').addEventListener('click', () => tryInteract());
+if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
+
+// ---------- okna ----------
+function anyModal() { return !!document.querySelector('.modal.on'); }
+function closeModals() { document.querySelectorAll('.modal.on').forEach(m => m.classList.remove('on')); }
+function pauseGame() { if (!running) return; paused = true; buzzSet(0); $('pauseModal').classList.add('on'); }
+function resume() { closeModals(); paused = false; for (const k in key) key[k] = false; betty.flyHeld = false; }
+function openHtp() { $('htpModal').classList.add('on'); }
+function closeHtp() { $('htpModal').classList.remove('on'); }
+$('btnPause').onclick = pauseGame;
+$('btnMute').onclick = () => setMuted(!muted);
+$('pResume').onclick = resume;
+$('pMute').onclick = () => setMuted(!muted);
+$('pHtp').onclick = openHtp;
+$('pMaps').onclick = () => { closeModals(); toMenu(true); };
+$('htpClose').onclick = closeHtp;
+$('startHtp').onclick = openHtp;
+$('tgtSay').onclick = () => { if (mission && mission.target) speak(mission.target.pl, true, true); };
+$('tgtHint').onclick = useHint;
+$('htpModal').addEventListener('click', e => { if (e.target === $('htpModal')) closeHtp(); });
 
 // ---------- dialog zwierzęcia ----------
-function openDialogue(an){
-  paused=true;
-  if(!talked.has(an.def.name)){ talked.add(an.def.name); addScore(5,'nowy przyjaciel 🐾'); }
-  $('dlgName').textContent=`${an.def.em} ${an.def.name}`;
-  const wrap=$('dlgLines'); wrap.innerHTML='';
-  an.def.lines.forEach(([en,pl])=>{const d=document.createElement('div');d.className='dlg-line';
-    d.innerHTML=`<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><div class="en">${en}</div><div class="pl">${pl}</div></div><button class="spk">🔊</button></div>`;
-    d.querySelector('.spk').onclick=()=>say(en); wrap.appendChild(d);});
-  $('dlgModal').classList.add('on'); say(an.def.lines[0][0]);
+function openDialogue(an) {
+  paused = true; buzzSet(0); SFX.talk();
+  if (!talked.has(an.def.name)) { talked.add(an.def.name); addScore(5, 'nowy przyjaciel 🐾'); }
+  $('dlgName').textContent = `${an.def.em} ${an.def.name}`;
+  const wrap = $('dlgLines'); wrap.innerHTML = '';
+  an.def.lines.forEach(([en, pl]) => {
+    const d = document.createElement('div'); d.className = 'dlg-line';
+    d.innerHTML = `<div class="en">${esc(en)}</div><div class="pl">${esc(pl)}</div><button class="spk" aria-label="Posłuchaj">🔊</button>`;
+    d.querySelector('.spk').onclick = () => speak(en, false, true); wrap.appendChild(d);
+  });
+  $('dlgModal').classList.add('on'); speak(an.def.lines[0][0], false, true);
 }
-$('dlgClose').onclick=()=>{$('dlgModal').classList.remove('on');paused=false;};
+$('dlgClose').onclick = () => { $('dlgModal').classList.remove('on'); paused = false; };
 
-// ---------- quiz misji ----------
-let quiz=null;
-function openQuiz(){
-  paused=true;
-  const words=mission.words.slice(); if(!words.length){paused=false;return;}
-  const n=Math.min(6,words.length);
-  quiz={list:words.sort(()=>Math.random()-0.5).slice(0,n),i:0,correct:0,results:[]};
-  $('quizTitle').textContent=`Misja: Unit ${unitIdx+1}`; $('quizSub').textContent='Wybierz poprawne tłumaczenie';
-  $('quizResult').hidden=true; $('quizFooter').hidden=true; $('quizAgain').hidden=true; $('quizExit').textContent='Wyjdź';
-  $('quizExit').onclick=()=>{$('quizModal').classList.remove('on');paused=false;};
+// ---------- quiz ----------
+let quiz = null;
+function openQuiz() {
+  if (!mission) return;
+  paused = true; buzzSet(0);
+  const base = mission.found.length >= 4 ? mission.found.slice() : mission.words.slice();
+  if (base.length < 4) mission.all.forEach(w => { if (base.length < 6 && !base.includes(w)) base.push(w); });
+  quiz = { list: shuffle(base).slice(0, 6), i: 0, correct: 0, results: [] };
+  $('quizTitle').textContent = `📚 Quiz — mapa ${unitIdx + 1}`; $('quizSub').textContent = mission.unitName + ' · wybierz angielskie słowo';
+  $('quizResult').hidden = true; $('quizFooter').hidden = true; $('quizStars').hidden = true;
+  $('quizQ').hidden = false;
   renderQuizQ(); $('quizModal').classList.add('on');
 }
-// Złe odpowiedzi w quizie misji — podobne do dobrej (../distractors.js): najpierw ze słówek tej misji (unitu),
-// a gdy brak podobnych — z całego podręcznika. Synonimy (inne wpisy z tym samym polskim słowem) nigdy nie są „złe”.
-function quizWrongs(q, correct){
-  const out=[]; const low=correct.toLowerCase();
-  try{
-    if(typeof generateDistractors!=='function') return out;
-    if(!book.pairs) book.pairs=book.words.map(w=>[w.pl,w.en]);
-    const unitPairs=mission.words.map(w=>[w.pl,w.en]);
-    (generateDistractors(correct, unitPairs, 3, 1, { wide:book.pairs, prompt:q.pl })||[]).forEach(d=>{
-      const w=cleanEN(d);
-      if(w&&w.toLowerCase()!==low&&!out.some(x=>x.toLowerCase()===w.toLowerCase())) out.push(w);
+// Złe odpowiedzi — podobne do dobrej (../distractors.js): najpierw z tego Unitu, potem z całego podręcznika; synonimy nigdy nie są „złe”.
+function quizWrongs(q, correct) {
+  const out = [], low = correct.toLowerCase();
+  try {
+    if (typeof generateDistractors !== 'function') return out;
+    if (!book.pairs) book.pairs = book.words.map(w => [w.pl, w.en]);
+    (generateDistractors(correct, mission.all.map(w => [w.pl, w.en]), 3, 1, { wide: book.pairs, prompt: q.pl }) || []).forEach(d => {
+      const w = cleanEN(d); if (w && w.toLowerCase() !== low && !out.some(x => x.toLowerCase() === w.toLowerCase())) out.push(w);
     });
-  }catch(e){ return []; }
+  } catch (e) { return []; }
   return out;
 }
-function renderQuizQ(){
-  const q=quiz.list[quiz.i], pool=book.words, correct=cleanEN(q.en);
-  $('quizWord').textContent=q.pl; $('quizHint').textContent='Po angielsku to…';
-  const opts=new Set([correct]); let guard=0;
-  quizWrongs(q, correct).slice(0,3).forEach(w=>{ if(![...opts].some(o=>o.toLowerCase()===w.toLowerCase())) opts.add(w); });
-  // dopełnienie losowe (gdy podobnych za mało albo distractors.js się nie wczytał) — bez synonimów
-  const plLow=String(q.pl||'').trim().toLowerCase();
-  while(opts.size<4&&guard++<80){const p=pick(pool), w=cleanEN(p.en);if(w&&String(p.pl||'').trim().toLowerCase()!==plLow&&![...opts].some(o=>o.toLowerCase()===w.toLowerCase()))opts.add(w);}
-  const arr=[...opts].sort(()=>Math.random()-0.5); const box=$('quizOpts'); box.innerHTML='';
-  arr.forEach(o=>{const b=document.createElement('button');b.className='opt';b.textContent=o;b.onclick=()=>answerQuiz(b,o,correct);box.appendChild(b);});
-  renderProg('quizProg',quiz.results,quiz.list.length);
-  sayPL(q.pl);          // odczyt pytania glosem PL — samo slowo po polsku
+function renderQuizQ() {
+  const q = quiz.list[quiz.i], correct = cleanEN(q.en);
+  $('quizEm').textContent = q.em || ''; $('quizWord').textContent = q.pl;
+  const opts = [correct], plLow = q.pl.toLowerCase();
+  quizWrongs(q, correct).slice(0, 3).forEach(w => { if (!opts.some(o => o.toLowerCase() === w.toLowerCase())) opts.push(w); });
+  let guard = 0;
+  while (opts.length < 4 && guard++ < 100) { const p = pick(book.words), w = cleanEN(p.en); if (w && p.pl.toLowerCase() !== plLow && !opts.some(o => o.toLowerCase() === w.toLowerCase())) opts.push(w); }
+  const box = $('quizOpts'); box.innerHTML = '';
+  shuffle(opts).forEach(o => { const b = document.createElement('button'); b.className = 'opt'; b.textContent = o; b.onclick = () => answerQuiz(b, o, correct); box.appendChild(b); });
+  renderProg('quizProg', quiz.results, quiz.list.length);
+  speak(q.pl, true);
 }
-function answerQuiz(btn,chosen,correct){
-  [...$('quizOpts').children].forEach(b=>b.style.pointerEvents='none');
-  const ok=chosen.toLowerCase()===correct.toLowerCase(); btn.classList.add(ok?'good':'wrong');
-  if(ok){ quiz.correct++; combo++; addScore(10+(combo>=3?5:0)); }
-  else{ combo=0; [...$('quizOpts').children].forEach(b=>{if(b.textContent.toLowerCase()===correct.toLowerCase())b.classList.add('good');}); }
-  quiz.results.push(ok); renderProg('quizProg',quiz.results,quiz.list.length); say(correct);
-  setTimeout(()=>{quiz.i++; if(quiz.i<quiz.list.length)renderQuizQ(); else finishQuiz();}, ok?650:1100);
+$('quizSay').onclick = () => { if (quiz && quiz.list[quiz.i]) speak(quiz.list[quiz.i].pl, true, true); };
+function answerQuiz(btn, chosen, correct) {
+  [...$('quizOpts').children].forEach(b => b.disabled = true);
+  const ok = chosen.toLowerCase() === correct.toLowerCase(); btn.classList.add(ok ? 'good' : 'wrong');
+  if (ok) { quiz.correct++; combo++; correctTotal++; addScore(10 + (combo >= 3 ? 5 : 0), combo >= 3 ? '🔥' : ''); SFX.good(); }
+  else { combo = 0; SFX.bad(); [...$('quizOpts').children].forEach(b => { if (b.textContent.toLowerCase() === correct.toLowerCase()) b.classList.add('good'); }); }
+  quiz.results.push(ok); renderProg('quizProg', quiz.results, quiz.list.length); speak(correct, false, true);
+  setTimeout(() => { quiz.i++; if (quiz.i < quiz.list.length) { [...$('quizOpts').children].forEach(b => b.disabled = false); renderQuizQ(); } else finishQuiz(); }, ok ? 900 : 1800);
 }
-function finishQuiz(){
-  const pct=Math.round(quiz.correct/quiz.list.length*100), passed=pct>=60;
-  $('quizWord').textContent=''; $('quizHint').textContent=''; $('quizOpts').innerHTML='';
-  const r=$('quizResult'); r.hidden=false;
-  r.innerHTML=passed?`✅ ${quiz.correct}/${quiz.list.length} (${pct}%) — misja zaliczona!`:`💪 ${quiz.correct}/${quiz.list.length} (${pct}%) — spróbuj jeszcze raz (min. 60%).`;
-  r.style.color=passed?'#8affc0':'#ffd27a';
-  $('quizFooter').hidden=false; $('quizAgain').hidden=passed;
-  if(passed){
-    if(!mission.done){ mission.done=true; addScore(50,'misja!'); if(marker){marker.ring.material.color.set(0x57d977);} }
-    const nextLast = unitIdx+1>=units.length;
-    $('quizAgain').hidden=true;
-    $('quizExit').textContent = nextLast?'🏆 Zakończ':'Następny Unit ▶';
-    $('quizExit').onclick=()=>{ $('quizModal').classList.remove('on'); paused=false; loadUnit(unitIdx+1); };
-    updateHUD();
+function finishQuiz() {
+  const n = quiz.list.length, pct = Math.round(quiz.correct / n * 100), stars = pct >= 100 ? 3 : pct >= 80 ? 2 : pct >= 60 ? 1 : 0;
+  $('quizQ').hidden = true;
+  const r = $('quizResult'); r.hidden = false; $('quizFooter').hidden = false;
+  const st = $('quizStars'); st.hidden = false; st.innerHTML = [0, 1, 2].map(i => `<span class="${i < stars ? 'on' : ''}">★</span>`).join('');
+  const last = unitIdx + 1 >= units.length;
+  if (stars) {
+    SFX.win(); addScore(50, 'misja! 🏆');
+    saveStars(book.def.id, mission.uk, stars);
+    r.innerHTML = `✅ ${quiz.correct}/${n} (${pct}%) — mapa zaliczona!` + (last ? '<br>🏆 To była ostatnia mapa tego podręcznika!' : '');
+    r.style.color = '#8affc0';
+    $('quizNext').hidden = false; $('quizNext').textContent = last ? '🗺️ Wszystkie mapy' : 'Następna mapa ▶';
+    $('quizNext').onclick = () => { if (last) { closeModals(); toMenu(true); } else loadUnit(unitIdx + 1); };
+    $('quizAgain').textContent = '🔁 Zagraj tę mapę jeszcze raz'; $('quizAgain').onclick = () => loadUnit(unitIdx);
+    $('quizExit').textContent = '🗺️ Mapy'; $('quizExit').onclick = () => { closeModals(); toMenu(true); };
   } else {
-    $('quizExit').textContent='Wyjdź'; $('quizExit').onclick=()=>{$('quizModal').classList.remove('on');paused=false;};
+    r.innerHTML = `💪 ${quiz.correct}/${n} (${pct}%) — potrzeba co najmniej 60%. Spróbuj jeszcze raz!`; r.style.color = '#ffd27a';
+    $('quizNext').hidden = true;
+    $('quizAgain').textContent = '🔁 Jeszcze raz'; $('quizAgain').onclick = () => openQuiz();
+    $('quizExit').textContent = 'Wróć na mapę'; $('quizExit').onclick = () => { closeModals(); paused = false; };
   }
 }
-$('quizAgain').onclick=()=>openQuiz();
-function renderProg(id,results,total){const box=$(id);box.innerHTML='';for(let i=0;i<total;i++){const s=document.createElement('i');if(results[i]===true)s.className='ok';else if(results[i]===false)s.className='no';box.appendChild(s);}}
+function renderProg(id, results, total) { const box = $(id); box.innerHTML = ''; for (let i = 0; i < total; i++) { const s = document.createElement('i'); if (results[i] === true) s.className = 'ok'; else if (results[i] === false) s.className = 'no'; box.appendChild(s); } }
 
 // ---------- komar: wpisywanie ----------
-let moz=null;
-function normEN(s){return String(s||'').toLowerCase().trim().replace(/[’']/g,"'").replace(/\s+/g,' ').replace(/^(a|an|the|to)\s+/,'');}
-const MOZ_GIVEUP_PENALTY=15;   // ile punktow traci gracz, gdy sie podda
-function startMosquito(mo){
-  paused=true; betty.cooldown=6;
-  moz={mo,list:book.words.slice().sort(()=>Math.random()-0.5).slice(0,12),need:3,ok:0,fails:0,idx:0};
-  $('mozNeed').textContent='3'; $('mozFeed').hidden=true; $('mozInput').value='';
-  const gu=$('mozGiveUp'); if(gu){ gu.hidden=true; gu.textContent=`😞 Poddaje sie (-${MOZ_GIVEUP_PENALTY} pkt)`; }
-  renderMozQ(); $('mozModal').classList.add('on'); setTimeout(()=>$('mozInput').focus(),60);
+let moz = null;
+const MOZ_NEED = 3, MOZ_PENALTY = 15;
+function mozPool() {
+  const p = book.words.filter(w => { const e = cleanEN(w.en); return e.length <= 16 && !/[.?!]/.test(e); });
+  return shuffle((p.length >= 6 ? p : book.words).slice()).slice(0, 14);
 }
-function mozProgArr(){const a=[];for(let i=0;i<moz.ok;i++)a.push(true);return a;}
-function renderMozQ(){
-  moz.cur=moz.list[moz.idx%moz.list.length]; moz.fails=0;
-  $('mozWord').textContent=moz.cur.pl; $('mozInput').value=''; $('mozFeed').hidden=true;
-  const gu=$('mozGiveUp'); if(gu) gu.hidden=true;
-  renderProg('mozProg',mozProgArr(),moz.need); setTimeout(()=>$('mozInput').focus(),20);
+function startMosquito(mo) {
+  paused = true; betty.cooldown = 6; buzzSet(0); SFX.alert();
+  moz = { mo, list: mozPool(), ok: 0, idx: 0, fails: 0 };
+  $('mozNeed').textContent = MOZ_NEED; $('mozFeed').hidden = true;
+  renderMozQ(); $('mozModal').classList.add('on');
 }
-function submitMoz(){
-  if(!moz) return; const u=normEN($('mozInput').value); if(!u)return;
-  const ans=String(moz.cur.en).split(/[\/,]/).map(x=>normEN(x)); const ok=ans.includes(u);
-  const fb=$('mozFeed'); fb.hidden=false;
-  if(ok){
-    moz.ok++; say(cleanEN(moz.cur.en)); addScore(5);
-    fb.textContent='✅ Dobrze!'; fb.style.color='#8affc0';
-    renderProg('mozProg',mozProgArr(),moz.need);
-    if(moz.ok>=moz.need){ setTimeout(endMoz,600); return; }
-    moz.idx++; setTimeout(renderMozQ,600);       // dopiero po dobrej odpowiedzi nastepne slowo
+function renderMozQ() {
+  moz.cur = moz.list[moz.idx % moz.list.length]; moz.fails = 0;
+  $('mozEm').textContent = moz.cur.em || ''; $('mozWord').textContent = moz.cur.pl; $('mozInput').value = ''; $('mozFeed').hidden = true;
+  $('mozHelp').hidden = true; $('mozGiveUp').hidden = true;
+  renderProg('mozProg', Array(moz.ok).fill(true), MOZ_NEED);
+  setTimeout(() => $('mozInput').focus(), 40);
+}
+function mozHelp(level) {
+  const a = cleanEN(moz.cur.en), el = $('mozHelp'); el.hidden = false;
+  el.innerHTML = level >= 2 ? `Odpowiedź: <b>${esc(a)}</b> — przepisz ją.` : 'Podpowiedź: <b>' + esc(a.split('').map((ch, i) => i === 0 || ch === ' ' || ch === "'" ? ch : '_').join(' ')) + '</b>';
+}
+function submitMoz() {
+  if (!moz) return;
+  const u = normEN($('mozInput').value); if (!u) return;
+  const ok = answersOf(moz.cur.en).has(u), fb = $('mozFeed'); fb.hidden = false;
+  if (ok) {
+    moz.ok++; correctTotal++; speak(cleanEN(moz.cur.en), false, true); addScore(5); SFX.good();
+    fb.textContent = '✅ Dobrze!'; fb.style.color = '#8affc0';
+    renderProg('mozProg', Array(moz.ok).fill(true), MOZ_NEED);
+    if (moz.ok >= MOZ_NEED) { setTimeout(endMoz, 700); return; }
+    moz.idx++; setTimeout(renderMozQ, 800);
   } else {
-    moz.fails++; combo=0; $('mozInput').value='';
-    if(moz.fails>=5){
-      fb.textContent='❌ Nie udalo sie 5 razy. Sprobuj dalej lub sie poddaj.'; fb.style.color='#ffb3ae';
-      const gu=$('mozGiveUp'); if(gu) gu.hidden=false;
-    } else {
-      fb.textContent=`❌ Sprobuj jeszcze raz (${moz.fails}/5)`; fb.style.color='#ffb3ae';
-      setTimeout(()=>$('mozInput').focus(),20);
-    }
+    moz.fails++; combo = 0; $('mozInput').value = ''; SFX.bad();
+    fb.style.color = '#ffb3ae';
+    fb.textContent = moz.fails >= 5 ? '❌ Nie udało się 5 razy. Przepisz odpowiedź albo się poddaj.' : `❌ Spróbuj jeszcze raz (${moz.fails}/5)`;
+    if (moz.fails >= 2) mozHelp(moz.fails >= 4 ? 2 : 1);
+    if (moz.fails >= 5) $('mozGiveUp').hidden = false;
+    setTimeout(() => $('mozInput').focus(), 20);
   }
 }
-function endMoz(){$('mozModal').classList.remove('on');paused=false;const p=randMapPos();moz.mo.g.position.set(p.x,3,p.z);moz.mo.teleport=60;puff(moz.mo.g.position);betty.cooldown=6;addScore(20,'ucieczka! 🐞');moz=null;}
-function endMozGiveUp(){
-  if(!moz) return;
-  addScore(-MOZ_GIVEUP_PENALTY,'poddanie 😞');
-  $('mozModal').classList.remove('on'); paused=false;
-  const p=randMapPos(); moz.mo.g.position.set(p.x,3,p.z); moz.mo.teleport=60; puff(moz.mo.g.position); betty.cooldown=6; moz=null;
+function endMoz() {
+  $('mozModal').classList.remove('on'); $('mozInput').blur(); paused = false;
+  moveMozAway(moz.mo); betty.cooldown = 6; SFX.escape(); addScore(20, 'ucieczka! 🐞'); moz = null;
 }
-$('mozSubmit').onclick=submitMoz;
-{ const gu=$('mozGiveUp'); if(gu) gu.onclick=endMozGiveUp; }
-$('mozInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault();submitMoz();} });
+function giveUpMoz() {
+  if (!moz) return;
+  addScore(-MOZ_PENALTY, 'poddanie 😞');
+  $('mozModal').classList.remove('on'); $('mozInput').blur(); paused = false;
+  moveMozAway(moz.mo); betty.cooldown = 6; moz = null;
+}
+$('mozSubmit').onclick = submitMoz;
+$('mozGiveUp').onclick = giveUpMoz;
+$('mozGiveUp').textContent = `😞 Poddaję się (−${MOZ_PENALTY} pkt)`;
+$('mozInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitMoz(); } });
 
-// ---------- toast ----------
-let toastEl;
-function bigToast(msg){ if(!toastEl){toastEl=document.createElement('div');toastEl.style.cssText='position:fixed;left:50%;top:24%;transform:translateX(-50%);z-index:75;background:rgba(10,26,20,.92);border:2px solid #ffc53a;color:#fff;font-weight:900;padding:13px 22px;border-radius:16px;font-family:Fredoka,sans-serif;font-size:20px;box-shadow:0 12px 40px #000a;transition:opacity .3s';document.body.appendChild(toastEl);} toastEl.textContent=msg;toastEl.style.opacity='1';clearTimeout(toastEl._t);toastEl._t=setTimeout(()=>toastEl.style.opacity='0',2400); }
-
-// ---------- start / poziomy ----------
-function bookWords(b){const out=[];unitKeysOf(b).forEach(k=>(b.units[k].words||[]).forEach(w=>{if(w[0]&&w[1])out.push({pl:w[0],en:w[1]});}));return out;}
-function renderLevels(){
-  const defs=[
-    {id:'joinbugsteam1',lv:'Bugs 1',em:'🐛',cls:'b1',desc:'Szkoła, zabawki, jedzenie, rodzina, zwierzęta…'},
-    {id:'bugsteam2',lv:'Bugs 2',em:'🐝',cls:'b2',desc:'Ubrania, dom, czynności, miasto…'},
-    {id:'bugsteam3',lv:'Bugs 3',em:'🦋',cls:'b3',desc:'Zwierzęta, przyroda, przymiotniki…'},
-  ];
-  const box=$('levels'); box.innerHTML='';
-  defs.forEach(d=>{
-    const data=(typeof BOOKS!=='undefined')&&BOOKS[d.id];
-    const el=document.createElement('div'); el.className='level '+d.cls;
-    const n=data?unitKeysOf(data).length:0;
-    el.innerHTML=`<div class="em">${d.em}</div><span class="lv">${d.lv}</span><h2>${d.lv}</h2><div class="desc">${d.desc}<br><b>${n} misji</b></div>`;
-    el.onclick=()=>{ if(!data){alert('Brak danych podręcznika.');return;} startGame(d,data); };
+// ---------- menu: podręczniki i mapy ----------
+function bookWordsAll(b) { const out = []; unitKeysOf(b).forEach(k => unitWords(b, k).forEach(w => out.push(w))); return out; }
+function renderBooks() {
+  const box = $('levels'); box.innerHTML = ''; const prog = loadProg();
+  BOOK_DEFS.forEach(d => {
+    const data = (typeof BOOKS !== 'undefined') && BOOKS[d.id];
+    const el = document.createElement('button'); el.className = 'level ' + d.cls; el.type = 'button';
+    const n = data ? unitKeysOf(data).length : 0, got = Object.values(prog[d.id] || {}).reduce((a, s) => a + s, 0);
+    el.innerHTML = `<div class="em">${d.em}</div><h2>${d.lv}</h2><div class="desc">${d.desc}</div><div class="meta"><b>${n} map</b> · ★ ${got}/${n * 3}</div>`;
+    el.onclick = () => { if (!data) { toast('Brak danych podręcznika.'); return; } openBook(d.id); };
     box.appendChild(el);
   });
 }
-function startGame(def,data){
-  book={ id:def.id, label:def.lv, name:data.name, data, words:bookWords(data) };
-  units=unitKeysOf(data);
-  score=0; combo=0; talked.clear();
-  $('start').hidden=true; document.body.classList.add('playing');
-  $('objective').hidden=false; $('mini').hidden=false; $('hint').hidden=false;
-  $('hint').innerHTML=document.body.classList.contains('touch')
-    ? 'Lewy pad — ruch · <b>LATAJ</b> szybciej · podejdź do 📚 lub zwierzaka i naciśnij <b>AKCJA</b>'
-    : '<b>WASD</b> ruch · mysz kamera · <b>Shift/Spacja</b> lataj · <b>E</b> rozmowa/misja';
-  running=true; loadUnit(0);
+function openBook(id) {
+  const def = BOOK_DEFS.find(d => d.id === id), data = BOOKS[id];
+  if (!def || !data) return;
+  if (!book || book.def.id !== id) { book = { def, data, words: bookWordsAll(data), pairs: null }; units = unitKeysOf(data); score = 0; combo = 0; talked.clear(); updateHUD(); }
+  $('booksView').hidden = true; $('unitsView').hidden = false;
+  $('unitsTitle').textContent = `${def.em} ${def.lv}`;
+  const prog = loadProg()[id] || {}, box = $('units'); box.innerHTML = '';
+  const nextIdx = units.findIndex(u => !prog[u]);
+  units.forEach((uk, i) => {
+    const th = WB.THEMES[i % WB.THEMES.length], ud = data.units[uk] || {}, st = prog[uk] || 0;
+    const el = document.createElement('button'); el.type = 'button'; el.className = 'unit' + (st ? ' done' : '') + (i === nextIdx ? ' next' : '');
+    el.innerHTML = `<div class="u-em">${th.em}</div><div class="u-txt"><div class="u-map">Mapa ${i + 1} · ${esc(th.name)}</div><div class="u-name">${esc((ud.icon ? ud.icon + ' ' : '') + (ud.name || ('Unit ' + uk.slice(4))))}</div></div>`
+      + `<div class="u-stars">${[0, 1, 2].map(k => `<span class="${k < st ? 'on' : ''}">★</span>`).join('')}</div>` + (i === nextIdx ? '<div class="u-badge">▶ Następna</div>' : '');
+    el.onclick = () => { ac(); loadUnit(i); };
+    box.appendChild(el);
+  });
 }
+function toMenu(units2) {
+  running = false; paused = false; document.body.classList.remove('playing'); buzzSet(0);
+  $('mozWarn').hidden = true; $('prompt').classList.remove('on'); $('btnAct').classList.remove('on');
+  betty.flyLock = false; betty.flyHeld = false; syncFlyBtn();
+  if (arrow) arrow.visible = false;
+  $('start').hidden = false;
+  if (units2 && book) openBook(book.def.id); else { $('unitsView').hidden = true; $('booksView').hidden = false; renderBooks(); }
+}
+$('unitsBack').onclick = () => { $('unitsView').hidden = true; $('booksView').hidden = false; renderBooks(); };
 
-// ---------- util ----------
-function disposeGroup(g){ g.traverse(o=>{ if(o.geometry)o.geometry.dispose(); if(o.material){ if(o.material.map)o.material.map.dispose(); o.material.dispose&&o.material.dispose(); } }); }
+// ---------- podgląd do testów (konsola) ----------
+WB.dbg = {
+  cam(yaw, pitch, dist) { if (yaw != null) camYaw = yaw; if (pitch != null) camPitch = pitch; if (dist != null) camDist = camDistT = dist; },
+  state() { return { running, paused, score, correctTotal, unitIdx, map: mission && mission.theme.key, target: mission && mission.target && mission.target.pl,
+    bubbles: bubbles.filter(b => b.alive).map(b => cleanEN(b.w.en)), quiz: !!(marker && marker.on), betty: betty.pos.toArray().map(v => +v.toFixed(2)), model: !!betty.model,
+    quizAns: quiz && quiz.list[quiz.i] ? cleanEN(quiz.list[quiz.i].en) : null, mozAns: moz && moz.cur ? cleanEN(moz.cur.en) : null,
+    animals: animals.length, mosquitoes: mosquitoes.length, colliders: W && W.colliders.length, tris: renderer.info.render.triangles, calls: renderer.info.render.calls }; },
+  tp(x, z) { betty.pos.x = x; betty.pos.z = z; betty.pos.y = Math.max(W.H(x, z), 0); },
+  goTarget() { const b = targetBubble(); if (b) { betty.pos.copy(b.g.position); betty.pos.y -= 0.45; } return !!b; },
+  goQuiz() { if (marker) { betty.pos.set(marker.x + 3, Math.max(W.H(marker.x + 3, marker.z), 0), marker.z); } },
+  mozNear() { const m = mosquitoes[0]; if (m) m.g.position.set(betty.pos.x + 3, betty.pos.y + 1, betty.pos.z); betty.cooldown = 0; m.cool = 0; },
+  fly(v) { betty.flyLock = !!v; },
+  goAnimal(i) { const a = animals[i || 0]; if (a) { const p = a.g.position; betty.pos.set(p.x + 3, Math.max(W.H(p.x + 3, p.z), 0), p.z); } return a && a.key; },
+  load(bookId, idx) { openBook(bookId); loadUnit(idx); },
+};
 
-// ---------- init ----------
-function main(){
-  if(!T){$('loading').textContent='Błąd: brak Three.js';return;}
-  if(typeof BOOKS==='undefined'){$('loading').textContent='Błąd: brak data.js';return;}
-  initThree(); buildBetty(); renderLevels();
-  $('loading').hidden=true; $('start').hidden=false; loop();
+// ---------- start ----------
+function main() {
+  if (typeof BOOKS === 'undefined') { $('loading').textContent = '😕 Brak danych słówek (data.js).'; return; }
+  initThree(); sizeMini(); buildBettyRig(); loadBetty(); arrow = buildArrow();
+  setMuted(muted);
+  try { buildMenuWorld(); } catch (e) { console.error(e); }
+  renderBooks();
+  $('loading').hidden = true; $('start').hidden = false;
+  const qb = new URLSearchParams(location.search).get('book');
+  if (qb && BOOK_DEFS.some(d => d.id === qb)) openBook(qb);
+  loop();
 }
 main();
 })();
