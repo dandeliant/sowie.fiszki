@@ -16053,8 +16053,8 @@ function spkPl(t) {
 //  🎧 SŁUCHAJ W DRODZE (13.12.2026, bez migracji) — słówka rozdziału z lektorem, bez patrzenia w ekran.
 //  Przycisk przy liście słówek (#lsEntryList — każdy rozdział i „🌍 Wszystkie”) i w wyborze trybu (#mListen — także
 //  💪 Powtórka błędów) → sfListenOpen(): okno #sfListen na cały ekran. Każde słówko (prośba właściciela): słowo
-//  w języku pytania → pauza (uczeń mówi znaczenie) → odpowiedź → zdanie przykładowe (wordSentences; bez zdania —
-//  krok pominięty) → [🔂 słówko jeszcze raz]. Dźwięk: nagranie word_audio (DB.getWordAudioUrl — słowo / zdanie,
+//  w języku pytania → pauza (uczeń mówi znaczenie) → odpowiedź → [zdanie przykładowe: po polsku, potem w języku
+//  docelowym (wordSentences; bez zdania — krok pominięty)] → [🔂 słówko jeszcze raz]. Dźwięk: nagranie word_audio (DB.getWordAudioUrl — słowo / zdanie,
 //  EN / PL) przed lektorem (getV; tempo z effectiveVoicePref × 0,8 / 1,0, polski 1 × tempo).
 //  Bierne słuchanie: bez rate(), bez XP, nie zalicza dnia, nie blokuje go „najpierw ✏️ Wpisz” (nie woła setMode);
 //  📜 Przebieg nauki — jedno zdarzenie _act('listen', { b, u, n, sec, d }) przy zamknięciu (albo pagehide).
@@ -16067,8 +16067,10 @@ function spkPl(t) {
 // ══════════════════════════════════════════════
 (function () {
   const GAP = 700, WORD_GAP = 1300, START_MS = 4000, LS_STALL_MS = 12000;
-  // dir: domyślnie 🇵🇱 → obcy (decyzja właściciela 13.12.2026); zapisany kierunek liczy się tylko, gdy uczeń sam go wybrał (dirSet)
-  const DEF = { pause: 3, tempo: 1, dir: 'pl', sent: 'en', order: 'seq', scope: 'all', loop: false, again: false };
+  // Domyślne ustawienia — decyzja właściciela (24.12.2026). dir: zapisany kierunek liczy się tylko, gdy uczeń sam go wybrał (dirSet)
+  // sent: 'off' | 'both' = po polsku, potem w języku docelowym | 'en' = tylko w języku docelowym
+  const DEF = { pause: 5, tempo: 1, dir: 'pl', sent: 'off', order: 'seq', scope: 'all', loop: false, again: true };
+  const SET_V = 2, OLD_DEF = { pause: 3, sent: 'en', again: false };   // zapis bez v: wartość równa dawnej domyślnej = nie wybór ucznia → nowa domyślna
   const LANGS = { en: ['🇬🇧', 'angielsku'], fr: ['🇫🇷', 'francusku'], de: ['🇩🇪', 'niemiecku'], es: ['🇪🇸', 'hiszpańsku'], it: ['🇮🇹', 'włosku'], ru: ['🇷🇺', 'rosyjsku'] };
   const ICON = {
     prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 5h2.2v14H6zM19.5 5.3v13.4L9.4 12z"/></svg>',
@@ -16079,7 +16081,7 @@ function spkPl(t) {
   };
   const L = { open: false, playing: false, done: false, run: 0, src: null, items: [], order: [], pos: 0, set: null,
     heard: new Set(), playMs: 0, playAt: 0, beat: 0, stalled: false, loops: 0, dueN: 0, fallback: false,
-    vis: { a: false, s: null, sp: false }, visItem: null, wake: null, wakeWant: false, wakeBusy: false,
+    vis: { a: false, s: '', sp: '' }, visItem: null, wake: null, wakeWant: false, wakeBusy: false,
     bg: null, bgUrl: null, rec: null, utt: null, opener: null, logged: false };
   const $ = id => document.getElementById(id);
 
@@ -16089,14 +16091,16 @@ function spkPl(t) {
     let s = null;
     try { s = JSON.parse(localStorage.getItem(setKey()) || 'null'); } catch (e) {}
     s = (s && typeof s === 'object') ? s : {};
-    const o = Object.assign({}, DEF);
+    if (s.v !== SET_V) Object.keys(OLD_DEF).forEach(k => { if (s[k] === OLD_DEF[k]) delete s[k]; });
+    const o = Object.assign({ v: SET_V }, DEF);
     if ([2, 3, 5].includes(s.pause)) o.pause = s.pause;
     if ([0.8, 1].includes(s.tempo)) o.tempo = s.tempo;
     if (s.dirSet === true && (s.dir === 'pl' || s.dir === 'en')) { o.dir = s.dir; o.dirSet = true; }
     if (['en', 'off', 'both'].includes(s.sent)) o.sent = s.sent;
     if (s.order === 'rand') o.order = 'rand';
     if (s.scope === 'due') o.scope = 'due';
-    o.loop = s.loop === true; o.again = s.again === true;
+    if (typeof s.loop === 'boolean') o.loop = s.loop;
+    if (typeof s.again === 'boolean') o.again = s.again;
     return o;
   }
   function saveSet() { try { localStorage.setItem(setKey(), JSON.stringify(L.set)); } catch (e) {} }
@@ -16293,14 +16297,14 @@ function spkPl(t) {
     if (S.sent !== 'off') {
       const s = sentOf(it);
       if (s.en) {
+        if (S.sent === 'both' && s.pl) {   // najpierw po polsku, potem w języku docelowym
+          if (!await wait(run, GAP)) return;
+          show('sp', s);
+          if (!await say(run, s.pl, 'p', 'sentence', it)) return;
+        }
         if (!await wait(run, GAP)) return;
         show('s', s);
         if (!await say(run, s.en, 't', 'sentence', it)) return;
-        if (S.sent === 'both' && s.pl) {
-          if (!await wait(run, GAP)) return;
-          show('sp');
-          if (!await say(run, s.pl, 'p', 'sentence', it)) return;
-        }
       }
     }
     if (S.again) {
@@ -16446,8 +16450,8 @@ function spkPl(t) {
     q: () => '🔊 Słuchaj…',
     think: () => L.set.dir === 'en' ? '🤔 Co to znaczy? Powiedz po polsku!' : '🤔 Jak to powiesz po ' + tInfo()[1] + '? Powiedz!',
     a: () => '✅ Odpowiedź',
-    s: () => '💬 Zdanie',
     sp: () => '💬 Zdanie po polsku',
+    s: () => '💬 Zdanie po ' + tInfo()[1],
     again: () => '🔂 Jeszcze raz',
     paused: () => '⏸ Pauza — kliknij ▶, żeby słuchać dalej',
     done: () => '🎉 Koniec! Wysłuchane słówka: ' + L.heard.size
@@ -16455,18 +16459,18 @@ function spkPl(t) {
   function show(step, s) {
     const it = cur();
     L.beat = Date.now();
-    if (it !== L.visItem || step === 'q') { L.visItem = it; L.vis = { a: false, s: null, sp: false }; }
+    if (it !== L.visItem || step === 'q') { L.visItem = it; L.vis = { a: false, s: '', sp: '' }; }
     if (step === 'a') L.vis.a = true;
-    if (step === 's') L.vis.s = s;
-    if (step === 'sp') L.vis.sp = true;
+    if (step === 'sp') L.vis.sp = s.pl;
+    if (step === 's') L.vis.s = s.en;
     const en = L.set.dir === 'en', tl = tLang();
     const q = $('lsQ'), a = $('lsA'), se = $('lsS'), sp = $('lsSp');
     q.textContent = it ? (en ? it.en : it.pl) : '';
     q.lang = en ? tl : 'pl';
     a.textContent = it && L.vis.a ? (en ? it.pl : it.en) : '';
     a.lang = en ? 'pl' : tl;
-    se.textContent = L.vis.s ? L.vis.s.en : ''; se.lang = tl;
-    sp.textContent = L.vis.s && L.vis.sp ? L.vis.s.pl : ''; sp.lang = 'pl';
+    sp.textContent = L.vis.sp; sp.lang = 'pl';
+    se.textContent = L.vis.s; se.lang = tl;
     $('lsStep').textContent = (STEP[step] || STEP.q)();
     const th = $('lsThink'), bar = th.firstElementChild;
     if (step === 'think') {
@@ -16495,7 +16499,7 @@ function spkPl(t) {
     return [
       ['pause', '⏱️ Czas na odpowiedź', [[2, '2 s'], [3, '3 s'], [5, '5 s']]],
       ['dir', '🔀 Kierunek', [['en', fl + ' → 🇵🇱'], ['pl', '🇵🇱 → ' + fl + ' (trudniej — powiedz po ' + ln + ')']]],
-      ['sent', '💬 Zdanie przykładowe', [['en', 'Tak'], ['off', 'Nie'], ['both', 'Tak + po polsku']]],
+      ['sent', '💬 Zdanie przykładowe', [['off', 'Nie'], ['both', 'Tak: 🇵🇱 → ' + fl], ['en', 'Tylko po ' + ln]]],
       ['tempo', '🗣️ Tempo lektora', [[0.8, '🐢 Wolniej (0,8×)'], [1, '🚶 Normalnie (1,0×)']]],
       ['order', '🔢 Kolejność', [['seq', 'Po kolei'], ['rand', '🔀 Losowo']]],
       ['scope', '🎯 Które słówka', [['all', 'Wszystkie (' + L.items.length + ')'], ['due', 'Do powtórki i trudne (' + L.dueN + ')', !L.dueN]]],
@@ -16572,7 +16576,7 @@ function spkPl(t) {
       + '<span class="ls-wake" id="lsWake" hidden>🔆 Ekran nie zgaśnie, dopóki słuchasz.</span></div>'
       + '<div class="ls-stage"><div class="ls-step" id="lsStep"></div>'
       + '<div id="lsLive" aria-live="polite" aria-atomic="true"><div class="ls-q" id="lsQ"></div><div class="ls-a" id="lsA"></div></div>'
-      + '<div class="ls-s" id="lsS"></div><div class="ls-sp" id="lsSp"></div>'
+      + '<div class="ls-sp" id="lsSp"></div><div class="ls-s" id="lsS"></div>'
       + '<div class="ls-think" id="lsThink" aria-hidden="true"><i></i></div></div>'
       + '<div class="ls-row"><span id="lsCount">0 / 0</span><span id="lsRound"></span></div>'
       + '<div class="ls-bar" id="lsBar" role="progressbar" aria-label="Postęp słuchania" aria-valuemin="0"><i></i></div>'
