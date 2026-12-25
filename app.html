@@ -13145,13 +13145,15 @@ function renderCard() {
 
 // Buduje słowo z brakującymi literami (hide ~45%)
 function buildMasked(word) {
+  // Każdy wyraz ma widoczną 1. literę i co najmniej jedną lukę (dłuższy — więcej). Ukrywamy tylko litery i cyfry, nie apostrof ani przecinek.
+  if (/^.$/u.test(word)) return '_';   // „I”, „a” — jedna litera
   return word.split(/\s+/).map(w => {
-    if (w.length <= 2) return w;
-    let r = w[0]; // zawsze pierwsza litera widoczna
-    for (let i = 1; i < w.length; i++) {
-      r += (i < w.length - 1 && Math.random() < 0.45) ? '_' : w[i];
-    }
-    return r;
+    const ch = [...w], hid = ch.map((c, i) => i).filter(i => /[\p{L}\p{N}]/u.test(ch[i])).slice(1);
+    if (!hid.length) return w;
+    const mid = hid.length > 1 ? hid.slice(0, -1) : hid;   // ostatnia litera zostaje; w dwuliterowym („my”) nie ma innej do ukrycia
+    const min = Math.max(1, Math.round(mid.length / 3)), out = new Set(mid.filter(() => Math.random() < 0.45));
+    for (const i of shuffle([...mid])) { if (out.size >= min) break; out.add(i); }
+    return ch.map((c, i) => out.has(i) ? '_' : c).join('');
   }).join(' ');
 }
 
@@ -28858,14 +28860,17 @@ let scrUserTiles = [];
 
 // Mieszaj słowo: pierwsza i ostatnia litera zostaje, środkowe mieszane
 function scrambleWord(word) {
-  const w = word.toUpperCase();
-  if (w.length <= 3) return w;
-  const first = w[0], last = w[w.length - 1];
-  const middle = w.slice(1, -1).split('');
-  let shuffled = shuffle([...middle]);
-  let tries = 0;
-  while (shuffled.join('') === middle.join('') && tries < 20) { shuffled = shuffle([...middle]); tries++; }
-  return first + shuffled.join('') + last;
+  // Mieszamy same litery (znaki . , ' zostają na miejscu). Od 4 liter pierwsza i ostatnia nie zmieniają miejsca,
+  // chyba że w środku nie ma czego mieszać („food”, „bed”) — wtedy mieszamy cały wyraz.
+  const ch = [...word.toUpperCase()], pos = ch.map((c, i) => i).filter(i => /\p{L}/u.test(ch[i])), L = pos.map(i => ch[i]);
+  const mix = a => {
+    if (new Set(a).size < 2) return null;
+    for (let t = 0; t < 30; t++) { const b = shuffle([...a]); if (b.join('') !== a.join('')) return b; }
+    return null;
+  };
+  const mid = L.length > 3 ? mix(L.slice(1, -1)) : null, out = mid ? [L[0], ...mid, L[L.length - 1]] : mix(L);
+  if (out) pos.forEach((i, k) => { ch[i] = out[k]; });
+  return ch.join('');
 }
 
 // Mieszaj wyrażenie: każde słowo osobno
@@ -28884,7 +28889,7 @@ function buildScramble() {
   document.getElementById('scrambleRes').innerHTML = '';
   document.getElementById('btnScrambleChk').disabled = false;
 
-  // Pomieszaj każde słowo osobno (1. i ostatnia litera zostaje)
+  // Pomieszaj każde słowo osobno (od 4 liter 1. i ostatnia zostaje)
   document.getElementById('scrambleScrambled').textContent = scramblePhrase(a);
   const inp = document.getElementById('scrambleInp');
   inp.value = ''; inp.className = 'type-input'; inp.disabled = false;
@@ -28958,8 +28963,8 @@ function buildSentScramble() {
   const _pp = wordPl.split(/\s+\/\s+/);   // 💬 ten sam układ wariantów po polsku → podpowiedź = pierwszy wariant
   const clue = phr ? (_pp.length === wordEn.split(/\s+\/\s+/).length ? _pp[0] : wordPl) : ((s && s.sentence_pl) || wordPl);
   document.getElementById('sentScrClue').textContent = '🇵🇱 ' + clue;
-  if (phr) document.getElementById('sentScrHint').textContent = sentScrAnswer.length + ' słów' + (s && s.sentence_target ? ' · 💬 ' + s.sentence_target : '');
-  else if (s && s.sentence_target) document.getElementById('sentScrHint').textContent = sentScrAnswer.length + ' słów · ' + wordPl + ' → ' + wordEn;
+  if (phr) document.getElementById('sentScrHint').textContent = sentScrAnswer.length + ' ' + plural(sentScrAnswer.length, 'słowo', 'słowa', 'słów') + (s && s.sentence_target ? ' · 💬 ' + s.sentence_target : '');
+  else if (s && s.sentence_target) document.getElementById('sentScrHint').textContent = sentScrAnswer.length + ' ' + plural(sentScrAnswer.length, 'słowo', 'słowa', 'słów') + ' · ' + wordPl + ' → ' + wordEn;
   // podpowiedź głosowa — po skończeniu czytania zdania z poprzedniej karty (fxAfterSay)
   if (autoVoice) { const say = clue; fxAfterSay(() => { try { spkPl(say); } catch(e){} }, 240); }
 
