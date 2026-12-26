@@ -448,6 +448,9 @@ html[data-theme="paper"] .ls-note{background:rgba(107,135,168,.1);border-color:r
 .ls-stage{padding:14px 16px 16px;text-align:center;min-height:200px;display:flex;flex-direction:column;justify-content:center;gap:6px;}
 .ls-stage mark{color:inherit;background:linear-gradient(90deg,rgba(255,214,70,.85),rgba(255,226,110,.75)) 0 60%/0 80% no-repeat;border-radius:4px;padding:1px 5px;-webkit-box-decoration-break:clone;box-decoration-break:clone;}
 .ls-stage[data-on="q"] #lsQ,.ls-stage[data-on="a"] #lsA,.ls-stage[data-on="s"] #lsS,.ls-stage[data-on="sp"] #lsSp{background-size:100% 80%;transition:background-size .7s linear;}
+/* niższy ekran — mniejszy magnetofon, żeby klawisze i muzyka były widoczne bez przewijania */
+@media (max-height:950px){.ls-walk{zoom:.6;}}
+@media (max-height:790px){.ls-walk{zoom:.48;}}
 @media (max-height:720px){.ls-walk{display:none;}}
 .ls-step{font-size:.8rem;font-weight:800;color:var(--lab);min-height:1.2em;}
 .ls-q{font-family:'Playfair Display',serif;font-size:clamp(1.8rem,8.5vw,2.9rem);font-weight:700;color:var(--ink);line-height:1.15;overflow-wrap:anywhere;}
@@ -479,6 +482,22 @@ html[data-theme="paper"] .ls-note{background:rgba(107,135,168,.1);border-color:r
 .ls-chip[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:transparent;}
 .ls-chip:disabled{opacity:.45;cursor:not-allowed;}
 .ls-foot{font-size:.7rem;font-weight:600;color:var(--muted);text-align:center;line-height:1.45;}
+/* 🎵 muzyka w tle — przycisk i suwak głośności pod klawiszami odtwarzacza */
+.ls-mus{width:min(330px,100%);margin:0 auto;box-sizing:border-box;display:flex;align-items:center;gap:10px;background:var(--surface);border:1.5px solid var(--border);border-radius:14px;padding:5px 14px 5px 6px;}
+.ls-mus-b{flex-shrink:0;width:44px;height:44px;border-radius:11px;border:0;background:var(--accent);color:var(--bg);display:grid;place-items:center;cursor:pointer;padding:0;transition:background .2s,color .2s;}
+.ls-mus-b svg{width:22px;height:22px;}
+.ls-mus-b .off{display:none;}
+.ls-mus.mute .ls-mus-b{background:var(--surface2);color:var(--muted);}
+.ls-mus.mute .ls-mus-b .off{display:inline;}
+.ls-mus-r{flex:1;min-width:0;}
+.ls-mus-r label{display:flex;justify-content:space-between;gap:8px;font-size:.76rem;font-weight:800;color:var(--text);line-height:1.3;}
+.ls-mus-r b{color:var(--muted);font-variant-numeric:tabular-nums;}
+#lsVol{-webkit-appearance:none;appearance:none;display:block;width:100%;height:26px;margin:0;background:transparent;cursor:pointer;--v:30%;}
+#lsVol::-webkit-slider-runnable-track{height:6px;border-radius:100px;background:linear-gradient(90deg,var(--accent) var(--v),var(--border) 0);}
+#lsVol::-moz-range-track{height:6px;border-radius:100px;background:linear-gradient(90deg,var(--accent) var(--v),var(--border) 0);}
+#lsVol::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:var(--accent);border:3px solid var(--surface);box-shadow:0 0 0 1.5px var(--accent);}
+#lsVol::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--accent);border:3px solid var(--surface);box-shadow:0 0 0 1.5px var(--accent);}
+.ls-mus-b:focus-visible,#lsVol:focus-visible{outline:3px solid var(--accent2);outline-offset:2px;border-radius:11px;}
 @media (pointer:coarse){.ls-keys{display:none;}}
 @media (prefers-reduced-motion:reduce){.ls-bar i,.ls-think i,.ls-stage mark{transition:none!important;}}
 /* 🦉 Sowa prowadzi — etapy słówka nad kartą */
@@ -17579,6 +17598,8 @@ function spkPl(t) {
 //  Jeden przebieg naraz: L.run — ⏯ ⏮ ⏭, zmiana kierunku / kolejności / zakresu i zamknięcie biorą nowy numer,
 //  stare kroki same się kończą. Lektor (lsTts): cancel() przed każdą wypowiedzią, limit czasu (onend bywa gubione),
 //  brak startu → jeszcze raz, potem pauza z komunikatem. Zablokowany ekran: Wake Lock (ponowienie po
+//  🎵 Muzyka w tle (26.12.2026): MUS w pętli pod lektorem, domyślnie włączona na 30% (mus, vol w ustawieniach); przycisk
+//  i suwak #lsMus. iPhone nie pozwala zmienić audio.volume → tam głośność ustawia Web Audio (musNew).
 //  visibilitychange), Media Session (słuchawki, ekran blokady), Android — cicha pętla <audio> (WAV z bloba, bez
 //  obietnic w tekstach). Po powrocie na kartę, gdy mowa stanęła (L.stalled albo brak postępu) — od bieżącego słówka.
 // ══════════════════════════════════════════════
@@ -17586,7 +17607,8 @@ function spkPl(t) {
   const GAP = 700, WORD_GAP = 1300, START_MS = 4000, LS_STALL_MS = 12000;
   // Domyślne ustawienia — decyzja właściciela (24.12.2026). dir: zapisany kierunek liczy się tylko, gdy uczeń sam go wybrał (dirSet)
   // sent: 'off' | 'both' = po polsku, potem w języku docelowym | 'en' = tylko w języku docelowym
-  const DEF = { pause: 5, tempo: 1, dir: 'pl', sent: 'off', order: 'seq', scope: 'all', loop: false, again: true };
+  const DEF = { pause: 5, tempo: 1, dir: 'pl', sent: 'off', order: 'seq', scope: 'all', loop: false, again: true, mus: true, vol: 30 };
+  const MUS = '/muzyka/floating-mind.m4a';   // „Deep Learning – Floating Mind”; nowa wersja pliku = nowa nazwa (vercel.json: cache na rok)
   const SET_V = 2, OLD_DEF = { pause: 3, sent: 'en', again: false };   // zapis bez v: wartość równa dawnej domyślnej = nie wybór ucznia → nowa domyślna
   const LANGS = { en: ['🇬🇧', 'angielsku'], fr: ['🇫🇷', 'francusku'], de: ['🇩🇪', 'niemiecku'], es: ['🇪🇸', 'hiszpańsku'], it: ['🇮🇹', 'włosku'], ru: ['🇷🇺', 'rosyjsku'] };
   const ICON = {
@@ -17594,7 +17616,8 @@ function spkPl(t) {
     next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.8 5H18v14h-2.2zM4.5 5.3v13.4L14.6 12z"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.2v13.6L19 12z"/></svg>',
     pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>',
-    again: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>'
+    again: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>',
+    note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 17.5V5.6L19.5 3v11.8a2.9 2.9 0 1 1-1.8-2.7V7.4l-6.9 1.7v8.4A2.9 2.9 0 1 1 9 14.8z"/><path class="off" d="M3.5 3.5l17 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
   };
   const L = { open: false, playing: false, done: false, run: 0, src: null, items: [], order: [], pos: 0, set: null,
     heard: new Set(), playMs: 0, playAt: 0, beat: 0, stalled: false, loops: 0, dueN: 0, fallback: false,
@@ -17618,6 +17641,8 @@ function spkPl(t) {
     if (s.scope === 'due') o.scope = 'due';
     if (typeof s.loop === 'boolean') o.loop = s.loop;
     if (typeof s.again === 'boolean') o.again = s.again;
+    if (typeof s.mus === 'boolean') o.mus = s.mus;
+    if (Number.isFinite(s.vol)) o.vol = Math.min(100, Math.max(5, Math.round(s.vol)));
     return o;
   }
   function saveSet() { try { localStorage.setItem(setKey(), JSON.stringify(L.set)); } catch (e) {} }
@@ -17793,7 +17818,7 @@ function spkPl(t) {
       L.beat = Date.now();
       if (r === 'nosynth') { stall('🔇 Ta przeglądarka nie ma lektora. Spróbuj w Chrome albo Safari.'); return false; }
       if (r !== 'stalled' && r !== 'blocked') return true;
-      if (document.visibilityState === 'hidden') { L.stalled = true; return false; }   // zablokowany ekran / inna karta — wznowienie po powrocie
+      if (document.visibilityState === 'hidden') { L.stalled = true; musOff(300); return false; }   // zablokowany ekran / inna karta — wznowienie po powrocie (bez lektora sama muzyka nie gra)
       if (r === 'blocked') break;
     }
     stall();
@@ -17804,6 +17829,7 @@ function spkPl(t) {
     const it = cur();
     if (!it) { finish(); return; }
     const S = L.set, en = S.dir === 'en';
+    musKeep();
     show('q'); media();
     if (!await say(run, en ? it.en : it.pl, en ? 't' : 'p', 'word', it)) return;
     show('think');
@@ -17897,20 +17923,99 @@ function spkPl(t) {
     if (drop) { L.bg = null; if (L.bgUrl) { try { URL.revokeObjectURL(L.bgUrl); } catch (e) {} L.bgUrl = null; } }
   }
 
+  // ── 🎵 muzyka w tle ──
+  const M = { a: null, g: null, lvl: 0, tm: 0, at: 0, bad: false };
+  function musLvl(x) { M.lvl = x; try { if (M.g) M.g.gain.value = x; else if (M.a) M.a.volume = x; } catch (e) {} }
+  function musFade(to, ms, end) {
+    clearInterval(M.tm);
+    const from = M.lvl, t0 = Date.now();
+    M.tm = setInterval(() => {
+      const k = Math.min(1, (Date.now() - t0) / ms);
+      musLvl(from + (to - from) * k);
+      if (k === 1) { clearInterval(M.tm); if (end) end(); }
+    }, 40);
+  }
+  function musNew() {
+    let a = null;
+    try {
+      a = new Audio(MUS); a.loop = true;
+      a.volume = 0.5;
+      if (Math.abs(a.volume - 0.5) > 0.01) {   // iPhone / iPad: głośność tylko przyciskami telefonu → Web Audio; bez niego nie gramy (100% zagłuszyłoby lektora)
+        const c = gAC();
+        if (!c) return false;
+        const g = c.createGain();
+        g.gain.value = 0; c.createMediaElementSource(a).connect(g); g.connect(c.destination);
+        M.g = g;
+      }
+    } catch (e) { M.g = null; return false; }
+    M.a = a; musLvl(0);
+    if (M.at) a.onloadedmetadata = () => { try { a.currentTime = M.at; } catch (e) {} };   // od miejsca, w którym skończyła
+    a.onerror = () => { if (M.a === a) musFail(); };
+    a.onplaying = () => { if (M.a === a && L.playing && L.set.mus) musUp(); };   // wczytywała się — narasta dopiero od pierwszego dźwięku
+    return true;
+  }
+  function musFail() {   // brak internetu / pliku — lektor czyta dalej; następna próba po kliknięciu ▶ albo 🎵
+    musDrop(); M.bad = true;
+    if (L.open && L.playing) setMsg('🎵 Muzyka się nie wczytała — lektor czyta dalej.');
+  }
+  function musStart() {
+    const a = M.a;
+    if (M.g) { try { const c = gAC(), p = c.state === 'running' ? null : c.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+    if (a.paused) { try { const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  }
+  function musUp() { musFade(L.set.vol / 100, M.lvl < 0.01 ? 1500 : 200); }
+  function musOn() {
+    if (!L.playing || !L.set.mus) { musOff(300); return; }
+    if (M.bad) return;
+    if (!M.a && !musNew()) { M.bad = true; return; }
+    const on = !M.a.paused && M.a.readyState > 2;
+    musStart();
+    if (on) musUp(); else clearInterval(M.tm);
+  }
+  function musKeep() {   // telefon sam wstrzymał muzykę (rozmowa, powiadomienie, start lektora) → gra dalej od następnego słówka
+    if (M.a && L.playing && L.set.mus && !M.bad && (M.a.paused || M.g)) musStart();
+  }
+  function musOff(ms) {
+    const a = M.a;
+    if (!a || a.paused) { clearInterval(M.tm); return; }
+    musFade(0, ms, () => { try { a.pause(); } catch (e) {} });
+  }
+  function musDrop() {   // zamknięcie okna: bez śladu w powiadomieniach telefonu
+    clearInterval(M.tm);
+    const a = M.a, g = M.g;
+    M.a = M.g = null; M.lvl = 0;
+    if (!a) return;
+    try { M.at = a.currentTime || 0; a.onerror = a.onplaying = a.onloadedmetadata = null; a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {}
+    if (g) { try { g.disconnect(); } catch (e) {} }
+  }
+  function musSet(on, vol) {   // suwak na 0 = wyłączona; ponowne włączenie wraca do ostatniej głośności
+    if (vol) L.set.vol = vol;
+    L.set.mus = on;
+    saveSet(); musUi();
+    M.bad = false; musOn();
+  }
+  function musUi() {
+    const on = L.set.mus, v = on ? L.set.vol : 0, r = $('lsVol'), b = $('lsMusB'), t = on ? 'Wyłącz muzykę (M)' : 'Włącz muzykę (M)';
+    $('lsMus').classList.toggle('mute', !on);
+    r.value = v; r.style.setProperty('--v', v + '%'); r.setAttribute('aria-valuetext', on ? v + '%' : 'wyłączona');
+    $('lsVolV').textContent = on ? v + '%' : 'wyłączona';
+    b.setAttribute('aria-pressed', String(on)); b.title = t;
+  }
+
   // ── sterowanie ──
-  function startRun() { hush(); L.stalled = false; playWord(L.run); }
+  function startRun() { hush(); L.stalled = false; musOn(); playWord(L.run); }
   function play() {
     if (!L.open || !L.order.length) return;
     if (L.done) { L.done = false; L.pos = 0; L.loops = 0; reshuffleLoop(); }
     if (!L.playing) { L.playing = true; L.playAt = Date.now(); }
-    setMsg('');
+    setMsg(''); M.bad = false;
     bgOn(); wakeOn();
     startRun();
   }
   function pause() {
     if (!L.open) return;
     if (L.playing) { L.playMs += Date.now() - L.playAt; L.playing = false; }
-    hush(); bgOff(); wakeOff();
+    hush(); bgOff(); wakeOff(); musOff(300);
     L.stalled = false;
     show(L.done ? 'done' : 'paused'); media();
   }
@@ -17933,7 +18038,7 @@ function spkPl(t) {
   }
   function finish() {
     if (L.playing) { L.playMs += Date.now() - L.playAt; L.playing = false; }
-    hush(); bgOff(); wakeOff();
+    hush(); bgOff(); wakeOff(); musOff(2500);
     L.done = true;
     show('done'); media();
   }
@@ -17951,7 +18056,7 @@ function spkPl(t) {
   function close() {
     if (!L.open) return;
     if (L.playing) { L.playMs += Date.now() - L.playAt; L.playing = false; }
-    hush(); bgOff(true); wakeOff(); mediaBind(false);
+    hush(); bgOff(true); wakeOff(); musDrop(); mediaBind(false);
     logAct();
     L.open = false;
     $('sfListen').hidden = true;
@@ -18061,11 +18166,11 @@ function spkPl(t) {
   }
   function onKey(e) {   // spacja = pauza, ← → = poprzednie / następne, Esc = zamknij, Tab — w oknie
     if (!L.open) return;
-    const t = e.target, inSet = !!(t && t.closest && t.closest('.ls-set'));
+    const t = e.target, inSet = !!(t && t.closest && t.closest('.ls-set, .ls-mus-b')), inVol = !!t && t.id === 'lsVol';
     e.stopPropagation();   // okno zasłania aplikację — jej skróty nie działają
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
     if (e.key === 'Tab') {
-      const f = Array.from($('sfListen').querySelectorAll('button:not([disabled]), summary')).filter(x => x.offsetParent !== null);
+      const f = Array.from($('sfListen').querySelectorAll('button:not([disabled]), summary, input')).filter(x => x.offsetParent !== null);
       if (!f.length) return;
       const i = f.indexOf(document.activeElement);
       if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
@@ -18078,7 +18183,8 @@ function spkPl(t) {
       if (!e.repeat) toggle();
       return;
     }
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) musSet(!L.set.mus); return; }
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !inVol) {   // na suwaku strzałki zmieniają głośność
       e.preventDefault();
       if (!e.repeat) move(e.key === 'ArrowRight' ? 1 : -1);
     }
@@ -18103,9 +18209,12 @@ function spkPl(t) {
       + '<div class="ls-ctrl pks"><button type="button" class="pk ls-k" id="lsPrev" aria-label="Poprzednie słówko" title="Poprzednie słówko (←)">' + ICON.prev + '</button>'
       + '<button type="button" class="pk ls-k ls-play" id="lsPlay"></button>'
       + '<button type="button" class="pk ls-k" id="lsNext" aria-label="Następne słówko" title="Następne słówko (→)">' + ICON.next + '</button></div>'
+      + '<div class="ls-mus" id="lsMus"><button type="button" class="ls-mus-b" id="lsMusB" aria-label="Muzyka w tle">' + ICON.note + '</button>'
+      + '<div class="ls-mus-r"><label for="lsVol"><span>Muzyka w tle</span><b id="lsVolV"></b></label>'
+      + '<input type="range" id="lsVol" min="0" max="100" step="5" aria-label="Głośność muzyki"></div></div>'
       + '<div class="ls-msg" id="lsMsg" role="status"></div>'
       + '<details class="ls-set" id="lsSet"><summary id="lsSetSum"></summary><div id="lsSetBody"></div></details>'
-      + '<div class="ls-foot">🎧 Spokojne słuchanie — bez XP i bez zaliczania nauki.<span class="ls-keys"> Spacja = pauza, ← → = poprzednie / następne słówko.</span></div>'
+      + '<div class="ls-foot">🎧 Spokojne słuchanie — bez XP i bez zaliczania nauki.<span class="ls-keys"> Spacja = pauza, ← → = poprzednie / następne słówko, M = muzyka.</span></div>'
       + '</div>';
     document.body.appendChild(ov);
     $('lsClose').addEventListener('click', close);
@@ -18113,6 +18222,10 @@ function spkPl(t) {
     $('lsPrev').addEventListener('click', () => move(-1));
     $('lsNext').addEventListener('click', () => move(1));
     $('lsSetBody').addEventListener('click', onChip);
+    $('lsMusB').addEventListener('click', () => musSet(!L.set.mus));
+    const vol = $('lsVol');
+    vol.addEventListener('input', () => { const v = Number(vol.value); musSet(v > 0, v); });
+    vol.addEventListener('pointerup', () => { setTimeout(() => $('lsPlay').focus({ preventScroll: true }), 0); });   // potem ← → znowu zmieniają słówko
   }
 
   window.sfListenOpen = function () {
@@ -18126,7 +18239,7 @@ function spkPl(t) {
     L.open = true; L.opener = document.activeElement;
     $('lsSub').textContent = src.icon + ' ' + src.bookName + ' · ' + src.name;
     $('lsSet').open = false; NM.walkman($('lsWalk'), src.name);
-    renderSet();
+    renderSet(); musUi(); M.bad = false;
     $('sfListen').hidden = false;
     document.documentElement.classList.add('ls-open');
     document.addEventListener('keydown', onKey, true);

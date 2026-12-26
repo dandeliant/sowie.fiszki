@@ -5,7 +5,7 @@
 //  cache-first dla fontow i CDN. Nowy SW czeka na zgode klienta
 //  (postMessage SKIP_WAITING) — pokaz banera "Nowa wersja dostepna".
 // ═══════════════════════════════════════════════════════
-const CACHE_NAME = 'sowie-fiszki-v1.333';
+const CACHE_NAME = 'sowie-fiszki-v1.334';
 // 📶 Dane do nauki offline (zdania z luką contexts/*.json) — osobna pamięć, która zostaje po aktualizacji
 // wersji (activate kasuje tylko stare „sowie-fiszki-…”). Zawsze najpierw sieć, kopia tylko bez internetu.
 const DATA_CACHE = 'sf-data-v1';
@@ -264,6 +264,8 @@ self.addEventListener('fetch', event => {
   // BYPASS: zapytania do Supabase — zawsze bezposrednio przez siec, bez cache.
   // SW nie wtraca sie w te zapytania (return pozwala przegladarce obsluzyc je normalnie).
   if (isSupabaseApi(req.url)) return;
+  // 🎵 Muzyka w tle (Słuchaj w drodze): odtwarzacz pobiera ją kawałkami (Range) — prosto z sieci / pamięci przeglądarki
+  if (/^https?:\/\/[^/]+\/muzyka\//.test(req.url)) return;
 
   // Cache-first dla fontow i CDN
   if (isStaticExternal(req.url)) {
