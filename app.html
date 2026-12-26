@@ -1488,7 +1488,8 @@ html[data-theme="paper"] .sfcal-chip.fz b{color:#2f6fb0;}
 .lf-sub{font-size:.82rem;color:var(--muted);font-weight:600;margin-top:3px;}
 @keyframes levelFlash{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.9)}}
 canvas#pc{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9998;}
-.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(90px);background:var(--surface2);color:var(--text);padding:9px 20px;border-radius:100px;font-size:.78rem;font-weight:700;border:1px solid rgba(255,255,255,.08);transition:transform .4s cubic-bezier(.34,1.56,.64,1);z-index:9999;pointer-events:none;white-space:nowrap;}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(90px);background:var(--surface2);color:var(--text);padding:9px 20px;border-radius:100px;font-size:.78rem;font-weight:700;border:1px solid rgba(255,255,255,.08);transition:transform .4s cubic-bezier(.34,1.56,.64,1);z-index:9999;pointer-events:none;width:max-content;max-width:calc(100vw - 24px);text-align:center;line-height:1.4;}
+@media(max-width:600px){.toast{border-radius:20px;}}
 .toast.show{transform:translateX(-50%) translateY(0);}
 
 /* ── PRINT ── */
@@ -8864,7 +8865,8 @@ function _setWordIgnored(bId, pl, on) {
 function ignoreCurrentWord() {
   if (curIdx === null || !active || isGuest || !activeWords[curIdx]) return;
   const pl = activeWords[curIdx][0];
-  if (!_setWordIgnored(currentBookId, pl, true)) { toast('Tego słówka nie da się ukryć (nie ma go w podręczniku).', 2600); return; }
+  const _hb = currentUnitKey === '__hard__' && _hardRef[curIdx] && _hardRef[curIdx][0];   // 💪 słówko może być z innego podręcznika
+  if (!_setWordIgnored(_hb ? _hb.b : currentBookId, pl, true)) { toast('Tego słówka nie da się ukryć (nie ma go w podręczniku).', 2600); return; }
   _actCard('ignore');   // 📜
   if (ws[curIdx]) { ws[curIdx].ignored = true; ws[curIdx].known = true; }
   pool = pool.filter(i => i !== curIdx);
@@ -11343,14 +11345,14 @@ function refreshGrid() {
     if (typeof refreshDialogsBanner === 'function') refreshDialogsBanner();
   }
   // Kafelek "Powtórka błędów" — zbiera trudne słowa ze wszystkich unitów
-  const hardWords = collectHardWords(currentBookId);
+  const hardWords = _bookIgnored() ? [] : collectHardWords(currentBookId);   // „🙈 Nie zapisuj mojej nauki” — nie dałoby się ich zaliczyć
   if (hardWords.length > 0) {
     const hd = document.createElement('div');
     hd.className = 'unit-card all-units';
     hd.style.borderColor = 'rgba(255,118,117,.4)';
     hd.innerHTML = `<div class="unit-icon">💪</div>
       <div class="unit-name">Powtórka błędów</div>
-      <div class="unit-count" style="color:var(--danger)">${hardWords.length} trudnych słówek</div>
+      <div class="unit-count" style="color:var(--danger)">${hardWords.length} ${plural(hardWords.length, 'trudne słówko', 'trudne słówka', 'trudnych słówek')}</div>
       <div class="unit-progress-bar"><div class="unit-progress-fill" style="width:100%;background:var(--danger)"></div></div>`;
     hd.addEventListener('click', () => startHardWordsSession(hardWords));
     g.appendChild(hd);
@@ -12062,6 +12064,7 @@ function sfPlayKey() {
 }
 // Odśwież ekran słówek, nie wychodząc z otwartej listy
 function refreshWordList() {
+  if (currentUnitKey === '__hard__') { showScreen('sUnits'); return; }   // 💪 powtórka błędów nie ma swojej listy słówek
   const l = _wlView && sfl.get(_wlView);
   openWordList(l && l.book === currentBookId && l.unit === currentUnitKey ? _wlView : currentUnitKey);
 }
@@ -12859,6 +12862,12 @@ function _sesRebuild() {
 // i natychmiast wracał do ekranu „Brawo!", przez co uczeń nie mógł ćwiczyć dalej.
 // Wymuszona pula = wszystkie indeksy; postęp (known/FSRS) zostaje zapisany.
 function restartUnit() {
+  if (currentUnitKey === '__hard__') {   // 💪 dalej: słówka, które nadal są trudne, a gdy już żadne — te same jeszcze raz
+    const m = _lastFocusMode, left = activeWords.filter((_, i) => wordIsHard(ws[i]));
+    startHardWordsSession(left.length ? left : activeWords);
+    if (m) setMode(m);
+    return;
+  }
   const _l = _wlStudy && sfl.get(_wlStudy), _li = _l ? sfl.idx(_l) : [];   // 📌 z listy — dalej tylko jej słówka
   if (_li.length) _wlPending = _wlStudy;
   const idxs = _li.length ? _li : (activeWords && activeWords.length) ? activeWords.map((_, i) => i) : null;
@@ -12867,7 +12876,81 @@ function restartUnit() {
   if (lastMode) setMode(lastMode); // od razu w tym samym trybie (pełny ekran)
 }
 
-// ─── Powtórka błędów ─────────────────────────
+// ─── 💪 Powtórka błędów (trudne słówka) ─────────────────────────
+// Trudne = był błąd („nie umiem”) albo duża trudność FSRS, a od ostatniego błędu nie było jeszcze HARD_OK × „umiem”
+// pod rząd (good / easy — w dowolnym trybie; „za 2. razem” się nie liczy). Opanowane i zignorowane — nigdy.
+// Do SW v1.327 wystarczał jeden błąd kiedykolwiek (errCount nigdy nie maleje), więc słówko zostawało na liście na zawsze.
+const HARD_OK = 2;
+function wordIsHard(st) {
+  if (!st || typeof st !== 'object' || st.ignored || st.known) return false;
+  if (!((st.errCount || 0) > 0 || st.lastError || (st.ef && st.ef < 2.0))) return false;
+  return (st.ok === undefined ? (st.reps || 0) : st.ok) < HARD_OK;   // stan sprzed v1.216 nie ma „ok” (reps też zeruje błąd)
+}
+const _hardKey = w => w[0] + '|' + w[1];
+// Miejsca w podręcznikach, w których słówko [pl, en] ma zapisany postęp: fn(podręcznik, rozdział, numer, stan, słówko)
+function _hardEach(bookIds, fn) {
+  bookIds.forEach(b => {
+    const units = (BOOKS[b] && BOOKS[b].units) || {};
+    Object.keys(units).forEach(uk => {
+      const pr = DB.getUnitProgress(currentUser, b, uk), sts = pr && pr.wordStates, words = units[uk].words || [];
+      if (sts) words.forEach((w, i) => { if (w && sts[i]) fn(b, uk, i, sts[i], w); });
+    });
+  });
+}
+function _hardBooks() {   // bieżący podręcznik najpierw; bez „🙈 Nie zapisuj mojej nauki”
+  const acc = (typeof currentUserAccessibleBooks === 'function' ? currentUserAccessibleBooks() : Object.values(BOOKS)).map(b => b.id);
+  return [...new Set([currentBookId, ...acc])].filter(b => b && BOOKS[b] && !_bookIgnored(b));
+}
+// Zapis nowych stanów słówek w ICH rozdziałach: list = [{b, uk, i, …}], next(stan, wpis) → stan; jeden zapis na rozdział
+function _hardPut(list, next) {
+  const by = {};
+  list.forEach(p => { const k = p.b + '|' + p.uk; (by[k] = by[k] || []).push(p); });
+  Object.values(by).forEach(l => _hardPutUnit(l[0].b, l[0].uk, l, next));
+}
+function _hardPutUnit(b, uk, list, next) {
+  const words = BOOKS[b].units[uk].words, pr = DB.getUnitProgress(currentUser, b, uk), sts = Object.assign({}, (pr && pr.wordStates) || {});
+  list.forEach(p => { sts[p.i] = _wsSign(Object.assign({}, next(sts[p.i] || {}, p), { dueIn: 0 }), words[p.i]); });
+  const total = ((getUnitsWithCustom(b)[uk] || {}).words || words).length;
+  DB.saveUnitProgress(currentUser, b, uk, sts, Object.values(sts).filter(x => x && x.known).length, total);
+}
+let _hardRef = [];   // sesja „💪 Powtórka błędów”: numer słówka → [{b, uk, i}] (pierwsze = stan w ws)
+// Odpowiedź w „💪 Powtórka błędów” → prawdziwe rozdziały słówka (dawniej trafiała do nieistniejącego „__hard__”)
+function _hardSave(idx, g) {
+  const l = _hardRef[idx] || [];
+  _hardPut(l, (old, p) => p === l[0] ? Object.assign({}, old, ws[idx]) : sm2Update(old, g));
+}
+// „Umiem” w zwykłej nauce liczy się też tam, gdzie to samo słówko wisi jako trudne (inny rozdział, nauka z „🌍 Wszystkie”)
+function _hardElsewhere(w, g) {
+  if (!w || isGuest) return;
+  const k = _hardKey(w), hit = [];
+  _hardEach([currentBookId], (b, uk, i, st, x) => { if (uk !== currentUnitKey && _hardKey(x) === k && wordIsHard(st)) hit.push({ b, uk, i }); });
+  _hardPut(hit, old => sm2Update(old, g));
+}
+// Jednorazowo: dobre odpowiedzi z dawnych powtórek (SW do v1.327, wiersze „__hard__”) przepisz do rozdziałów słówek.
+// Nic nie dolicza się dwa razy — po przepisaniu stan w rozdziale jest nowszy (ut).
+function _hardRecover() {
+  if (isGuest || !currentUser || typeof DB === 'undefined' || !DB.getUnitProgressKeys || !window._sfAdminOk || (DB.isProfileLoaded && !DB.isProfileLoaded())) return;
+  const old = new Map();
+  DB.getUnitProgressKeys().filter(k => /____hard__$/.test(k)).forEach(k => {
+    const pr = DB.getUnitProgress(currentUser, k.slice(0, k.indexOf('__')), '__hard__');
+    Object.values((pr && pr.wordStates) || {}).forEach(h => {
+      if (!h || !h.w || !(h.ok > 0) || h.lastError) return;
+      const c = old.get(h.w + '|' + h.e);
+      if (!c || (h.ut || 0) > (c.ut || 0)) old.set(h.w + '|' + h.e, h);
+    });
+  });
+  if (!old.size) return;
+  const hit = [];
+  _hardEach(_hardBooks(), (b, uk, i, st, w) => { const h = old.get(_hardKey(w)); if (h && wordIsHard(st) && (h.ut || 0) > (st.ut || st.lastReview || 0)) hit.push({ b, uk, i, h }); });
+  _hardPut(hit, (st, p) => {
+    const h = p.h, day = h.okDay || _localDay();
+    return Object.assign({}, st, { ok: (st.ok || 0) + h.ok, okDay: st.ok ? st.okDay : day, okSpan: !!st.okSpan || !!(st.ok && st.okDay && st.okDay !== day),
+      reps: (st.reps || 0) + h.ok, lastError: false, lastReview: Math.max(st.lastReview || 0, h.lastReview || 0), nextReview: Math.max(st.nextReview || 0, h.nextReview || 0) });
+  });
+  if (hit.length) { console.info('[💪] Zaliczono odpowiedzi z dawnych powtórek błędów:', hit.length); try { refreshGlobalHardWordsBanner(); } catch(e) {} }
+}
+document.addEventListener('sf-booted', () => setTimeout(() => { try { _hardRecover(); } catch(e) { console.warn(e); } }, 4500));
+
 function collectHardWords(bookId) {
   const book = BOOKS[bookId];
   if (!book) return [];
@@ -12879,11 +12962,7 @@ function collectHardWords(bookId) {
     Object.entries(saved.wordStates).forEach(([idx, st]) => {
       const i = parseInt(idx);
       if (i >= words.length) return;
-      if (st && st.ignored) return;   // 🙈 „znam to doskonale”
-      // Trudne: errCount > 0, lastError=true, lub niska ef (<2.0)
-      if (st.errCount > 0 || st.lastError || (st.ef && st.ef < 2.0)) {
-        hard.push(words[i]);
-      }
+      if (wordIsHard(st)) hard.push(words[i]);
     });
   });
   // Deduplikacja po [pl, en]
@@ -13803,7 +13882,9 @@ window.openGlobalHardWords = function() {
   html += '<div style="text-align:center;margin-bottom:18px">';
   html += '<div style="font-size:2.6rem">🔥</div>';
   html += '<div style="font-family:\'Playfair Display\',serif;font-size:1.3rem;color:var(--danger);font-weight:800;margin-top:4px">Trudne słowa — ' + total + '</div>';
-  html += '<div style="font-size:.78rem;color:var(--muted);font-weight:600">Słówka, które najczęściej mylisz w ' + Object.keys(byBook).length + ' podręczniku/ach</div>';
+  const _nb = Object.keys(byBook).length;
+  html += '<div style="font-size:.78rem;color:var(--muted);font-weight:600">Słówka z błędem, którego jeszcze nie poprawiłeś/aś (' + _nb + ' ' + plural(_nb, 'podręcznik', 'podręczniki', 'podręczników') + ')</div>';
+  html += '<div style="font-size:.82rem;font-weight:700;margin-top:10px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;line-height:1.45">✅ Odpowiedz dobrze ' + HARD_OK + ' razy z rzędu, w dowolnym trybie, a słówko zniknie z listy.</div>';
   html += '</div>';
   html += '<div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px;max-height:42vh;overflow-y:auto">';
   Object.entries(byBook).sort((a,b) => b[1].count - a[1].count).forEach(([bookId, info]) => {
@@ -13869,9 +13950,19 @@ function startHardWordsSession(hardWords) {
   activeAllWords = getBookAllWordsCustom(currentBookId);
   pool = activeWords.map((_, i) => i);
   _sesForced = pool.slice(); _sesReview = false; _sesPoolOnce = studyOrder === 'once';
+  // gdzie zapisać odpowiedzi: rozdziały, w których słówko jest trudne (gdy już nigdzie — pierwsze miejsce z postępem)
+  const _at = new Map(activeWords.map((w, i) => [_hardKey(w), i])), _any = [], _st0 = [];
+  _hardRef = activeWords.map(() => []);
+  _hardEach(_hardBooks(), (b, uk, i, st, w) => {
+    const k = _at.get(_hardKey(w));
+    if (k === undefined) return;
+    if (!_any[k]) _any[k] = { b, uk, i, st };
+    if (wordIsHard(st)) { if (!_hardRef[k].length) _st0[k] = st; _hardRef[k].push({ b, uk, i }); }
+  });
+  _hardRef.forEach((l, k) => { if (!l.length && _any[k]) { l.push(_any[k]); _st0[k] = _any[k].st; } });
   ws = {}; _sesOk = {}; _sesDueCount = 0; _owlStage = {}; owlLead = false;   // 🦉 Sowę włącza dopiero wybór trybu (setMode('owl'))
   activeWords.forEach((_, i) => {
-    ws[i] = {ef: 2.5, reps: 0, interval: 1, nextReview: 0, known: false, errCount: 0, lastError: false, dueIn: 0};
+    ws[i] = {ef: 2.5, reps: 0, interval: 1, nextReview: 0, known: false, errCount: 0, lastError: false, ..._st0[i], dueIn: 0};
   });
   clearInterval(studySpeedTimer);
   curIdx = null; revealed = false; flipped = false; active = false;
@@ -13892,7 +13983,7 @@ function startHardWordsSession(hardWords) {
   hideAreas(); document.getElementById('cardScene').style.display = '';
   updateDirUI();
   updateOrderUI();
-  setTimeout(() => { setOwl('think'); owlSay('Powtórzmy trudne słówka! 💪'); }, 250);
+  setTimeout(() => { setOwl('think'); owlSay('Powtórzmy trudne słówka! ' + HARD_OK + '× dobrze z rzędu i słówko znika z listy 💪'); }, 250);
 }
 
 // Dawne „💪 Powtórz błędy” (missedInSession) zapisywało stany słówek powtórki pod numerami 0…N-1
@@ -16777,7 +16868,7 @@ function rate(r, noAdvance, selfRated) {
   // 😎 Łatwe = umiem (Good). Pozostałe tryby oceniają same (again / hard / good / easy).
   const g = selfRated ? ({ hard: 'again', medium: 'hard', easy: 'good' }[r] || r) : r;
   if (selfRated && g === 'again') { trackMissed(); sessErrorCount++; }
-  const _wasKnown = !!(ws[curIdx] && ws[curIdx].known);
+  const _wasKnown = !!(ws[curIdx] && ws[curIdx].known), _wasHard = wordIsHard(ws[curIdx]);
   const _prevOk = (ws[curIdx] && ws[curIdx].ok) || 0;
   ws[curIdx] = _wsSign(sm2Update(ws[curIdx], g), activeWords[curIdx]);   // 🛟 podpis słówka (v1.262)
   const st = ws[curIdx];
@@ -16816,6 +16907,7 @@ function rate(r, noAdvance, selfRated) {
   else tail = '🔁 wróci za kilka kart';
   if (_owl) tail = leaveToday ? '🦉 Słówko zaliczone! ' + tail
     : '🦉 ' + (_owl.to > _owl.from ? 'Dalej: ' : _owl.to < _owl.from ? 'Jeszcze raz: ' : 'Wróci: ') + _owlStepLabel(curIdx, _owl.to);
+  if (!_lesson && _wasHard && !wordIsHard(st)) tail = '💪 Poprawione — znika z trudnych słów!';
   const _run = (xp > 0 && XP_RUN_MODES.has(mode)) ? '🔥 ' + XP_RUN_N + ' z rzędu! ' : '';
   toast(xp > 0 ? (_run + '+' + xp + ' XP' + _x2 + ' · ' + tail) : tail);
 
@@ -16832,7 +16924,11 @@ function rate(r, noAdvance, selfRated) {
   // Zapisz postęp do DB (podręcznik „Nie zapisuj mojej nauki” — tylko w tej sesji)
   const kn = Object.values(ws).filter(s => s.known).length;
   if (!_lesson) {
-    DB.saveUnitProgress(currentUser, currentBookId, currentUnitKey, ws, kn, activeWords.length);
+    if (currentUnitKey === '__hard__') _hardSave(curIdx, g);   // 💪 do prawdziwych rozdziałów słówek
+    else {
+      DB.saveUnitProgress(currentUser, currentBookId, currentUnitKey, ws, kn, activeWords.length);
+      if (umiem) _hardElsewhere(activeWords[curIdx], g);
+    }
     _syncWellLearned(); // aktualizuj licznik „bardzo dobrze przyswojonych" do rankingu (throttled)
   }
 
@@ -17434,7 +17530,7 @@ function spkPl(t) {
   }
   // „do powtórki i trudne”: termin powtórki minął albo słówko trudne (jak kafelek „💪 Powtórka błędów” — collectHardWords)
   function lsReview(sts, now) {
-    return sts.some(s => !!s && ((s.errCount > 0 || !!s.lastError || (s.ef && s.ef < 2.0))
+    return sts.some(s => !!s && (wordIsHard(s)
       || (((s.reps || 0) > 0 || (s.ok || 0) > 0 || !!s.known) && s.nextReview && s.nextReview <= now)));
   }
   function buildSource() {
