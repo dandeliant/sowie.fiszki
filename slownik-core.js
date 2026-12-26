@@ -367,16 +367,10 @@
     var Ds_cur = null;
     function photo(e) { if (e._img === undefined) { e._img = ''; if (opts.media) e.items.some(function (it) { return (e._img = IMG[mk(it)] || ''); }); } return e._img; }
     function audio(e) { var a = ''; if (opts.media) e.items.some(function (it) { return it.keys.length === 1 && (a = (AUD[mk(it)] || {}).w); }); return a || ''; }
-    function src(it) {
-      var b = BOOKS[it.b]; if (!b || !vis(b, it.b)) return null; var u = b.units[it.u] || {};
-      return { b: it.b, u: it.u, name: b.name, icon: b.icon || '📖', unit: u.name || it.u };
-    }
     function entry(e) {
-      var m = ms(e), rel = related(Ds_cur, e), near = e.dir === 'en' ? neighbours(Ds_cur, BOOKS, e, 14) : [], seen = {}, srcs = [];
-      e.items.forEach(function (it) { var x = src(it); if (x && !seen[x.name + x.unit]) { seen[x.name + x.unit] = 1; srcs.push(x); } });
+      var m = ms(e), rel = related(Ds_cur, e), near = e.dir === 'en' ? neighbours(Ds_cur, BOOKS, e, 14) : [];
       var o = mini(e); o.pop = e.pop; o.level = level(BOOKS, e); o.top = topRank(e); o.forms = e.dir === 'en' && Ds_cur.lang === 'en' ? formsOf(e) : null; o.aud = e.dir === 'en' ? audio(e) : '';
       if (e.dir === 'en' && Ds_cur.lang === 'en' && IRREG[e.key] && IRREG[e.key] !== e.key && Ds_cur.G.has(IRREG[e.key])) o.formOf = mini(Ds_cur.G.get(IRREG[e.key]));
-      o.srcs = srcs.slice(0, 8);
       o.meanings = m.slice(0, 14).map(function (y) {
         var g = e.dir === 'pl' ? Ds_cur.G.get(y.key) : null;
         return {

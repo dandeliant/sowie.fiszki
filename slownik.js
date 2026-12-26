@@ -276,12 +276,13 @@
     h += '<div><div class="map" id="map"></div><div class="leg" id="leg"></div></div></section>';
 
     if (en) {
-      h += '<section class="sec cols"><div><div class="hrow"><h2>' + (e.meanings.length > 1 ? 'Znaczenia i zdania' : 'Znaczenie i zdania') + '</h2><button class="lnk" id="bBlur" aria-pressed="false">' + ic('eye') + '<span>Zasłoń polskie zdania</span></button></div><div id="mns">' + e.meanings.map(function (m, i) {
+      var side = (e.forms ? '<div class="pan"><h3>Formy czasownika</h3><div class="forms">' + [[e.head, 'bezokolicznik'], [e.forms[0], 'wczoraj, kiedyś (Past Simple)'], [e.forms[1], 'z have / has']].map(function (f) { return '<button class="say" ' + sayAttr(f[0].replace(/\//g, ', ')) + '>' + ic('say') + '<span>' + esc(f[0]) + '<small>' + f[1] + '</small></span></button>'; }).join('') + '</div></div>' : '')
+        + (e.sent ? '' : '<div class="pan guess" id="mini" style="text-align:left"></div>');
+      h += '<section class="sec' + (side ? ' cols' : '') + '"><div><div class="hrow"><h2>' + (e.meanings.length > 1 ? 'Znaczenia i zdania' : 'Znaczenie i zdania') + '</h2><button class="lnk" id="bBlur" aria-pressed="false">' + ic('eye') + '<span>Zasłoń polskie zdania</span></button></div><div id="mns">' + e.meanings.map(function (m, i) {
         return '<article class="mn' + (e.meanings.length > 1 ? '' : ' one') + '"><span class="no">' + (i + 1) + '</span><div><h3 class="pl">' + linkPl(m) + '</h3>' + m.raw.filter(function (r) { return r.toLowerCase() !== e.head.toLowerCase(); }).map(function (r) { return '<p class="raw">Zapis: <span class="en">' + esc(r) + '</span></p>'; }).join('') + exs(m.ex) + '</div></article>';
-      }).join('') + '</div>' + lists() + '</div><aside class="side">' + (e.forms ? '<div class="pan"><h3>Formy czasownika</h3><div class="forms">' + [[e.head, 'bezokolicznik'], [e.forms[0], 'wczoraj, kiedyś (Past Simple)'], [e.forms[1], 'z have / has']].map(function (f) { return '<button class="say" ' + sayAttr(f[0].replace(/\//g, ', ')) + '>' + ic('say') + '<span>' + esc(f[0]) + '<small>' + f[1] + '</small></span></button>'; }).join('') + '</div></div>' : '')
-        + (e.sent ? '' : '<div class="pan guess" id="mini" style="text-align:left"></div>') + srcs(e) + '</aside></section>';
+      }).join('') + '</div>' + lists() + '</div>' + (side ? '<aside class="side">' + side + '</aside>' : '') + '</section>';
     } else {
-      h += '<section class="sec cols"><div><h2 style="margin-bottom:18px">' + (e.meanings.length > 1 ? 'Tłumaczenia' : 'Tłumaczenie') + '</h2><div class="cards">' + e.meanings.map(function (m) { var x = m.ex[0]; return '<article class="tc">' + pic({ em: m.em, img: m.img, head: m.text }) + '<a data-nav href="' + esc(url(L, m.key, 'en')) + '">' + esc(m.text) + '</a>' + sayBtn(m.text, m.aud) + (x ? '<p>' + words(x) + '</p><p>' + esc(x.pl) + '</p>' : '') + '</article>'; }).join('') + '</div>' + lists() + '</div><aside class="side">' + srcs(e) + '</aside></section>';
+      h += '<section class="sec"><div><h2 style="margin-bottom:18px">' + (e.meanings.length > 1 ? 'Tłumaczenia' : 'Tłumaczenie') + '</h2><div class="cards">' + e.meanings.map(function (m) { var x = m.ex[0]; return '<article class="tc">' + pic({ em: m.em, img: m.img, head: m.text }) + '<a data-nav href="' + esc(url(L, m.key, 'en')) + '">' + esc(m.text) + '</a>' + sayBtn(m.text, m.aud) + (x ? '<p>' + words(x) + '</p><p>' + esc(x.pl) + '</p>' : '') + '</article>'; }).join('') + '</div>' + lists() + '</div></section>';
     }
     function lists() {
       return (en && e.phrases.length ? '<section class="sub"><h2>Zwroty ze słowem „' + esc(e.head) + '”</h2><div class="rows" id="phr">' + rows(e.phrases.slice(0, 10)) + '</div>' + (e.phrases.length > 10 ? '<button class="lnk" id="bPhr">Pokaż wszystkie (' + e.phrases.length + ')</button>' : '') + '</section>' : '')
@@ -307,13 +308,9 @@
     return a.slice(0, 3).map(one).join('') + (a.length > 3 ? '<details><summary class="lnk" style="cursor:pointer;margin-left:48px">Więcej zdań (' + (a.length - 3) + ')</summary>' + a.slice(3).map(one).join('') + '</details>' : '');
   }
   function rows(a) { return a.map(function (m) { var en = m.dir === 'en'; return '<div class="rw">' + pic(m) + '<a data-nav href="' + esc(url(L, m.key, m.dir)) + '"><b class="' + (en ? 'en' : 'pl') + '">' + esc(m.head) + '</b><span>' + esc(m.tr) + '</span></a>' + (en ? sayBtn(m.head) : '<span></span>') + '</div>'; }).join(''); }
-  function srcs(e) {
-    if (!e.srcs.length) return login ? '' : '<div class="pan"><h3>Naucz się na stałe</h3><p style="color:var(--mut);margin-bottom:14px">W Sowich Fiszkach powtarzasz słówka w grach i ćwiczeniach.</p><a class="btn p" href="/app.html">Otwórz fiszki' + ic('go') + '</a></div>';
-    return '<div class="pan srcs"><h3>Ucz się z fiszkami</h3>' + e.srcs.slice(0, 5).map(function (s) { return '<a href="/app.html#/book/' + encodeURIComponent(s.b) + '/' + encodeURIComponent(s.u) + '"><b>' + s.icon + ' ' + esc(s.name) + '</b><small>' + esc(s.unit) + '</small></a>'; }).join('') + '</div>';
-  }
   function mini(e, my) {
     call('quiz', L, [e.key], 1, ['gap', 'pl']).then(function (a) {
-      var b = $('#mini'), q = a[0]; if (my !== tok || !b || !q || q.key !== e.key) { if (b && my === tok) b.remove(); return; }
+      var b = $('#mini'), q = a[0]; if (my !== tok || !b || !q || q.key !== e.key) { if (b && my === tok) { var sd = b.parentNode; b.remove(); if (!sd.children.length) { sd.parentNode.classList.remove('cols'); sd.remove(); } } return; }
       b.innerHTML = '<h3>Sprawdź się</h3><p style="font-weight:700">' + (q.t === 'gap' ? esc(q.q) + '<br><span style="color:var(--mut);font-weight:600">' + esc(q.qp) + '</span>' : 'Jak jest ' + LANG[L][1] + ': <span class="pl">' + esc(q.q) + '</span>?') + '</p><div class="opts">' + q.opts.map(function (o, i) { return '<button class="opt" data-i="' + i + '">' + esc(o) + '</button>'; }).join('') + '</div>';
       $('.opts', b).onclick = function (ev) { var x = ev.target.closest('.opt'); if (!x || x.disabled) return; var ok = +x.dataset.i === q.ok; if (ok) { $$('.opt', b).forEach(function (y) { y.disabled = true; }); x.classList.add('ok'); confetti(x); say(q.t === 'gap' ? q.q.replace('______', q.head) : q.head, LANG[L][2]); } else { x.classList.add('no'); x.disabled = true; } };
     });

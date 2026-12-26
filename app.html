@@ -8297,7 +8297,9 @@ function rack(areaId, inpId, spec, check) {
   const calm = () => { $$('.tile.bad', box).forEach(t => t.classList.remove('bad')); tell(''); };
   const toTray = t => { const c = own(t); if (c) c.t = null; tray.append(t); };
   const toCell = (t, c) => { const from = own(t), o = c.t; if (o === t) return; if (from) from.t = null; if (o) { if (from) { from.t = o; from.el.append(o); } else tray.append(o); } c.t = t; c.el.append(t); };
-  const change = (t, fn, drop) => { calm(); flip(all(), () => { t.style.transform = ''; fn(); }, { lead: t, drop }); setTimeout(() => snd.wood(), MOTION && !drop ? 170 : 0); upd(); };
+  const change = (t, fn, drop) => { calm(); flip(all(), () => { t.style.transform = ''; fn(); }, { lead: t, drop }); setTimeout(() => snd.wood(), MOTION && !drop ? 170 : 0); upd(); auto(); };
+  // ✓ dobrze ułożone słowo zalicza się samo (bez „Sprawdź”), gdy ostatni klocek doleci na miejsce; źle ułożone czeka na „Sprawdź”
+  const auto = () => { const id = RUN, done = () => !free() && right(); if (done()) setTimeout(() => { if (live(id) && !lock() && done() && !$('.drag', box)) check(); }, MOTION ? 320 : 40); };
   const tap = t => { if (own(t)) return change(t, () => toTray(t)); const f = free(); if (f) change(t, () => toCell(t, f)); };
   const cellAt = (x, y) => { let b = null, bd = 1e9; cells.forEach(c => { if (!c.gap) return; const r = rectOf(c.el), dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom), d = Math.hypot(dx, dy); if (d < bd) { bd = d; b = c; } }); return bd < 22 ? b : null; };
   const hot = c => cells.forEach(x => x.el && x.el.classList.toggle('hot', x === c));
@@ -8356,7 +8358,9 @@ X.sentScrArea = (() => {
   const strip = (t, i) => { const r = rng(i * 97 + t.length * 31 + 7), e = h('<button type="button" class="strip"><span>' + E(t) + '</span></button>'), c = () => (r() * 5).toFixed(1) + 'px'; $('span', e).style.clipPath = 'polygon(' + c() + ' 0,calc(100% - ' + c() + ') ' + (r() * 1.5).toFixed(1) + 'px,100% 52%,calc(100% - ' + c() + ') 100%,' + c() + ' calc(100% - ' + (r() * 1.5).toFixed(1) + 'px),0 47%)'; e.style.setProperty('--r', (r() * 10 - 5).toFixed(1) + 'deg'); e.style.setProperty('--y', (r() * 12 - 6).toFixed(0) + 'px'); e.dataset.t = t; e.dataset.i = i; return e; };
   const upd = () => { sentScrUserWords = $$('.strip', line).map(e => ({ word: e.dataset.t, srcIdx: e.dataset.i })); byId('btnSentScrChk').classList.toggle('rdy', !!W.length && sentScrUserWords.length === W.length); };
   const calm = () => { $$('.strip.bad', box).forEach(x => x.classList.remove('bad')); msg.textContent = ''; };
-  const change = (e, fn, drop) => { calm(); snd.slide(); flip(all(), () => { e.style.transform = ''; fn(); }, { lead: e, drop }); if (e.parentElement === line) setTimeout(() => snd.pin(), MOTION && !drop ? 240 : 0); upd(); };
+  const change = (e, fn, drop) => { calm(); snd.slide(); flip(all(), () => { e.style.transform = ''; fn(); }, { lead: e, drop }); if (e.parentElement === line) setTimeout(() => snd.pin(), MOTION && !drop ? 240 : 0); upd(); auto(); };
+  // ✓ dobrze ułożone zdanie zalicza się samo (bez „Sprawdź”)
+  const auto = () => { const id = RUN, done = () => sentScrUserWords.length === W.length && sentScrUserWords.map(w => w.word).join(' ') === W.join(' '); if (done()) setTimeout(() => { if (live(id) && !lock() && done() && !$('.drag', box)) checkSentScr(); }, MOTION ? 340 : 40); };
   // miejsce w zdaniu pod palcem: pasek, przed którym wskoczy przeciągany (null = na koniec, false = poza kartką)
   const spot = (t, x, y) => { const s = rectOf(sheet); if (x < s.left - 20 || x > s.right + 20 || y < s.top - 16 || y > s.bottom + 14) return false; const L = $$('.strip', line).filter(e => e !== t); return L.find(e => { const r = rectOf(e); return y < r.bottom + 4 && (x < r.left + r.width / 2 || y < r.top - 6); }) || null; };
   const mark = (t, x, y) => { const s = spot(t, x, y); ins.hidden = s === false; if (s === false) return; const L = $$('.strip', line).filter(e => e !== t), l = rectOf(line), z = s ? rectOf(s) : L.length ? rectOf(L[L.length - 1]) : null; ins.style.transform = 'translate(' + (z ? (s ? z.left - 6 : z.right + 2) - l.left : 0) + 'px,' + (z ? z.top - l.top : 0) + 'px)'; };
@@ -14412,6 +14416,7 @@ function renderCard() {
     const da = document.getElementById('dictateArea'); da.style.display = 'block'; reAnim(da);
     const inp = document.getElementById('dictInp');
     inp.value = ''; inp.className = 'type-input'; inp.disabled = false;
+    _autoCheckInp(inp, () => activeWords[curIdx][1], checkDictation);   // ✓ poprawna odpowiedź zalicza się sama
     document.getElementById('btnDictChk').disabled = false;
     document.getElementById('dictRes').className = 'type-result';
     document.getElementById('dictRes').innerHTML = '';
@@ -16065,6 +16070,11 @@ function _typeAutoCheck() {
   if (revealed) { if (_typeCopyOn) _typeCopyInput(); return; }
   const u = inp.value.trim(); if (!u) return;
   if (typeMatch(u)) checkType();
+}
+// Dyktando, Dyktando (zdania), Wpisz zdania: bezbłędna, pełna odpowiedź zalicza się sama (bez „Sprawdź”).
+// Literówki (tolerancja fuzzy) nadal tylko przez „Sprawdź” — inaczej zaliczyłoby się w połowie pisania.
+function _autoCheckInp(inp, answer, check) {
+  inp.oninput = () => { if (!revealed && curIdx !== null && _exactAns(inp.value, answer())) check(); };
 }
 
 // Uczen nie zna slowa (koniec drabinki) → pokaz odpowiedz, oznacz jako Trudne (lapse), powtorka wg algorytmu.
@@ -20075,6 +20085,12 @@ function fuzzy(u,c){
   const r=String(c||'');
   return /\s\/\s/.test(r)&&/[.!?…]\s*$/.test(r)&&_ansAlts(r).some(one);
 }
+// To samo co fuzzy, ale bez tolerancji literówek (zawsze podzbiór fuzzy) — do zaliczania w trakcie pisania.
+function _exactAns(u,c){
+  const un=norm(u);if(!un)return false;
+  const one=x=>un===norm(x)||_cmpNorm(u)===_cmpNorm(x),r=String(c||'');
+  return one(r)||(/\s\/\s/.test(r)&&/[.!?…]\s*$/.test(r)&&_ansAlts(r).some(one));
+}
 // ŚCISŁE dopasowanie słowa (tryb „Wpisz"): ignoruje tylko interpunkcję,
 // ale WYMAGA poprawności słowa (brak tolerancji literówek). Akceptuje
 // dowolny z wariantów tłumaczenia oddzielonych „,", „;", „/", „lub", „albo".
@@ -23257,6 +23273,7 @@ function buildTypeSentMode() {
   document.getElementById('btnTsChk').disabled = false;
   const inp = document.getElementById('tsInp');
   inp.value = ''; inp.className = 'type-input'; inp.disabled = false;
+  _autoCheckInp(inp, () => tsSentAnswer, checkTypeSent);   // ✓ poprawne zdanie zalicza się samo
 
   if (s && s.sentence_pl && s.sentence_target) {
     document.getElementById('tsSentPl').textContent = s.sentence_pl;
@@ -23323,6 +23340,7 @@ function buildDictSentMode() {
   document.getElementById('btnDsChk').disabled = false;
   const inp = document.getElementById('dsInp');
   inp.value = ''; inp.className = 'type-input'; inp.disabled = false;
+  _autoCheckInp(inp, () => dsSentAnswer, checkDictSent);   // ✓ poprawne zdanie zalicza się samo
 
   if (s && s.sentence_target) {
     dsSentAnswer = s.sentence_target;
@@ -49665,6 +49683,9 @@ function sfOfflineGate() {
       <div class="ai-help" style="text-align:center;margin:8px 0 0">${it.type === 'abc' ? 'Wybierz poprawną odpowiedź' : 'Uzupełnij lukę poprawną formą wyrazu z nawiasu'}</div>
       <div class="gp-q">${q}</div>${body}<div id="gpRes"></div>`);
     setTimeout(() => { const i = $('gpInp'); if (i) i.focus(); }, 60);
+    // ✓ poprawna odpowiedź zalicza się sama — po 1 s bez pisania, bo „do” to też początek błędnego „does”
+    const gi = $('gpInp'); let gt = null;
+    if (gi) gi.oninput = () => { clearTimeout(gt); gt = setTimeout(() => { if (_gp === g && !g.done && gi.isConnected && !gi.disabled && gi.value.trim() && (it.a || []).some(a => normAns(a) === normAns(gi.value))) gpAnswer(gi.value); }, 1000); };
   }
   window.gpAnswer = function(val){
     const g = _gp; if (!g || g.done) return;
