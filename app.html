@@ -2530,6 +2530,9 @@ html[data-theme=paper] .nm .drop{background:rgba(var(--sh),.16);box-shadow:0 8px
 .nm.turn{position:relative;z-index:6}
 .nm .nb-rings{position:absolute;left:0;right:0;top:-19px;height:42px;background:var(--ring) 0 0/30px 42px repeat-x;z-index:12;pointer-events:none}
 .nm .nb-date{position:absolute;right:18px;top:34px;font-size:20px;color:var(--pin);opacity:.8;transform:rotate(-2deg)}
+.nm .nb-adm{display:flex;flex-wrap:wrap;gap:0 8px;min-height:32px}
+.nm .nb-adm button{height:26px;margin:3px 0;padding:0 11px;border:1.5px solid currentColor;border-radius:100px;background:rgba(255,255,255,.35);color:var(--lab);font:800 12px Nunito,sans-serif;white-space:nowrap;cursor:pointer}
+.nm .nb-adm button:hover{background:var(--lab);color:var(--pf)}
 .nm .nb-q{display:flex;align-items:center;gap:14px;min-height:64px;margin-top:0}
 .nm .nb-sent{line-height:32px;font-size:17px;color:var(--mut)}
 .nm .nb-sent i{font-style:italic}
@@ -3050,6 +3053,7 @@ html:not([data-theme=paper]) .nm .nb-msg.c{color:#ff9aa8}
 @container (max-width:420px){.nm .os2 em{display:none}}
 /* klawiatura ekranowa (html.sf-kb): mniej ozdób, żeby było widać pytanie, pole i wynik */
 html.sf-kb .nm .nb{margin-top:16px}
+html.sf-kb .nm .nb-adm{display:none!important}
 html.sf-kb .nm .nb-page{min-height:0;padding-bottom:10px}
 html.sf-kb .nm .nb-foot{min-height:52px}
 html.sf-kb .nm .pen{width:92px;height:90px}
@@ -6156,6 +6160,8 @@ szkoła	school"></textarea>
   <div class="type-area nm" id="typeArea">
     <div class="nb"><div class="nb-cover"></div><div class="nb-leaf paper"></div><div class="nb-leaf paper"></div><div class="nb-in"><div class="paper nb-page">
       <span class="nb-date hand" aria-hidden="true"></span>
+      <!-- edycja jak w 🃏 Fiszki (admin; nauczyciel — słówko we własnym podręczniku) — refreshEditWordBtn -->
+      <div class="nb-adm" id="tAdmin" style="display:none"><button type="button" id="btnTypeEditWord" title="Słówko, wskazówka, nagrania wymowy i zdania kontekstowe" onclick="event.stopPropagation();openWordEditor()">✏️ Edytuj słówko</button><button type="button" id="btnTypeEditSent" title="Zdanie przykładowe i obrazek" onclick="event.stopPropagation();openSentenceEditor()">✏️ Edytuj zdanie</button></div>
       <div class="type-question nb-q"><span class="stk" id="tEmoji" aria-hidden="true" style="display:none"></span><div class="nb-w"><div class="lab" id="typeLabel">Wpisz po angielsku</div><div class="word" id="tPl">—</div></div><button type="button" class="ear" title="Posłuchaj" aria-label="Posłuchaj" onclick="speakQCurrDirect()">🔊</button></div>
       <div id="tLadder" class="t-ladder" style="display:none"></div>
       <div id="tHint" class="nb-sent" style="display:none"></div>
@@ -14308,6 +14314,7 @@ function _owlApply(i) {
 }
 
 function generate() {
+  if (_editWait(generate)) return;   // ✏️ otwarte okno edycji
   // 🔒 najpierw ✏️ Wpisz: start sesji w zablokowanym trybie (np. domyślne Fiszki i „🎲 Generuj”)
   if (!active && !_gateBypassOnce && !modeGateOk(owlLead ? 'owl' : mode)) { showGamesGateMsg(); return; }
   if (_sesPoolOnce !== studyOnce()) _sesRebuild();   // 🔀 zmieniona kolejność albo wejście / wyjście z 🦉 Sowy
@@ -14645,6 +14652,7 @@ function openSentenceEditor() {
 
 function closeSentenceEditor() {
   document.getElementById('sentenceModal').style.display = 'none';
+  _editClosed();
 }
 
 async function saveSentenceEdit() {
@@ -14734,10 +14742,10 @@ async function saveWordHintEdit(){
 function _refreshSentenceBlock(){
   try {
     const html = _sentenceHintHtml();
-    [['cardFrontCtx', 'card'], ['tHint', 'type']].forEach(([id, m]) => {
-      const el = document.getElementById(id);
-      if (el && mode === m) { el.innerHTML = html; el.style.display = html ? '' : 'none'; }
-    });
+    const el = document.getElementById('cardFrontCtx');
+    if (el && mode === 'card') { el.innerHTML = html; el.style.display = html ? '' : 'none'; }
+    if (mode === 'type') _typeSetupHints();   // także forma z luki, którą zaliczamy
+    refreshEditWordBtn();
     if (mode === 'card') pfFit();   // 🃏 inna długość tekstu → inna wysokość kartki
   } catch(e) { /* karta mogła się już zmienić */ }
 }
@@ -14746,6 +14754,7 @@ function closeWordEditor(){
   document.getElementById('wordEditModal').style.display = 'none';
   // Sprzątnij zasoby nagrywania (mikrofon, blob URLs)
   if (typeof _wordAudioCleanup === 'function') _wordAudioCleanup();
+  _editClosed();
 }
 
 // ── EDYTOR ZDAŃ KONTEKSTOWYCH (#59) ───────────────────────────────
@@ -14852,7 +14861,15 @@ async function saveWordEdit(){
     if (typeof toast === 'function') toast('✏️ Zaktualizowano słówko.', 2200);
     // Odśwież widok karty (jeśli aktualnie wyświetlana)
     if (typeof renderCard === 'function') {
-      try { renderCard(); } catch(e) {}
+      try {
+        if (mode === 'type' && revealed) {   // odpowiedź już oceniona — podmień tylko treść, następna karta przyjdzie sama
+          document.getElementById('tPl').textContent = getQ(curIdx);
+          _refreshSentenceBlock();
+        } else {
+          if (mode === 'card') { revealed = flipped = false; hideDiff(); }   // karta wraca na przód — musi dać się znów odwrócić
+          renderCard();
+        }
+      } catch(e) {}
     } else {
       // Fallback — uaktualnij teksty bezpośrednio
       const elPl = document.getElementById('wPl');
@@ -14873,13 +14890,26 @@ async function saveWordEdit(){
 // Pokaż/ukryj przycisk „✏️ Edytuj" na fiszce — admin lub nauczyciel we własnym
 // podręczniku (i tylko gdy karta jest aktywna, nie placeholder „Kliknij Generuj").
 function refreshEditWordBtn(){
-  const btn = document.getElementById('btnEditWord');
-  if (!btn) return;
-  const canEdit = canEditBookContent(currentBookId);
-  const haveWord = (typeof curIdx !== 'undefined' && curIdx !== null
-                    && typeof activeWords !== 'undefined' && Array.isArray(activeWords)
-                    && activeWords[curIdx]);
-  btn.style.display = (canEdit && haveWord) ? '' : 'none';
+  const w = curIdx !== null && Array.isArray(activeWords) && activeWords[curIdx];
+  // 💪 „Powtórka błędów” miesza podręczniki, a edycja zapisuje w bieżącym — słówka z innego podręcznika tu nie edytujemy
+  const ref = currentUnitKey === '__hard__' && _hardRef[curIdx] && _hardRef[curIdx][0];
+  const ok = !!w && canEditBookContent(currentBookId) && !(ref && ref.b !== currentBookId);
+  const show = (id, on) => { const e = document.getElementById(id); if (e) e.style.display = on ? '' : 'none'; };
+  show('btnEditWord', ok);
+  show('tAdmin', ok);   // ✏️ Wpisz
+  const sb = document.getElementById('btnTypeEditSent');
+  if (sb) { sb.style.display = isCurrentUserAdmin() ? '' : 'none'; const z = ok ? wordSentences(w) : {}; sb.textContent = z.sentPl || z.sentEn ? '✏️ Edytuj zdanie' : '➕ Dodaj zdanie'; }
+}
+// ✏️ Otwarte okno edycji wstrzymuje następną kartę: w Wpisz karty lecą same, a zapis musi trafić do słówka,
+// które widać w oknie. Karta (albo koniec sesji) rusza po zamknięciu okna.
+let _editNext = null;
+function _editWait(fn){
+  if (!['wordEditModal', 'sentenceModal'].some(id => { const e = document.getElementById(id); return e && e.style.display !== 'none'; })) return false;
+  _editNext = fn; return true;
+}
+function _editClosed(){
+  const fn = _editNext; _editNext = null;
+  if (fn && document.getElementById('sStudy').classList.contains('active')) fn();
 }
 
 // ══════════════════════════════════════════════
@@ -18180,6 +18210,7 @@ function updateStats() {
 //  DONE SCREEN
 // ══════════════════════════════════════════════
 function showDone() {
+  if (_editWait(showDone)) return;   // ✏️ otwarte okno edycji
   active = false; hideAreas(); hideDiff(); document.getElementById('btnGen').disabled = true;
   if (mode === 'type') _easyQuizMaybe();   // 🔎 koniec sesji Wpisz
   _syncIgnoreBtn();
