@@ -5,7 +5,7 @@
 //  cache-first dla fontow i CDN. Nowy SW czeka na zgode klienta
 //  (postMessage SKIP_WAITING) — pokaz banera "Nowa wersja dostepna".
 // ═══════════════════════════════════════════════════════
-const CACHE_NAME = 'sowie-fiszki-v1.331';
+const CACHE_NAME = 'sowie-fiszki-v1.332';
 // 📶 Dane do nauki offline (zdania z luką contexts/*.json) — osobna pamięć, która zostaje po aktualizacji
 // wersji (activate kasuje tylko stare „sowie-fiszki-…”). Zawsze najpierw sieć, kopia tylko bez internetu.
 const DATA_CACHE = 'sf-data-v1';
@@ -27,6 +27,11 @@ const PRECACHE_ASSETS = [
   './egzaminy.html',
   './egzaminy-data.js',
   './1000-slowek.html',
+  './slownik.html',
+  './slownik.js',
+  './slownik-worker.js',
+  './slownik-core.js',
+  './slownik-emoji.js',
   './slownik-obrazkowy.html',
   './kreator-kart-pracy.html',
   './car-racer.html',
@@ -235,7 +240,7 @@ async function offlineMatch(req) {
   try {
     const u = new URL(req.url);
     if (u.origin === self.location.origin) {
-      const alt = CLEAN_PATHS[u.pathname] || ((u.pathname !== '/' && !/\.[a-z0-9]+$/i.test(u.pathname)) ? '.' + u.pathname + '.html' : null);
+      const alt = CLEAN_PATHS[u.pathname] || (/^\/slownik\//.test(u.pathname) ? './slownik.html' : null) || ((u.pathname !== '/' && !/\.[a-z0-9]+$/i.test(u.pathname)) ? '.' + u.pathname + '.html' : null);
       const h2 = alt && (await caches.match(alt));
       if (h2) return h2;
     }
@@ -295,7 +300,8 @@ self.addEventListener('fetch', event => {
   if (isAppResource(req.url) || req.mode === 'navigate') {
     event.respondWith(
       fetch(req).then(res => {
-        if (res && res.status === 200 && res.type !== 'opaque') {
+        // /slownik/<hasło> to zawsze ta sama strona — bez osobnej kopii dla każdego słowa
+        if (res && res.status === 200 && res.type !== 'opaque' && !/\/\/[^/]+\/slownik(\/|\?)/.test(req.url)) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then(c => c.put(req, clone));
         }

@@ -32,6 +32,7 @@
     'teacher.html':            '👩‍🏫 Panel nauczyciela (kafelki)',
     'words.html':              '🔤 Słówka — podgląd wszystkich podręczników',
     'kreator-kart-pracy.html': '🧩 Kreator kart pracy',
+    'slownik.html':            '🔎 Słownik',
     'slownik-obrazkowy.html':  '📖 Słowniczek obrazkowy',
     'egzaminy.html':           '📘 Egzaminy (E8 / matura)',
     'notesownik':              '📓 NoteSownik',
@@ -54,6 +55,7 @@
   function pageId() {
     const parts = location.pathname.split('/').filter(Boolean);
     let last = parts.length ? parts[parts.length - 1] : '';
+    if (parts[0] === 'slownik') return 'slownik.html';           // /slownik/<hasło>
     if (location.pathname.endsWith('/') || last === 'index.html') {
       last = parts.length ? (last === 'index.html' ? (parts[parts.length - 2] || '') : last) : '';
       return last || 'index';
