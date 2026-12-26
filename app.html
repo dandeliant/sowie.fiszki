@@ -2525,6 +2525,9 @@ html[data-theme=paper] .nm .drop{background:rgba(var(--sh),.16);box-shadow:0 8px
 .nm .nb-leaf+.nb-leaf{inset:0 1px -2px}
 .nm .nb-page{--L:32px;position:relative;min-height:330px;border-radius:7px;padding:44px 20px 20px 66px;overflow:hidden;background:linear-gradient(90deg,transparent 51px,var(--marg) 51px 52.500px,transparent 52.500px),repeating-linear-gradient(180deg,transparent 0 31px,var(--rule) 31px 32px) 0 44px/100% 100% no-repeat,linear-gradient(160deg,var(--pf),var(--pf2))}
 .nm .nb-page::after{content:'';position:absolute;left:0;right:0;top:0;height:30px;background:radial-gradient(circle at 15px 15px,rgb(var(--ov)) 0 4.500px,rgba(255,255,255,.5) 5px 5.500px,transparent 6px) 0 0/30px 30px repeat-x;opacity:.85;pointer-events:none}
+.nm .nb-back{background:repeating-linear-gradient(0deg,transparent 0 31px,var(--rule) 31px 32px) 0 -44px/100% 100% no-repeat,linear-gradient(20deg,var(--pf),var(--pf2))!important}
+.nm .nb-back::after{top:auto;bottom:0;transform:scaleY(-1)}
+.nm.turn{position:relative;z-index:6}
 .nm .nb-rings{position:absolute;left:0;right:0;top:-19px;height:42px;background:var(--ring) 0 0/30px 42px repeat-x;z-index:12;pointer-events:none}
 .nm .nb-date{position:absolute;right:18px;top:34px;font-size:20px;color:var(--pin);opacity:.8;transform:rotate(-2deg)}
 .nm .nb-q{display:flex;align-items:center;gap:14px;min-height:64px;margin-top:0}
@@ -7875,6 +7878,7 @@ function tone(at, f0, f1, len, g, type = 'sine') {
 }
 const snd = {
   flip() { noise(0, .46, 1800, 4600, .13, .8, 'bandpass', 90); noise(.52, .07, 900, 500, .22); },
+  turn() { noise(.05, .4, 1500, 2600, .06, .8, 'bandpass', 90); noise(.42, .8, 1700, 4800, .13, .8, 'bandpass', 90); noise(1.26, .1, 900, 450, .2); },   // cała kartka notesu
   slide() { noise(0, .28, 2600, 4800, .1, .8, 'bandpass', 90); },
   pen() { noise(0, .05 + Math.random() * .03, 3200 + Math.random() * 1400, 4200, .035, 1.4, 'bandpass', 60); },
   red() { noise(0, .1, 3000, 3900, .07, 1.2, 'bandpass', 70); noise(.13, .2, 3300, 5200, .08, 1.2, 'bandpass', 70); },
@@ -7934,7 +7938,7 @@ function bend(host, front, back, W, H, ms, state, o = {}) {
     if (V) { c1.style.top = -i * w + 'px'; c2.style.top = -(H - i * w - s) + 'px'; } else { c1.style.left = -i * w + 'px'; c2.style.left = -(W - i * w - s) + 'px'; }
     f.prepend(c1); b.prepend(c2); hold.append(el); st.push({ el, u: [...el.querySelectorAll('u')] });
   }
-  const sh = o.shadow === false ? null : h('<div class="bend-sh nm-x"></div>'); if (sh) { sh.style.cssText = hold.style.cssText + ';z-index:' + ((o.z || 9) - 1); host.append(sh); }
+  const sh = o.shadow === false ? null : h('<div class="bend-sh nm-x"></div>'); if (sh) { sh.style.cssText = hold.style.cssText + ';z-index:' + ((o.z || 9) - 1); if (o.hinge) sh.style.transformOrigin = '50% 0'; host.append(sh); }
   host.append(hold);
   const fr = st.map(() => ({ t: [], s: [[], [], [], []] })), hf = [], sf = [];
   for (let k = 0; k <= K; k++) {
@@ -7947,8 +7951,9 @@ function bend(host, front, back, W, H, ms, state, o = {}) {
     });
     const X = q.x || 0, Y = q.y || 0, rz = (q.rz || 0).toFixed(2), op = q.o === undefined ? 1 : q.o;
     hf.push({ transform: 'translate3d(' + X.toFixed(1) + 'px,' + Y.toFixed(1) + 'px,0) rotateX(' + (q.rx || 0).toFixed(2) + 'deg) rotateZ(' + rz + 'deg) scale(' + (q.s || 1).toFixed(3) + ')', opacity: op });
-    const up = clamp(((q.z || 0) + mz + (o.hinge ? 0 : oz)) / 160), sc = Math.max(.12, (x1 - x0) / len).toFixed(3);
-    sf.push({ transform: 'translate(' + (X + up * 16).toFixed(1) + 'px,' + (Y * .3 + up * 26).toFixed(1) + 'px) rotate(' + rz + 'deg) ' + (V ? 'scaleY(' : 'scaleX(') + sc + ')', opacity: +((1 - up * .55) * op).toFixed(3) });
+    const up = clamp(((q.z || 0) + mz + (o.hinge ? 0 : oz)) / 160), sc = (o.hinge ? clamp(x1 / len) : Math.max(.12, (x1 - x0) / len)).toFixed(3);   // hinge: cień tylko pod kartką, która jeszcze leży nad stroną
+    sf.push({ transform: 'translate(' + (X + up * 16).toFixed(1) + 'px,' + (Y * .3 + up * 26).toFixed(1) + 'px) rotate(' + rz + 'deg) ' + (V ? 'scaleY(' : 'scaleX(') + sc + ')', opacity: +((1 - up * .55) * op * (o.hinge ? clamp(x1 / len * 5) : 1)).toFixed(3) });
+    if (q.i !== undefined) hf[k].zIndex = q.i;
   }
   const a = { duration: MOTION ? ms : 1, fill: 'both', easing: 'linear' };
   st.forEach((s, i) => { s.el.animate(fr[i].t, a); s.u.forEach((u, j) => u.animate(fr[i].s[j], a)); });
@@ -7959,8 +7964,8 @@ const BEND = {
   flip: t => { const m = Math.sin(PI * t); return { a: u => PI * ease(t * 1.5 - .5 * (1 - u)), z: 26 * m, y: -10 * m, rz: -2.6 * m, rx: 7 * m }; },
   outR: (x0, d) => t => { const c = Math.sin(PI * clamp(t * 1.15)) * .95, g = Math.pow(t, 1.7); return { a: u => c * Math.pow(u, 2), x: x0 + (d - x0) * g, y: -26 * Math.sin(PI * t * .7), rz: 11 * g, z: 46 * Math.sin(PI * clamp(t * .8)) }; },
   outL: (x0, d) => t => { const c = Math.sin(PI * clamp(t * 1.15)) * .85, g = Math.pow(t, 1.7); return { a: u => -c * Math.pow(1 - u, 2), x: x0 + (-d - x0) * g, y: -18 * Math.sin(PI * t), rz: -11 * g, z: 40 * Math.sin(PI * clamp(t * .85)) }; },
-  // kartka kołonotatnika przechodzi górą za spiralę
-  over: t => { const g = ease(t * .92 + .02); return { a: u => PI * .985 * ease(g * 1.62 - .62 * (1 - u)), o: 1 - clamp((t - .7) / .24), rx: -5 * Math.sin(PI * t) }; }
+  // kartka notesu: unosi się dolny brzeg, kartka przechodzi nad spiralą i opada ZA notes (kąt > 180°, wtedy pod okładką)
+  over: t => { const g = .55 * t + .45 * ease(t), L = .36, A = 1.47 * PI, a = u => A * ease(g * (1 + L) - L * (1 - u)); return { a, i: a(0) > PI * .9 ? -1 : 10, o: 1 - clamp((t - .9) / .1) }; }
 };
 
 
@@ -8136,13 +8141,17 @@ function penFor(box, o = {}) {
 
 // ══ ZESZYT (Wpisz, Wpisz zdania, oba dyktanda) ══
 function nbScene(field, o = {}) {
-  let nb, page, f, pen;
+  let nb, page, f, pen, turns = 0;
   return {
     init(box) { nb = $('.nb', box); page = $('.nb-page', nb); if (o.deck) deckInit(box); f = inkField(field, { rows: o.rows }); pen = penFor(nb); },
     card() { wipe(page); page.classList.remove('done'); const d = $('.nb-date', page), n = unitName(); if (d) d.textContent = n && n.length < 24 ? 'Temat: ' + n : ''; if (o.emo) setEmo(o.emo, emo(curIdx)); f.fit(); pen.bind(f); },
     good(id) { f.draw(false); pen.hide(); page.classList.add('done'); const p = page.getBoundingClientRect(), l = f.end(); redTick(page, 'left:' + Math.max(0, Math.min(l.right - p.left + 6, p.width - 88)) + 'px;top:' + (l.top - p.top - 14) + 'px'); setTimeout(() => { if (live(id)) sealOn(page, 'right:14px;bottom:10px'); }, MOTION ? 520 : 0); },
     bad() { const a = o.fix && revealed && o.fix(), ops = a && align(f.val, a); if (ops && ops.filter(p => p.t !== '=').length <= Math.max(3, a.length * .4)) f.mark(ops, true); wobble($('.nb-ans', page)); },
-    leave() { if (!MOTION || !visible(page)) return; snd.flip(); bend(nb, page, h('<div class="paper nb-page"></div>'), page.offsetWidth, page.offsetHeight, 950, BEND.over, { v: true, hinge: true, z: 10 }); }
+    leave() {
+      if (!MOTION || !visible(page)) return;
+      const box = nb.closest('.nm'); snd.turn(); turns++; box.classList.add('turn');   // .turn: kartka przechodzi nad górnym paskiem
+      bend(nb, page, h('<div class="paper nb-page nb-back"></div>'), page.offsetWidth, page.offsetHeight, 1800, BEND.over, { v: true, hinge: true, z: 10 }).then(() => { if (!--turns) box.classList.remove('turn'); });
+    }
   };
 }
 X.typeArea = nbScene('tInp');
@@ -14367,7 +14376,7 @@ function renderCard() {
     document.getElementById('tSpeak').style.display = 'none';
     _typeSetupHints(); // emoji + zdanie (podpowiedz w nawiasie + luka)
     buildAlphaKeys('tInp', ctxAnswer());
-    setTimeout(() => inp.focus(), 120);
+    setTimeout(() => sfInpFocus(inp), 120);
 
   } else if (mode === 'missing') {
     const ma = document.getElementById('missingArea'); ma.style.display = 'block'; reAnim(ma);
@@ -14386,7 +14395,7 @@ function renderCard() {
     document.getElementById('dictRes').innerHTML = '';
     document.getElementById('dictSpeak').style.display = 'none';
     buildAlphaKeys('dictInp', activeWords[curIdx][1]);
-    setTimeout(() => { playDictation(); inp.focus(); }, 300);
+    setTimeout(() => { playDictation(); sfInpFocus(inp); }, 300);
 
   } else if (mode === 'gap') {
     const ga = document.getElementById('gapArea'); ga.style.display = 'block'; reAnim(ga);
@@ -15782,7 +15791,7 @@ function _junkAttempt(resEl, inp, areaId, label, msgHtml) {
   resEl.className = 'type-result err';
   resEl.innerHTML = msgHtml + '<br><span style="font-size:.86em;opacity:.9">👀 Takie wpisy widzi nauczyciel'
     + (nth === 1 ? ' — każdy kolejny dziś to <b>−5 XP</b>.' : nth > 1 ? ' · <b>−5 XP</b>' : '.') + '</span>';
-  setTimeout(() => { inp.focus(); inp.select(); }, 60);
+  setTimeout(() => sfInpFocus(inp, true), 60);
   return false;
 }
 // 🧹 Kara za wpisywanie byle czego (#97): licznik dnia w przeglądarce; pierwszy raz — tylko ostrzeżenie,
@@ -15926,7 +15935,7 @@ function _tlSpeak() {
   const t = _tl.target;
   if (studyDir === 'pl_en' || mode === 'gap') { if (!_tryCustomAudio(t, 'en')) spk(t, getBookLang(), 0.8); }   // 📝 Luka — zawsze słowo obce
   else spkPl(t);
-  try { _tlEls().inp.focus(); } catch(e) {}
+  sfInpFocus(_tlEls().inp);
 }
 // Kliknięcie „🙈 Nie wiem…” (✏️ Wpisz / 📝 Luka) — kolejny krok drabinki albo (na końcu) odpowiedź
 function typeRevealAnswer() {
@@ -15940,7 +15949,7 @@ function typeRevealAnswer() {
   _actCard('hint', { n: next });   // 📜 podpowiedź (1 = 🔊, 2 = pierwsza litera, 3 = połowa liter)
   _tlRender();
   const inp = _tlEls().inp;
-  setTimeout(() => { try { inp.focus(); } catch(e) {} }, 60);
+  setTimeout(() => sfInpFocus(inp), 60);
 }
 
 function checkType() {
@@ -15995,7 +16004,7 @@ function checkType() {
     // 1. blad — podkresl literki, pozwol wpisac jeszcze raz
     r.className = 'type-result err';
     r.innerHTML = '✗ Prawie! Popraw litery i spróbuj jeszcze raz:<br>' + letterDiffHtml(u, _ansClosest(u, cor));
-    setTimeout(() => { inp.focus(); inp.select(); }, 60);
+    setTimeout(() => sfInpFocus(inp, true), 60);
   }
 }
 
@@ -16048,7 +16057,7 @@ function _typeHoldAndAdvance() {
     inp.value = ''; inp.disabled = false; inp.className = 'type-input';
     inp.placeholder = '✍️ Przepisz odpowiedź…';
     r.insertAdjacentHTML('beforeend', '<span class="tr-copy" id="' + E.cm + '">✍️ Przepisz ją teraz — szybciej zapamiętasz.</span>');
-    setTimeout(() => { try { inp.focus(); } catch(e) {} }, 60);
+    setTimeout(() => sfInpFocus(inp), 60);
   }
   clearTimeout(_typeHoldTimer);
   _typeHoldTimer = setTimeout(_typeAdvance, 10000);
@@ -16438,7 +16447,7 @@ function checkDictation() {
   } else {
     r.className = 'type-result err';
     r.innerHTML = '✗ Prawie! Posłuchaj jeszcze raz, popraw litery i spróbuj ponownie:<br>' + letterDiffHtml(u, _ansClosest(u, cor));
-    setTimeout(() => { inp.focus(); inp.select(); }, 60);
+    setTimeout(() => sfInpFocus(inp, true), 60);
   }
 }
 
@@ -17059,7 +17068,7 @@ function setStudyPick() {
 function enterStudyFocus(m) {
   const s = document.getElementById('sStudy');
   if (!s) return;
-  _lastFocusMode = m;
+  _lastFocusMode = m; sfKbReset();
   document.getElementById('focusMode').textContent = FOCUS_MODE_LABELS[m] || '📚 Nauka';
   document.getElementById('focusUnit').textContent = '· ' + (document.getElementById('unitBadge').textContent || '');
   const wasFocus = s.classList.contains('sf-focus');
@@ -17132,6 +17141,7 @@ function enterStudyFocus(m) {
   }
   function update(force) {
     const f = field(), v = view();
+    watch(f, v);
     if (!f || v.kb < 100) maxH = Math.max(maxH, v.lh);
     if (!f) {
       if (force === true) close();
@@ -17158,6 +17168,44 @@ function enterStudyFocus(m) {
   }
   function later() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; update(); }); }
   window.sfKbFit = update;
+
+  // ── Klawiatura ekranowa otwiera się dopiero po stuknięciu w pole (SW v1.329) ──
+  // Część uczniów wpisuje samymi literami spod pola, dlatego na ekranie dotykowym program nie ustawia kursora sam.
+  // want = uczeń pisze na klawiaturze: stuknął w pole i nie schował klawiatury — wtedy kursor wraca do pola także na
+  // następnej karcie. W trybach nauki zamiast pole.focus() zawsze sfInpFocus(pole, zaznaczyć?). Mysz — jak dawniej.
+  let ptr = '', downAt = 0, downBtn = false, want = false, own = false, up = false, upW = 0, downT = null;
+  const touch = () => ptr ? ptr !== 'mouse' : coarse.matches;
+  const isInp = el => !!(el && el.matches && el.matches('#sStudy .type-input'));
+  window.sfKbTouch = touch;
+  window.sfKbReset = () => { want = false; if (touch() && isInp(document.activeElement)) document.activeElement.blur(); };   // wejście w tryb nauki
+  window.sfInpFocus = (inp, sel) => {
+    if (!inp || inp.disabled || (touch() && !want && document.activeElement !== inp)) return;
+    own = true;
+    try { if (document.activeElement !== inp) inp.focus(); if (sel) inp.select(); } catch (e) {}
+    own = false;
+  };
+  document.addEventListener('pointerdown', e => { ptr = e.pointerType || ptr; downAt = Date.now(); downBtn = !!(e.target.closest && e.target.closest('button, a, [onclick], .alpha-keys')); }, true);
+  document.addEventListener('focusin', e => { if (!own && isInp(e.target)) want = true; });
+  // Uczeń chowa klawiaturę: „Gotowe” na iPhonie (kursor znika bez dotknięcia ekranu) albo stuknięcie obok pola (nie w przycisk)
+  document.addEventListener('focusout', e => {
+    const t = e.target;
+    if (isInp(t) && !t.disabled && t.offsetParent && !e.relatedTarget && document.hasFocus() && !(downBtn && Date.now() - downAt < 600)) want = false;
+  });
+  // klawiatura schowana przyciskiem „wstecz” (Android): kursor został w polu, a klawiatury już nie ma
+  function watch(f, v) {
+    if (!f || f.disabled || !touch() || innerWidth !== upW) { up = false; upW = innerWidth; clearTimeout(downT); downT = null; if (!f || f.disabled || !touch()) return; }
+    if (v.kb >= 100) { up = true; clearTimeout(downT); downT = null; }
+    else if (up && !downT) downT = setTimeout(() => { downT = null; if (up && field() === f && !f.disabled && view().kb < 100) { up = want = false; f.blur(); } }, 500);
+  }
+  // tablet z prawdziwą klawiaturą: pierwsza wciśnięta litera sama trafia do pola
+  document.addEventListener('keydown', e => {
+    if (!touch() || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || e.key === ' ') return;
+    const a = document.activeElement, s = study();
+    if (!s || !s.matches('.active.sf-focus') || (a && a.matches && (a.matches(TXT + ', select') || a.isContentEditable))) return;
+    if ([...document.querySelectorAll('.modal-overlay')].some(m => m.offsetParent || getComputedStyle(m).display !== 'none')) return;
+    const inp = [...s.querySelectorAll('.type-input')].find(i => !i.disabled && i.offsetParent);
+    if (inp) { want = true; sfInpFocus(inp); }
+  }, true);
   const vv = window.visualViewport;
   if (vv) { vv.addEventListener('resize', later); vv.addEventListener('scroll', later); }
   addEventListener('resize', later);
@@ -23174,7 +23222,7 @@ function buildTypeSentMode() {
     tsSentAnswer = wordEn;
   }
   buildAlphaKeys('tsInp', tsSentAnswer);
-  setTimeout(() => inp.focus(), 120);
+  setTimeout(() => sfInpFocus(inp), 120);
   // podpowiedź głosowa — po skończeniu czytania zdania z poprzedniej karty (fxAfterSay)
   if (autoVoice) { const say = (s && s.sentence_pl) ? s.sentence_pl : wordPl; fxAfterSay(() => { try { spkPl(say); } catch(e){} }, 240); }
 }
@@ -23236,7 +23284,7 @@ function buildDictSentMode() {
     dsSentAnswer = wordEn;
   }
   buildAlphaKeys('dsInp', dsSentAnswer);
-  setTimeout(() => { playDictSent(); inp.focus(); }, 300);
+  setTimeout(() => { playDictSent(); sfInpFocus(inp); }, 300);
 }
 
 function playDictSent() {
@@ -29893,7 +29941,7 @@ function buildGapMode() {
     inp.placeholder = 'Wpisz zdanie…';
     _typeLadderReset();
     buildAlphaKeys('gapInp', wordTarget);
-    setTimeout(() => inp.focus(), 120);
+    setTimeout(() => sfInpFocus(inp), 120);
     return;
   }
   if (!s || !s.sentence_target) {
@@ -29903,7 +29951,7 @@ function buildGapMode() {
     inp.placeholder = 'Wpisz tłumaczenie: ' + wordPl;
     _typeLadderReset();   // 💡 drabinka „🙈 Nie wiem…” (jak ✏️ Wpisz) — słowo z luki
     buildAlphaKeys('gapInp', wordTarget);
-    setTimeout(() => inp.focus(), 120);
+    setTimeout(() => sfInpFocus(inp), 120);
     return;
   }
 
@@ -29918,7 +29966,7 @@ function buildGapMode() {
   inp.placeholder = 'Wpisz brakujące słowo…';
   _typeLadderReset();   // 💡 drabinka „🙈 Nie wiem…” (jak ✏️ Wpisz) — słowo z luki
   buildAlphaKeys('gapInp', gapAnswer);
-  setTimeout(() => inp.focus(), 120);
+  setTimeout(() => sfInpFocus(inp), 120);
 }
 
 // 📝 Luka: słówko w zdaniu → { html (zdanie z luką), answer (forma ze zdania) }; null = nie znaleziono.
@@ -33501,6 +33549,8 @@ function buildAlphaKeys(inputId, answer) {
   const container = document.querySelector('.alpha-keys[data-for="' + inputId + '"]');
   if (!container) return;
   container.innerHTML = '';
+  // ⌨️ stuknięcie w literę nie otwiera ani nie zamyka klawiatury ekranowej: kursor zostaje tam, gdzie był
+  container.onmousedown = e => e.preventDefault();
 
   const text = String(answer || '').normalize('NFC');
   const seen = new Set(), keys = [];
@@ -33525,7 +33575,7 @@ function buildAlphaKeys(inputId, answer) {
       const inp = document.getElementById(inputId);
       if (!inp || inp.disabled) return;
       inp.value += ch;
-      inp.focus();
+      if (!sfKbTouch()) inp.focus();
       inp.dispatchEvent(new Event('input', { bubbles: true }));
     });
     container.appendChild(key);
@@ -33539,7 +33589,7 @@ function buildAlphaKeys(inputId, answer) {
       const inp = document.getElementById(inputId);
       if (!inp || inp.disabled) return;
       inp.value += ' ';
-      inp.focus();
+      if (!sfKbTouch()) inp.focus();
       inp.dispatchEvent(new Event('input', { bubbles: true }));
     });
     container.appendChild(space);
@@ -33552,7 +33602,7 @@ function buildAlphaKeys(inputId, answer) {
     const inp = document.getElementById(inputId);
     if (!inp || inp.disabled) return;
     inp.value = inp.value.slice(0, -1);
-    inp.focus();
+    if (!sfKbTouch()) inp.focus();
     inp.dispatchEvent(new Event('input', { bubbles: true }));
   });
   container.appendChild(bk);
@@ -49835,7 +49885,7 @@ function sfOfflineGate() {
     const chk = $('btnWrChk'); chk.style.display = ''; chk.disabled = !!isGuest;
     $('btnWrNext').style.display = 'none';
     const res = $('wrRes'); res.className = 'type-result'; res.innerHTML = isGuest ? '🔒 Sprawdzanie zdań przez AI działa po zalogowaniu.' : '';
-    if (!isGuest) setTimeout(() => inp.focus(), 60);
+    if (!isGuest) setTimeout(() => sfInpFocus(inp), 60);
   };
   window.writeSpeakWord = () => { if (_wr) speak(_wr.t); };
   window.writeCheck = async function(){
