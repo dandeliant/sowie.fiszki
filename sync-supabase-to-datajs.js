@@ -206,6 +206,7 @@ function serializeBook(b) {
   if (b.schoolType)          metaParts.push('schoolType: ' + jsStr(b.schoolType));
   if (b.grade != null)       metaParts.push('grade: ' + b.grade);
   if (b.defaultAccess)       metaParts.push('defaultAccess: true');
+  if (b.access)              metaParts.push('access: ' + jsStr(b.access));   // 'login' | 'school' (bookDefaultAccess)
   if (b.adminOnly)           metaParts.push('adminOnly: true');
   if (metaParts.length)      out += '    ' + metaParts.join(', ') + ',\n';
   out += '    name: ' + jsStr(b.name) + ',\n';

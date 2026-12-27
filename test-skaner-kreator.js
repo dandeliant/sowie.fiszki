@@ -647,8 +647,8 @@
         var o = ov[b.id], vis, tier;
         if (o) { vis = me.parent ? o.visible_to_parent : o.visible_to_teacher; tier = o.tier === 'premium' ? 'premium' : 'free'; }
         else {
-          var adminOnly = b.adminOnly === true, cg = !adminOnly && (b.schoolType === 'courses' || b.schoolType === 'grammar' || b.schoolType === 'other');
-          vis = cg ? true : (b.defaultAccess === true && !adminOnly); tier = cg ? 'premium' : 'free';
+          var d = bookDefaultAccess(b);   // reguła w data.js
+          vis = me.parent ? d.parent : d.teacher; tier = d.tier;
         }
         return !!vis && (tier !== 'premium' || me.premium);
       });

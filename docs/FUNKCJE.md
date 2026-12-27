@@ -458,6 +458,28 @@ Obecnie **brak skrzynki na własnej domenie** — kontakt idzie na `sowie.fiszki
 - **Odnośniki:** nagłówek `app.html`, menu `home.html`, kafelek w `teacher.html`, `sitemap.xml`, `presence.js`; Polityka prywatności pkt 9.
 - **Testy (`.claude/sftest/`):** `node slownik-unit.js` (logika), `node dict-cdp.js dict-t.js <katalog zrzutów> 1280,860|390,800` (zachowanie), `dict-t2.js` (dostęp), `dict-many.js <szerokość>` (58 haseł: błędy i układ), `dict-sw.js` (offline), `slownik-near.js <słowa>` / `slownik-try.js <słowa>` (podgląd).
 
+## 🔓 Kto widzi który podręcznik (SW v1.342, #123)
+
+Podział zaakceptowany przez właściciela 27.12.2026. Jedna reguła dla wszystkich stron: **`bookDefaultAccess(b)`** na końcu data.js (z niej korzystają `getEffectiveBookAccess` w app.html, `kreator-kart-pracy.html`, `slownik-obrazkowy.html`, `test-skaner-kreator.js`).
+
+| Grupa | Flaga w data.js | Kto widzi |
+|---|---|---|
+| Klasa 1–8 | `defaultAccess: true` | każdy, także gość |
+| `numbers`, `ordinals`, `pronouns`, `czasowniki`, `francais` | `access: 'login'` | zalogowani, Free |
+| kursy, gramatyka, egzamin (17) | brak flagi, `schoolType` courses / grammar / other | zalogowani z Premium; bez Premium kafelek z kłódką |
+| podręczniki wydawnictw (37) | `access: 'school'` | nauczyciel z Premium (bez Premium kłódka); uczeń i opiekun po przydzieleniu |
+| `michalina`, `konkursy` (baza) | `is_private` | administrator i przydzieleni |
+
+- Kolejność: przydział (`user_books`) → ustawienie admina „🔓 Dostęp → ⚙️ Globalnie” (`book_access_overrides`) → reguła z data.js. Nowy podręcznik wydawnictwa w data.js → `access: 'school'` (skrypt `sync-supabase-to-datajs.js` zapisuje tę flagę).
+- `bookAllowedForMe` liczy Premium także nauczycielowi (`isCurrentUserPremium`, nie `hasPremiumAccess`). Listy wyboru w aplikacji (`currentUserAccessibleBooks`, pojedynek, mapa wiedzy) używają tej samej funkcji.
+- Link `#/book/<id>` sprawdza dostęp (`bookLockReason`): gość → „zaloguj się”, brak Premium → okno Premium, podręcznik wydawnictwa bez przydziału → „przydziela nauczyciel”. Wyjątek: kto ma postęp w podręczniku wydawnictwa, otwiera go linkiem (powtórki, „📌 Uczę się”).
+- `SF_OPEN_TILL_341` — pięć podręczników otwartych do v1.341: do czasu migracji #123 widzi je nadal każdy, kto ma w nich postęp.
+- Testy: `acc-t.js` (guest / S1 / P / T / A, `&plan=free`, `&mig=1`; `pre=acc-pre.js`).
+
+## 🎒 Klasa 1–8: rozdziały tematyczne (SW v1.342)
+
+Podręczniki ogólne dla osób, które uczą się same: po 8 rozdziałów (klasy 1–3 po 20 słówek, 4–8 po 25; razem 1480), każde słówko ze zdaniem PL i EN i — poza dwoma wyjątkami (brzuch, ławka) — z emoji. Rozdziały 1–2 to dawne „Dom” i „Szkoła” (pierwsze 10 słówek bez zmiany kolejności), nowe słówka dopisane na końcu. Dobór: tematy i słówka powtarzające się w podręcznikach wydawnictw dla danej klasy (92%) + własne; zdania są własne — nie kopiuj zdań ani układu rozdziałów z podręczników. „Wszystkie” przesunęły się przez dopisanie słówek w rozdziale 1 — wpisy w `SF_SHIFTS`. W klasie 4 czasowniki są bez „to” (clean, cook…), jak w pozostałych rozdziałach. Test: `kl-t.js` (`pre=kl-pre.js` — stary postęp zostaje na swoich słówkach).
+
 ## 📦 Podręcznik z pliku (SW v1.339)
 
 Admin: „➕ Nowy podręcznik” → „📦 Wybierz plik” → podgląd (nazwa, 🔒, liczba rozdziałów, słówek i obrazków) → „📥 Wczytaj podręcznik”. Powstało dla talii z Anki „1. Wyzwanie” („Fiszki - Challenge”); z kolejnych talii Claude przygotowuje taki sam plik.
