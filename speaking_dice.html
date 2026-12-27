@@ -346,9 +346,9 @@ body::before{
 
     <label>🌐 Na ściankach</label>
     <div class="mode-row">
-      <button class="mode-btn" data-mode="pl" onclick="setMode('pl')">🇵🇱 PL<small>uczeń mówi po angielsku</small></button>
-      <button class="mode-btn active" data-mode="en" onclick="setMode('en')">🇬🇧 EN<small>uczeń czyta i mówi</small></button>
-      <button class="mode-btn" data-mode="both" onclick="setMode('both')">🇬🇧 + 🇵🇱<small>z tłumaczeniem</small></button>
+      <button class="mode-btn" data-mode="pl" data-lt="" onclick="setMode('pl')">🇵🇱 PL<small>uczeń mówi po angielsku</small></button>
+      <button class="mode-btn active" data-mode="en" data-lt="" onclick="setMode('en')">🇬🇧 EN<small>uczeń czyta i mówi</small></button>
+      <button class="mode-btn" data-mode="both" data-lt="" onclick="setMode('both')">🇬🇧 + 🇵🇱<small>z tłumaczeniem</small></button>
     </div>
 
     <label>🗣️ Druga kostka: zadania do mówienia</label>
@@ -484,10 +484,10 @@ if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged
 function pickVoice(lang){
   if (!_voices.length) loadVoices();
   if (!_voices.length) return null;
-  const want = lang === 'fr' ? 'fr-FR' : 'en-GB';
+  const want = sfBcp(lang);
   return _voices.find(v => /Online.*Natural/i.test(v.name) && v.lang === want) ||
          _voices.find(v => v.lang === want) ||
-         _voices.find(v => v.lang && v.lang.startsWith(lang === 'fr' ? 'fr' : 'en')) || null;
+         _voices.find(v => v.lang && v.lang.startsWith(sfBcp(lang).slice(0, 2))) || null;
 }
 function speakWith(text, lang, callback){
   if (!soundOn || !text || !('speechSynthesis' in window)) {
@@ -499,7 +499,7 @@ function speakWith(text, lang, callback){
     setTimeout(() => {
       try {
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = lang === 'fr' ? 'fr-FR' : 'en-GB';
+        u.lang = sfBcp(lang);
         u.rate = 0.95; u.volume = 1;
         const v = pickVoice(lang);
         if (v) u.voice = v;
@@ -684,7 +684,7 @@ function generateDice(){
   }));
   let filtered = pool;
   if (onlySingle) {
-    filtered = pool.filter(w => !/\s/.test(w[1]) && !/\s/.test(w[0]));
+    filtered = pool.filter(w => sfOneWord(w[1], bookLang) && !/\s/.test(w[0]));
     if (filtered.length < 6) filtered = pool; // fallback
   }
   if (filtered.length < 6) {
@@ -798,7 +798,7 @@ function pageHtml(kind, idx, total, items, ctx, br, bw){
   const faces = items.map((w, i) => faceHtml(i + 1, w, kind)).join('');
   const ideas = kind === 'task'
     ? '<b>💡 Jak grać:</b> rzuć kostką słówek i kostką zadań. Wykonaj zadanie z wylosowanym słowem — za dobrze wykonane zadanie zdobywasz punkt. Grajcie w parach albo w grupach.'
-    : '<b>💡 Pomysły na zabawy:</b> rzuć kostką i powiedz słowo po angielsku · ułóż z nim zdanie · rzuć 3 razy i opowiedz historyjkę z wylosowanymi słowami · oczka w rogu ścianki — kostka działa też jak zwykła.';
+    : '<b>💡 Pomysły na zabawy:</b> rzuć kostką i powiedz słowo ' + sfLangTxt('po angielsku', bookLang) + ' · ułóż z nim zdanie · rzuć 3 razy i opowiedz historyjkę z wylosowanymi słowami · oczka w rogu ścianki — kostka działa też jak zwykła.';
   return `<section class="dpage${bw ? ' bw' : ''}">`
     + `<div class="dp-top"><div><div class="dp-title">${escHtml(title)}</div><div class="dp-ctx">${escHtml(ctx)}</div></div>${brand}</div>`
     + `<div class="dp-instr">✂️ Wytnij kostkę po ciągłej linii. 📐 Zegnij po liniach przerywanych. 🧴 Posmaruj klejem szare skrzydełka i sklej kostkę.</div>`
@@ -905,7 +905,7 @@ function throwDice(){
     const w = res[0], t = res[1];
     const word = currentMode === 'pl' ? w.pl : w.en;
     document.getElementById('rollResult').innerHTML = `<div class="rr-word rr-pop">${w.emoji ? escHtml(w.emoji) + ' ' : ''}${escHtml(word)}${currentMode === 'both' ? ' <small style="font-size:.55em;color:#e9d5ff">· ' + escHtml(w.pl) + '</small>' : ''}</div>`
-      + (t ? `<div class="rr-task rr-pop">${escHtml(t[0])} ${escHtml(t[1])}<small>${escHtml(t[2])}</small></div>` : '');
+      + (t ? `<div class="rr-task rr-pop">${escHtml(t[0])} ${escHtml(t[1])}<small>${escHtml(sfLangTxt(t[2], bookLang))}</small></div>` : '');
     if (currentMode !== 'pl') speakWith(w.en, bookLang);
     _throwing = false;
   }, 1450);

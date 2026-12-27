@@ -35595,6 +35595,7734 @@ var _SF_EVERYDAY = [
 })();
 // ─── KONIEC: KURSY „… NA CO DZIEŃ” ───
 
+// ─── KLASA 1–8 I „OD PODSTAW”: FRANCUSKI, NIEMIECKI, ROSYJSKI, HISZPAŃSKI, WŁOSKI (27.12.2026) ───
+// Podręczniki ogólne w innych językach — te same rozdziały, polskie słówka, emoji i zdania co w angielskich „Klasa 1–8” (klasa1–klasa8).
+// Jeden wiersz = jedno słówko z klasaN, w tej samej kolejności: „słówko|zdanie[|zdanie po polsku, gdy inne niż w angielskim]”; „#” = nowy rozdział, „-” = brak.
+// Nowe słówka: dopisz NA KOŃCU rozdziału w klasaN i na końcu tego samego rozdziału tutaj (postęp uczniów jest pod numerem słówka).
+// Z tych samych słówek powstają podręczniki dla szkół ponadpodstawowych „<Język> od podstaw — część 1–4” (4 × 8 rozdziałów, PAIRS).
+var _SF_KLASY = {
+  fr: [`la maison|C'est ma maison.
+la cuisine|Maman est dans la cuisine.
+la pièce|Cette pièce est grande.|Ten pokój jest duży.
+le lit|Mon lit est confortable.|Moje łóżko jest wygodne.
+la fenêtre|Regarde la fenêtre.
+la porte|Ferme la porte, s'il te plaît.
+la table|Le livre est sur la table.
+la chaise|Assieds-toi sur la chaise.
+la lampe|Allume la lampe.
+le sol|Le sol est froid.
+la salle de bains|La salle de bains est petite.
+la chambre|C'est ma chambre.
+le mur|Le mur est blanc.
+le toit|L'oiseau est sur le toit.
+l'étagère|Le nounours est sur l'étagère.
+le placard|Les tasses sont dans le placard.
+l'horloge|Regarde l'horloge !
+la clé|C'est la clé de la maison.
+la boîte|Qu'est-ce qu'il y a dans la boîte ?
+le téléphone|Le téléphone est sur la table.
+#
+l'école|Je vais à l'école.
+la salle de classe|Nous sommes dans la salle de classe.
+le tableau|Le professeur écrit au tableau.
+le livre|Ouvre ton livre.
+le cahier|C'est mon cahier.
+le crayon|J'ai un nouveau crayon.
+le stylo|Écris avec un stylo.
+la gomme|Où est ma gomme ?
+le sac à dos|Mon sac à dos est lourd.
+la trousse|La trousse est dans mon sac à dos.
+la règle|J'ai une longue règle.
+les ciseaux|Prends les ciseaux.
+la colle|Où est la colle ?
+le taille-crayon|C'est mon taille-crayon.
+le papier|J'ai besoin d'une feuille de papier.
+la peinture|Où est la peinture ?|Gdzie są farby?
+l'image|C'est une jolie image.
+dessiner|J'aime dessiner des chats.
+colorier|Colorie cette image.
+le sac|Mon sac est bleu.
+#
+rouge|La pomme est rouge.
+bleu|Mon vélo est bleu.
+vert|La grenouille est verte.
+jaune|Le soleil est jaune.
+orange|La carotte est orange.
+rose|Le petit cochon est rose.
+violet|J'aime le violet.
+marron|Mon nounours est marron.
+noir|Ce chat est noir.
+blanc|Le lait est blanc.
+un|J'ai un chien.
+deux|J'ai deux mains.
+trois|Je vois trois oiseaux.
+quatre|La table a quatre pieds.
+cinq|J'ai cinq crayons de couleur.
+six|J'ai six ans.
+sept|Il y a sept jours dans une semaine.
+huit|Une araignée a huit pattes.
+neuf|Il y a neuf balles dans la boîte.
+dix|J'ai dix doigts.
+#
+la maman|C'est ma maman.
+le papa|Mon papa est grand.
+la sœur|Ma sœur a cinq ans.
+le frère|J'ai un frère.
+la grand-mère|J'aime ma grand-mère.
+le grand-père|Mon grand-père est dans le jardin.
+la tante|Ma tante s'appelle Ewa.
+l'oncle|Mon oncle a une voiture rouge.
+le cousin|Je joue avec mon cousin.
+le bébé|Le bébé dort.
+la famille|C'est ma famille.
+le garçon|Ce garçon a un chien.
+la fille|La fille aime la glace.
+le prénom|Quel est ton prénom ?
+l'anniversaire|Aujourd'hui, c'est mon anniversaire !
+le cadeau|Ce cadeau est pour toi.
+joyeux|Je suis joyeux aujourd'hui.
+triste|Pourquoi es-tu triste ?
+aimer|Je t'aime, maman !
+faire un câlin|Fais-moi un câlin !
+#
+le chien|Mon chien est grand.
+le chat|Le chat est sur la chaise.
+la souris|La souris aime le fromage.
+le lapin|Le lapin a de longues oreilles.
+le poisson|Le poisson sait nager.
+l'oiseau|L'oiseau sait voler.
+le perroquet|Ce perroquet est vert.
+le serpent|Le serpent est long.
+la grenouille|La grenouille sait sauter.
+le singe|Le singe mange une banane.
+le lion|Le lion est fort.
+l'éléphant|L'éléphant est très grand.
+la girafe|La girafe a un long cou.
+le zèbre|Le zèbre est noir et blanc.
+le crocodile|Le crocodile a de grandes dents.
+l'hippopotame|L'hippopotame est dans l'eau.
+l'araignée|L'araignée est sur le mur.
+le papillon|Ce papillon est très beau.|Ten motyl jest bardzo piękny.
+l'escargot|L'escargot est lent.
+la tortue|La tortue mange de la salade.
+#
+la pomme|J'aime les pommes.
+la banane|La banane est jaune.
+la poire|Une poire, s'il vous plaît.
+la cerise|La cerise est petite et rouge.
+la fraise|Cette fraise est sucrée.
+le citron|Le citron est acide.
+le raisin|J'aime le raisin.|Lubię winogrona.
+la tomate|La tomate est rouge.
+la carotte|Le lapin mange une carotte.
+la pomme de terre|C'est une grosse pomme de terre.
+le lait|Je bois du lait.
+le jus|Un jus de pomme, s'il vous plaît.
+l'eau|L'eau est froide.
+le fromage|J'aime le fromage.
+l'œuf|Je mange un œuf au petit déjeuner.
+le jambon|Je n'aime pas le jambon.
+le pain|Nous achetons du pain frais.
+le gâteau|Ce gâteau est délicieux.
+la glace|En été, je mange de la glace.
+le chocolat|Le chocolat est sucré.
+#
+le jouet|C'est mon jouet préféré.
+la balle|Attrape la balle !
+la poupée|La poupée a une robe bleue.
+le nounours|Je dors avec mon nounours.
+la voiture|Ma voiture est rapide.
+le vélo|J'ai un nouveau vélo.
+la trottinette|Je fais de la trottinette au parc.
+le skateboard|C'est le skateboard de mon frère.
+le cerf-volant|Mon cerf-volant vole haut.
+le robot|Le robot sait marcher.
+le train|Je joue avec mon train.
+le puzzle|Ce puzzle est facile.
+le jeu de société|Jouons à un jeu de société.
+le ballon|J'ai un ballon rouge.
+les cubes|Je construis une tour avec des cubes.
+courir|Je sais courir vite.
+sauter|Saute haut !
+danser|Nous aimons danser.
+chanter|Je sais chanter cette chanson.
+jouer|Viens jouer avec moi !
+#
+la tête|Touche ta tête.
+les cheveux|J'ai les cheveux courts.
+le visage|Lave-toi le visage.
+l'œil|Ferme un œil.
+l'oreille|C'est mon oreille.
+le nez|Le clown a un nez rouge.
+la bouche|Ouvre la bouche.
+les dents|Je me brosse les dents.
+le cou|Le cygne a un long cou.
+le bras|Lève le bras.
+la main|Montre-moi ta main.
+le doigt|C'est mon doigt.
+le ventre|J'ai le ventre plein.
+la jambe|Tiens-toi sur une jambe.
+le genou|J'ai mal au genou.
+le pied|Mon pied est petit.
+l'orteil|Touche ton orteil.
+voir|Je vois un chat.
+entendre|J'entends un oiseau.
+toucher|Ne touche pas ça !`, `grand|Nous avons une grande maison.
+petit|Sa chambre est petite.
+nouveau|C'est notre nouveau canapé.
+vieux|Cette table est très vieille.
+propre|Ma chambre est propre aujourd'hui.
+sale|Le sol est sale.
+chaud|Il fait chaud dans la cuisine.
+froid|Il fait froid dans cette pièce en hiver.
+lumineux|Le salon est lumineux.
+sombre|Il fait sombre dans la salle de bains.
+haut|Ce bâtiment est haut.
+doux|Mon oreiller est doux.
+dur|Cette chaise est dure.
+bruyant|Notre rue est bruyante.
+silencieux|La nuit, la maison est silencieuse.
+joli|Tu as un joli jardin.
+laid|Cette lampe est laide.
+vide|Cette boîte est vide.
+plein|Le panier est plein.
+coloré|Ma chambre est colorée.
+#
+le professeur|Notre professeur est gentil.
+l'élève|Je suis élève dans cette école.|Jestem uczniem tej szkoły.
+le copain|C'est mon copain Jan.
+la copine|C'est ma copine Ania.
+le cours|Le cours commence à huit heures.
+la cloche|La cloche sonne.
+le terrain de sport|Nous jouons au foot sur le terrain de sport.
+le pupitre|Je suis assis à mon pupitre.
+la chaise|C'est ma chaise.
+le crayon de couleur|Je dessine avec des crayons de couleur.
+lundi|Le lundi, nous avons français.|W poniedziałek mamy francuski.
+mardi|Le mardi, nous avons musique.
+mercredi|Le mercredi, je vais à la piscine.
+jeudi|Aujourd'hui, c'est jeudi.
+vendredi|J'aime le vendredi !
+samedi|Il n'y a pas d'école le samedi.
+dimanche|Le dimanche, je rends visite à ma grand-mère.
+aujourd'hui|Aujourd'hui, je suis à l'école.
+demain|À demain !
+la semaine|Il y a sept jours dans une semaine.
+#
+le manteau|En hiver, je porte un manteau.
+la veste|Ma veste est bleue.
+le pull|Ce pull est chaud.
+le tee-shirt|J'ai un tee-shirt blanc.
+la chemise|Papa a une nouvelle chemise.
+le pantalon|Ce pantalon est trop long.
+le short|En été, je porte un short.
+la jupe|Sa jupe est rose.
+la robe|C'est une belle robe.
+les chaussures|Où sont mes chaussures ?
+les bottes|Mets tes bottes, il neige.
+les chaussettes|Mes chaussettes sont rouges.
+le chapeau|Ma grand-mère a un grand chapeau.
+la casquette|Je porte une casquette au soleil.
+l'écharpe|Mon écharpe est longue.
+les gants|J'ai froid aux mains. J'ai besoin de gants.
+le pyjama|Je dors en pyjama.
+le sweat à capuche|Mon sweat à capuche est gris.
+porter|J'aime porter des robes.
+mettre|Tu dois mettre ta veste !|Musisz założyć kurtkę!
+#
+le printemps|Au printemps, je vois des fleurs.
+l'été|L'été est chaud.
+l'automne|En automne, les feuilles sont marron.
+l'hiver|En hiver, nous faisons un bonhomme de neige.
+le soleil|Le soleil brille.
+la pluie|Je n'aime pas la pluie.
+la neige|La neige est blanche.
+le vent|Le vent est fort aujourd'hui.
+le nuage|Ce nuage ressemble à un chien.
+l'arc-en-ciel|Regarde, un arc-en-ciel !
+l'orage|Mon chien a peur de l'orage.
+ensoleillé|Aujourd'hui, c'est une journée ensoleillée.
+pluvieux|C'est un lundi pluvieux.
+enneigé|En hiver, les montagnes sont enneigées.
+venteux|C'est une journée venteuse.|To wietrzny dzień.
+nuageux|Le ciel est nuageux.|Niebo jest pochmurne.
+très chaud|Aujourd'hui, il fait très chaud.
+le parapluie|Prends ton parapluie !
+le bonhomme de neige|Notre bonhomme de neige a un nez en carotte.
+le temps|Quel temps fait-il aujourd'hui ?
+#
+la ferme|Mon oncle a une ferme.
+le fermier|Le fermier nourrit les animaux.
+la vache|La vache nous donne du lait.
+le cheval|Je sais monter à cheval.
+le cochon|Le cochon est dans la boue.
+le mouton|Le mouton a de la laine blanche.
+la chèvre|La chèvre mange de l'herbe.
+la poule|La poule a trois œufs.
+le canard|Le canard nage dans l'étang.
+l'oie|Cette oie est bruyante.
+le poussin|Le poussin est jaune.
+l'agneau|L'agneau est très petit.
+le chiot|Le chiot aime jouer.
+le chaton|Le chaton dort.
+le tracteur|Le tracteur est rouge.
+la grange|Le chat vit dans la grange.
+le champ|Les chevaux sont dans le champ.
+l'herbe|L'herbe est verte.
+l'arbre|Il y a un chien sous l'arbre.
+nourrir|Je nourris les poules.
+#
+le petit déjeuner|Je prends mon petit déjeuner à sept heures.
+la collation|Ma collation est dans mon sac à dos.
+le déjeuner|Le déjeuner est prêt !
+la soupe|Cette soupe est chaude.
+la salade|J'aime la salade de tomates.
+les pâtes|Les pâtes sont mon plat préféré.
+le riz|Nous mangeons du poulet avec du riz.
+la pizza|Est-ce que tu aimes la pizza ?
+le sandwich|Un sandwich au fromage, s'il vous plaît.
+le poulet|Au déjeuner, il y a du poulet.
+les frites|Les frites ne sont pas bonnes pour la santé.
+la saucisse|Mon chien aime la saucisse.
+le yaourt|Je mange un yaourt aux fraises.
+le biscuit|Est-ce que je peux manger un biscuit ?
+le thé|Ma grand-mère boit du thé.
+le miel|Les ours aiment le miel.
+le beurre|J'aime le pain avec du beurre.
+le concombre|Le concombre est vert.
+avoir faim|Je commence à avoir faim.|Zaczynam być głodny.
+avoir soif|Tu dois avoir soif. Voici de l'eau.|Pewnie jesteś spragniony. Oto woda.
+#
+le mal de tête|Maman a un gros mal de tête.|Mama ma silny ból głowy.
+le mal de dents|J'ai un terrible mal de dents.|Mam okropny ból zęba.
+le mal de ventre|Cette tisane est bonne contre le mal de ventre.|Ta herbatka ziołowa jest dobra na ból brzucha.
+le mal d'oreille|Voici un médicament contre le mal d'oreille.|Oto lekarstwo na ból ucha.
+le mal de gorge|À cause de mon mal de gorge, je ne peux pas chanter.|Przez ból gardła nie mogę śpiewać.
+la toux|Ania a une mauvaise toux.|Ania ma brzydki kaszel.
+le rhume|J'ai un rhume. Donne-moi un mouchoir.
+le pansement|J'ai un pansement sur le genou.
+le médicament|Ce médicament est amer.
+malade|Je suis malade et je reste à la maison.
+fatigué|Papa est fatigué après le travail.
+avoir sommeil|Le bébé a l'air d'avoir sommeil.|Niemowlę wygląda na śpiące.
+fâché|Pourquoi es-tu fâché ?
+s'ennuyer|Je commence à m'ennuyer. Jouons à quelque chose !|Zaczynam się nudzić. Zagrajmy w coś!
+excité|Demain, je vais au zoo. Je suis très excitée !|Jutro jadę do zoo. Jestem bardzo podekscytowana!
+effrayé|Le chaton est effrayé.
+se reposer|Assieds-toi et repose-toi.
+dormir|Les enfants dorment longtemps.
+se laver les mains|Lave-toi les mains avant le déjeuner.
+sourire|Souris pour la photo !
+#
+la ville|Varsovie est une grande ville.
+la rue|J'habite dans cette rue.
+le parc|Allons au parc !
+le zoo|Au zoo, il y a des lions et des singes.
+le magasin|Le magasin est ouvert.
+le cinéma|Samedi, nous allons au cinéma.
+le musée|Au musée, il y a des dinosaures.
+la piscine|La piscine est à côté de l'école.
+la fête foraine|J'adore la fête foraine !
+le café|Nous mangeons une glace au café.
+le bus|Je vais à l'école en bus.
+l'arrêt de bus|J'attends à l'arrêt de bus.
+le taxi|Ce taxi est jaune.
+le pont|Une rivière coule sous le pont.
+les feux de circulation|Arrête-toi aux feux de circulation.
+la gauche|Regarde à gauche.
+la droite|Maintenant, regarde à droite.
+s'arrêter|Arrête-toi ! Le feu est rouge.
+traverser la rue|Nous pouvons traverser la rue.
+aller à pied|Je préfère aller à pied à l'école.|Wolę chodzić do szkoły pieszo.`, `le frigo|Il y a du lait dans le frigo.
+la télévision|La télévision est dans le salon.
+le canapé|Assieds-toi sur le canapé.
+le tapis|Le tapis est doux.
+l'armoire|Mes vêtements sont dans l'armoire.
+la cuisinière|La cuisinière est chaude.
+le lave-vaisselle|Mets les assiettes dans le lave-vaisselle.
+la machine à laver|La machine à laver est neuve.
+le micro-ondes|Réchauffe la soupe au micro-ondes.
+l'évier|Lave les tasses dans l'évier.
+l'oreiller|J'ai besoin d'un autre oreiller.
+la couverture|Cette couverture est très chaude.
+le miroir|Regarde-toi dans le miroir.
+la douche|La douche est dans la salle de bains.
+la baignoire|Il y a un canard en caoutchouc dans la baignoire.
+la serviette|Ma serviette est mouillée.
+les rideaux|Ouvre les rideaux, c'est déjà le matin.
+la bouilloire|Il y a de l'eau chaude dans la bouilloire.
+la poubelle|Jette ça à la poubelle.
+la bibliothèque|Il y a cent livres dans la bibliothèque.
+#
+les mathématiques|J'aime les mathématiques.
+l'anglais|J'apprends l'anglais.
+le polonais|Le polonais est ma matière préférée.
+les sciences|En sciences, nous découvrons les plantes.|Na przyrodzie poznajemy rośliny.
+les arts plastiques|En arts plastiques, nous peignons des tableaux.
+la musique|Nous chantons des chansons en cours de musique.
+l'éducation physique|En éducation physique, nous jouons au ballon.
+l'informatique|En cours d'informatique, nous utilisons des ordinateurs.
+la religion|Nous avons cours de religion une fois par semaine.
+l'histoire|L'histoire est intéressante.
+l'emploi du temps|Regarde ton emploi du temps.
+préféré|Le français est ma matière préférée.|Francuski to mój ulubiony przedmiot.
+le mot|Que veut dire ce mot ?
+la phrase|Écris une phrase.
+la question|J'ai une question.
+le récit|Ce récit est drôle.
+le dictionnaire|Vérifie dans le dictionnaire.
+compter|Je sais compter jusqu'à cent.
+la carte|Montre-moi la Pologne sur la carte.
+le gymnase|Nous jouons au basket-ball dans le gymnase.
+#
+se réveiller|Je me réveille à sept heures.
+se lever|Le dimanche, j'aime me lever tard.|W niedzielę lubię wstawać późno.
+s'habiller|Je m'habille très vite.
+se brosser les dents|Je me brosse les dents deux fois par jour.
+se peigner|Je me peigne devant le miroir.|Czeszę się przed lustrem.
+prendre le petit déjeuner|Nous prenons le petit déjeuner dans la cuisine.
+aller à l'école|J'aime aller à l'école.|Lubię chodzić do szkoły.
+rentrer à la maison|Je rentre à la maison à deux heures.
+déjeuner|Nous déjeunons ensemble.
+ranger sa chambre|Je range ma chambre le samedi.
+promener le chien|J'aime promener le chien après l'école.|Lubię wyprowadzać psa po szkole.
+prendre une douche|Le soir, je prends une douche.
+aller se coucher|Je vais me coucher à neuf heures.
+le matin|Le matin, je bois du chocolat chaud.
+l'après-midi|L'après-midi, je joue au football.
+le soir|Le soir, je lis un livre.
+la nuit|Les chouettes ne dorment pas la nuit.
+tôt|Mon grand-père se lève tôt.
+tard|Il est tard. Va te coucher !
+l'heure|C'est l'heure du déjeuner !
+#
+le travail|Ma maman aime son travail.
+le médecin|Le médecin aide les malades.
+l'infirmière|L'infirmière travaille à l'hôpital.
+le dentiste|Le dentiste regarde mes dents.
+le policier|Le policier nous montre le chemin.
+le pompier|Le pompier est très courageux.
+le vétérinaire|Le vétérinaire soigne mon chat.
+le cuisinier|Mon oncle est cuisinier.
+le vendeur|Le vendeur est très gentil.
+le coiffeur|Le coiffeur me coupe les cheveux.
+le chauffeur|Le chauffeur de bus dit bonjour.
+le pilote|Le pilote est dans l'avion.|Pilot jest w samolocie.
+le mécanicien|Le mécanicien répare notre voiture.
+le facteur|Le facteur a une lettre pour toi.
+le chanteur|Mon chanteur préféré vient de Pologne.
+l'acteur|Cet acteur joue dans des films.
+le maçon|Le maçon construit une maison.
+l'hôpital|L'hôpital est grand et blanc.
+l'uniforme|Les policiers portent un uniforme.
+aider|J'aime aider les gens.
+#
+le tigre|Le tigre a des rayures.
+l'ours|L'ours dort en hiver.
+le loup|Le loup vit dans la forêt.
+le renard|Le renard est rusé.
+le cerf|Le cerf court vite.
+le hérisson|Le hérisson a des piquants.
+le gorille|Le gorille mange des fruits et des feuilles.
+le kangourou|Le kangourou saute très loin.
+le manchot|Le manchot ne sait pas voler.
+le phoque|Le phoque mange des poissons.
+le requin|Le requin a des dents pointues.
+la baleine|La baleine est plus grande que l'éléphant.
+le dauphin|Le dauphin est très intelligent.
+la pieuvre|La pieuvre a huit bras.
+le crabe|Le crabe marche de côté.
+la méduse|Ne touche pas la méduse !
+l'étoile de mer|Il y a une étoile de mer sur le sable.
+la jungle|Les perroquets vivent dans la jungle.
+le désert|Il y a peu d'eau dans le désert.
+l'océan|L'océan est profond.
+#
+les vacances|Je suis en vacances au bord de la mer.
+la plage|Nous jouons sur la plage.
+la mer|La mer est calme aujourd'hui.
+le sable|Le sable est chaud.
+le château de sable|Construisons un château de sable !
+le coquillage|J'ai un coquillage de la plage.
+la vague|Cette vague est énorme !
+les lunettes de soleil|En été, je porte des lunettes de soleil.
+la crème solaire|N'oublie pas la crème solaire.
+le maillot de bain|Mon maillot de bain est mouillé.
+la montagne|Il y a de la neige en haut de la montagne.
+le lac|Nous faisons de la barque sur le lac.
+la rivière|Il y a des poissons dans cette rivière.
+la forêt|Des champignons poussent dans la forêt.
+la tente|Nous dormons dans une tente.
+le feu de camp|Nous chantons des chansons autour du feu de camp.
+le pique-nique|Faisons un pique-nique au parc !
+la carte postale|J'écris une carte postale à ma grand-mère.
+la valise|Ma valise est lourde.
+la barque|Cette barque est blanche.
+#
+le passe-temps|Quel est ton passe-temps ?
+le football|Je joue au football avec mes amis.
+le basket-ball|Le basket-ball est mon sport préféré.
+le volley-ball|Nous jouons au volley-ball sur la plage.
+le tennis|Ma sœur joue bien au tennis.
+le tennis de table|Jouons au tennis de table.
+le badminton|Nous jouons au badminton dans le jardin.
+la natation|La natation est bonne pour la santé.
+le ski|Le ski, c'est très amusant.
+le patin à glace|En hiver, je fais du patin à glace.
+le roller|J'aime faire du roller au parc.
+le karaté|Mon frère fait du karaté.
+la gymnastique|La gymnastique est difficile.
+les échecs|Je joue aux échecs avec mon grand-père.
+l'équipe|Je suis dans l'équipe de l'école.
+le match|Le match commence à cinq heures.
+gagner|Nous voulons gagner ce match.
+donner un coup de pied|Donne un coup de pied dans le ballon !|Kopnij piłkę!
+lancer|Lance le ballon dans le panier.
+attraper|Je sais attraper la balle d'une seule main.
+#
+l'ordinateur|Mon ordinateur est lent.
+l'ordinateur portable|Papa travaille sur son ordinateur portable.
+la tablette|Je regarde des dessins animés sur ma tablette.
+le téléphone portable|Mon téléphone portable est dans mon sac.
+l'écran|L'écran est grand et lumineux.
+le clavier|Il y a beaucoup de lettres sur le clavier.
+les écouteurs|J'écoute de la musique avec mes écouteurs.
+l'imprimante|Il n'y a pas de papier dans l'imprimante.
+l'appareil photo|Mon appareil photo est un cadeau de papa.|Mój aparat fotograficzny to prezent od taty.
+le haut-parleur|Le son de ce haut-parleur est très fort.|Dźwięk z tego głośnika jest bardzo głośny.
+la pile|J'ai besoin d'une nouvelle pile.
+le jeu vidéo|C'est mon jeu vidéo préféré.
+le site internet|J'apprends sur ce site internet.
+le message|J'ai un message d'Ola.
+la photo|Prenons une photo !
+la vidéo|Nous regardons une vidéo drôle sur les chats.
+le mot de passe|Ne dis ton mot de passe à personne.
+cliquer|Clique ici.
+allumer|Allume l'ordinateur.
+éteindre|Éteins la tablette et va te coucher.`, `nettoyer|Je nettoie ma chambre tous les samedis.
+cuisiner|J'aime cuisiner avec maman.|Lubię gotować z mamą.
+passer l'aspirateur|Il passe l'aspirateur sur le tapis deux fois par semaine.
+faire la vaisselle|Fais la vaisselle après le déjeuner, s'il te plaît.
+faire son lit|Fais ton lit avant d'aller à l'école.
+arroser les fleurs|Arrose les fleurs, elles ont l'air sèches.
+sortir de la maison|Nous sortons de la maison à 7 h 30.
+fermer à clé|N'oublie pas de fermer à clé quand tu sors.|Nie zapomnij zamknąć na klucz, gdy wychodzisz.
+ouvrir|Est-ce que tu peux ouvrir la fenêtre ?
+aérer la chambre|Aère la chambre tous les matins.
+repasser|Papa repasse ses chemises.
+faire la poussière|Je fais la poussière une fois par semaine.
+balayer|Je balaye le sol de la cuisine.
+passer la serpillière|Je passe la serpillière le samedi.
+sortir les poubelles|Est-ce que tu peux sortir les poubelles ?
+mettre la table|Avant le déjeuner, je dois mettre la table.|Przed obiadem muszę nakryć do stołu.
+débarrasser la table|Mon frère débarrasse la table.
+faire la lessive|Nous faisons la lessive le samedi.
+nourrir le chien|Je nourris le chien le matin et le soir.
+faire les courses|Mes parents font les courses le vendredi.
+plier les vêtements|J'aide maman à plier les vêtements.
+réparer|Mon grand-père répare mon vélo.
+ranger|Range tes jouets.
+chercher|Je cherche mes clés.
+allumer la lumière|Allume la lumière, il fait sombre.
+#
+écrire|J'écris une rédaction.
+lire|J'aime lire avant de dormir.|Lubię czytać przed snem.
+apprendre|J'apprends le français tous les jours.|Uczę się francuskiego codziennie.
+écouter|J'écoute le professeur.
+répondre|Je réponds à la question.
+demander|Je demande ce que veut dire ce mot.|Pytam, co znaczy to słowo.
+le contrôle|Demain, j'ai un contrôle de mathématiques.
+la note|J'ai eu une bonne note en français.|Dostałem dobrą ocenę z francuskiego.
+les devoirs|Je dois faire mes devoirs.
+la tâche|C'est une tâche difficile.
+répéter|Est-ce que vous pouvez répéter, s'il vous plaît ?
+épeler|Est-ce que tu peux épeler ton prénom ?
+comprendre|Je ne comprends pas cette phrase.
+se souvenir|Tu dois te souvenir de ces mots.|Musisz pamiętać te słówka.
+oublier|N'oublie pas ton cahier !
+apprendre par cœur|Qu'est-ce que tu dois apprendre par cœur ?
+vérifier|Vérifie tes réponses.
+expliquer|Le professeur explique la nouvelle leçon.
+lever la main|Tu dois lever la main avant de répondre.|Musisz podnieść rękę, zanim odpowiesz.
+la faute|J'ai fait une seule faute.
+la page|Ouvrez vos livres à la page dix.
+l'exercice|Fais l'exercice trois.
+la règle|C'est une règle importante.
+travailler par deux|Travaillez par deux.
+finir|Finis l'exercice à la maison.
+#
+petit|Mon meilleur ami est petit.
+mince|Elle est grande et mince.
+fort|Mon père est très fort.
+jeune|Notre entraîneur est jeune.
+magnifique|Elle a un sourire magnifique.
+beau|Ton grand frère est beau.
+les cheveux bouclés|Ania a les cheveux bouclés.
+les cheveux raides|J'ai de longs cheveux raides.
+les cheveux ondulés|Ma mère a les cheveux ondulés.
+les cheveux blonds|Lena a les cheveux blonds et courts.
+la barbe|Mon grand-père a une barbe blanche.
+la moustache|Monsieur Nowak a une moustache.
+les lunettes|Je porte des lunettes pour lire.
+les taches de rousseur|Elle a des taches de rousseur sur le nez.
+amical|Nos voisins sont amicaux.
+timide|Le nouvel élève est timide.
+intelligent|La chouette Zosia est très intelligente.
+drôle|Mon cousin est très drôle.
+courageux|Sois courageux !
+serviable|Kuba est toujours serviable.
+gentil|Elle est gentille avec tout le monde.
+poli|Sois poli et dis merci.
+impoli|Ne sois pas impoli avec ta grand-mère.
+sportif|Ma sœur est très sportive.
+espiègle|Notre chat est espiègle.
+#
+le jean|Ce jean est trop petit.
+le survêtement|Je porte un survêtement en cours de sport.
+le sweat|Ce sweat est confortable.
+le legging|Ola a un legging noir.
+le chemisier|Maman porte un chemisier blanc.
+les collants|En hiver, je porte des collants chauds.
+les baskets|J'ai besoin de nouvelles baskets.
+les sandales|En été, je porte des sandales.
+les chaussons|Mes chaussons sont sous le lit.
+les bottes en caoutchouc|Mets tes bottes en caoutchouc, il pleut.|Załóż kalosze, pada deszcz.
+l'imperméable|Mon imperméable est jaune.
+le costume|Papa porte un costume au travail.
+la cravate|Cette cravate est élégante.
+la ceinture|J'ai besoin d'une ceinture pour ce pantalon.
+le bracelet|J'ai fait un bracelet pour mon amie.
+le collier|Ma grand-mère a un collier en or.
+les boucles d'oreilles|J'aime tes boucles d'oreilles.
+la bague|Cette bague est très chère.
+la montre|Ma montre est bleue.
+le sac à main|Maman cherche quelque chose dans son sac à main.
+la poche|J'ai une clé dans ma poche.
+le bouton|Il manque un bouton.
+la fermeture éclair|La fermeture éclair de ma veste est cassée.
+à rayures|J'ai un tee-shirt à rayures.
+essayer|Est-ce que je peux essayer ces chaussures ?
+#
+le petit pain|Deux petits pains, s'il vous plaît.
+la confiture|J'aime les crêpes à la confiture.
+les céréales|Je mange des céréales avec du lait.
+la viande|Les végétariens ne mangent pas de viande.
+la farine|Nous avons besoin de farine pour le gâteau.
+le sucre|Il y a beaucoup de sucre dans cette boisson.
+le sel|Passe-moi le sel, s'il te plaît.
+le poivre|Ajoute un peu de poivre dans la soupe.
+l'huile|Il n'y a pas d'huile dans la bouteille.
+l'oignon|Je pleure quand je coupe un oignon.
+l'ail|Je n'aime pas l'ail.
+le chou|Ce chou pèse deux kilos.
+la laitue|Lave la laitue et les tomates.
+le champignon|Ne mange pas ce champignon !
+le maïs|J'aime la pizza au maïs.
+les haricots|Les Anglais mangent des haricots au petit déjeuner.
+la prune|Cette prune est sucrée.
+la pêche|La pêche est tendre et juteuse.
+l'ananas|Est-ce que tu aimes le jus d'ananas ?
+la pastèque|En été, nous mangeons de la pastèque.
+les noix|Les noix sont bonnes pour la santé.
+les chips|Ne mange pas autant de chips.
+la bouteille|Achète une bouteille d'eau.
+le paquet|J'ai un paquet de biscuits.
+la liste de courses|Qu'est-ce qu'il y a sur notre liste de courses ?
+#
+la petite ville|J'habite dans une petite ville.
+la place|Retrouvons-nous sur la place.
+l'église|L'église est très vieille.
+le château|Nous visitons le château de Malbork.
+la poste|Je dois aller à la poste.
+le commissariat de police|Le commissariat de police est au coin de la rue.
+la banque|La banque est fermée le dimanche.
+le restaurant|C'est un restaurant italien.
+le supermarché|Nous achetons à manger au supermarché.
+la boulangerie|Il y a du pain délicieux dans cette boulangerie.
+la librairie|J'ai acheté cette bande dessinée à la librairie.
+la pharmacie|Est-ce qu'il y a une pharmacie près d'ici ?
+la gare|Comment aller à la gare ?
+le théâtre|Ce soir, nous allons au théâtre.
+le stade|Il y a beaucoup de monde au stade.
+le coin|Le magasin est au coin de la rue.
+le carrefour|Au carrefour, tourne à gauche.
+va tout droit|Va tout droit et passe devant l'école.
+tourne à gauche|Tourne à gauche à la banque.
+tourne à droite|Maintenant, tourne à droite.
+en face de|Le cinéma est en face de l'école.|Kino jest naprzeciwko szkoły.
+à côté de|Je suis assis à côté de Marek.
+entre|La banque est entre le cinéma et l'hôtel.
+devant|Il y a une voiture devant la maison.
+derrière|Le chat se cache derrière l'arbre.
+#
+le pays|Quel pays veux-tu voir ?
+la capitale|Londres est la capitale de la Grande-Bretagne.
+le drapeau|Le drapeau de la Pologne est blanc et rouge.
+la langue|Le français est une belle langue.|Francuski to piękny język.
+le monde|Je veux voir le monde entier.
+l'Europe|La Pologne est en Europe.
+la Pologne|Je viens de Pologne.
+l'Allemagne|Berlin est en Allemagne.
+la France|La tour Eiffel est en France.
+l'Espagne|En été, nous allons en Espagne.
+l'Italie|La pizza vient d'Italie.
+la Grande-Bretagne|Ma tante habite en Grande-Bretagne.
+les États-Unis|New York est aux États-Unis.
+la Chine|Les pandas vivent en Chine.
+l'Ukraine|Kiev est la capitale de l'Ukraine.
+allemand|Cette voiture est allemande.
+français|J'aime le fromage français.
+espagnol|C'est une chanson espagnole.
+italien|J'adore la cuisine italienne.
+britannique|C'est un acteur britannique.
+américain|Je regarde des films américains.
+chinois|Le chinois est difficile.
+ukrainien|J'aime beaucoup le bortsch ukrainien.
+parler|Je parle polonais et français.|Mówię po polsku i po francusku.
+venir de|Ce touriste doit venir de France.|Ten turysta chyba pochodzi z Francji.
+#
+janvier|En janvier, il y a les vacances d'hiver.
+février|Février est le mois le plus court.
+mars|Le printemps commence en mars.
+avril|En avril, il pleut souvent.
+mai|Mon anniversaire est en mai.
+juin|L'année scolaire finit en juin.
+juillet|En juillet, nous allons à la mer.
+août|En août, il fait très chaud.|W sierpniu jest bardzo gorąco.
+septembre|En septembre, nous retournons à l'école.
+octobre|Halloween est en octobre.
+novembre|En novembre, les jours sont courts.
+décembre|En décembre, nous décorons le sapin.
+le mois|En quel mois sommes-nous ?
+l'année|Il y a douze mois dans une année.
+la date|Quelle est la date d'aujourd'hui ?
+Noël|Nous passons Noël en famille.
+Pâques|À Pâques, nous peignons des œufs.
+la Saint-Sylvestre|À la Saint-Sylvestre, je me couche après minuit.
+le sapin de Noël|Notre sapin de Noël est très grand.
+l'œuf de Pâques|Cet œuf de Pâques est magnifique.
+la fête|Je t'invite à ma fête.
+l'invité|Le premier invité est déjà là.
+l'invitation|J'ai reçu une invitation à un anniversaire.
+le feu d'artifice|À minuit, nous regardons le feu d'artifice.
+fêter|Comment fêtes-tu ton anniversaire ?`, `l'appartement|Nous habitons dans un petit appartement.
+le quartier|Notre quartier est très calme.
+le voisin|Notre voisin a un grand chien.
+le jardin|Il y a des fleurs dans le jardin.
+le garage|Papa gare la voiture dans le garage.
+le balcon|En été, nous prenons le petit déjeuner sur le balcon.
+l'étage|Notre appartement est au troisième étage.
+le rez-de-chaussée|Le magasin est au rez-de-chaussée.
+l'ascenseur|Prends l'ascenseur jusqu'au cinquième étage.
+les escaliers|Les escaliers sont très raides.
+l'immeuble|Notre immeuble a dix étages.
+la maison individuelle|Mes grands-parents habitent dans une maison individuelle.
+l'entrée|L'entrée est à droite.
+le portail|Ferme le portail, sinon le chien va s'enfuir.
+la cheminée|De la fumée sort de la cheminée.
+la boîte aux lettres|Il y a une carte postale dans la boîte aux lettres.
+le trottoir|Ne fais pas de vélo sur le trottoir.
+le parking|Le parking devant le magasin est plein.
+le banc|Un vieux monsieur est assis sur le banc.
+le lampadaire|Le lampadaire devant notre maison ne marche pas.
+la pelouse|Papa tond la pelouse le samedi.
+la balançoire|Mon petit frère adore cette balançoire.
+l'aire de jeux|Il y a de nouvelles balançoires sur l'aire de jeux.
+le village|C'est un petit village tranquille.
+déménager|Nous déménageons le mois prochain.
+#
+la récréation|Nous avons une longue récréation.
+la cantine|Je déjeune à la cantine.
+le vestiaire|J'ai laissé ma veste au vestiaire.
+le casier|Mon casier est fermé.
+la bibliothèque|J'emprunte des livres à la bibliothèque.
+l'excursion|Demain, nous partons en excursion.
+le directeur|Le directeur fait un discours.
+le bulletin scolaire|J'ai eu un bon bulletin scolaire.
+la cérémonie scolaire|Nous chantons l'hymne national à la cérémonie scolaire.
+l'uniforme scolaire|Est-ce que tu dois porter un uniforme scolaire ?
+la matière|Quelle est ta matière préférée ?
+la géographie|En géographie, nous étudions l'Asie.
+la biologie|La biologie est très intéressante.
+le couloir|Ne cours pas dans le couloir !
+la salle des professeurs|Madame Kowalska est dans la salle des professeurs.
+le laboratoire de sciences|Nous faisons des expériences dans le laboratoire de sciences.
+le manuel|J'ai oublié mon manuel d'histoire.
+le panneau d'affichage|L'emploi du temps est sur le panneau d'affichage.
+le concours|Notre classe a gagné le concours.
+le prix|Le premier prix est un nouveau vélo.
+le spectacle scolaire|Je joue le rôle du roi dans le spectacle scolaire.
+le camarade de classe|Mon camarade de classe vient d'Ukraine.
+être en retard|Je n'aime pas être en retard.|Nie lubię się spóźniać.
+être absent|Ola va être absente demain.
+emprunter|Est-ce que je peux emprunter ce livre ?
+#
+la nature|J'aime me reposer dans la nature.
+la campagne|L'air de la campagne est pur.
+la colline|Il y a un château au sommet de la colline.
+la vallée|Une rivière traverse la vallée.
+la cascade|Cette cascade fait cinquante mètres de haut.
+l'île|Personne n'habite sur cette île.
+la falaise|Ne t'approche pas du bord de la falaise !
+la grotte|Il fait sombre et froid dans la grotte.
+le volcan|Ce volcan est toujours actif.
+le ruisseau|L'eau du ruisseau est glacée.
+l'étang|Des canards nagent sur l'étang.
+la prairie|Des fleurs sauvages poussent dans la prairie.
+le sentier|Suis ce sentier jusqu'à la forêt.
+le rocher|Un lézard est sur le rocher.
+la feuille|J'ai trouvé une feuille d'érable rouge.
+la branche|Un oiseau chante sur la branche.
+la fleur|Cette fleur sent très bon.
+le buisson|Le hérisson dort sous le buisson.
+le ciel|Le ciel est bleu aujourd'hui.
+l'étoile|Je vois une étoile brillante.
+la lune|Ce soir, c'est la pleine lune.
+la planète|La Terre est notre planète.
+le lever du soleil|Nous nous sommes levés tôt pour voir le lever du soleil.
+le coucher du soleil|Le coucher du soleil sur la mer est magnifique.
+la vue|De notre fenêtre, il y a une vue magnifique.
+#
+le voyage|Le voyage a duré six heures.
+l'avion|Notre avion part à six heures.
+le bateau|Ce bateau va en Suède.
+le ferry|Nous allons sur l'île en ferry.
+l'hélicoptère|L'hélicoptère atterrit sur le toit de l'hôpital.
+la moto|Mon oncle a une vieille moto.
+le tramway|Nous allons au centre-ville en tramway.
+le camion|Ce camion transporte des meubles.
+l'autocar|Nous partons en excursion en autocar.
+le métro|Le métro de Londres est très vieux.
+l'aéroport|Nous devons être à l'aéroport à cinq heures.
+le quai|Le train pour Gdansk part du quai deux.
+le billet|Un billet pour Cracovie, s'il vous plaît.
+le passager|Chaque passager doit avoir un billet.
+les bagages|Nous avons trop de bagages.
+la place|Est-ce que cette place est libre ?
+la ceinture de sécurité|Attache ta ceinture de sécurité.
+le casque|Porte toujours un casque à vélo.
+conduire|Maman conduit très prudemment.
+prendre l'avion|Demain, nous allons prendre l'avion pour l'Espagne.
+faire de la voile|En été, nous faisons de la voile en Mazurie.
+monter dans le bus|Nous montons dans le bus sur la place.
+descendre du bus|Descends du bus au prochain arrêt.
+rapide|Ce train est très rapide.
+lent|Le vieux bus est lent.
+#
+la recette|C'est la recette de ma grand-mère.
+l'ingrédient|L'ingrédient le plus important est le chocolat.
+l'assiette|Mets les sandwichs sur une assiette.
+le bol|Casse deux œufs dans un bol.
+la tasse|Est-ce que tu veux une tasse de thé ?
+le verre|Je bois un verre d'eau avant le petit déjeuner.
+la fourchette|Nous mangeons les pâtes avec une fourchette.
+le couteau|Fais attention, ce couteau est tranchant !
+la cuillère|J'ai besoin d'une cuillère pour la soupe.
+la poêle|La poêle est très chaude.
+la casserole|Il y a de la soupe à la tomate dans la casserole.
+hacher|Hache l'oignon.
+couper en tranches|Coupe le fromage en tranches.
+mélanger|Mélange la farine et le sucre.
+ajouter|Ajoute une pincée de sel.
+verser|Verse du lait dans le verre.
+faire bouillir|Fais bouillir les pommes de terre pendant vingt minutes.
+faire frire|Papa fait frire du poisson.|Tata smaży rybę.
+cuire au four|Ce gâteau doit cuire au four pendant une heure.|To ciasto musi się piec przez godzinę.
+sucré|Ce dessert est trop sucré.
+acide|Ces pommes sont acides.
+salé|La soupe est trop salée.
+épicé|Je n'aime pas les plats épicés.
+délicieux|Le déjeuner était délicieux !
+le dessert|Qu'est-ce que tu veux comme dessert ?
+#
+l'animal de compagnie|Est-ce que tu as un animal de compagnie ?
+le hamster|Mon hamster dort toute la journée.
+le cochon d'Inde|Le cochon d'Inde aime la salade.
+la chouette|La chouette chasse la nuit.
+l'aigle|L'aigle a une excellente vue.
+la chauve-souris|La chauve-souris dort la tête en bas.
+l'écureuil|L'écureuil ramasse des noisettes.
+l'ours polaire|L'ours polaire vit dans le Nord.
+le chameau|Le chameau peut rester longtemps sans boire.
+le lézard|Le lézard aime les pierres chaudes.
+l'abeille|L'abeille fait du miel.
+la fourmi|La fourmi est petite, mais forte.
+la fourrure|Le renard a une fourrure rousse.
+la plume|J'ai trouvé une plume de paon.
+l'aile|Cet oiseau a une aile cassée.
+la queue|Le chien remue la queue.
+le bec|Le pélican a un bec énorme.
+la patte|Le chat se lèche la patte.
+la griffe|La griffe du tigre est très pointue.
+la corne|Ce rhinocéros a une corne.
+le nid|Il y a trois œufs dans le nid.
+la cage|Le perroquet est sorti de sa cage.
+dangereux|Les crocodiles sont dangereux.
+menacé|Le tigre est une espèce menacée.
+vénéneux / venimeux|Est-ce que ce champignon est vénéneux ?
+#
+le scientifique|Le scientifique travaille dans un laboratoire.
+l'ingénieur|L'ingénieur conçoit des ponts.
+l'écrivain|Cet écrivain écrit des livres pour enfants.
+le journaliste|Le journaliste pose beaucoup de questions.
+le photographe|Le photographe nous prend en photo.
+l'artiste|Cette artiste peint des animaux.
+le musicien|Le musicien joue du violon.
+le serveur|Le serveur nous apporte le menu.
+le chef cuisinier|Le chef cuisinier prépare le déjeuner.
+le boulanger|Le boulanger commence à travailler à quatre heures du matin.
+l'électricien|L'électricien répare la lampe.|Elektryk naprawia lampę.
+le plombier|Nous avons besoin d'un plombier, le robinet fuit.
+l'avocat|Mon parrain est avocat.
+le soldat|Le soldat porte un uniforme vert.
+l'astronaute|L'astronaute part dans l'espace.
+le sauveteur|Le sauveteur surveille les gens sur la plage.
+l'agent d'entretien|L'agent d'entretien lave les sols après les cours.
+l'employé de bureau|Maman est employée de bureau.
+le guide touristique|Le guide touristique connaît beaucoup d'histoires.
+le bureau|Le bureau de papa est au cinquième étage.
+l'usine|Dans cette usine, on fabrique du chocolat.
+le patron|Son patron est très gentil.
+gagner de l'argent|Je veux gagner de l'argent pour les vacances.
+travailler en équipe|J'aime travailler en équipe.
+le métier de rêve|Mon métier de rêve, c'est de travailler avec des animaux.
+#
+le handball|Notre école est forte en handball.
+le hockey sur glace|Le hockey sur glace est populaire au Canada.
+l'équitation|L'équitation est ma passion.
+l'escalade|Pour faire de l'escalade, il faut avoir des bras forts.
+le snowboard|Le snowboard est plus difficile que le ski.
+le surf|Le surf est populaire en Australie.
+l'athlétisme|L'athlétisme est le roi des sports.
+le cyclisme|Mon père aime le cyclisme.
+le judo|Je fais du judo deux fois par semaine.
+la raquette|C'est une nouvelle raquette de tennis.
+les lunettes de natation|Je porte des lunettes de natation à la piscine.
+les skis|Mes skis sont trop courts.
+les patins à glace|Est-ce que je peux louer des patins à glace ?
+le filet|Le ballon est dans le filet !
+le terrain de football|Les joueurs sont déjà sur le terrain de football.
+le but|C'était un but magnifique !
+le joueur|Ce joueur porte le numéro dix.
+le champion|Elle est championne du monde.
+la médaille|J'ai gagné une médaille d'argent.
+la course|Qui a gagné la course ?
+le centre sportif|Il y a une piscine dans le centre sportif.
+s'entraîner|Je m'entraîne tous les jours après l'école.
+s'échauffer|Échauffe-toi avant l'entraînement.
+perdre|Parfois, nous perdons et ce n'est pas grave.
+marquer un but|Je veux marquer un but dans ce match.`, `spacieux|Le nouveau salon est très spacieux.
+chaleureux|J'adore notre cuisine chaleureuse.
+encombré|Son bureau est toujours encombré.
+meublé|L'appartement est joliment meublé.
+rénové|Notre salle de bains a été rénovée récemment.
+bien éclairé|Le bureau est bien éclairé.
+petit|C'est une petite cuisine, mais elle est moderne.
+luxueux|Ils habitent dans une villa luxueuse.
+modeste|Leur maison est modeste, mais confortable.
+bruyant|Dehors, la rue est trop bruyante.
+confortable|Ce canapé est très confortable.
+moderne|Nous habitons dans un immeuble moderne.
+rangé|Ma chambre est rarement rangée.
+en désordre|Pourquoi ton bureau est-il toujours en désordre ?
+en bois|Nous avons une table en bois dans la salle à manger.
+en haut|Les chambres sont en haut.
+en bas|La cuisine est en bas.
+le fauteuil|Mon grand-père s'est endormi dans le fauteuil.
+le coussin|Ce coussin va bien avec le canapé.
+la commode|Les chaussettes sont dans la commode.
+la cheminée|En hiver, nous nous asseyons près de la cheminée.
+le congélateur|La glace est dans le congélateur.
+le four|Mets la pizza dans le four.
+le robinet|Ferme le robinet quand tu te brosses les dents.
+les stores|Baisse les stores, j'ai le soleil dans les yeux.
+#
+exigeant|Ce professeur est très exigeant.
+juste|Notre maîtresse est juste.
+sévère|Je n'aime pas les professeurs sévères.
+travailleur|Ania est très travailleuse.
+doué|Mon frère est doué en mathématiques.
+paresseux|Ne sois pas paresseux !
+ennuyeux|Ce cours est ennuyeux.
+intéressant|Le sujet est très intéressant.
+difficile|C'est une question difficile.
+facile|Le contrôle était facile.
+patient|Notre maîtresse est très patiente.
+sûr de soi|Sois sûr de toi pendant la présentation.
+sensible|Il est sensible et on le blesse facilement.
+généreux|Ma tante est généreuse et nous offre des cadeaux.
+égoïste|Ne sois pas égoïste, partage !
+jaloux|Elle est jalouse de sa sœur.
+joyeux|Notre facteur est toujours joyeux.
+sérieux|Pourquoi es-tu si sérieux aujourd'hui ?
+curieux|Les petits enfants sont curieux.
+responsable|Marta est responsable et s'occupe de son frère.
+bien organisé|Je suis bien organisé et je ne perds rien.
+étourdi|Mon frère est étourdi. Il a encore oublié ses clés.|Mój brat jest zapominalski. Znowu zapomniał kluczy.
+têtu|Tu es têtu comme une mule !
+ambitieux|Elle est ambitieuse et veut devenir médecin.
+calme|Reste calme pendant le contrôle.
+#
+le centre commercial|Le samedi, le centre commercial est bondé.
+le grand magasin|Nous avons acheté ça dans un grand magasin.
+le primeur|Achète des carottes chez le primeur.
+le magasin de vêtements|Un nouveau magasin de vêtements vient d'ouvrir.
+le client|Le client attend à la caisse.
+la caisse|Il y a une longue file d'attente à la caisse.
+le chariot|Notre chariot est plein.
+le prix|Quel est le prix de cette veste ?
+les soldes|J'ai acheté ces chaussures pendant les soldes.
+la réduction|Les élèves ont une réduction sur les billets.
+le ticket de caisse|Garde le ticket de caisse.
+la monnaie|Voici ta monnaie.
+la pièce de monnaie|J'ai trouvé une vieille pièce de monnaie.
+le billet|J'ai un seul billet.
+l'argent liquide|Je n'ai pas d'argent liquide.|Nie mam gotówki.
+la carte de crédit|Papa a perdu sa carte de crédit.
+le portefeuille|Mon portefeuille est vide.
+l'argent de poche|Combien d'argent de poche est-ce que tu reçois ?
+bon marché|Ce cahier est bon marché.
+cher|Ce téléphone est trop cher.
+payer|Je vais payer les glaces.
+dépenser|Ne dépense pas tout ton argent.
+économiser|J'économise pour acheter un nouveau vélo.
+vendre|Dans ce magasin, on vend des bandes dessinées.
+coûter|Combien coûtent ces lunettes ?
+#
+la fièvre|J'ai une forte fièvre.
+la grippe|La moitié de la classe a la grippe.
+être enrhumé|Je suis enrhumé et j'éternue.
+le mal de dos|Ces exercices sont bons contre le mal de dos.|Te ćwiczenia są dobre na ból pleców.
+l'allergie|J'ai une allergie aux noix.
+la coupure|C'est seulement une petite coupure.
+le bleu|J'ai un bleu au genou.
+la brûlure|Il faut refroidir la brûlure avec de l'eau.
+la jambe cassée|Tomek a une jambe cassée.
+se tordre la cheville|Attention, tu peux te tordre la cheville !
+éternuer|J'éternue quand je caresse un chat.
+faire mal|N'aie pas peur, ça ne va pas faire mal.|Nie bój się, to nie będzie bolało.
+avoir la tête qui tourne|J'ai la tête qui tourne. Je dois m'asseoir.
+avoir la nausée|En voiture, j'ai souvent la nausée.
+le bandage|L'infirmière me fait un bandage.
+le comprimé|Prends un comprimé après le repas.
+le sirop|Ce sirop a un goût de framboise.
+le thermomètre|Où est le thermomètre ?
+la trousse de secours|La trousse de secours est dans la voiture.
+l'ambulance|Appelle une ambulance !
+le rendez-vous|J'ai rendez-vous chez le dentiste à trois heures.
+prendre un médicament|Je dois prendre un médicament deux fois par jour.
+rester au lit|Tu devrais rester au lit.
+guérir|J'espère que tu vas vite guérir !
+sain|Manger des légumes, c'est sain.|Jedzenie warzyw jest zdrowe.
+#
+l'appareil|Cet appareil compte les pas.
+le chargeur|Est-ce que je peux emprunter ton chargeur ?
+la télécommande|Qui a vu la télécommande ?
+la console de jeux|Il a reçu une console de jeux pour son anniversaire.
+l'écran tactile|Mon écran tactile est fissuré.
+la montre connectée|La montre connectée affiche les messages.
+le drone|Le drone prend des photos d'en haut.
+l'application|Avec cette application, on apprend des mots.|Z tą aplikacją uczymy się słówek.
+le lien|Je vais t'envoyer le lien de la vidéo.
+le fichier|Je n'arrive pas à ouvrir ce fichier.
+le dossier|Enregistre les photos dans un nouveau dossier.
+le nom d'utilisateur|Tape ton nom d'utilisateur et ton mot de passe.
+le profil|Mon profil est privé.
+le compte|J'ai un compte sur Sowie Fiszki.
+la publication|Ta dernière publication était drôle.
+le commentaire|Écris un commentaire gentil.
+partager|Ne partage pas de photos sans demander.
+télécharger|Tu peux télécharger cette chanson gratuitement.
+se connecter|Je n'arrive pas à me connecter.
+se déconnecter|Déconnecte-toi quand tu as fini.
+rechercher|Recherche des informations sur internet.
+supprimer|Supprime les anciens messages.
+imprimer|Est-ce que tu peux imprimer ça ?
+discuter en ligne|Je discute en ligne avec ma cousine de Londres.
+envoyer un e-mail|Tu dois envoyer un e-mail au professeur.|Musisz wysłać e-mail do nauczyciela.
+#
+le touriste|Ce touriste demande son chemin.
+à l'étranger|Est-ce que tu es déjà allé à l'étranger ?
+le passeport|N'oublie pas ton passeport !
+l'hôtel|Notre hôtel est près de la plage.
+le camping|Au camping, nous avons rencontré de nouveaux amis.
+le guide|Il y a un plan de la ville dans le guide.
+le souvenir|J'ai acheté un souvenir pour ma grand-mère.
+le monument|Ce monument a cinq cents ans.
+la statue|La statue de la Liberté est immense.|Statua Wolności jest ogromna.
+la tour|Nous sommes montés en haut de la tour.
+le palais|Le roi habite dans un palais.
+les ruines|Nous avons visité les ruines d'une vieille ville.
+la galerie d'art|Dans la galerie d'art, il est interdit de toucher les tableaux.
+l'attraction touristique|C'est l'attraction touristique la plus populaire de Londres.
+le sac de couchage|Mon sac de couchage est chaud et léger.
+la lampe de poche|Prends une lampe de poche, il fait sombre dans la grotte.
+la boussole|La boussole indique le nord.
+l'aventure|C'était une vraie aventure !
+faire sa valise|Aujourd'hui, je dois faire ma valise.
+réserver une chambre|Je voudrais réserver une chambre.
+visiter|Demain, nous voulons visiter Rome.
+faire de la randonnée|En été, nous faisons de la randonnée dans les Tatras.
+faire du camping|Allons faire du camping ce week-end !
+bronzer|Il ne faut pas bronzer à midi.|Nie należy opalać się w południe.
+prendre des photos|J'aime prendre des photos de vieilles maisons.
+#
+naître|Le bébé va bientôt naître !
+grandir|Les enfants grandissent vite.
+commencer l'école|En Pologne, nous commençons l'école à sept ans.
+finir l'école|Qu'est-ce que tu veux faire quand tu auras fini l'école ?
+aller à l'université|Ma sœur veut aller à l'université.
+trouver un travail|Mon cousin veut trouver un travail en Angleterre.
+tomber amoureux|Dans les films, les gens tombent amoureux très vite.
+se marier|Ils veulent se marier en juin.
+avoir des enfants|Ils veulent avoir des enfants.
+prendre sa retraite|Mon grand-père prend sa retraite cette année.
+l'enfance|Ma grand-mère a eu une enfance heureuse.
+l'adolescent|Mon frère est déjà un adolescent.
+l'adulte|Un billet pour un adulte coûte 20 zlotys.
+le mariage|Au mariage, nous avons dansé jusqu'au matin.
+le mari|Voici mon mari, Adam.
+la femme|Sa femme est médecin.
+le fils|Leur fils va à l'école maternelle.
+la fille|Notre voisine a une fille adulte.
+le neveu|Mon neveu a deux ans.
+la nièce|Ma nièce adore les contes de fées.
+les jumeaux|Ces jumeaux se ressemblent beaucoup.|Te bliźnięta są do siebie bardzo podobne.
+le parent|J'ai un parent éloigné au Canada.|Mam dalekiego krewnego w Kanadzie.
+devenir ami|Il est facile de devenir ami avec elle.
+se disputer|Je ne veux pas me disputer avec toi.
+se réconcilier|Ils se sont disputés, mais ils vont bientôt se réconcilier.
+#
+le menu|Est-ce que nous pouvons avoir le menu, s'il vous plaît ?
+l'entrée|En entrée, je vais prendre une salade.
+le plat principal|Qu'est-ce qu'il y a comme plat principal ?
+l'accompagnement|Les frites sont un accompagnement populaire.
+l'en-cas|Une pomme est un en-cas sain.
+l'addition|L'addition, s'il vous plaît.
+le pourboire|Laissons un pourboire au serveur.
+la serveuse|La serveuse est très gentille.
+réserver une table|Je veux réserver une table pour quatre personnes.
+commander|Est-ce que vous êtes prêts à commander ?
+le bœuf|Ce hamburger est fait avec du bœuf.
+le porc|Elle ne mange pas de porc.
+la dinde|Les Anglais mangent de la dinde à Noël.
+les fruits de mer|Est-ce que tu aimes les fruits de mer ?
+le végétarien|Je suis végétarienne et je ne mange pas de viande.
+les produits laitiers|Le lait et le fromage sont des produits laitiers.
+la boisson gazeuse|Une boisson gazeuse contient beaucoup de sucre.
+la crêpe|Une crêpe à la confiture, s'il vous plaît.
+l'omelette|Papa a fait une omelette au fromage.
+les pierogi|Les pierogi sont un plat polonais.
+frais|Ces petits pains sont frais.
+cru|On fait les sushis avec du poisson cru.
+frit|Le poisson frit n'est pas très bon pour la santé.
+grillé|J'adore les légumes grillés.
+dégoûtant|Cette soupe est dégoûtante !`, `la façade|La façade de cette maison a l'air classique.
+le grenier|Nous gardons de vieilles photos dans le grenier.
+la cave|Papa a un atelier dans la cave.
+la cage d'escalier|Retrouvons-nous dans la cage d'escalier.
+les combles|Mon cousin habite sous les combles.
+la terrasse|Nous construisons une nouvelle terrasse.
+l'allée|Gare-toi dans l'allée, s'il te plaît.
+la clôture|Hier, ils ont peint la clôture.
+la tuile|Une tuile est tombée pendant l'orage.
+le chauffage|Le chauffage est encore en panne.
+le gratte-ciel|C'est le plus haut gratte-ciel de Pologne.
+la maison mitoyenne|Mon amie anglaise habite dans une maison mitoyenne.
+la maison jumelée|Ils ont acheté une maison jumelée en banlieue.
+le chalet|Nous avons loué un chalet au bord du lac.
+le plafond|Une grande lampe est suspendue au plafond.
+l'entrée|Laisse tes chaussures dans l'entrée.
+le rebord de la fenêtre|Le chat dort sur le rebord de la fenêtre.
+la sonnette|Appuie deux fois sur la sonnette.
+la brique|Ce mur est en brique.
+le béton|Le pont a été construit en béton.
+la banlieue|Nous habitons en banlieue.
+le centre-ville|Le centre-ville est toujours plein de touristes.
+le quartier résidentiel|C'est un quartier résidentiel calme.
+l'architecte|L'architecte nous a montré les plans de la maison.
+construire|Ils veulent construire une nouvelle école à côté du parc.
+#
+la garderie|J'attends maman à la garderie.
+le conseil des élèves|Je suis président du conseil des élèves.
+l'école buissonnière|Il ne faut pas faire l'école buissonnière.|Nie wolno chodzić na wagary.
+le retard|Le professeur n'aime pas les retards.
+l'avertissement|J'ai reçu un avertissement pour bavardage.
+les félicitations|J'ai reçu des félicitations pour mon projet.
+le semestre|Le premier semestre a été difficile.
+la bourse d'études|Marzena a obtenu une bourse d'études.
+l'examen|L'examen est en mai.|Egzamin jest w maju.
+le projet|Nous travaillons en groupes sur un projet.
+la physique|La physique explique comment fonctionne le monde.
+la chimie|En chimie, nous faisons des expériences intéressantes.
+la langue étrangère|Il est utile de connaître une langue étrangère.
+la rédaction|Je dois écrire une rédaction pour lundi.
+l'exposé|Notre exposé a duré dix minutes.
+l'expérience scientifique|L'expérience scientifique a été un succès.
+les connaissances|Les livres nous apportent des connaissances.
+réviser|Je dois réviser pour le contrôle.
+rendre|Rendez vos travaux d'ici vendredi.
+tricher|Il est interdit de tricher à l'examen.
+réussir un examen|Pour réussir un examen, il faut étudier.|Żeby zdać egzamin, trzeba się uczyć.
+rater un examen|Personne ne veut rater un examen.
+la présence|La présence en cours est obligatoire.|Obecność na lekcjach jest obowiązkowa.
+l'échange scolaire|Je suis allé en Italie pour un échange scolaire.
+obligatoire|Les mathématiques sont obligatoires.
+#
+la comédie|Cette comédie a fait rire toute la famille.
+le film d'horreur|J'ai peur de regarder ce film d'horreur.
+le dessin animé|C'était mon dessin animé préféré quand j'étais petit.|To była moja ulubiona kreskówka, kiedy byłem mały.
+le documentaire|Nous avons regardé un documentaire sur les baleines.
+la série télévisée|Cette série télévisée a cinq saisons.
+l'épisode|Je vais regarder encore un épisode.
+l'intrigue|L'intrigue était difficile à comprendre.
+le personnage principal|Le personnage principal a un secret.
+le réalisateur|Le réalisateur a reçu un Oscar.
+le scénario|Les acteurs apprennent le scénario.
+les effets spéciaux|Les effets spéciaux étaient incroyables.
+les sous-titres|Je regarde des films avec des sous-titres français.|Oglądam filmy z francuskimi napisami.
+le public|Le public a applaudi pendant cinq minutes.
+la scène|Le groupe monte sur la scène.
+le groupe de musique|Je joue de la guitare dans un groupe de musique.
+les paroles|Je connais toutes les paroles de cette chanson.
+la batterie|Mon voisin joue de la batterie le soir.
+le violon|Le violon a quatre cordes.
+l'exposition|L'exposition est ouverte jusqu'à dimanche.
+le tableau|Ce tableau vaut des millions.
+la sculpture|La sculpture se trouve devant le musée.
+le portrait|L'artiste peint le portrait de sa fille.
+la critique|J'ai lu une bonne critique de ce livre.
+recommander|Est-ce que tu peux me recommander un bon film ?
+sortir|Quand est-ce que la suite va sortir ?|Kiedy ukaże się dalsza część?
+#
+les prévisions météo|D'après les prévisions météo, il va pleuvoir demain.
+la température|La température est descendue en dessous de zéro.
+le tonnerre|Nous avons entendu un grand coup de tonnerre.
+l'éclair|Un éclair a illuminé le ciel.|Błyskawica rozświetliła niebo.
+le brouillard|Le conducteur ne voyait rien dans le brouillard.
+le givre|Le matin, il y avait du givre sur l'herbe.
+la grêle|La grêle a abîmé les voitures.
+la canicule|La canicule a duré deux semaines.
+glacial|Dehors, il fait un froid glacial !
+humide|Ici, en été, l'air est chaud et humide.
+la sécheresse|À cause de la sécheresse, il n'y a pas de récoltes.
+l'inondation|L'inondation a recouvert tout le village.
+le tremblement de terre|Le tremblement de terre a duré une minute.
+l'ouragan|L'ouragan s'approche de la côte.
+l'avalanche|L'avalanche est descendue pendant la nuit.
+l'éruption volcanique|L'éruption volcanique était visible de loin.
+le feu de forêt|Le feu de forêt a détruit des centaines d'arbres.
+la catastrophe naturelle|Une inondation est une catastrophe naturelle.
+l'abri|Nous avons trouvé un abri dans une vieille école.
+la victime|Chaque victime de l'inondation a reçu une couverture.
+sauver|Les pompiers essaient de sauver un chien tombé dans la rivière.|Strażacy próbują uratować psa, który wpadł do rzeki.
+prévenir|Nous devons prévenir les voisins qu'un orage arrive.|Musimy ostrzec sąsiadów, że nadchodzi burza.
+détruire|Un vent fort peut détruire un toit.
+survivre|Ils ont appris à survivre dans la forêt.
+prévoir|Il est difficile de prévoir un tremblement de terre.
+#
+le comptable|Mon père est comptable.
+le programmeur|Le programmeur crée un nouveau jeu.
+l'hôtesse de l'air / le steward|L'hôtesse de l'air nous a montré nos places.
+l'ambulancier|L'ambulancier est arrivé au bout de cinq minutes.
+le chirurgien|Le chirurgien a opéré pendant six heures.
+le traducteur|Le traducteur connaît quatre langues.
+l'agent de sécurité|L'agent de sécurité est debout à l'entrée.
+le créateur de mode|Le créateur de mode a présenté sa nouvelle collection.
+l'employeur|Mon employeur m'a donné un jour de congé.
+l'employé|Chaque employé a son propre bureau.
+le collègue|Mon collègue est malade aujourd'hui.
+le salaire|Son salaire est assez élevé.
+l'emploi à temps plein|Elle cherche un emploi à temps plein.
+l'emploi à mi-temps|Les étudiants ont souvent un emploi à mi-temps.
+l'entretien d'embauche|Demain, j'ai un entretien d'embauche.
+postuler à un emploi|Je veux postuler à un emploi dans un café.
+le CV|Envoyez-nous votre CV.|Proszę wysłać nam swój życiorys zawodowy.
+l'expérience|Je n'ai pas d'expérience dans ce travail.
+la compétence|Savoir cuisiner est une compétence utile.
+bien payé|C'est un travail bien payé.
+exigeant|Je cherche une activité plus exigeante.
+stressant|Le travail de policier est stressant.
+gratifiant|Aider les autres, c'est gratifiant.
+faire des heures supplémentaires|Maman doit parfois faire des heures supplémentaires.
+obtenir une promotion|Il travaille dur pour obtenir une promotion.
+#
+le sportif|Ce sportif s'entraîne tous les jours.
+le capitaine|Le capitaine de l'équipe a reçu la coupe.
+le gardien de but|Le gardien de but a arrêté le penalty.
+l'adversaire|Mon adversaire était plus rapide.
+l'arbitre|L'arbitre a montré un carton jaune.
+le supporter|Chaque supporter chantait avec l'équipe.
+le tournoi|Huit équipes participent au tournoi.
+le championnat|Le championnat aura lieu à Paris.
+le court de tennis|Le court de tennis est derrière l'école.
+la patinoire|En hiver, la patinoire est ouverte jusqu'à dix heures du soir.
+la piste d'athlétisme|Nous nous entraînons sur la nouvelle piste d'athlétisme.
+la faute|C'était une faute évidente.
+le match nul|La rencontre s'est terminée par un match nul.
+la victoire|Cette victoire est pour nos supporters.
+la défaite|Après la défaite, l'équipe était triste.
+la blessure|Il ne joue pas à cause d'une blessure.
+battre|Nous pouvons battre toutes les équipes.
+s'affronter|Dix sportifs s'affrontent en finale.
+s'entraîner|Nous nous entraînons trois fois par semaine.
+se mettre à|Je veux me mettre au tennis.
+rester en forme|Je cours pour rester en forme.
+battre un record|Elle veut battre un record.
+l'escrime|L'escrime demande de la rapidité.
+l'aviron|L'aviron fait travailler tout le corps.
+le tir à l'arc|Le tir à l'arc apprend la patience.
+#
+le vol|Notre vol a duré trois heures.
+le départ|Le départ est à six heures du matin.
+l'arrivée|Nous attendons l'arrivée de ma grand-mère.
+la carte d'embarquement|Montrez votre carte d'embarquement, s'il vous plaît.
+le bagage à main|Tu peux prendre seulement un bagage à main.
+la douane|À la douane, on a ouvert ma valise.
+en retard|Le train est en retard d'une heure.
+annuler|Ils ont dû annuler le vol à cause du brouillard.
+décoller|L'avion va bientôt décoller.
+atterrir|Nous allons atterrir dans dix minutes.
+le billet aller-retour|Achète un billet aller-retour, c'est moins cher.
+l'aller simple|Un aller simple pour Varsovie, s'il vous plaît.|Poproszę bilet w jedną stronę do Warszawy.
+le guichet|Le guichet est déjà fermé.
+l'embouteillage|Nous sommes bloqués dans un embouteillage.
+l'autoroute|Par l'autoroute, nous arriverons plus vite.
+la station-service|Arrêtons-nous à la station-service.
+le rond-point|Au rond-point, va tout droit.
+la destination|La Grèce est une destination populaire.
+l'hébergement|Le prix comprend l'hébergement.
+l'agence de voyages|L'agence de voyages a organisé une excursion pour nous.
+la croisière|Mes grands-parents sont partis en croisière.
+l'équipage|L'équipage a accueilli les passagers.
+partir|Nous devons partir à l'aube.
+se perdre|Prends une carte pour ne pas te perdre.
+s'enregistrer|Nous pouvons nous enregistrer après quatorze heures.
+#
+à la mode|Ces chaussures sont très à la mode en ce moment.
+démodé|Ce chapeau est un peu démodé.
+d'occasion|J'achète des vêtements d'occasion.
+fait main|C'est un pull fait main.
+la marque|C'est quelle marque ?
+le coton|Ce tee-shirt est en coton.
+le cuir|Le sac à main est en cuir.
+la laine|La laine est chaude, mais parfois elle gratte.
+la soie|Cette écharpe est en soie.
+uni|Je préfère les tee-shirts unis.
+à carreaux|Papa a une chemise à carreaux.
+serré|Ce jean est trop serré.
+ample|J'aime les vêtements amples.
+la cabine d'essayage|La cabine d'essayage est à gauche.
+être à la bonne taille|Ce pantalon n'est pas à la bonne taille, il est trop petit.
+aller bien|Cette coiffure devrait t'aller bien.|Ta fryzura powinna ci pasować.
+la bonne affaire|Cette veste est vraiment une bonne affaire !
+l'offre spéciale|Il y a une offre spéciale sur les fraises.
+la carte cadeau|J'ai reçu une carte cadeau pour une librairie.
+la livraison|La livraison est gratuite.
+le remboursement|Je voudrais un remboursement, s'il vous plaît.
+échanger|Est-ce que je peux l'échanger contre une taille plus grande ?
+faire une réclamation / se plaindre|Le client veut faire une réclamation.
+se permettre|Je ne peux pas me permettre d'acheter ce téléphone.
+gaspiller son argent|Ne gaspille pas ton argent pour des bêtises.`, `le bien immobilier|Ils investissent dans des biens immobiliers.
+l'hypothèque|Nous remboursons notre hypothèque.
+la location|Dans cette ville, la location coûte très cher.|Wynajem jest w tym mieście bardzo drogi.
+meublé|Nous cherchons un appartement meublé.
+le locataire|Le nouveau locataire emménage demain.
+le loyer|Le loyer mensuel comprend les charges.
+la caution|Le propriétaire a demandé deux mois de caution.
+le contrat de location|Signe le contrat de location avant d'emménager.
+l'expulsion|Le tribunal a ordonné l'expulsion.
+l'agent immobilier|Nous avons trouvé cet appartement grâce à un agent immobilier.
+le propriétaire|Notre propriétaire a augmenté le loyer.
+le colocataire|Mon colocataire cuisine très bien.
+les factures de la maison|Les factures de la maison sont de plus en plus élevées.
+le chauffage central|Il n'y avait pas de chauffage central dans la vieille maison.
+la climatisation|En été, la climatisation est très utile.
+l'électricité|Après l'orage, il n'y avait pas d'électricité.
+rénover|Nous voulons rénover la salle de bains.
+emménager|Quand est-ce que nous pouvons emménager ?
+déménager|Ma sœur veut déménager.
+le studio|Elle a loué un petit studio.
+le quartier|C'est un quartier très sûr.
+urbain|J'aime le style de vie urbain.
+rural|Il y a peu de bus dans les zones rurales.
+bondé|Le matin, le métro est bondé.
+animé|Nous habitons dans un quartier animé.
+#
+les inscriptions|Les inscriptions au lycée commencent en mai.
+le lycée|Je veux aller dans un bon lycée.
+le lycée technique|Le lycée technique se termine par le baccalauréat.
+le baccalauréat|Il reste deux ans avant le baccalauréat.
+le diplôme du baccalauréat|Il y a des notes sur le diplôme du baccalauréat.
+le grade|Elle a obtenu le grade de docteur.
+la spécialité|Au lycée, le français est ma spécialité.|W liceum francuski to mój przedmiot rozszerzony.
+la formation|Ma mère a une formation universitaire.|Moja mama ma wykształcenie uniwersyteckie.
+le diplômé|Je suis diplômé de cette école.
+la candidature|J'ai déposé ma candidature dans un lycée.
+l'école primaire|Cette année, je finis l'école primaire.
+l'internat|Les élèves de l'internat rentrent chez eux le week-end.
+l'examen écrit|L'examen écrit dure quatre-vingt-dix minutes.
+l'examen oral|J'ai peur de l'examen oral.
+les activités extrascolaires|Notre école propose beaucoup d'activités extrascolaires.
+les cours particuliers|Je prends des cours particuliers de mathématiques.
+la conférence|La conférence sur l'espace était fascinante.
+l'université|Mon frère étudie à l'université.
+prendre une année sabbatique|Avant l'université, je veux prendre une année sabbatique.
+se concentrer|Je n'arrive pas à me concentrer dans le bruit.
+mémoriser|Comment mémoriser autant de mots ?
+améliorer|Je veux améliorer mon français.|Chcę poprawić swój francuski.
+atteindre|Tu peux atteindre ton but.
+la date limite|La date limite est vendredi.
+faire des progrès|Tu fais des progrès tous les jours.
+#
+loyal|Le chien est l'ami le plus loyal.
+fiable|Kasia tient toujours parole. Elle est fiable.
+digne de confiance|Nous cherchons une personne digne de confiance.
+ouvert d'esprit|Les voyages nous apprennent à être ouverts d'esprit.
+sociable|Je suis sociable et j'aime les fêtes.
+décontracté|Notre entraîneur est décontracté.
+lunatique|Les adolescents sont parfois lunatiques.
+autoritaire|Ma grande sœur est autoritaire.
+arrogant|Il est arrogant et n'écoute personne.
+malhonnête|Tricher, c'est malhonnête.
+prévenant|Sois prévenant et baisse la musique.
+faire confiance|Je fais confiance à ma meilleure amie.
+respecter|Nous devons respecter les personnes âgées.
+soutenir|Mes parents sont toujours là pour me soutenir.|Moi rodzice są zawsze przy mnie, żeby mnie wspierać.
+s'entendre bien avec|Je m'entends bien avec mon frère.
+se disputer avec|Je ne veux pas me disputer avec toi.
+rompre avec|Elle a décidé de rompre avec son petit ami.
+avoir beaucoup de choses en commun|Nous avons beaucoup de choses en commun.
+prendre exemple sur|Les plus jeunes élèves veulent prendre exemple sur elle.|Młodsi uczniowie chcą brać z niej przykład.
+décevoir|Je ne veux pas vous décevoir.|Nie chcę was zawieść.
+garder un secret|Est-ce que tu sais garder un secret ?
+s'excuser|Je voudrais m'excuser pour mon retard.
+pardonner|Pardonne-moi, s'il te plaît !
+faire des commérages|Je n'aime pas faire des commérages sur les autres.
+la pression des pairs|La pression des pairs peut être très forte.
+#
+le symptôme|La toux est un symptôme typique de la grippe.
+l'infection|C'est seulement une légère infection.
+la maladie|Les scientifiques étudient cette maladie.
+le traitement|Le traitement a duré plusieurs mois.
+l'opération|L'opération a réussi.
+l'ordonnance|Le médecin m'a fait une ordonnance.
+l'antidouleur|Prends un antidouleur et repose-toi.
+l'antibiotique|Un antibiotique n'agit pas sur les virus.
+la vaccination|La vaccination protège contre la maladie.
+se rétablir|Elle a besoin de temps pour se rétablir.
+s'évanouir|Quand il fait très chaud, on peut s'évanouir.
+l'urgence|En cas d'urgence, appelle le 112.
+l'intoxication alimentaire|Il a eu une intoxication alimentaire à cause d'une glace.
+le cœur|Mon cœur bat vite.
+les poumons|Fumer abîme les poumons.
+le cerveau|Le cerveau a besoin de sommeil.
+le muscle|Je me suis froissé un muscle en courant.
+l'os|L'os le plus long se trouve dans la jambe.
+l'alimentation équilibrée|Une alimentation équilibrée est la base d'une bonne santé.
+maigrir|Mon grand-père doit maigrir un peu.
+grossir|Il est facile de grossir quand on mange dans les fast-foods.
+l'addiction|L'addiction au téléphone est un problème sérieux.
+la santé mentale|Prends soin de ta santé mentale.
+nocif|Les cigarettes sont nocives.
+dormir assez|Il est important de dormir assez.|Ważne jest, żeby się wysypiać.
+#
+les recherches scientifiques|Ils font des recherches scientifiques sur le sommeil.
+la découverte|Cette découverte a changé la médecine.
+l'invention|La roue est une invention géniale.
+le laboratoire|Dans le laboratoire, il faut porter des lunettes de protection.
+la preuve|Il n'y a aucune preuve de cela.
+la théorie|C'est une théorie intéressante, mais personne ne l'a vérifiée.
+la cellule|Au microscope, on peut voir une cellule.
+la gravité|Sur la Lune, la gravité est plus faible.
+l'espace|Je rêve d'aller dans l'espace.
+le satellite|Le satellite tourne autour de la Terre.
+le vaisseau spatial|Le vaisseau spatial est arrivé sur Mars.
+l'intelligence artificielle|L'intelligence artificielle sait traduire des textes.
+le logiciel|Ce logiciel est gratuit.
+la mise à jour|Installe la dernière mise à jour.
+les données personnelles|Ne donne pas tes données personnelles à des inconnus.
+le moteur de recherche|Tape ça dans le moteur de recherche.
+la percée|C'est une véritable percée scientifique.
+développer|L'entreprise veut développer une nouvelle application.
+prouver|Est-ce que tu peux le prouver ?
+lancer|Ils veulent lancer une nouvelle fusée en mai.
+mesurer|Nous mesurons la température toutes les heures.
+observer|Les scientifiques observent le comportement des animaux.
+connecter|Je n'arrive pas à me connecter à internet.
+planter|Si tu ouvres trop de programmes, l'ordinateur peut planter.
+en panne|L'ascenseur est encore en panne.
+#
+l'environnement|Nous devons prendre soin de l'environnement.
+la pollution|La pollution de l'air est mauvaise pour la santé.
+le changement climatique|Le changement climatique nous concerne tous.
+le réchauffement climatique|Le réchauffement climatique fait fondre les glaciers.
+les gaz à effet de serre|Les voitures produisent des gaz à effet de serre.
+les gaz d'échappement|Au centre-ville, ça sent les gaz d'échappement.
+les ordures|Ne laisse pas d'ordures dans la forêt.
+les déchets|L'usine jette ses déchets dans la rivière.
+recycler|Nous recyclons le verre et le papier.
+réutiliser|Tu peux réutiliser ce sac.
+réduire|Nous devrions réduire notre consommation de plastique.
+trier les déchets|Chez nous, tout le monde aide à trier les déchets.|U nas w domu wszyscy pomagają segregować śmieci.
+jeter|Ne jette pas la nourriture !
+l'énergie renouvelable|L'énergie renouvelable est propre.
+le panneau solaire|Nous avons un panneau solaire sur le toit.
+l'éolienne|Cette éolienne fournit de l'électricité à tout le village.
+le charbon|La combustion du charbon pollue l'air.
+la forêt tropicale|La forêt tropicale abrite des millions d'animaux.
+la déforestation|La déforestation détruit la nature.
+l'espèce|Cette espèce vit seulement en Afrique.
+disparu|Les dinosaures sont des animaux disparus.|Dinozaury to wymarłe zwierzęta.
+le parc national|Il est interdit de faire du feu dans un parc national.
+la nature sauvage|Ces photos montrent la nature sauvage de la Pologne.
+protéger|Nous devons protéger les abeilles.
+l'empreinte carbone|Se déplacer à vélo réduit ton empreinte carbone.
+#
+la société|Nous vivons dans une société moderne.
+le citoyen|Chaque citoyen a des droits.
+le gouvernement|Le gouvernement a annoncé de nouvelles règles.
+les élections|Les élections auront lieu dimanche.
+voter|En Pologne, on peut voter à partir de dix-huit ans.
+la loi|La loi est la même pour tous.
+le délit|Le vol est un délit.
+le voleur|Le voleur s'est enfui par la fenêtre.
+le cambrioleur|Le cambrioleur est entré dans la maison pendant la nuit.
+voler|Quelqu'un a essayé de voler mon vélo.
+arrêter|La police veut arrêter cet homme.
+le témoin|Le témoin a décrit le voleur.
+le juge|La juge a écouté les deux parties.
+la prison|Il a passé deux ans en prison.
+l'amende|Elle a eu une amende pour excès de vitesse.
+la pauvreté|Beaucoup de gens dans le monde vivent dans la pauvreté.
+le chômage|Le chômage est faible dans cette ville.
+sans-abri|Nous collectons des couvertures pour les personnes sans-abri.
+l'association caritative|Cette association caritative aide les enfants.
+le bénévole|Je suis bénévole dans un refuge pour animaux.
+donner|Je veux donner des jouets à l'hôpital.
+la campagne|La campagne contre la violence commence demain.
+l'égalité des droits|Les femmes se sont battues pour l'égalité des droits.
+la discrimination|La discrimination est interdite par la loi.
+la paix|Nous voulons tous la paix dans le monde.
+#
+les informations|Mes parents regardent les informations à dix-neuf heures.
+le gros titre|Ce gros titre attire l'attention.
+l'article|J'ai écrit un article pour le journal de l'école.
+le rédacteur|Le rédacteur a corrigé mon texte.
+l'interview|L'actrice a donné une interview.
+la chaîne|Sur cette chaîne, il y a des émissions sur la nature.
+diffuser|Ils vont diffuser le match à la télévision.
+en direct|Nous regardons le concert en direct.
+la publicité|Cette publicité est partout !
+le téléspectateur|Chaque téléspectateur peut voter.
+la source|Vérifie toujours la source des informations.
+les fausses informations|Sur internet, il y a beaucoup de fausses informations.
+les réseaux sociaux|Je passe trop de temps sur les réseaux sociaux.
+l'abonné|Chaque abonné recevra une photo de mon chat !
+l'influenceur|Un influenceur connu a recommandé ce livre.
+la célébrité|Il y avait une célébrité à la fête.
+le roman|C'est son premier roman.
+l'auteur|Qui est l'auteur de ce poème ?
+le poème|J'ai appris ce poème par cœur.
+la biographie|Je lis une biographie de Marie Curie.
+le best-seller|Ce livre est vite devenu un best-seller.
+le spectacle|Après le spectacle, ils ont reçu des fleurs.
+la répétition|La répétition commence à quatre heures.
+le paysage|Monet a peint ce paysage.
+le chef-d'œuvre|Ce tableau est un chef-d'œuvre.`],
+  de: [`das Haus|Das ist mein Haus.
+die Küche|Mama ist in der Küche.
+das Zimmer|Ich habe ein eigenes Zimmer.
+das Bett|Mein Bett ist weich.
+das Fenster|Schau zum Fenster!|Spójrz w stronę okna!
+die Tür|Mach bitte die Tür zu.
+der Tisch|Das Buch liegt auf dem Tisch.
+der Stuhl|Setz dich auf den Stuhl.
+die Lampe|Mach die Lampe an.
+der Boden|Der Boden ist kalt.
+das Badezimmer|Das Badezimmer ist klein.
+das Schlafzimmer|Das ist mein Schlafzimmer.
+die Wand|Die Wand ist weiß.
+das Dach|Der Vogel sitzt auf dem Dach.
+das Regal|Der Teddybär sitzt im Regal.
+der Schrank|Die Tassen sind im Schrank.
+die Uhr|Schau auf die Uhr!
+der Schlüssel|Das ist der Schlüssel zum Haus.
+die Schachtel|Was ist in der Schachtel?
+das Telefon|Das Telefon liegt auf dem Tisch.
+#
+die Schule|Ich gehe in die Schule.
+das Klassenzimmer|Wir sind im Klassenzimmer.
+die Tafel|Der Lehrer schreibt an die Tafel.
+das Buch|Öffne das Buch.
+das Heft|Das ist mein Heft.
+der Bleistift|Ich habe einen neuen Bleistift.
+der Kugelschreiber|Schreib mit dem Kugelschreiber.
+der Radiergummi|Wo ist mein Radiergummi?
+der Rucksack|Mein Rucksack ist schwer.
+das Federmäppchen|Das Federmäppchen ist im Rucksack.
+das Lineal|Ich habe ein langes Lineal.
+die Schere|Nimm die Schere.
+der Kleber|Wo ist der Kleber?
+der Spitzer|Das ist mein Spitzer.
+das Papier|Ich brauche ein Blatt Papier.
+die Farben|Ich habe neue Farben zum Malen.|Mam nowe farby do malowania.
+das Bild|Das ist ein schönes Bild.
+zeichnen|Ich zeichne gern Katzen.
+ausmalen|Ich möchte dieses Bild ausmalen.|Chcę pokolorować ten obrazek.
+die Tasche|Meine Tasche ist blau.
+#
+rot|Der Apfel ist rot.
+blau|Mein Fahrrad ist blau.
+grün|Der Frosch ist grün.
+gelb|Die Sonne ist gelb.
+orange|Die Karotte ist orange.
+rosa|Das Schweinchen ist rosa.
+lila|Diese Blume ist lila.|Ten kwiatek jest fioletowy.
+braun|Mein Teddybär ist braun.
+schwarz|Diese Katze ist schwarz.
+weiß|Milch ist weiß.
+eins|Eins plus eins ist zwei.|Jeden plus jeden to dwa.
+zwei|Ich habe zwei Hände.
+drei|Ich sehe drei Vögel.
+vier|Der Tisch hat vier Beine.
+fünf|Ich habe fünf Buntstifte.
+sechs|Ich bin sechs Jahre alt.
+sieben|Eine Woche hat sieben Tage.
+acht|Eine Spinne hat acht Beine.
+neun|In der Schachtel sind neun Bälle.
+zehn|Ich habe zehn Finger.
+#
+die Mama|Das ist meine Mama.
+der Papa|Mein Papa ist groß.
+die Schwester|Meine Schwester ist fünf Jahre alt.
+der Bruder|Ich habe einen Bruder.
+die Oma|Ich liebe meine Oma.
+der Opa|Opa ist im Garten.
+die Tante|Meine Tante heißt Ewa.
+der Onkel|Mein Onkel hat ein rotes Auto.
+der Cousin|Ich spiele mit meinem Cousin.
+das Baby|Das Baby schläft.
+die Familie|Das ist meine Familie.
+der Junge|Dieser Junge hat einen Hund.
+das Mädchen|Das Mädchen mag Eis.
+der Name|Wie ist dein Name?
+der Geburtstag|Heute ist mein Geburtstag!
+das Geschenk|Dieses Geschenk ist für dich.
+fröhlich|Ich bin heute fröhlich.
+traurig|Warum bist du traurig?
+lieben|Ich liebe dich, Mama!
+umarmen|Umarme mich!
+#
+der Hund|Mein Hund ist groß.
+die Katze|Die Katze sitzt auf dem Stuhl.
+die Maus|Die Maus mag Käse.
+das Kaninchen|Das Kaninchen hat lange Ohren.
+der Fisch|Der Fisch kann schwimmen.
+der Vogel|Der Vogel kann fliegen.
+der Papagei|Dieser Papagei ist grün.
+die Schlange|Die Schlange ist lang.
+der Frosch|Der Frosch kann springen.
+der Affe|Der Affe frisst eine Banane.
+der Löwe|Der Löwe ist stark.
+der Elefant|Der Elefant ist sehr groß.
+die Giraffe|Die Giraffe hat einen langen Hals.
+das Zebra|Das Zebra ist schwarz-weiß.
+das Krokodil|Das Krokodil hat große Zähne.
+das Nilpferd|Das Nilpferd ist im Wasser.
+die Spinne|Die Spinne sitzt an der Wand.
+der Schmetterling|Dieser Schmetterling ist schön.
+die Schnecke|Die Schnecke ist langsam.
+die Schildkröte|Die Schildkröte frisst Salat.
+#
+der Apfel|Ich esse einen Apfel.|Jem jabłko.
+die Banane|Die Banane ist gelb.
+die Birne|Eine Birne, bitte.
+die Kirsche|Die Kirsche ist klein und rot.
+die Erdbeere|Diese Erdbeere ist süß.
+die Zitrone|Die Zitrone ist sauer.
+die Weintrauben|Ich mag grüne Weintrauben.
+die Tomate|Die Tomate ist rot.
+die Karotte|Das Kaninchen frisst eine Karotte.
+die Kartoffel|Das ist eine große Kartoffel.
+die Milch|Ich trinke Milch.
+der Saft|Ich trinke gern Saft.|Lubię pić sok.
+das Wasser|Das Wasser ist kalt.
+der Käse|Ich mag Käse.
+das Ei|Zum Frühstück esse ich ein Ei.
+der Schinken|Ich mag keinen Schinken.
+das Brot|Wir kaufen frisches Brot.
+der Kuchen|Dieser Kuchen ist lecker.
+das Eis|Im Sommer esse ich Eis.
+die Schokolade|Schokolade ist süß.
+#
+das Spielzeug|Das ist mein neues Spielzeug.|To jest moja nowa zabawka.
+der Ball|Fang den Ball!
+die Puppe|Die Puppe hat ein blaues Kleid.
+der Teddybär|Ich schlafe mit meinem Teddybären.
+das Auto|Mein Auto ist schnell.
+das Fahrrad|Ich habe ein neues Fahrrad.
+der Roller|Ich fahre im Park mit dem Roller.
+das Skateboard|Das ist das Skateboard von meinem Bruder.
+der Drachen|Mein Drachen fliegt hoch.
+der Roboter|Der Roboter kann laufen.
+der Zug|Ich spiele mit dem Zug.
+das Puzzle|Dieses Puzzle ist leicht.
+das Brettspiel|Lass uns ein Brettspiel spielen!
+der Luftballon|Ich habe einen roten Luftballon.
+die Bauklötze|Ich baue einen Turm aus Bauklötzen.
+rennen|Ich kann schnell rennen.
+springen|Spring hoch!
+tanzen|Wir tanzen gern.
+singen|Ich kann dieses Lied singen.
+spielen|Komm, spiel mit mir!
+#
+der Kopf|Berühre deinen Kopf.
+die Haare|Ich habe kurze Haare.
+das Gesicht|Wasch dir das Gesicht.
+das Auge|Mach ein Auge zu.
+das Ohr|Das ist mein Ohr.
+die Nase|Der Clown hat eine rote Nase.
+der Mund|Mach den Mund auf.
+die Zähne|Ich putze mir die Zähne.
+der Hals|Der Schwan hat einen langen Hals.
+der Arm|Heb den Arm hoch.
+die Hand|Zeig mir deine Hand.
+der Finger|Das ist mein Finger.
+der Bauch|Mein Bauch ist voll.
+das Bein|Stell dich auf ein Bein.
+das Knie|Mein Knie tut weh.
+der Fuß|Mein Fuß ist klein.
+der Zeh|Berühre deinen Zeh.
+sehen|Ich sehe eine Katze.
+hören|Ich höre einen Vogel.
+berühren|Bitte nicht berühren!|Proszę nie dotykać!`, `groß|Wir haben ein großes Haus.
+klein|Ihr Zimmer ist klein.
+neu|Das ist unser neues Sofa.
+alt|Dieser Tisch ist sehr alt.
+sauber|Mein Zimmer ist heute sauber.
+schmutzig|Der Boden ist schmutzig.
+warm|In der Küche ist es warm.
+kalt|Im Winter ist es in diesem Zimmer kalt.
+hell|Das Wohnzimmer ist hell.
+dunkel|Im Badezimmer ist es dunkel.
+hoch|Dieses Gebäude ist hoch.
+weich|Mein Kissen ist weich.
+hart|Dieser Stuhl ist hart.
+laut|Unsere Straße ist laut.
+leise|Nachts ist es im Haus leise.
+schön|Du hast einen schönen Garten.
+hässlich|Diese Lampe ist hässlich.
+leer|Diese Schachtel ist leer.
+voll|Der Korb ist voll.
+bunt|Mein Zimmer ist bunt.
+#
+der Lehrer|Unser Lehrer ist nett.
+der Schüler|Ich bin Schüler in der zweiten Klasse.
+der Freund|Das ist mein Freund Jan.
+die Freundin|Das ist meine Freundin Ania.
+der Unterricht|Der Unterricht beginnt um acht Uhr.
+die Klingel|Die Klingel läutet.
+der Sportplatz|Wir spielen auf dem Sportplatz Fußball.
+die Schulbank|Ich sitze in meiner Schulbank.
+der Stuhl|Das ist mein Stuhl.
+der Buntstift|Ich male mit Buntstiften.
+der Montag|Am Montag haben wir Deutsch.|W poniedziałek mamy niemiecki.
+der Dienstag|Am Dienstag haben wir Musik.
+der Mittwoch|Am Mittwoch gehe ich ins Schwimmbad.
+der Donnerstag|Heute ist Donnerstag.
+der Freitag|Ich mag den Freitag!
+der Samstag|Am Samstag ist keine Schule.
+der Sonntag|Am Sonntag besuche ich meine Oma.
+heute|Heute bin ich in der Schule.
+morgen|Bis morgen!
+die Woche|Eine Woche hat sieben Tage.
+#
+der Mantel|Im Winter trage ich einen Mantel.
+die Jacke|Meine Jacke ist blau.
+der Pullover|Dieser Pullover ist warm.
+das T-Shirt|Ich habe ein weißes T-Shirt.
+das Hemd|Papa hat ein neues Hemd.
+die Hose|Diese Hose ist zu lang.
+die kurze Hose|Im Sommer trage ich eine kurze Hose.
+der Rock|Ihr Rock ist rosa.
+das Kleid|Das ist ein schönes Kleid.
+die Schuhe|Wo sind meine Schuhe?
+die Stiefel|Zieh die Stiefel an, es schneit.
+die Socken|Meine Socken sind rot.
+der Hut|Oma hat einen großen Hut.
+die Kappe|In der Sonne trage ich eine Kappe.
+der Schal|Mein Schal ist lang.
+die Handschuhe|Ich habe kalte Hände. Ich brauche Handschuhe.
+der Schlafanzug|Ich schlafe im Schlafanzug.
+der Kapuzenpullover|Mein Kapuzenpullover ist grau.
+tragen|Ich trage gern Kleider.
+anziehen|Du musst die Jacke anziehen!|Musisz założyć kurtkę!
+#
+der Frühling|Im Frühling sehe ich Blumen.
+der Sommer|Der Sommer ist heiß.
+der Herbst|Im Herbst sind die Blätter braun.
+der Winter|Im Winter bauen wir einen Schneemann.
+die Sonne|Die Sonne scheint.
+der Regen|Ich mag keinen Regen.
+der Schnee|Der Schnee ist weiß.
+der Wind|Der Wind ist heute stark.
+die Wolke|Diese Wolke sieht aus wie ein Hund.
+der Regenbogen|Schau mal, ein Regenbogen!
+das Gewitter|Mein Hund hat Angst vor dem Gewitter.
+sonnig|Heute ist ein sonniger Tag.
+regnerisch|Es ist ein regnerischer Montag.
+verschneit|Im Winter sind die Berge verschneit.
+windig|Es ist windig. Komm, wir lassen einen Drachen steigen!
+bewölkt|Heute ist es bewölkt.|Dzisiaj jest pochmurno.
+heiß|Heute ist es sehr heiß.
+der Regenschirm|Nimm den Regenschirm mit!
+der Schneemann|Unser Schneemann hat eine Karotte als Nase.
+das Wetter|Wie ist das Wetter heute?
+#
+der Bauernhof|Mein Onkel hat einen Bauernhof.
+der Bauer|Der Bauer füttert die Tiere.
+die Kuh|Die Kuh gibt uns Milch.
+das Pferd|Ich kann auf einem Pferd reiten.
+das Schwein|Das Schwein liegt im Schlamm.
+das Schaf|Das Schaf hat weiße Wolle.
+die Ziege|Die Ziege frisst Gras.
+das Huhn|Das Huhn hat drei Eier.
+die Ente|Die Ente schwimmt im Teich.
+die Gans|Diese Gans ist laut.
+das Küken|Das Küken ist gelb.
+das Lamm|Das Lamm ist sehr klein.
+der Welpe|Der Welpe spielt gern.
+das Kätzchen|Das Kätzchen schläft.
+der Traktor|Der Traktor ist rot.
+die Scheune|Die Katze lebt in der Scheune.
+das Feld|Die Pferde sind auf dem Feld.
+das Gras|Das Gras ist grün.
+der Baum|Unter dem Baum sitzt ein Hund.
+füttern|Ich füttere die Hühner.
+#
+das Frühstück|Um sieben Uhr gibt es Frühstück.|O siódmej jest śniadanie.
+das Pausenbrot|Mein Pausenbrot ist im Rucksack.
+das Mittagessen|Das Mittagessen ist fertig!
+die Suppe|Diese Suppe ist heiß.
+der Salat|Ich mag Salat mit Tomaten.
+die Nudeln|Nudeln sind mein Lieblingsessen.
+der Reis|Wir essen Hähnchen mit Reis.
+die Pizza|Magst du Pizza?
+das Sandwich|Ein Sandwich mit Käse, bitte.
+das Hähnchen|Zum Mittagessen gibt es Hähnchen.
+die Pommes|Pommes sind nicht gesund.
+das Würstchen|Mein Hund mag Würstchen.
+der Joghurt|Ich esse Joghurt mit Erdbeeren.
+der Keks|Kann ich einen Keks haben?
+der Tee|Oma trinkt Tee.
+der Honig|Bären mögen Honig.
+die Butter|Ich mag Brot mit Butter.
+die Gurke|Die Gurke ist grün.
+hungrig|Ich bin hungrig. Was gibt es zum Mittagessen?
+durstig|Ich bin durstig. Ein Wasser, bitte.
+#
+die Kopfschmerzen|Mama hat Kopfschmerzen.
+die Zahnschmerzen|Ich habe Zahnschmerzen.
+die Bauchschmerzen|Ich habe zu viel gegessen und habe Bauchschmerzen.
+die Ohrenschmerzen|Mein Bruder hat Ohrenschmerzen.
+die Halsschmerzen|Ich habe Halsschmerzen und kann nicht singen.
+der Husten|Ania hat Husten.
+der Schnupfen|Ich habe Schnupfen. Gib mir ein Taschentuch.
+das Pflaster|Ich habe ein Pflaster am Knie.
+das Medikament|Dieses Medikament ist bitter.
+krank|Ich bin krank und bleibe zu Hause.
+müde|Papa ist nach der Arbeit müde.
+schläfrig|Ich bin schläfrig. Gute Nacht!
+wütend|Warum bist du wütend?
+gelangweilt|Der Junge sieht gelangweilt aus.|Chłopiec wygląda na znudzonego.
+aufgeregt|Morgen fahre ich in den Zoo. Ich bin aufgeregt!
+verängstigt|Das Kätzchen ist verängstigt.
+sich ausruhen|Ich möchte mich ausruhen.|Chcę odpocząć.
+schlafen|Kinder schlafen lange.
+sich die Hände waschen|Vor dem Essen muss ich mir die Hände waschen.|Przed jedzeniem muszę umyć ręce.
+lächeln|Bitte lächeln! Ich mache ein Foto.|Proszę się uśmiechnąć! Robię zdjęcie.
+#
+die Stadt|Warschau ist eine große Stadt.
+die Straße|Ich wohne in dieser Straße.
+der Park|Lass uns in den Park gehen!
+der Zoo|Im Zoo gibt es Löwen und Affen.
+das Geschäft|Das Geschäft ist geöffnet.
+das Kino|Am Samstag gehen wir ins Kino.
+das Museum|Im Museum gibt es Dinosaurier.
+das Schwimmbad|Das Schwimmbad ist neben der Schule.
+der Freizeitpark|Ich liebe den Freizeitpark!
+das Café|Wir essen im Café Eis.
+der Bus|Ich fahre mit dem Bus zur Schule.
+die Bushaltestelle|Ich warte an der Bushaltestelle.
+das Taxi|Dieses Taxi ist gelb.
+die Brücke|Unter der Brücke fließt ein Fluss.
+die Ampel|Bleib an der Ampel stehen.
+links|Schau nach links.
+rechts|Schau jetzt nach rechts.
+anhalten|Du musst anhalten! Die Ampel ist rot.|Musisz się zatrzymać! Jest czerwone światło.
+über die Straße gehen|Wir können über die Straße gehen.
+zu Fuß gehen|Ich möchte heute zu Fuß gehen.|Chcę dzisiaj iść pieszo.`, `der Kühlschrank|Im Kühlschrank ist Milch.
+der Fernseher|Der Fernseher steht im Wohnzimmer.
+das Sofa|Setz dich auf das Sofa.
+der Teppich|Der Teppich ist weich.
+der Kleiderschrank|Meine Kleidung ist im Kleiderschrank.
+der Herd|Der Herd ist heiß.
+die Spülmaschine|Stell die Teller in die Spülmaschine.
+die Waschmaschine|Die Waschmaschine ist neu.
+die Mikrowelle|Mach die Suppe in der Mikrowelle warm.
+das Spülbecken|Wasch die Tassen im Spülbecken ab.
+das Kissen|Ich brauche noch ein Kissen.
+die Decke|Diese Decke ist sehr warm.
+der Spiegel|Schau in den Spiegel.
+die Dusche|Die Dusche ist im Badezimmer.
+die Badewanne|In der Badewanne ist eine Gummiente.
+das Handtuch|Mein Handtuch ist nass.
+die Vorhänge|Mach die Vorhänge auf, es ist schon Morgen.
+der Wasserkocher|Im Wasserkocher ist heißes Wasser.
+der Mülleimer|Wirf das in den Mülleimer.
+das Bücherregal|Im Bücherregal stehen hundert Bücher.
+#
+die Mathematik|Ich mag Mathematik.
+Englisch|Ich lerne Englisch.
+Polnisch|Polnisch ist mein Lieblingsfach.
+die Naturkunde|In Naturkunde lernen wir etwas über Pflanzen.
+die Kunst|In Kunst malen wir Bilder.
+die Musik|In Musik singen wir Lieder.
+der Sportunterricht|Im Sportunterricht spielen wir Ball.
+die Informatik|In Informatik benutzen wir Computer.
+die Religion|Wir haben einmal in der Woche Religion.
+die Geschichte|Geschichte ist interessant.
+der Stundenplan|Sieh im Stundenplan nach.
+liebster|Mein liebster Tag ist Samstag.|Mój ulubiony dzień to sobota.
+das Wort|Was bedeutet dieses Wort?
+der Satz|Schreib einen Satz.
+die Frage|Ich habe eine Frage.
+die Erzählung|Diese Erzählung ist lustig.
+das Wörterbuch|Schau im Wörterbuch nach.
+zählen|Ich kann bis hundert zählen.
+die Landkarte|Zeig mir Polen auf der Landkarte.
+die Turnhalle|Wir spielen in der Turnhalle Basketball.
+#
+aufwachen|Du musst aufwachen! Es ist sieben Uhr.|Musisz się obudzić! Jest siódma.
+aufstehen|Am Sonntag kann ich spät aufstehen.|W niedzielę mogę późno wstać.
+sich anziehen|Ich kann mich sehr schnell anziehen.|Umiem się bardzo szybko ubrać.
+sich die Zähne putzen|Ich muss mir zweimal am Tag die Zähne putzen.|Muszę myć zęby dwa razy dziennie.
+sich die Haare kämmen|Ich muss mir noch die Haare kämmen.|Muszę jeszcze uczesać włosy.
+frühstücken|Wir frühstücken in der Küche.
+zur Schule gehen|Um acht Uhr muss ich zur Schule gehen.|O ósmej muszę iść do szkoły.
+nach Hause kommen|Ich muss um zwei Uhr nach Hause kommen.|Muszę wrócić do domu o drugiej.
+zu Mittag essen|Wir wollen zusammen zu Mittag essen.|Chcemy razem zjeść obiad.
+mein Zimmer aufräumen|Am Samstag muss ich mein Zimmer aufräumen.|W sobotę muszę posprzątać swój pokój.
+mit dem Hund spazieren gehen|Nach der Schule muss ich mit dem Hund spazieren gehen.|Po szkole muszę wyprowadzić psa.
+duschen|Ich dusche am Abend.
+ins Bett gehen|Um neun Uhr muss ich ins Bett gehen.|O dziewiątej muszę iść spać.
+der Morgen|Am Morgen trinke ich Kakao.
+der Nachmittag|Am Nachmittag spiele ich Fußball.
+der Abend|Am Abend lese ich ein Buch.
+die Nacht|Eulen schlafen in der Nacht nicht.
+früh|Mein Opa steht früh auf.
+spät|Es ist spät. Geh schlafen!
+die Zeit|Es ist Zeit für das Mittagessen!
+#
+die Arbeit|Meine Mama mag ihre Arbeit.
+der Arzt|Der Arzt hilft kranken Menschen.
+die Krankenschwester|Die Krankenschwester arbeitet im Krankenhaus.
+der Zahnarzt|Der Zahnarzt schaut sich meine Zähne an.
+der Polizist|Der Polizist zeigt uns den Weg.
+der Feuerwehrmann|Der Feuerwehrmann ist sehr mutig.
+der Tierarzt|Der Tierarzt behandelt meine Katze.
+der Koch|Mein Onkel ist Koch.
+der Verkäufer|Der Verkäufer ist sehr nett.
+der Friseur|Der Friseur schneidet mir die Haare.
+der Fahrer|Der Fahrer wartet im Bus.|Kierowca czeka w autobusie.
+der Pilot|Der Pilot fliegt ein Flugzeug.
+der Mechaniker|Der Mechaniker repariert unser Auto.
+der Briefträger|Der Briefträger hat einen Brief für dich.
+der Sänger|Dieser Sänger kommt aus Polen.|Ten piosenkarz jest z Polski.
+der Schauspieler|Dieser Schauspieler spielt in Filmen.
+der Bauarbeiter|Der Bauarbeiter baut ein Haus.
+das Krankenhaus|Das Krankenhaus ist groß und weiß.
+die Uniform|Polizisten tragen eine Uniform.
+helfen|Ich möchte anderen Menschen helfen.|Chcę pomagać innym ludziom.
+#
+der Tiger|Der Tiger hat Streifen.
+der Bär|Der Bär schläft im Winter.
+der Wolf|Der Wolf lebt im Wald.
+der Fuchs|Der Fuchs ist schlau.
+der Hirsch|Der Hirsch läuft schnell.
+der Igel|Der Igel hat Stacheln.
+der Gorilla|Der Gorilla frisst Früchte und Blätter.
+das Känguru|Das Känguru springt sehr weit.
+der Pinguin|Der Pinguin kann nicht fliegen.
+die Robbe|Die Robbe frisst Fische.
+der Hai|Der Hai hat scharfe Zähne.
+der Wal|Ein Wal ist größer als ein Elefant.
+der Delfin|Der Delfin ist sehr klug.
+der Oktopus|Der Oktopus hat acht Arme.
+die Krabbe|Die Krabbe läuft seitwärts.
+die Qualle|Fass die Qualle nicht an!
+der Seestern|Im Sand liegt ein Seestern.
+der Dschungel|Papageien leben im Dschungel.
+die Wüste|In der Wüste gibt es wenig Wasser.
+der Ozean|Der Ozean ist tief.
+#
+die Ferien|Ich mache Ferien am Meer.
+der Strand|Wir spielen am Strand.
+das Meer|Das Meer ist heute ruhig.
+der Sand|Der Sand ist heiß.
+die Sandburg|Lass uns eine Sandburg bauen!
+die Muschel|Ich habe eine Muschel vom Strand.
+die Welle|Diese Welle ist riesig!
+die Sonnenbrille|Im Sommer trage ich eine Sonnenbrille.
+die Sonnencreme|Vergiss die Sonnencreme nicht!
+der Badeanzug|Mein Badeanzug ist nass.
+der Berg|Oben auf dem Berg liegt Schnee.
+der See|Wir fahren mit dem Boot auf dem See.
+der Fluss|In diesem Fluss gibt es Fische.
+der Wald|Im Wald wachsen Pilze.
+das Zelt|Wir schlafen im Zelt.
+das Lagerfeuer|Am Lagerfeuer singen wir Lieder.
+das Picknick|Lass uns im Park ein Picknick machen!
+die Postkarte|Ich schreibe eine Postkarte an Oma.
+der Koffer|Mein Koffer ist schwer.
+das Boot|Dieses Boot ist weiß.
+#
+das Hobby|Was ist dein Hobby?
+der Fußball|Ich spiele mit meinen Freunden Fußball.
+der Basketball|Basketball ist mein Lieblingssport.
+der Volleyball|Wir spielen am Strand Volleyball.
+das Tennis|Meine Schwester spielt gut Tennis.
+das Tischtennis|Lass uns Tischtennis spielen!
+das Badminton|Wir spielen im Garten Badminton.
+das Schwimmen|Schwimmen ist gesund.
+das Skifahren|Skifahren macht viel Spaß.
+das Schlittschuhlaufen|Im Winter gehe ich zum Schlittschuhlaufen.
+das Inlineskaten|Ich mag das Inlineskaten im Park.
+das Karate|Mein Bruder macht Karate.
+das Turnen|Turnen ist schwierig.
+das Schach|Ich spiele mit Opa Schach.
+die Mannschaft|Ich bin in der Mannschaft meiner Schule.
+das Spiel|Das Spiel beginnt um fünf Uhr.
+gewinnen|Wir wollen dieses Spiel gewinnen.
+schießen|Schieß den Ball zu mir!
+werfen|Ich kann den Ball in den Korb werfen.|Umiem wrzucić piłkę do kosza.
+fangen|Ich kann den Ball mit einer Hand fangen.
+#
+der Computer|Mein Computer ist langsam.
+der Laptop|Papa arbeitet am Laptop.
+das Tablet|Ich schaue auf dem Tablet Zeichentrickfilme.
+das Handy|Mein Handy ist in der Tasche.
+der Bildschirm|Der Bildschirm ist groß und hell.
+die Tastatur|Die Tastatur hat viele Buchstaben.
+die Kopfhörer|Ich höre Musik mit Kopfhörern.
+der Drucker|Im Drucker ist kein Papier.
+der Fotoapparat|Ich habe einen Fotoapparat von Papa.
+der Lautsprecher|Dieser Lautsprecher ist sehr laut.
+die Batterie|Ich brauche eine neue Batterie.
+das Computerspiel|Dieses Computerspiel mag ich am liebsten.|Tę grę komputerową lubię najbardziej.
+die Internetseite|Ich lerne auf dieser Internetseite.
+die Nachricht|Ich habe eine Nachricht von Ola.
+das Foto|Lass uns ein Foto machen!
+das Video|Wir schauen uns ein lustiges Video über Katzen an.
+das Passwort|Sag niemandem dein Passwort.
+klicken|Klicke hier.
+einschalten|Kannst du den Computer einschalten?|Czy możesz włączyć komputer?
+ausschalten|Du musst das Tablet ausschalten und schlafen gehen.|Musisz wyłączyć tablet i iść spać.`, `aufräumen|Ich muss jeden Samstag mein Zimmer aufräumen.|Muszę sprzątać swój pokój co sobotę.
+kochen|Mama kocht um sechs Uhr das Essen.
+staubsaugen|Er muss zweimal in der Woche staubsaugen.|On musi odkurzać dwa razy w tygodniu.
+abwaschen|Kannst du nach dem Essen abwaschen?|Czy możesz pozmywać po obiedzie?
+das Bett machen|Du musst das Bett machen, bevor du zur Schule gehst.|Musisz pościelić łóżko, zanim pójdziesz do szkoły.
+die Blumen gießen|Du musst die Blumen gießen, sie sehen trocken aus.|Musisz podlać kwiaty, wyglądają na suche.
+aus dem Haus gehen|Wir müssen um halb acht aus dem Haus gehen.|Musimy wyjść z domu o wpół do ósmej.
+abschließen|Du musst die Tür abschließen, wenn du gehst.|Musisz zamknąć drzwi na klucz, gdy wychodzisz.
+öffnen|Kannst du das Fenster öffnen?
+lüften|Lüfte jeden Morgen das Zimmer.
+bügeln|Papa bügelt seine Hemden.
+Staub wischen|Ich muss einmal in der Woche Staub wischen.|Muszę ścierać kurze raz w tygodniu.
+fegen|Ich fege den Boden in der Küche.
+den Boden wischen|Am Samstag muss ich den Boden wischen.|W sobotę muszę umyć podłogę mopem.
+den Müll rausbringen|Kannst du den Müll rausbringen?
+den Tisch decken|Vor dem Essen muss ich immer den Tisch decken.|Przed obiadem zawsze muszę nakryć do stołu.
+den Tisch abräumen|Mein Bruder muss den Tisch abräumen.|Mój brat musi sprzątnąć ze stołu.
+die Wäsche waschen|Am Samstag müssen wir die Wäsche waschen.|W sobotę musimy zrobić pranie.
+den Hund füttern|Kannst du den Hund füttern?|Czy możesz nakarmić psa?
+einkaufen|Meine Eltern gehen am Freitag einkaufen.
+die Kleidung zusammenlegen|Wir müssen noch die Kleidung zusammenlegen.|Musimy jeszcze poskładać ubrania.
+reparieren|Opa repariert mein Fahrrad.
+wegräumen|Du musst deine Spielsachen wegräumen.|Musisz odłożyć swoje zabawki na miejsce.
+suchen|Ich suche meine Schlüssel.
+das Licht anmachen|Kannst du das Licht anmachen? Es ist dunkel.|Czy możesz zapalić światło? Jest ciemno.
+#
+schreiben|Ich schreibe einen Aufsatz.
+lesen|Ich lese ein Buch für die Schule.
+lernen|Ich lerne jeden Tag Deutsch.|Uczę się niemieckiego codziennie.
+zuhören|Ihr müsst dem Lehrer zuhören.|Musicie słuchać nauczyciela.
+antworten|Ich antworte auf die Frage.
+fragen|Ich frage nach einem Wort.
+der Test|Ich habe morgen einen Test in Mathe.
+die Note|Ich habe in Deutsch eine gute Note bekommen.|Dostałem dobrą ocenę z niemieckiego.
+die Hausaufgaben|Ich muss meine Hausaufgaben machen.
+die Aufgabe|Das ist eine schwierige Aufgabe.
+wiederholen|Können Sie das bitte wiederholen?
+buchstabieren|Kannst du deinen Namen buchstabieren?
+verstehen|Ich verstehe diesen Satz nicht.
+sich erinnern|Ich erinnere mich an diese Wörter.
+vergessen|Du darfst dein Heft nicht vergessen!|Nie możesz zapomnieć zeszytu!
+auswendig lernen|Was musst du auswendig lernen?
+überprüfen|Überprüfe deine Antworten.
+erklären|Der Lehrer erklärt das neue Thema.
+die Hand heben|Du musst die Hand heben, wenn du die Antwort weißt.|Musisz podnieść rękę, jeśli znasz odpowiedź.
+der Fehler|Ich habe nur einen Fehler gemacht.
+die Seite|Öffnet eure Bücher auf Seite zehn.
+die Übung|Mach Übung drei.
+die Regel|Das ist eine wichtige Regel.
+zu zweit arbeiten|Ihr könnt zu zweit arbeiten.|Możecie pracować w parach.
+beenden|Du kannst die Übung zu Hause beenden.|Możesz skończyć ćwiczenie w domu.
+#
+klein|Mein bester Freund ist klein.
+schlank|Sie ist groß und schlank.
+stark|Mein Papa ist sehr stark.
+jung|Unser Trainer ist jung.
+schön|Sie hat ein schönes Lächeln.
+gut aussehend|Er ist ein gut aussehender Mann.|On jest przystojnym mężczyzną.
+lockige Haare|Ania hat lockige Haare.
+glatte Haare|Ich habe lange, glatte Haare.
+wellige Haare|Meine Mama hat wellige Haare.
+blonde Haare|Lena hat kurze blonde Haare.
+der Bart|Mein Opa hat einen weißen Bart.
+der Schnurrbart|Herr Nowak hat einen Schnurrbart.
+die Brille|Zum Lesen trage ich eine Brille.
+die Sommersprossen|Sie hat Sommersprossen auf der Nase.
+freundlich|Unsere Nachbarn sind freundlich.
+schüchtern|Der neue Schüler ist schüchtern.
+klug|Die Eule Zosia ist sehr klug.
+lustig|Mein Cousin ist sehr lustig.
+mutig|Sei mutig!
+hilfsbereit|Kuba ist immer hilfsbereit.
+nett|Sie ist nett zu allen.
+höflich|Sei höflich und sag danke.
+unhöflich|Sei nicht unhöflich zu Oma.
+sportlich|Meine Schwester ist sehr sportlich.
+frech|Unsere Katze ist frech.
+#
+die Jeans|Diese Jeans ist zu klein.
+der Trainingsanzug|Im Sportunterricht trage ich einen Trainingsanzug.
+das Sweatshirt|Dieses Sweatshirt ist bequem.
+die Leggings|Ola hat schwarze Leggings.
+die Bluse|Mama trägt eine weiße Bluse.
+die Strumpfhose|Im Winter trage ich eine warme Strumpfhose.
+die Turnschuhe|Ich brauche neue Turnschuhe.
+die Sandalen|Im Sommer trage ich Sandalen.
+die Hausschuhe|Meine Hausschuhe sind unter dem Bett.
+die Gummistiefel|Zieh die Gummistiefel an, es ist nass.
+der Regenmantel|Mein Regenmantel ist gelb.
+der Anzug|Papa trägt bei der Arbeit einen Anzug.
+die Krawatte|Diese Krawatte ist elegant.
+der Gürtel|Ich brauche einen Gürtel für diese Hose.
+das Armband|Ich habe für meine Freundin ein Armband gemacht.
+die Halskette|Oma hat eine goldene Halskette.
+die Ohrringe|Deine Ohrringe gefallen mir.
+der Ring|Dieser Ring ist sehr teuer.
+die Armbanduhr|Meine Armbanduhr ist blau.
+die Handtasche|Mama sucht etwas in ihrer Handtasche.
+die Tasche|In der Tasche meiner Jacke ist ein Schlüssel.|W kieszeni mojej kurtki jest klucz.
+der Knopf|Ein Knopf fehlt.
+der Reißverschluss|Der Reißverschluss an meiner Jacke ist kaputt.
+gestreift|Ich habe ein gestreiftes T-Shirt.
+anprobieren|Kann ich diese Schuhe anprobieren?
+#
+das Brötchen|Zwei Brötchen, bitte.
+die Marmelade|Ich mag Pfannkuchen mit Marmelade.
+die Frühstücksflocken|Ich esse Frühstücksflocken mit Milch.
+das Fleisch|Vegetarier essen kein Fleisch.
+das Mehl|Wir brauchen Mehl für den Kuchen.
+der Zucker|In diesem Getränk ist viel Zucker.
+das Salz|Gib mir bitte das Salz.
+der Pfeffer|Gib etwas Pfeffer in die Suppe.
+das Öl|In der Flasche ist kein Öl.
+die Zwiebel|Ich weine, wenn ich eine Zwiebel schneide.
+der Knoblauch|Ich mag keinen Knoblauch.
+der Kohl|Dieser Kohl wiegt zwei Kilogramm.
+der Salat|Wasch den Salat und die Tomaten.
+der Pilz|Iss diesen Pilz nicht!
+der Mais|Ich mag Pizza mit Mais.
+die Bohnen|Engländer essen zum Frühstück Bohnen.
+die Pflaume|Diese Pflaume ist süß.
+der Pfirsich|Der Pfirsich ist weich und saftig.
+die Ananas|Magst du Ananas?|Lubisz ananasy?
+die Wassermelone|Im Sommer essen wir Wassermelone.
+die Nüsse|Nüsse sind gesund.
+die Chips|Iss nicht so viele Chips.
+die Flasche|Kauf eine Flasche Wasser.
+die Packung|Ich habe eine Packung Kekse.
+die Einkaufsliste|Was steht auf unserer Einkaufsliste?
+#
+die Kleinstadt|Ich wohne in einer Kleinstadt.
+der Marktplatz|Treffen wir uns auf dem Marktplatz!
+die Kirche|Die Kirche ist sehr alt.
+die Burg|Wir besichtigen die Burg in Malbork.
+die Post|Ich muss zur Post gehen.
+die Polizeiwache|Die Polizeiwache ist um die Ecke.
+die Bank|Die Bank ist am Sonntag geschlossen.
+das Restaurant|Das ist ein italienisches Restaurant.
+der Supermarkt|Wir kaufen Lebensmittel im Supermarkt.
+die Bäckerei|Diese Bäckerei hat leckeres Brot.
+die Buchhandlung|Ich habe diesen Comic in der Buchhandlung gekauft.
+die Apotheke|Gibt es hier in der Nähe eine Apotheke?
+der Bahnhof|Wie komme ich zum Bahnhof?
+das Theater|Heute Abend gehen wir ins Theater.
+das Stadion|Im Stadion sind viele Menschen.
+die Ecke|Das Geschäft ist an der Ecke.
+die Kreuzung|Bieg an der Kreuzung links ab.
+geh geradeaus|Geh geradeaus und dann an der Schule vorbei.
+bieg links ab|Bieg links ab, wenn du die Bank siehst.|Skręć w lewo, kiedy zobaczysz bank.
+bieg rechts ab|Jetzt bieg rechts ab.
+gegenüber|Das Kino ist gegenüber dem Park.
+neben|Ich sitze neben Marek.
+zwischen|Die Bank ist zwischen dem Kino und dem Hotel.
+vor|Vor dem Haus steht ein Auto.
+hinter|Die Katze versteckt sich hinter dem Baum.
+#
+das Land|Welches Land möchtest du sehen?
+die Hauptstadt|London ist die Hauptstadt von Großbritannien.
+die Flagge|Die polnische Flagge ist weiß-rot.
+die Sprache|Deutsch ist eine schöne Sprache.|Niemiecki to piękny język.
+die Welt|Ich möchte die ganze Welt sehen.
+Europa|Polen liegt in Europa.
+Polen|Ich komme aus Polen.
+Deutschland|Berlin liegt in Deutschland.
+Frankreich|Der Eiffelturm steht in Frankreich.
+Spanien|Im Sommer fahren wir nach Spanien.
+Italien|Pizza kommt aus Italien.
+Großbritannien|Meine Tante wohnt in Großbritannien.
+die USA / die Vereinigten Staaten|New York liegt in den USA.
+China|Pandas leben in China.
+die Ukraine|Kiew ist die Hauptstadt der Ukraine.
+deutsch|Das ist ein deutsches Auto.|To jest niemiecki samochód.
+französisch|Ich mag französischen Käse.
+spanisch|Das ist ein spanisches Lied.
+italienisch|Ich liebe italienisches Essen.
+britisch|Das ist ein britischer Schauspieler.
+amerikanisch|Ich schaue amerikanische Filme.
+Chinesisch|Chinesisch ist schwierig.
+ukrainisch|Ich mag ukrainischen Borschtsch sehr.
+sprechen|Ich spreche Polnisch und Deutsch.|Mówię po polsku i po niemiecku.
+kommen aus|Wir kommen aus Polen.|Pochodzimy z Polski.
+#
+der Januar|Im Januar haben wir Winterferien.
+der Februar|Der Februar ist der kürzeste Monat.
+der März|Der Frühling beginnt im März.
+der April|Im April regnet es oft.
+der Mai|Mein Geburtstag ist im Mai.
+der Juni|Das Schuljahr endet im Juni.
+der Juli|Im Juli fahren wir ans Meer.
+der August|Der August ist heiß.
+der September|Im September gehen wir wieder in die Schule.
+der Oktober|Halloween ist im Oktober.
+der November|Im November sind die Tage kurz.
+der Dezember|Im Dezember schmücken wir den Weihnachtsbaum.
+der Monat|Welchen Monat haben wir jetzt?
+das Jahr|Ein Jahr hat zwölf Monate.
+das Datum|Welches Datum ist heute?
+Weihnachten|Weihnachten verbringen wir mit der Familie.
+Ostern|Zu Ostern bemalen wir Eier.
+Silvester|An Silvester gehe ich erst nach Mitternacht ins Bett.
+der Weihnachtsbaum|Unser Weihnachtsbaum ist sehr groß.
+das Osterei|Dieses Osterei ist wunderschön.
+die Party|Ich lade dich zu meiner Party ein.
+der Gast|Der erste Gast ist schon da.
+die Einladung|Ich habe eine Einladung zum Geburtstag bekommen.
+das Feuerwerk|Um Mitternacht schauen wir uns das Feuerwerk an.
+feiern|Wie feierst du deinen Geburtstag?`, `die Wohnung|Wir wohnen in einer kleinen Wohnung.
+die Siedlung|Unsere Siedlung ist sehr ruhig.
+der Nachbar|Unser Nachbar hat einen großen Hund.
+der Garten|Im Garten gibt es Blumen.
+die Garage|Papa parkt das Auto in der Garage.
+der Balkon|Im Sommer frühstücken wir auf dem Balkon.
+der Stock|Unsere Wohnung ist im dritten Stock.
+das Erdgeschoss|Das Geschäft ist im Erdgeschoss.
+der Aufzug|Nimm den Aufzug in den fünften Stock.
+die Treppe|Die Treppe ist sehr steil.
+der Wohnblock|Unser Wohnblock hat zehn Stockwerke.
+das Einfamilienhaus|Meine Großeltern wohnen in einem Einfamilienhaus.
+der Eingang|Der Eingang ist auf der rechten Seite.
+das Gartentor|Mach das Gartentor zu, sonst läuft der Hund weg.
+der Schornstein|Aus dem Schornstein kommt Rauch.
+der Briefkasten|Im Briefkasten ist eine Postkarte.
+der Gehweg|Fahr nicht mit dem Fahrrad auf dem Gehweg.
+der Parkplatz|Der Parkplatz vor dem Geschäft ist voll.
+die Bank|Ein alter Mann sitzt auf der Bank.
+die Straßenlaterne|Die Straßenlaterne vor unserem Haus funktioniert nicht.
+der Rasen|Papa mäht am Samstag den Rasen.
+die Schaukel|Mein kleiner Bruder liebt diese Schaukel.
+der Spielplatz|Auf dem Spielplatz gibt es neue Schaukeln.
+das Dorf|Das ist ein kleines, ruhiges Dorf.
+umziehen|Wir wollen nächsten Monat umziehen.|Chcemy się przeprowadzić w przyszłym miesiącu.
+#
+die Pause|Wir haben eine lange Pause.
+die Mensa|In der Mensa esse ich zu Mittag.
+die Garderobe|Ich habe meine Jacke in der Garderobe gelassen.
+das Schließfach|Mein Schließfach ist abgeschlossen.
+die Bibliothek|Ich leihe mir Bücher in der Bibliothek aus.
+der Ausflug|Morgen machen wir einen Ausflug.
+der Schulleiter|Der Schulleiter hält eine Rede.
+das Zeugnis|Ich habe ein gutes Zeugnis bekommen.
+die Schulfeier|Bei der Schulfeier singen wir die Hymne.
+die Schuluniform|Musst du eine Schuluniform tragen?
+das Schulfach|Welches Schulfach magst du am liebsten?|Który przedmiot szkolny lubisz najbardziej?
+die Geografie|In Geografie lernen wir etwas über Asien.
+die Biologie|Biologie ist sehr interessant.
+der Flur|Renn nicht auf dem Flur!
+das Lehrerzimmer|Frau Kowalska ist im Lehrerzimmer.
+das Schullabor|Im Schullabor machen wir Experimente.
+das Schulbuch|Ich habe mein Schulbuch für Geschichte vergessen.
+die Pinnwand|Der Stundenplan hängt an der Pinnwand.
+der Wettbewerb|Unsere Klasse hat den Wettbewerb gewonnen.
+der Preis|Der erste Preis ist ein neues Fahrrad.
+die Schulaufführung|In der Schulaufführung spiele ich den König.
+der Klassenkamerad|Mein Klassenkamerad kommt aus der Ukraine.
+zu spät kommen|Du darfst nicht zu spät kommen!|Nie możesz się spóźnić!
+fehlen|Ola wird morgen fehlen.
+ausleihen|Kann ich mir dieses Buch ausleihen?
+#
+die Natur|Ich erhole mich gern in der Natur.
+das Land|Die Luft auf dem Land ist sauber.
+der Hügel|Oben auf dem Hügel steht eine Burg.
+das Tal|Durch das Tal fließt ein Fluss.
+der Wasserfall|Dieser Wasserfall ist fünfzig Meter hoch.
+die Insel|Auf dieser Insel wohnt niemand.
+die Klippe|Geh nicht zu nah an den Rand der Klippe!
+die Höhle|In der Höhle ist es dunkel und kalt.
+der Vulkan|Dieser Vulkan ist noch aktiv.
+der Bach|Das Wasser im Bach ist eiskalt.
+der Teich|Auf dem Teich schwimmen Enten.
+die Wiese|Auf der Wiese wachsen wilde Blumen.
+der Pfad|Folge diesem Pfad bis zum Wald.
+der Felsen|Die Eidechse sitzt auf dem Felsen.
+das Blatt|Ich habe ein rotes Blatt gefunden.|Znalazłam czerwony liść.
+der Ast|Auf dem Ast singt ein Vogel.
+die Blume|Diese Blume duftet wunderbar.
+der Busch|Der Igel schläft unter dem Busch.
+der Himmel|Der Himmel ist heute blau.
+der Stern|Ich sehe einen hellen Stern.
+der Mond|Heute Nacht scheint der Mond hell.|Dziś w nocy księżyc jasno świeci.
+der Planet|Die Erde ist unser Planet.
+der Sonnenaufgang|Wir sind früh aufgestanden, um den Sonnenaufgang zu sehen.
+der Sonnenuntergang|Der Sonnenuntergang am Meer ist wunderschön.
+die Aussicht|Von unserem Fenster aus haben wir eine wunderbare Aussicht.
+#
+die Reise|Die Reise hat sechs Stunden gedauert.
+das Flugzeug|Unser Flugzeug startet um sechs Uhr.
+das Schiff|Dieses Schiff fährt nach Schweden.
+die Fähre|Wir fahren mit der Fähre auf die Insel.
+der Hubschrauber|Der Hubschrauber landet auf dem Dach des Krankenhauses.
+das Motorrad|Mein Onkel hat ein altes Motorrad.
+die Straßenbahn|Wir fahren mit der Straßenbahn ins Zentrum.
+der Lastwagen|Dieser Lastwagen transportiert Möbel.
+der Reisebus|Den Ausflug machen wir mit dem Reisebus.
+die U-Bahn|Die U-Bahn in London ist sehr alt.
+der Flughafen|Wir müssen um fünf Uhr am Flughafen sein.
+der Bahnsteig|Der Zug nach Danzig fährt von Bahnsteig zwei ab.
+die Fahrkarte|Eine Fahrkarte nach Krakau, bitte.
+der Passagier|Jeder Passagier muss ein Ticket haben.
+das Gepäck|Wir haben zu viel Gepäck.
+der Platz|Ist dieser Platz frei?
+der Sicherheitsgurt|Leg den Sicherheitsgurt an.
+der Helm|Trag auf dem Fahrrad immer einen Helm.
+Auto fahren|Mama kann sehr gut Auto fahren.|Mama umie bardzo dobrze prowadzić samochód.
+fliegen|Morgen fliegen wir nach Spanien.
+segeln|Im Sommer segeln wir auf den Masurischen Seen.
+einsteigen|Wir müssen am Marktplatz in den Bus einsteigen.|Musimy wsiąść do autobusu na rynku.
+aussteigen|Du musst an der nächsten Haltestelle aussteigen.|Musisz wysiąść na następnym przystanku.
+schnell|Dieser Zug ist sehr schnell.
+langsam|Der alte Bus ist langsam.
+#
+das Rezept|Das ist das Rezept meiner Oma.
+die Zutat|Die wichtigste Zutat ist Schokolade.
+der Teller|Leg die Brote auf den Teller.
+die Schüssel|Schlag zwei Eier in die Schüssel.
+die Tasse|Möchtest du eine Tasse Tee?
+das Glas|Vor dem Frühstück trinke ich ein Glas Wasser.
+die Gabel|Nudeln essen wir mit der Gabel.
+das Messer|Vorsicht, dieses Messer ist scharf!
+der Löffel|Ich brauche einen Löffel für die Suppe.
+die Pfanne|Die Pfanne ist heiß.
+der Topf|Im Topf ist Tomatensuppe.
+hacken|Hacke die Zwiebel.
+in Scheiben schneiden|Kannst du den Käse in Scheiben schneiden?|Czy możesz pokroić ser w plasterki?
+mischen|Mische das Mehl mit dem Zucker.
+hinzufügen|Jetzt musst du eine Prise Salz hinzufügen.|Teraz musisz dodać szczyptę soli.
+gießen|Gieß die Milch in das Glas.
+kochen|Koche die Kartoffeln zwanzig Minuten lang.
+braten|Papa möchte Fisch braten.|Tata chce usmażyć rybę.
+backen|Am Sonntag backen wir einen Kuchen.
+süß|Dieser Nachtisch ist zu süß.
+sauer|Diese Äpfel sind sauer.
+salzig|Die Suppe ist zu salzig.
+scharf|Ich mag kein scharfes Essen.
+lecker|Das Mittagessen war lecker!
+der Nachtisch|Was möchtest du zum Nachtisch?
+#
+das Haustier|Hast du ein Haustier?
+der Hamster|Mein Hamster schläft den ganzen Tag.
+das Meerschweinchen|Das Meerschweinchen mag Salat.
+die Eule|Die Eule jagt in der Nacht.
+der Adler|Der Adler hat sehr gute Augen.
+die Fledermaus|Die Fledermaus schläft mit dem Kopf nach unten.
+das Eichhörnchen|Das Eichhörnchen sammelt Nüsse.
+der Eisbär|Der Eisbär lebt im Norden.
+das Kamel|Das Kamel kann lange ohne Wasser leben.
+die Eidechse|Die Eidechse mag warme Steine.
+die Biene|Die Biene macht Honig.
+die Ameise|Die Ameise ist klein, aber stark.
+das Fell|Der Fuchs hat ein rotes Fell.
+die Feder|Ich habe eine Feder von einem Pfau gefunden.
+der Flügel|Dieser Vogel hat einen gebrochenen Flügel.
+der Schwanz|Der Hund wedelt mit dem Schwanz.
+der Schnabel|Der Pelikan hat einen riesigen Schnabel.
+die Pfote|Die Katze leckt sich die Pfote.
+die Kralle|Die Kralle des Tigers ist sehr scharf.
+das Horn|Dieses Nashorn hat ein Horn.
+das Nest|Im Nest liegen drei Eier.
+der Käfig|Der Papagei ist aus dem Käfig gekommen.
+gefährlich|Krokodile sind gefährlich.
+vom Aussterben bedroht|Tiger sind vom Aussterben bedroht.|Tygrysy są zagrożone wyginięciem.
+giftig|Ist dieser Pilz giftig?
+#
+der Wissenschaftler|Der Wissenschaftler arbeitet im Labor.
+der Ingenieur|Der Ingenieur entwirft Brücken.
+der Schriftsteller|Dieser Schriftsteller schreibt Bücher für Kinder.
+der Journalist|Der Journalist stellt viele Fragen.
+der Fotograf|Der Fotograf macht ein Foto von uns.
+der Künstler|Dieser Künstler malt Tiere.|Ten artysta maluje zwierzęta.
+der Musiker|Der Musiker spielt Geige.
+der Kellner|Der Kellner bringt uns die Speisekarte.
+der Küchenchef|Der Küchenchef bereitet das Mittagessen zu.
+der Bäcker|Der Bäcker beginnt um vier Uhr morgens mit der Arbeit.
+der Elektriker|Der Elektriker repariert das Licht.
+der Klempner|Wir brauchen einen Klempner, der Wasserhahn tropft.
+der Jurist|Mein Patenonkel ist Jurist.
+der Soldat|Der Soldat trägt eine grüne Uniform.
+der Astronaut|Der Astronaut fliegt ins Weltall.
+der Rettungsschwimmer|Der Rettungsschwimmer passt am Strand auf die Menschen auf.
+die Reinigungskraft|Die Reinigungskraft wischt nach dem Unterricht die Böden.
+der Büroangestellte|Mama ist Büroangestellte.
+der Reiseleiter|Der Reiseleiter kennt viele Geschichten.
+das Büro|Papas Büro ist im fünften Stock.
+die Fabrik|In dieser Fabrik macht man Schokolade.
+der Chef|Ihr Chef ist sehr nett.
+Geld verdienen|Ich möchte für die Ferien Geld verdienen.
+im Team arbeiten|Ich kann gut im Team arbeiten.|Umiem dobrze pracować w zespole.
+der Traumjob|Mein Traumjob ist die Arbeit mit Tieren.
+#
+der Handball|Unsere Schule ist gut im Handball.
+das Eishockey|Eishockey ist in Kanada beliebt.
+das Reiten|Reiten ist meine Leidenschaft.
+das Klettern|Zum Klettern braucht man starke Arme.
+das Snowboarden|Snowboarden ist schwieriger als Skifahren.
+das Surfen|Surfen ist in Australien beliebt.
+die Leichtathletik|Die Leichtathletik ist die Königin des Sports.
+der Radsport|Mein Papa mag Radsport.
+das Judo|Ich gehe zweimal in der Woche zum Judo.
+der Schläger|Dieser Schläger ist neu.|Ta rakieta jest nowa.
+die Schwimmbrille|Im Schwimmbad trage ich eine Schwimmbrille.
+die Skier|Meine Skier sind zu kurz.
+die Schlittschuhe|Kann ich Schlittschuhe ausleihen?
+das Netz|Der Ball ist im Netz!
+der Fußballplatz|Die Spieler sind schon auf dem Fußballplatz.
+das Tor|Das war ein schönes Tor!
+der Spieler|Dieser Spieler hat die Nummer zehn.
+der Meister|Er ist polnischer Meister im Schwimmen.|On jest mistrzem Polski w pływaniu.
+die Medaille|Ich habe eine silberne Medaille gewonnen.
+das Rennen|Wer hat das Rennen gewonnen?
+das Sportzentrum|Im Sportzentrum gibt es ein Schwimmbad.
+trainieren|Ich trainiere jeden Tag nach der Schule.
+sich aufwärmen|Vor dem Training musst du dich aufwärmen.|Przed treningiem musisz się rozgrzać.
+verlieren|Manchmal verlieren wir und das ist nicht schlimm.
+ein Tor schießen|Ich möchte in diesem Spiel ein Tor schießen.`, `geräumig|Das neue Wohnzimmer ist sehr geräumig.
+gemütlich|Ich liebe unsere gemütliche Küche.
+vollgestellt|Sein Schreibtisch ist immer vollgestellt.
+möbliert|Die Wohnung ist schön möbliert.
+renoviert|Unser Badezimmer wurde vor Kurzem renoviert.
+gut beleuchtet|Das Arbeitszimmer ist gut beleuchtet.
+klein|Das ist eine kleine, aber moderne Küche.
+luxuriös|Sie wohnen in einer luxuriösen Villa.
+bescheiden|Ihr Haus ist bescheiden, aber komfortabel.
+laut|Die Straße draußen ist zu laut.
+bequem|Dieses Sofa ist sehr bequem.
+modern|Wir wohnen in einem modernen Wohnblock.
+aufgeräumt|Mein Zimmer ist selten aufgeräumt.
+unordentlich|Warum ist dein Schreibtisch immer unordentlich?
+aus Holz|Wir haben im Esszimmer einen Tisch aus Holz.
+oben|Die Schlafzimmer sind oben.
+unten|Die Küche ist unten.
+der Sessel|Opa ist im Sessel eingeschlafen.
+das Kissen|Dieses Kissen passt zum Sofa.
+die Kommode|Die Socken sind in der Kommode.
+der Kamin|Im Winter sitzen wir am Kamin.
+der Gefrierschrank|Das Eis ist im Gefrierschrank.
+der Backofen|Schieb die Pizza in den Backofen.
+der Wasserhahn|Dreh den Wasserhahn zu, wenn du dir die Zähne putzt.
+die Rollos|Zieh die Rollos herunter, die Sonne blendet mich.
+#
+anspruchsvoll|Dieser Lehrer ist sehr anspruchsvoll.
+gerecht|Unsere Lehrerin ist gerecht.
+streng|Ich mag keine strengen Lehrer.
+fleißig|Ania ist sehr fleißig.
+begabt|Mein Bruder ist in Mathe begabt.
+faul|Sei nicht faul!
+langweilig|Diese Unterrichtsstunde ist langweilig.
+interessant|Das Thema ist sehr interessant.
+schwierig|Das ist eine schwierige Frage.
+leicht|Der Test war leicht.
+geduldig|Unsere Lehrerin ist sehr geduldig.
+selbstbewusst|Sei bei deiner Präsentation selbstbewusst.
+sensibel|Er ist sensibel und man kann ihn leicht verletzen.
+großzügig|Meine Tante ist großzügig und macht uns Geschenke.
+egoistisch|Sei nicht egoistisch, teil mit den anderen.
+eifersüchtig|Sie ist eifersüchtig auf ihre Schwester.
+fröhlich|Unser Briefträger ist immer fröhlich.
+ernst|Warum bist du heute so ernst?
+neugierig|Kleine Kinder sind neugierig.
+verantwortungsbewusst|Marta ist verantwortungsbewusst und kümmert sich um ihren Bruder.
+gut organisiert|Ich bin gut organisiert und verliere nichts.
+vergesslich|Mein Bruder ist vergesslich. Er hat schon wieder seine Schlüssel nicht dabei.
+stur|Du bist stur wie ein Esel!
+ehrgeizig|Sie ist ehrgeizig und möchte Ärztin werden.
+ruhig|Bleib während des Tests ruhig.
+#
+das Einkaufszentrum|Am Samstag ist das Einkaufszentrum überfüllt.
+das Kaufhaus|Wir haben das im Kaufhaus gekauft.
+der Gemüseladen|Kauf Karotten im Gemüseladen.
+das Bekleidungsgeschäft|Man hat hier ein neues Bekleidungsgeschäft eröffnet.
+der Kunde|Der Kunde wartet an der Kasse.
+die Kasse|An der Kasse ist eine lange Schlange.
+der Einkaufswagen|Unser Einkaufswagen ist voll.
+der Preis|Wie hoch ist der Preis dieser Jacke?
+der Schlussverkauf|Ich habe diese Schuhe im Schlussverkauf gekauft.
+der Rabatt|Schüler bekommen einen Rabatt auf die Tickets.
+der Kassenbon|Bewahre den Kassenbon auf.
+das Wechselgeld|Hier ist dein Wechselgeld.
+die Münze|Ich habe eine alte Münze gefunden.
+der Geldschein|Ich habe nur einen Geldschein.
+das Bargeld|Kann ich mit Bargeld bezahlen?
+die Kreditkarte|Papa hat seine Kreditkarte verloren.
+der Geldbeutel|Mein Geldbeutel ist leer.
+das Taschengeld|Wie viel Taschengeld bekommst du?
+billig|Dieses Heft ist billig.
+teuer|Dieses Handy ist zu teuer.
+bezahlen|Ich bezahle das Eis.
+ausgeben|Du solltest nicht dein ganzes Geld ausgeben.|Nie powinieneś wydawać wszystkich swoich pieniędzy.
+sparen|Ich spare für ein neues Fahrrad.
+verkaufen|In diesem Geschäft verkauft man Comics.
+kosten|Wie viel kostet diese Brille?
+#
+das Fieber|Ich habe hohes Fieber.
+die Grippe|Die halbe Klasse hat Grippe.
+erkältet sein|Ich bin erkältet und niese.
+die Rückenschmerzen|Opa hat Rückenschmerzen.
+die Allergie|Ich habe eine Allergie gegen Nüsse.
+die Schnittwunde|Das ist nur eine kleine Schnittwunde.
+der blaue Fleck|Ich habe einen blauen Fleck am Knie.
+die Verbrennung|Die Verbrennung muss man mit Wasser kühlen.
+das gebrochene Bein|Tomek hat ein gebrochenes Bein.
+sich den Knöchel verstauchen|Pass auf, du kannst dir den Knöchel verstauchen!
+niesen|Ich niese, wenn ich eine Katze streichle.
+wehtun|Das wird nicht wehtun!|To nie będzie bolało!
+schwindelig sein|Mir ist schwindelig. Ich muss mich setzen.
+übel sein|Im Auto ist mir oft übel.
+der Verband|Die Krankenschwester legt mir einen Verband an.
+die Tablette|Nimm eine Tablette nach dem Essen.
+der Hustensaft|Dieser Hustensaft schmeckt nach Himbeeren.
+das Thermometer|Wo ist das Thermometer?
+der Verbandskasten|Der Verbandskasten ist im Auto.
+der Krankenwagen|Ruf einen Krankenwagen!
+der Termin|Ich habe um drei Uhr einen Termin beim Zahnarzt.
+ein Medikament nehmen|Ich muss zweimal am Tag ein Medikament nehmen.
+im Bett bleiben|Du solltest im Bett bleiben.
+gesund werden|Ich möchte schnell gesund werden.|Chcę szybko wyzdrowieć.
+gesund|Gemüse ist gesund.
+#
+das Gerät|Dieses Gerät zählt die Schritte.
+das Ladegerät|Kann ich mir dein Ladegerät ausleihen?
+die Fernbedienung|Wer hat die Fernbedienung gesehen?
+die Spielkonsole|Er hat zum Geburtstag eine Spielkonsole bekommen.
+der Touchscreen|Mein Touchscreen hat einen Riss.
+die Smartwatch|Die Smartwatch zeigt Nachrichten an.
+die Drohne|Die Drohne macht Fotos von oben.
+die App|Mit dieser App kann man Wörter lernen.|Z tą aplikacją można uczyć się słówek.
+der Link|Ich schicke dir einen Link zum Film.
+die Datei|Ich kann diese Datei nicht öffnen.
+der Ordner|Speichere die Fotos in einem neuen Ordner.
+der Benutzername|Gib deinen Benutzernamen und dein Passwort ein.
+das Profil|Mein Profil ist privat.
+das Konto|Ich habe ein Konto bei Sowie Fiszki.
+der Beitrag|Dein letzter Beitrag war lustig.
+der Kommentar|Schreib einen netten Kommentar.
+teilen|Teile keine Fotos, ohne zu fragen.
+herunterladen|Du kannst dieses Lied kostenlos herunterladen.
+sich einloggen|Ich kann mich nicht einloggen.
+sich ausloggen|Du musst dich ausloggen, wenn du fertig bist.|Musisz się wylogować, gdy skończysz.
+suchen|Suche im Internet nach Informationen.
+löschen|Lösche alte Nachrichten.
+ausdrucken|Kannst du das ausdrucken?
+chatten|Ich chatte mit meiner Cousine aus London.
+eine E-Mail schicken|Du kannst dem Lehrer eine E-Mail schicken.|Możesz wysłać e-mail do nauczyciela.
+#
+der Tourist|Dieser Tourist fragt nach dem Weg.
+im Ausland|Warst du schon einmal im Ausland?
+der Reisepass|Vergiss deinen Reisepass nicht!
+das Hotel|Unser Hotel ist nah am Strand.
+der Campingplatz|Auf dem Campingplatz haben wir neue Freunde kennengelernt.
+der Reiseführer|Im Reiseführer ist ein Stadtplan.
+das Andenken|Ich habe für Oma ein Andenken gekauft.
+das Denkmal|Dieses Denkmal ist fünfhundert Jahre alt.
+die Statue|Die Freiheitsstatue ist eine riesige Statue.
+der Turm|Wir sind bis ganz nach oben auf den Turm gestiegen.
+der Palast|Der König wohnt in einem Palast.
+die Ruinen|Wir haben die Ruinen einer alten Stadt besichtigt.
+die Kunstgalerie|In der Kunstgalerie darf man die Bilder nicht berühren.
+die Touristenattraktion|Das ist die beliebteste Touristenattraktion in London.
+der Schlafsack|Mein Schlafsack ist warm und leicht.
+die Taschenlampe|Nimm die Taschenlampe mit, in der Höhle ist es dunkel.
+der Kompass|Der Kompass zeigt nach Norden.
+das Abenteuer|Das war ein echtes Abenteuer!
+den Koffer packen|Ich muss heute den Koffer packen.
+ein Zimmer reservieren|Ich möchte ein Zimmer reservieren.
+besichtigen|Morgen möchten wir Rom besichtigen.
+wandern|Im Sommer wandern wir in der Tatra.
+zelten gehen|Lass uns dieses Wochenende zelten gehen!
+sich sonnen|Am Mittag solltest du dich nicht sonnen.|W południe nie powinieneś się opalać.
+fotografieren|Ich fotografiere gern alte Häuser.
+#
+geboren werden|Das Baby soll im Mai geboren werden.|Dziecko ma się urodzić w maju.
+erwachsen werden|Ich will nicht so schnell erwachsen werden.|Nie chcę tak szybko dorosnąć.
+in die Schule kommen|In Polen kommen Kinder mit sieben Jahren in die Schule.|W Polsce dzieci idą do szkoły w wieku siedmiu lat.
+die Schule abschließen|Nächstes Jahr werde ich die Schule abschließen.|W przyszłym roku skończę szkołę.
+studieren|Meine Schwester möchte studieren.
+einen Job bekommen|Mein Cousin möchte in England einen Job bekommen.
+sich verlieben|In Filmen verlieben sich die Menschen schnell.
+heiraten|Sie wollen im Juni heiraten.
+Kinder haben|Sie wollen Kinder haben.
+in Rente gehen|Opa will dieses Jahr in Rente gehen.|Dziadek chce w tym roku przejść na emeryturę.
+die Kindheit|Oma hatte eine glückliche Kindheit.
+der Teenager|Mein Bruder ist schon ein Teenager.
+der Erwachsene|Ein Ticket für Erwachsene kostet 20 Zloty.
+die Hochzeit|Auf der Hochzeit haben wir bis zum Morgen getanzt.
+der Ehemann|Das ist mein Ehemann Adam.
+die Ehefrau|Seine Ehefrau ist Ärztin.
+der Sohn|Ihr Sohn geht in den Kindergarten.
+die Tochter|Unsere Nachbarin hat eine erwachsene Tochter.
+der Neffe|Mein Neffe ist zwei Jahre alt.
+die Nichte|Meine Nichte liebt Märchen.
+die Zwillinge|Diese Zwillinge sehen gleich aus.
+der Verwandte|Ich habe einen Verwandten in Kanada.
+sich anfreunden|Mit ihr kann man sich leicht anfreunden.
+sich streiten|Ich will mich nicht mit dir streiten.
+sich vertragen|Sie haben sich gestritten, aber sie werden sich gleich wieder vertragen.
+#
+die Speisekarte|Können wir bitte die Speisekarte bekommen?
+die Vorspeise|Als Vorspeise nehme ich einen Salat.
+das Hauptgericht|Was gibt es als Hauptgericht?
+die Beilage|Pommes sind eine beliebte Beilage.
+der Snack|Ein Apfel ist ein gesunder Snack.
+die Rechnung|Die Rechnung, bitte.
+das Trinkgeld|Lass uns dem Kellner ein Trinkgeld geben.
+die Kellnerin|Die Kellnerin ist sehr nett.
+einen Tisch reservieren|Ich möchte für vier Personen einen Tisch reservieren.
+bestellen|Möchten Sie schon bestellen?|Czy chcą państwo już zamówić?
+das Rindfleisch|Dieser Burger ist aus Rindfleisch.
+das Schweinefleisch|Sie isst kein Schweinefleisch.
+der Truthahn|Engländer essen zu Weihnachten Truthahn.
+die Meeresfrüchte|Magst du Meeresfrüchte?
+der Vegetarier|Ich bin Vegetarier und esse kein Fleisch.|Jestem wegetarianinem i nie jem mięsa.
+die Milchprodukte|Milch und Käse sind Milchprodukte.
+der Softdrink|Ein Softdrink enthält viel Zucker.
+der Pfannkuchen|Ich möchte einen Pfannkuchen mit Marmelade.
+das Omelett|Papa hat ein Omelett mit Käse gemacht.
+die Piroggen|Piroggen sind ein polnisches Gericht.
+frisch|Diese Brötchen sind frisch.
+roh|Sushi wird mit rohem Fisch gemacht.
+gebraten|Gebratener Fisch ist nicht sehr gesund.
+gegrillt|Ich liebe gegrilltes Gemüse.
+ekelhaft|Diese Suppe ist ekelhaft!`, `die Fassade|Die Fassade dieses Hauses sieht klassisch aus.
+der Dachboden|Wir bewahren alte Fotos auf dem Dachboden auf.
+der Keller|Papa hat im Keller eine Werkstatt.
+das Treppenhaus|Treffen wir uns im Treppenhaus!
+das Dachgeschoss|Mein Cousin wohnt im Dachgeschoss.
+die Terrasse|Wir bauen eine neue Terrasse.
+die Einfahrt|Parke bitte in der Einfahrt.
+der Zaun|Gestern haben sie den Zaun gestrichen.
+der Dachziegel|Während des Sturms ist ein Dachziegel heruntergefallen.
+die Heizung|Die Heizung ist schon wieder kaputt.
+der Wolkenkratzer|Das ist der höchste Wolkenkratzer in Polen.
+das Reihenhaus|Meine englische Freundin wohnt in einem Reihenhaus.
+die Doppelhaushälfte|Sie haben eine Doppelhaushälfte am Stadtrand gekauft.
+das Häuschen|Wir haben ein Häuschen am See gemietet.
+die Decke|Von der Decke hängt eine große Lampe.
+der Flur|Lass die Schuhe im Flur.
+die Fensterbank|Die Katze schläft auf der Fensterbank.
+die Türklingel|Drück zweimal auf die Türklingel.
+der Ziegelstein|Diese Wand ist aus Ziegelsteinen.
+der Beton|Die Brücke wurde aus Beton gebaut.
+der Stadtrand|Wir wohnen am Stadtrand.
+das Stadtzentrum|Das Stadtzentrum ist immer voller Touristen.
+das Wohngebiet|Das ist ein ruhiges Wohngebiet.
+der Architekt|Der Architekt hat uns die Pläne des Hauses gezeigt.
+bauen|Man will neben dem Park eine neue Schule bauen.
+#
+der Hort|Ich warte im Hort auf meine Mama.
+die Schülervertretung|Ich bin Vorsitzender der Schülervertretung.
+das Schulschwänzen|An manchen Schulen ist das Schulschwänzen ein großes Problem.
+die Verspätung|Der Lehrer mag keine Verspätungen.
+der Eintrag|Ich habe einen Eintrag bekommen, weil ich im Unterricht geredet habe.|Dostałem uwagę, bo rozmawiałem na lekcji.
+das Lob|Ich habe für mein Projekt ein Lob bekommen.
+das Halbjahr|Das erste Halbjahr war schwierig.
+das Stipendium|Marzena hat ein Stipendium bekommen.
+die Prüfung|Die Prüfung am Ende der achten Klasse ist im Mai.
+das Projekt|Wir arbeiten in Gruppen an einem Projekt.
+die Physik|Die Physik erklärt, wie die Welt funktioniert.
+die Chemie|In Chemie machen wir interessante Experimente.
+die Fremdsprache|Es lohnt sich, eine Fremdsprache zu können.
+der Aufsatz|Ich muss bis Montag einen Aufsatz schreiben.
+die Präsentation|Unsere Präsentation hat zehn Minuten gedauert.
+das Experiment|Das Experiment ist gelungen.
+das Wissen|Bücher vermitteln uns Wissen.
+wiederholen|Ich muss den Stoff für den Test wiederholen.
+abgeben|Ihr müsst eure Arbeiten bis Freitag abgeben.|Musicie oddać swoje prace do piątku.
+abschreiben|In der Prüfung darf man nicht abschreiben.
+die Prüfung bestehen|Ich lerne viel, denn ich möchte die Prüfung bestehen.|Dużo się uczę, bo chcę zdać egzamin.
+durch die Prüfung fallen|Niemand möchte durch die Prüfung fallen.
+die Anwesenheit|Die Anwesenheit in unserer Klasse ist sehr gut.
+der Schüleraustausch|Ich bin zum Schüleraustausch nach Italien gefahren.
+verpflichtend|Mathematik ist verpflichtend.
+#
+die Komödie|Diese Komödie hat die ganze Familie zum Lachen gebracht.
+der Horrorfilm|Ich habe Angst, diesen Horrorfilm zu sehen.
+der Zeichentrickfilm|Diesen Zeichentrickfilm habe ich als Kind geliebt.|Uwielbiałem tę kreskówkę w dzieciństwie.
+der Dokumentarfilm|Wir haben uns einen Dokumentarfilm über Wale angesehen.
+die Fernsehserie|Diese Fernsehserie hat fünf Staffeln.
+die Folge|Ich schaue mir noch eine Folge an.
+die Handlung|Die Handlung war schwer zu verstehen.
+die Hauptfigur|Die Hauptfigur hat ein Geheimnis.
+der Regisseur|Der Regisseur hat einen Oscar bekommen.
+das Drehbuch|Die Schauspieler lesen das Drehbuch.|Aktorzy czytają scenariusz.
+die Spezialeffekte|Die Spezialeffekte waren unglaublich.
+die Untertitel|Ich schaue Filme mit deutschen Untertiteln.|Oglądam filmy z niemieckimi napisami.
+das Publikum|Das Publikum hat fünf Minuten lang geklatscht.
+die Bühne|Die Band kommt auf die Bühne.
+die Band|Ich spiele Gitarre in einer Band.
+der Liedtext|Ich kenne den ganzen Liedtext.|Znam cały tekst piosenki.
+das Schlagzeug|Mein Nachbar spielt abends Schlagzeug.
+die Geige|Die Geige hat vier Saiten.
+die Ausstellung|Die Ausstellung ist bis Sonntag geöffnet.
+das Gemälde|Dieses Gemälde ist Millionen wert.
+die Skulptur|Die Skulptur steht vor dem Museum.
+das Porträt|Die Künstlerin malt ein Porträt ihrer Tochter.
+die Rezension|Ich habe eine gute Rezension zu diesem Buch gelesen.
+empfehlen|Kannst du mir einen guten Film empfehlen?
+erscheinen|Wann erscheint der neue Teil?
+#
+die Wettervorhersage|Laut Wettervorhersage wird es morgen regnen.
+die Temperatur|Die Temperatur ist unter null gefallen.
+der Donner|Wir haben einen lauten Donner gehört.
+der Blitz|Der Blitz hat in den Baum eingeschlagen.
+der Nebel|Der Fahrer konnte im Nebel nichts sehen.
+der Frost|In der Nacht gab es Frost.|W nocy był przymrozek.
+der Hagel|Der Hagel hat die Autos beschädigt.
+die Hitzewelle|Die Hitzewelle hat zwei Wochen gedauert.
+eiskalt|Draußen ist es eiskalt!
+feucht|Im Sommer ist die Luft hier heiß und feucht.
+die Dürre|Wegen der Dürre gibt es keine Ernte.
+das Hochwasser|Das Hochwasser hat das ganze Dorf überschwemmt.
+das Erdbeben|Das Erdbeben hat eine Minute gedauert.
+der Hurrikan|Der Hurrikan nähert sich der Küste.
+die Lawine|Die Lawine ist in der Nacht abgegangen.
+der Vulkanausbruch|Den Vulkanausbruch konnte man von Weitem sehen.
+der Waldbrand|Der Waldbrand hat Hunderte Bäume zerstört.
+die Naturkatastrophe|Ein Hochwasser ist eine Naturkatastrophe.
+die Zuflucht|Wir haben in einer alten Schule Zuflucht gefunden.
+das Opfer|Jedes Opfer des Hochwassers hat eine Decke bekommen.
+retten|Die Feuerwehrleute versuchen, einen Hund aus dem Fluss zu retten.
+warnen|Wir müssen die Nachbarn vor dem Gewitter warnen.
+zerstören|Starker Wind kann ein Dach zerstören.
+überleben|Sie haben gelernt, im Wald zu überleben.
+vorhersagen|Ein Erdbeben kann man nur schwer vorhersagen.
+#
+der Buchhalter|Mein Papa ist Buchhalter.
+der Programmierer|Der Programmierer entwickelt ein neues Spiel.|Programista tworzy nową grę.
+die Flugbegleiterin / der Flugbegleiter|Die Flugbegleiterin hat uns unsere Plätze gezeigt.
+der Rettungssanitäter|Der Rettungssanitäter ist nach fünf Minuten gekommen.
+der Chirurg|Der Chirurg hat sechs Stunden lang operiert.
+der Übersetzer|Der Übersetzer kann vier Sprachen.
+der Wachmann|Der Wachmann steht am Eingang.
+der Modedesigner|Der Modedesigner hat eine neue Kollektion gezeigt.
+der Arbeitgeber|Mein Arbeitgeber hat mir einen freien Tag gegeben.
+der Mitarbeiter|Jeder Mitarbeiter hat seinen eigenen Schreibtisch.
+der Arbeitskollege|Mein Arbeitskollege ist heute krank.
+das Gehalt|Ihr Gehalt ist ziemlich hoch.
+die Vollzeitstelle|Sie sucht eine Vollzeitstelle.
+die Teilzeitstelle|Studenten haben oft eine Teilzeitstelle.
+das Vorstellungsgespräch|Ich habe morgen ein Vorstellungsgespräch.
+sich um eine Stelle bewerben|Ich möchte mich in einem Hotel um eine Stelle bewerben.|Chcę ubiegać się o pracę w hotelu.
+der Lebenslauf|Schick uns bitte deinen Lebenslauf.
+die Erfahrung|Ich habe keine Erfahrung mit dieser Arbeit.
+die Fähigkeit|Kochen ist eine nützliche Fähigkeit.
+gut bezahlt|Das ist eine gut bezahlte Arbeit.
+anspruchsvoll|Ich suche eine anspruchsvollere Tätigkeit.
+stressig|Die Arbeit als Polizist ist stressig.
+erfüllend|Es ist erfüllend, anderen zu helfen.
+Überstunden machen|Mama muss manchmal Überstunden machen.
+befördert werden|Er arbeitet hart, denn er möchte befördert werden.|Pracuje ciężko, bo chce dostać awans.
+#
+der Sportler|Dieser Sportler trainiert jeden Tag.
+der Kapitän|Der Kapitän der Mannschaft hat den Pokal entgegengenommen.
+der Torwart|Der Torwart hat den Elfmeter gehalten.
+der Gegner|Mein Gegner war schneller.
+der Schiedsrichter|Der Schiedsrichter hat die Gelbe Karte gezeigt.
+der Fan|Jeder Fan hat mit der Mannschaft gesungen.
+das Turnier|Im Turnier spielen acht Mannschaften.
+die Meisterschaft|Die Meisterschaft findet in Paris statt.
+der Tennisplatz|Der Tennisplatz ist hinter der Schule.
+die Eisbahn|Im Winter ist die Eisbahn bis zehn Uhr geöffnet.
+die Laufbahn|Wir trainieren auf der neuen Laufbahn.
+das Foul|Das war ein klares Foul.
+das Unentschieden|Das Spiel endete mit einem Unentschieden.
+der Sieg|Dieser Sieg ist für unsere Fans.
+die Niederlage|Nach der Niederlage war die Mannschaft traurig.
+die Verletzung|Er spielt wegen einer Verletzung nicht.
+besiegen|Wir können jede Mannschaft besiegen.
+gegeneinander antreten|Im Finale werden zehn Sportler gegeneinander antreten.|W finale będzie rywalizować dziesięciu zawodników.
+trainieren|Wir trainieren dreimal in der Woche.
+mit einem Sport anfangen|Ich möchte mit einem Sport anfangen.|Chcę zacząć uprawiać jakiś sport.
+fit bleiben|Ich laufe jeden Tag, weil ich fit bleiben will.|Biegam codziennie, bo chcę utrzymywać formę.
+einen Rekord brechen|Sie möchte einen Rekord brechen.
+das Fechten|Beim Fechten muss man schnell sein.|W szermierce trzeba być szybkim.
+das Rudern|Rudern trainiert den ganzen Körper.
+das Bogenschießen|Beim Bogenschießen lernt man Geduld.
+#
+der Flug|Unser Flug hat drei Stunden gedauert.
+der Abflug|Der Abflug ist um sechs Uhr morgens.
+die Ankunft|Wir warten auf Omas Ankunft.
+die Bordkarte|Zeigen Sie bitte Ihre Bordkarte.
+das Handgepäck|Du kannst nur Handgepäck mitnehmen.
+die Zollkontrolle|Bei der Zollkontrolle hat man meinen Koffer geöffnet.
+verspätet|Der Zug ist um eine Stunde verspätet.
+absagen|Sie mussten den Flug wegen des Nebels absagen.
+starten|Das Flugzeug startet gleich.
+landen|Wir landen in zehn Minuten.
+die Rückfahrkarte|Kauf eine Rückfahrkarte, das ist billiger.
+die einfache Fahrkarte|Eine einfache Fahrkarte nach Warschau, bitte.|Poproszę bilet w jedną stronę do Warszawy.
+der Fahrkartenschalter|Der Fahrkartenschalter ist schon geschlossen.
+der Stau|Wir standen im Stau.
+die Autobahn|Auf der Autobahn kommen wir schneller ans Ziel.
+die Tankstelle|Lass uns an der Tankstelle anhalten.
+der Kreisverkehr|Fahr im Kreisverkehr geradeaus.
+das Reiseziel|Griechenland ist ein beliebtes Reiseziel.
+die Unterkunft|Die Unterkunft ist im Preis enthalten.
+das Reisebüro|Das Reisebüro hat für uns eine Reise organisiert.|Biuro podróży zorganizowało nam podróż.
+die Kreuzfahrt|Meine Großeltern haben eine Kreuzfahrt gemacht.
+die Besatzung|Die Besatzung hat die Passagiere begrüßt.
+aufbrechen|Wir müssen im Morgengrauen aufbrechen.
+sich verlaufen|Ohne Karte kann man sich leicht verlaufen.|Bez mapy łatwo się zgubić.
+einchecken|Nach 14 Uhr können wir einchecken.
+#
+modisch|Diese Schuhe sind gerade sehr modisch.
+altmodisch|Dieser Hut ist ein bisschen altmodisch.
+gebraucht|Ich kaufe gebrauchte Kleidung.
+handgemacht|Das ist ein handgemachter Pullover.
+die Marke|Welche Marke ist das?
+die Baumwolle|Dieses T-Shirt ist aus Baumwolle.
+das Leder|Die Handtasche ist aus Leder.
+die Wolle|Wolle ist warm, aber manchmal kratzt sie.
+die Seide|Dieser Schal ist aus Seide.
+einfarbig|Ich mag einfarbige T-Shirts lieber.
+kariert|Papa hat ein kariertes Hemd.
+eng|Diese Jeans ist zu eng.
+locker|Ich mag lockere Kleidung.
+die Umkleidekabine|Die Umkleidekabine ist links.
+passen|Diese Hose passt mir nicht, sie ist zu klein.
+stehen|Steht mir diese Frisur?
+das Schnäppchen|Diese Jacke ist ein echtes Schnäppchen!
+das Sonderangebot|Erdbeeren sind im Sonderangebot.
+die Geschenkkarte|Ich habe eine Geschenkkarte für die Buchhandlung bekommen.
+die Lieferung|Die Lieferung ist kostenlos.
+die Rückerstattung|Ich möchte um eine Rückerstattung bitten.
+umtauschen|Kann ich das gegen eine größere Größe umtauschen?
+sich beschweren|Der Kunde möchte sich beschweren.
+sich leisten|Ich kann mir dieses Handy nicht leisten.
+Geld verschwenden|Du solltest nicht so viel Geld verschwenden.|Nie powinieneś marnować tyle pieniędzy.`, `die Immobilie|Sie investieren in Immobilien.
+die Hypothek|Wir zahlen eine Hypothek ab.
+das Mieten|Das Mieten einer Wohnung ist in dieser Stadt sehr teuer.|Wynajem mieszkania w tym mieście jest bardzo drogi.
+möbliert|Wir suchen eine möblierte Wohnung.
+der Mieter|Der neue Mieter zieht morgen ein.
+die Miete|In der monatlichen Miete sind die Nebenkosten enthalten.
+die Kaution|Der Vermieter hat eine Kaution von zwei Monatsmieten verlangt.
+der Mietvertrag|Unterschreibe den Mietvertrag, bevor du einziehst.
+die Zwangsräumung|Das Gericht hat die Zwangsräumung angeordnet.
+der Immobilienmakler|Wir haben diese Wohnung über einen Immobilienmakler gefunden.
+der Vermieter|Unser Vermieter hat die Miete erhöht.
+der Mitbewohner|Mein Mitbewohner kocht großartig.
+die Haushaltskosten|Die Haushaltskosten werden immer höher.
+die Zentralheizung|Im alten Haus gab es keine Zentralheizung.
+die Klimaanlage|Im Sommer ist eine Klimaanlage sehr nützlich.
+der Strom|Nach dem Gewitter gab es keinen Strom.
+renovieren|Wir möchten das Badezimmer renovieren.
+einziehen|Wann können wir einziehen?
+ausziehen|Meine Schwester möchte ausziehen.
+die Einzimmerwohnung|Sie hat eine kleine Einzimmerwohnung gemietet.
+die Gegend|Das ist eine sehr sichere Gegend.
+städtisch|Ich mag den städtischen Lebensstil.
+ländlich|In ländlichen Gebieten gibt es wenige Busse.
+überfüllt|Die U-Bahn ist morgens überfüllt.
+lebendig|Wir wohnen in einem lebendigen Stadtviertel.
+#
+das Aufnahmeverfahren|Das Aufnahmeverfahren für das Gymnasium beginnt im Mai.
+das Gymnasium|Ich möchte auf ein gutes Gymnasium gehen.
+das Technikum|Das Technikum endet mit dem Abitur.
+das Abitur|Bis zum Abitur sind es noch zwei Jahre.
+das Abiturzeugnis|Auf dem Abiturzeugnis stehen die Noten.
+der akademische Grad|Sie hat den akademischen Grad eines Doktors erworben.
+der Leistungskurs|Deutsch ist mein Leistungskurs.|Niemiecki to mój przedmiot rozszerzony.
+die Ausbildung|Meine Mama hat eine gute Ausbildung.|Moja mama ma dobre wykształcenie.
+der Absolvent|Ich bin Absolvent dieser Schule.
+die Bewerbung|Ich habe eine Bewerbung beim Gymnasium eingereicht.
+die Grundschule|Dieses Jahr beende ich die Grundschule.
+das Internat|Die Schüler des Internats fahren am Wochenende nach Hause.
+die schriftliche Prüfung|Die schriftliche Prüfung dauert neunzig Minuten.
+die mündliche Prüfung|Ich habe Angst vor der mündlichen Prüfung.
+die Arbeitsgemeinschaften|Unsere Schule bietet viele Arbeitsgemeinschaften an.
+die Nachhilfe|Ich bekomme Nachhilfe in Mathe.
+der Vortrag|Der Vortrag über den Weltraum war faszinierend.
+die Universität|Mein Bruder studiert an der Universität.
+ein Jahr Pause machen|Vor dem Studium möchte ich ein Jahr Pause machen.
+sich konzentrieren|Bei Lärm kann ich mich nicht konzentrieren.
+sich merken|Wie kann ich mir so viele Wörter merken?
+verbessern|Ich möchte mein Deutsch verbessern.|Chcę poprawić swój niemiecki.
+erreichen|Du kannst dein Ziel erreichen.
+die Frist|Die Frist endet am Freitag.
+Fortschritte machen|Du kannst jeden Tag Fortschritte machen.|Codziennie możesz robić postępy.
+#
+treu|Der Hund ist der treueste Freund.
+zuverlässig|Kasia hält immer ihr Wort. Sie ist zuverlässig.
+vertrauenswürdig|Wir suchen eine vertrauenswürdige Person.
+aufgeschlossen|Reisen lehrt uns, aufgeschlossen zu sein.
+gesellig|Ich bin gesellig und mag Partys.
+locker|Unser Trainer ist locker.
+launisch|Teenager sind manchmal launisch.
+herrisch|Meine ältere Schwester ist herrisch.
+arrogant|Er ist arrogant und hört auf niemanden.
+unehrlich|Betrügen ist unehrlich.
+rücksichtsvoll|Sei rücksichtsvoll und mach die Musik leiser.
+vertrauen|Ich vertraue meiner besten Freundin.
+respektieren|Wir sollten ältere Menschen respektieren.
+unterstützen|Meine Eltern unterstützen mich immer.
+sich gut verstehen mit|Ich verstehe mich gut mit meinem Bruder.
+sich streiten mit|Ich will mich nicht mit dir streiten.
+Schluss machen mit|Sie will mit ihrem Freund Schluss machen.|Ona chce zerwać ze swoim chłopakiem.
+viel gemeinsam haben|Ich glaube, dass wir viel gemeinsam haben.|Myślę, że mamy ze sobą dużo wspólnego.
+bewundern|Die jüngeren Schüler bewundern sie.|Młodsi uczniowie ją podziwiają.
+jemanden enttäuschen|Ich möchte niemanden von euch enttäuschen.
+ein Geheimnis bewahren|Kannst du ein Geheimnis bewahren?
+sich entschuldigen|Ich möchte mich bei dir für die Verspätung entschuldigen.
+verzeihen|Bitte verzeih mir!
+tratschen|Ich mag es nicht, über andere zu tratschen.
+der Gruppenzwang|Der Gruppenzwang kann sehr stark sein.
+#
+das Symptom|Husten ist ein typisches Symptom der Grippe.
+die Infektion|Das ist nur eine leichte Infektion.
+die Krankheit|Wissenschaftler erforschen diese Krankheit.
+die Behandlung|Die Behandlung hat mehrere Monate gedauert.
+die Operation|Die Operation ist gelungen.
+das Rezept|Der Arzt hat mir ein Rezept ausgestellt.
+das Schmerzmittel|Nimm ein Schmerzmittel und ruh dich aus.
+das Antibiotikum|Ein Antibiotikum wirkt nicht gegen Viren.
+die Impfung|Die Impfung schützt vor der Krankheit.
+sich erholen|Sie braucht Zeit, um sich zu erholen.
+ohnmächtig werden|Bei großer Hitze kann man ohnmächtig werden.
+der Notfall|Ruf im Notfall die 112 an.
+die Lebensmittelvergiftung|Er hat vom Eis eine Lebensmittelvergiftung bekommen.
+das Herz|Mein Herz schlägt schnell.
+die Lunge|Rauchen schadet der Lunge.
+das Gehirn|Das Gehirn braucht Schlaf.
+der Muskel|Ich habe mir beim Laufen einen Muskel gezerrt.
+der Knochen|Der längste Knochen ist im Bein.
+die ausgewogene Ernährung|Eine ausgewogene Ernährung ist die Grundlage der Gesundheit.
+abnehmen|Opa muss ein bisschen abnehmen.
+zunehmen|Von Fast Food kann man leicht zunehmen.
+die Sucht|Die Sucht nach dem Handy ist ein ernstes Problem.
+die psychische Gesundheit|Achte auf deine psychische Gesundheit.
+schädlich|Zigaretten sind schädlich.
+genug schlafen|Teenager können oft nicht genug schlafen.|Nastolatki często nie mogą się wyspać.
+#
+die Forschung|Die Forschung zum Thema Schlaf ist sehr wichtig.|Badania naukowe nad snem są bardzo ważne.
+die Entdeckung|Diese Entdeckung hat die Medizin verändert.
+die Erfindung|Das Rad ist eine geniale Erfindung.
+das Labor|Im Labor muss man eine Schutzbrille tragen.
+der Beweis|Dafür gibt es keine Beweise.
+die Theorie|Das ist eine interessante Theorie, aber niemand hat sie überprüft.
+die Zelle|Unter dem Mikroskop sieht man eine Zelle.
+die Schwerkraft|Auf dem Mond ist die Schwerkraft schwächer.
+das Weltall|Ich träume von einem Flug ins Weltall.
+der Satellit|Der Satellit kreist um die Erde.
+das Raumschiff|Das Raumschiff hat den Mars erreicht.
+die künstliche Intelligenz|Künstliche Intelligenz kann Texte übersetzen.
+die Software|Diese Software ist kostenlos.
+das Update|Installiere das neueste Update.
+die persönlichen Daten|Gib deine persönlichen Daten nicht an Fremde weiter.
+die Suchmaschine|Gib das in die Suchmaschine ein.
+der Durchbruch|Das ist ein echter Durchbruch in der Wissenschaft.
+entwickeln|Die Firma will eine neue App entwickeln.
+beweisen|Kannst du das beweisen?
+starten|Im Mai wollen sie eine neue Rakete starten.
+messen|Wir messen jede Stunde die Temperatur.
+beobachten|Wissenschaftler beobachten das Verhalten von Tieren.
+verbinden|Ich kann mich nicht mit dem Internet verbinden.
+abstürzen|Wenn du zu viele Programme öffnest, kann der Computer abstürzen.
+außer Betrieb|Der Aufzug ist schon wieder außer Betrieb.
+#
+die Umwelt|Wir müssen auf die Umwelt achten.
+die Verschmutzung|Die Verschmutzung der Luft schadet der Gesundheit.
+der Klimawandel|Der Klimawandel betrifft uns alle.
+die globale Erwärmung|Die globale Erwärmung lässt die Gletscher schmelzen.
+die Treibhausgase|Autos erzeugen Treibhausgase.
+die Abgase|Im Zentrum riecht es nach Abgasen.
+der Müll|Lass keinen Müll im Wald liegen.
+die Abfälle|Die Fabrik kippt ihre Abfälle in den Fluss.
+recyceln|Wir recyceln Glas und Papier.
+wiederverwenden|Du kannst diese Tasche wiederverwenden.
+reduzieren|Wir sollten den Verbrauch von Plastik reduzieren.
+den Müll trennen|Zu Hause müssen wir immer den Müll trennen.|W domu zawsze musimy segregować śmieci.
+wegwerfen|Man soll kein Essen wegwerfen.|Nie powinno się wyrzucać jedzenia.
+die erneuerbare Energie|Erneuerbare Energie ist sauber.
+das Solarpanel|Wir haben ein Solarpanel auf dem Dach.
+das Windrad|Dieses Windrad liefert Strom für das ganze Dorf.
+die Kohle|Das Verbrennen von Kohle verschmutzt die Luft.
+der Regenwald|Der Regenwald ist das Zuhause von Millionen Tieren.
+die Abholzung|Die Abholzung der Wälder zerstört die Natur.
+die Art|Diese Art lebt nur in Afrika.
+ausgestorben|Die Dinosaurier sind ausgestorben.
+der Nationalpark|Im Nationalpark darf man kein Feuer machen.
+die wilde Natur|Die Fotos zeigen die wilde Natur Polens.
+schützen|Wir müssen die Bienen schützen.
+der CO2-Fußabdruck|Radfahren verringert deinen CO2-Fußabdruck.
+#
+die Gesellschaft|Wir leben in einer modernen Gesellschaft.
+der Bürger|Jeder Bürger hat seine Rechte.
+die Regierung|Die Regierung hat neue Vorschriften angekündigt.
+die Wahlen|Die Wahlen finden am Sonntag statt.
+wählen|In Polen darf man ab achtzehn Jahren wählen.
+das Gesetz|Das Gesetz ist für alle gleich.
+die Straftat|Diebstahl ist eine Straftat.
+der Dieb|Der Dieb ist durch das Fenster entkommen.
+der Einbrecher|Der Einbrecher kam in der Nacht ins Haus.
+stehlen|Jemand hat versucht, mein Fahrrad zu stehlen.
+verhaften|Die Polizei will diesen Mann verhaften.
+der Zeuge|Der Zeuge hat den Dieb beschrieben.
+der Richter|Der Richter hat beide Seiten angehört.|Sędzia wysłuchał obu stron.
+das Gefängnis|Er hat zwei Jahre im Gefängnis verbracht.
+das Bußgeld|Sie musste ein Bußgeld zahlen, weil sie zu schnell gefahren ist.|Musiała zapłacić mandat, bo jechała za szybko.
+die Armut|Viele Menschen auf der Welt leben in Armut.
+die Arbeitslosigkeit|Die Arbeitslosigkeit in dieser Stadt ist niedrig.
+obdachlos|Wir sammeln Decken für obdachlose Menschen.
+die Hilfsorganisation|Diese Hilfsorganisation unterstützt Kinder.
+der Freiwillige|Ich arbeite als Freiwillige im Tierheim.
+spenden|Ich möchte dem Krankenhaus Spielzeug spenden.
+die Kampagne|Die Kampagne gegen Gewalt beginnt morgen.
+gleiche Rechte|Frauen haben für gleiche Rechte gekämpft.
+die Diskriminierung|Diskriminierung verstößt gegen das Gesetz.
+der Frieden|Wir alle wollen Frieden auf der Welt.
+#
+die Nachrichten|Meine Eltern sehen sich um neunzehn Uhr die Nachrichten an.
+die Schlagzeile|Diese Schlagzeile zieht die Aufmerksamkeit auf sich.
+der Artikel|Ich habe einen Artikel für die Schülerzeitung geschrieben.
+der Redakteur|Der Redakteur hat meinen Text korrigiert.
+das Interview|Die Schauspielerin hat ein Interview gegeben.
+der Kanal|Auf diesem Kanal laufen Natursendungen.
+übertragen|Das Spiel wird im Fernsehen übertragen.
+live|Wir sehen uns das Konzert live an.
+der Werbespot|Dieser Werbespot läuft überall!
+der Zuschauer|Jeder Zuschauer kann abstimmen.
+die Quelle|Überprüfe immer die Quelle der Informationen.
+die Falschmeldungen|Im Internet gibt es viele Falschmeldungen.
+die sozialen Medien|Ich verbringe zu viel Zeit in den sozialen Medien.
+der Follower|Jeder Follower bekommt ein Foto von meiner Katze!
+der Influencer|Ein bekannter Influencer hat dieses Buch empfohlen.
+der Promi|Auf der Party war ein Promi.
+der Roman|Das ist ihr erster Roman.
+der Autor|Wer ist der Autor dieses Gedichts?
+das Gedicht|Ich habe dieses Gedicht auswendig gelernt.
+die Biografie|Ich lese eine Biografie über Marie Curie.
+der Bestseller|Dieses Buch wurde schnell zum Bestseller.
+der Auftritt|Nach dem Auftritt haben sie Blumen bekommen.
+die Probe|Die Probe beginnt um vier Uhr.
+die Landschaft|Diese Landschaft hat Monet gemalt.
+das Meisterwerk|Dieses Bild ist ein Meisterwerk.`],
+  ru: [`дом|Это мой дом.
+кухня|Мама на кухне.
+комната|У меня есть своя комната.
+кровать|Моя кровать мягкая.
+окно|Посмотри на окно.
+дверь|Закрой дверь, пожалуйста.
+стол|Книга лежит на столе.
+стул|Сядь на стул.
+лампа|Включи лампу.
+пол|Пол холодный.
+ванная|Ванная маленькая.
+спальня|Это моя спальня.
+стена|Стена белая.
+крыша|Птица сидит на крыше.
+полка|Мишка сидит на полке.
+шкафчик|Кружки стоят в шкафчике.
+часы|Посмотри на часы!
+ключ|Это ключ от дома.
+коробка|Что в коробке?
+телефон|Телефон лежит на столе.
+#
+школа|Я иду в школу.
+класс|Мы в классе.
+доска|Учитель пишет на доске.
+книга|Открой книгу.
+тетрадь|Это моя тетрадь.
+карандаш|У меня новый карандаш.
+ручка|Пиши ручкой.
+ластик|Где мой ластик?
+рюкзак|Мой рюкзак тяжёлый.
+пенал|Пенал лежит в рюкзаке.
+линейка|У меня длинная линейка.
+ножницы|Возьми ножницы.
+клей|Где клей?
+точилка|Это моя точилка.
+бумага|Мне нужен лист бумаги.
+краски|У меня новые краски.
+картинка|Это красивая картинка.
+рисовать|Я люблю рисовать кошек.
+раскрашивать|Я люблю раскрашивать картинки.|Lubię kolorować obrazki.
+сумка|Моя сумка синяя.
+#
+красный|Яблоко красное.
+синий / голубой|Мой велосипед синий.
+зелёный|Лягушка зелёная.
+жёлтый|Солнце жёлтое.
+оранжевый|Морковь оранжевая.
+розовый|Свинка розовая.
+фиолетовый|Мне нравится фиолетовый цвет.
+коричневый|Мой мишка коричневый.
+чёрный|Этот кот чёрный.
+белый|Молоко белое.
+один|У меня один кот.|Mam jednego kota.
+два|У меня два глаза.|Mam dwoje oczu.
+три|На дереве три птицы.|Na drzewie są trzy ptaki.
+четыре|У стола четыре ножки.
+пять|У меня пять цветных карандашей.
+шесть|Мне шесть лет.
+семь|В неделе семь дней.
+восемь|У паука восемь ног.
+девять|В коробке девять мячей.
+десять|У меня десять пальцев.
+#
+мама|Это моя мама.
+папа|Мой папа высокий.
+сестра|Моей сестре пять лет.
+брат|У меня один брат.
+бабушка|Я люблю свою бабушку.
+дедушка|Дедушка в саду.
+тётя|Мою тётю зовут Эва.
+дядя|У дяди красная машина.
+двоюродный брат|Я играю с двоюродным братом.
+младенец|Младенец спит.
+семья|Это моя семья.
+мальчик|У этого мальчика есть собака.
+девочка|Девочка любит мороженое.
+имя|У тебя красивое имя.|Masz ładne imię.
+день рождения|Сегодня у меня день рождения!
+подарок|Этот подарок для тебя.
+весёлый|Я сегодня весёлый.
+грустный|Почему ты грустный?
+любить|Я люблю тебя, мама!
+обнимать|Я люблю обнимать маму.|Lubię przytulać mamę.
+#
+собака|Моя собака большая.
+кот|Кот сидит на стуле.
+мышь|Мышь любит сыр.
+кролик|У кролика длинные уши.
+рыба|Рыба умеет плавать.
+птица|Птица умеет летать.
+попугай|Этот попугай зелёный.
+змея|Змея длинная.
+лягушка|Лягушка умеет прыгать.
+обезьяна|Обезьяна ест банан.
+лев|Лев сильный.
+слон|Слон очень большой.
+жираф|У жирафа длинная шея.
+зебра|Зебра чёрно-белая.
+крокодил|У крокодила большие зубы.
+бегемот|Бегемот в воде.
+паук|Паук сидит на стене.
+бабочка|Эта бабочка красивая.
+улитка|Улитка медленная.
+черепаха|Черепаха ест салат.
+#
+яблоко|Я люблю яблоки.
+банан|Банан жёлтый.
+груша|Дайте, пожалуйста, грушу.
+вишня|Вишня маленькая и красная.
+клубника|Эта клубника сладкая.
+лимон|Лимон кислый.
+виноград|Я люблю зелёный виноград.
+помидор|Помидор красный.
+морковь|Кролик ест морковь.
+картошка|Это большая картошка.
+молоко|Я пью молоко.
+сок|Дайте, пожалуйста, яблочный сок.
+вода|Вода холодная.
+сыр|Я люблю сыр.
+яйцо|Я ем яйцо на завтрак.
+ветчина|Я не люблю ветчину.
+хлеб|Мы покупаем свежий хлеб.
+пирог|Этот пирог очень вкусный.
+мороженое|Летом я ем мороженое.
+шоколад|Шоколад сладкий.
+#
+игрушка|Это моя любимая игрушка.
+мяч|Лови мяч!
+кукла|У куклы синее платье.
+мишка|Я сплю с мишкой.
+машина|Моя машина быстрая.
+велосипед|У меня новый велосипед.
+самокат|Я катаюсь на самокате в парке.
+скейтборд|Это скейтборд моего брата.
+воздушный змей|Мой воздушный змей летает высоко.
+робот|Робот умеет ходить.
+поезд|Я играю с поездом.
+пазл|Этот пазл лёгкий.
+настольная игра|Давай поиграем в настольную игру.
+воздушный шарик|У меня красный воздушный шарик.
+кубики|Я строю башню из кубиков.
+бегать|Я умею быстро бегать.
+прыгать|Прыгай высоко!
+танцевать|Мы любим танцевать.
+петь|Я умею петь эту песню.
+играть|Давай играть вместе!|Pobawmy się razem!
+#
+голова|Дотронься до головы.
+волосы|У меня короткие волосы.
+лицо|Умой лицо.
+глаз|Закрой один глаз.
+ухо|Это моё ухо.
+нос|У клоуна красный нос.
+рот|Открой рот.
+зубы|Я чищу зубы.
+шея|У лебедя длинная шея.
+рука|Подними руку.
+ладонь|Покажи мне свою ладонь.
+палец|Это мой палец.
+живот|У меня полный живот.
+нога|Постой на одной ноге.
+колено|У меня болит колено.
+стопа|Моя стопа маленькая.
+палец на ноге|У меня болит палец на ноге.|Boli mnie palec u nogi.
+видеть|Рад тебя видеть!|Miło cię widzieć!
+слышать|Я слышу птицу.
+трогать|Не трогай это!`, `большой|У нас большой дом.
+маленький|Её комната маленькая.
+новый|Это наш новый диван.
+старый|Этот стол очень старый.
+чистый|Моя комната сегодня чистая.
+грязный|Пол грязный.
+тёплый|Наша кухня тёплая.|Nasza kuchnia jest ciepła.
+холодный|Зимой эта комната холодная.|Zimą ten pokój jest zimny.
+светлый|Гостиная светлая.
+тёмный|Ванная тёмная.|Łazienka jest ciemna.
+высокий|Это здание высокое.
+мягкий|Моя подушка мягкая.
+твёрдый|Лёд твёрдый и холодный.|Lód jest twardy i zimny.
+шумный|Наша улица шумная.
+тихий|Это очень тихий дом.|To jest bardzo cichy dom.
+красивый|У тебя красивый сад.
+некрасивый|Эта лампа некрасивая.
+пустой|Эта коробка пустая.
+полный|Корзина полная.
+разноцветный|Моя комната разноцветная.
+#
+учитель|Наш учитель добрый.
+ученик|Я ученик второго класса.
+друг|Это мой друг Ян.
+подруга|Это моя подруга Аня.
+урок|Урок начинается в восемь часов.
+звонок|Звонок звенит.
+спортивная площадка|Мы играем в мяч на спортивной площадке.
+парта|Я сижу за партой.
+стул|Это мой стул.
+цветной карандаш|Я рисую цветными карандашами.
+понедельник|В понедельник у нас русский язык.|W poniedziałek mamy rosyjski.
+вторник|Во вторник у нас музыка.
+среда|В среду я иду в бассейн.
+четверг|Сегодня четверг.
+пятница|Я люблю пятницу!
+суббота|В субботу нет уроков.|W sobotę nie ma lekcji.
+воскресенье|В воскресенье я навещаю бабушку.
+сегодня|Сегодня я в школе.
+завтра|Увидимся завтра!
+неделя|В неделе семь дней.
+#
+пальто|Зимой я ношу пальто.
+куртка|Моя куртка синяя.
+свитер|Этот свитер тёплый.
+футболка|У меня есть белая футболка.
+рубашка|У папы новая рубашка.
+брюки|Эти брюки слишком длинные.
+шорты|Летом я ношу шорты.
+юбка|Её юбка розовая.
+платье|Это красивое платье.
+ботинки|Где мои ботинки?
+сапоги|Надень сапоги, идёт снег.
+носки|Мои носки красные.
+шляпа|У бабушки большая шляпа.
+кепка|На солнце я ношу кепку.
+шарф|Мой шарф длинный.
+перчатки|У меня замёрзли руки. Мне нужны перчатки.
+пижама|Я сплю в пижаме.
+толстовка с капюшоном|Моя толстовка с капюшоном серая.
+носить|Я люблю носить платья.
+надевать|Я надеваю куртку.|Zakładam kurtkę.
+#
+весна|Весной я вижу цветы.
+лето|Лето жаркое.
+осень|Осенью листья коричневые.
+зима|Зимой мы лепим снеговика.
+солнце|Солнце светит.
+дождь|Я не люблю дождь.
+снег|Снег белый.
+ветер|Сегодня сильный ветер.
+облако|Это облако похоже на собаку.
+радуга|Смотри, радуга!
+гроза|Моя собака боится грозы.
+солнечный|Сегодня солнечный день.
+дождливый|Сегодня дождливый понедельник.|Dzisiaj jest deszczowy poniedziałek.
+снежный|У нас снежная зима.|Mamy śnieżną zimę.
+ветреный|Сегодня ветреный день. Давай запустим воздушного змея!|Dzisiaj jest wietrzny dzień. Puśćmy latawiec!
+пасмурный|Сегодня пасмурный день.|Dzisiaj jest pochmurny dzień.
+жаркий|Сегодня очень жаркий день.|Dzisiaj jest bardzo gorący dzień.
+зонт|Возьми зонт!
+снеговик|У нашего снеговика нос из морковки.
+погода|Какая сегодня погода?
+#
+ферма|У моего дяди есть ферма.
+фермер|Фермер кормит животных.
+корова|Корова даёт нам молоко.
+лошадь|Я умею ездить на лошади.
+свинья|Свинья лежит в грязи.
+овца|У овцы белая шерсть.
+коза|Коза ест траву.
+курица|У курицы три яйца.
+утка|Утка плавает в пруду.
+гусь|Этот гусь шумный.
+цыплёнок|Цыплёнок жёлтый.
+ягнёнок|Ягнёнок очень маленький.
+щенок|Щенок любит играть.
+котёнок|Котёнок спит.
+трактор|Трактор красный.
+сарай|Кот живёт в сарае.
+поле|Лошади в поле.
+трава|Трава зелёная.
+дерево|Под деревом сидит собака.
+кормить|Я люблю кормить кур.|Lubię karmić kury.
+#
+завтрак|Завтрак в семь часов.|Śniadanie jest o siódmej.
+второй завтрак|У меня в рюкзаке второй завтрак.
+обед|Обед готов!
+суп|Этот суп горячий.
+салат|Я люблю салат с помидорами.|Lubię sałatkę z pomidorami.
+макароны|Макароны — моё любимое блюдо.
+рис|Мы едим курицу с рисом.
+пицца|Ты любишь пиццу?
+бутерброд|Дайте, пожалуйста, бутерброд с сыром.
+курятина|На обед у нас курятина.
+картошка фри|Картошка фри — вредная еда.|Frytki to niezdrowe jedzenie.
+сосиска|Моя собака любит сосиски.|Mój pies lubi kiełbaski.
+йогурт|Я ем йогурт с клубникой.
+печенье|Можно мне съесть печенье?
+чай|Бабушка пьёт чай.
+мёд|Медведи любят мёд.
+масло|Я люблю хлеб с маслом.
+огурец|Огурец зелёный.
+голодный|Я голодный. Что на обед?
+мне хочется пить|Мне хочется пить. Дайте, пожалуйста, воды.|Chce mi się pić. Poproszę wodę.
+#
+головная боль|У мамы головная боль.
+зубная боль|У меня сильная зубная боль.|Mam silny ból zęba.
+боль в животе|Я съел слишком много, и теперь у меня боль в животе.
+боль в ухе|У моего брата боль в ухе.
+боль в горле|У меня боль в горле, и я не могу петь.
+кашель|У Ани кашель.
+насморк|У меня насморк. Дай мне платок.
+пластырь|У меня на колене пластырь.
+лекарство|Это лекарство горькое.
+больной|Больной мальчик лежит в кровати.|Chory chłopiec leży w łóżku.
+усталый|Папа приходит с работы усталый.|Tata wraca z pracy zmęczony.
+сонный|Я сонная. Спокойной ночи!
+злой|Почему ты такой злой?|Dlaczego jesteś taki zły?
+мне скучно|Мне скучно. Давай во что-нибудь поиграем!|Nudzi mi się. Zagrajmy w coś!
+взволнованный|Завтра я еду в зоопарк. Я так взволнована!|Jutro jadę do zoo. Jestem taka podekscytowana!
+испуганный|Под столом сидит испуганный котёнок.|Pod stołem siedzi przestraszony kotek.
+отдыхать|Я люблю отдыхать на диване.|Lubię odpoczywać na kanapie.
+спать|Дети любят долго спать.|Dzieci lubią długo spać.
+мыть руки|Перед обедом нужно мыть руки.|Przed obiadem trzeba myć ręce.
+улыбаться|Моя сестра любит улыбаться.|Moja siostra lubi się uśmiechać.
+#
+город|Варшава — большой город.
+улица|Я живу на этой улице.
+парк|Пойдём в парк!
+зоопарк|В зоопарке есть львы и обезьяны.
+магазин|Магазин открыт.
+кино|В субботу мы идём в кино.
+музей|В музее есть динозавры.
+бассейн|Бассейн находится рядом со школой.
+парк аттракционов|Я обожаю парк аттракционов!
+кафе|Мы едим мороженое в кафе.
+автобус|Я езжу в школу на автобусе.
+автобусная остановка|Я жду на автобусной остановке.
+такси|Это такси жёлтое.
+мост|Под мостом течёт река.
+светофор|Остановись на светофоре.
+налево|Посмотри налево.
+направо|Теперь посмотри направо.
+остановиться|Остановись! Горит красный свет.
+перейти улицу|Мы можем перейти улицу.
+ходить пешком|Я люблю ходить пешком.|Lubię chodzić pieszo.`, `холодильник|В холодильнике есть молоко.
+телевизор|Телевизор стоит в гостиной.
+диван|Сядь на диван.
+ковёр|Ковёр мягкий.
+шкаф|Моя одежда в шкафу.
+плита|Плита горячая.
+посудомоечная машина|Поставь тарелки в посудомоечную машину.
+стиральная машина|Стиральная машина новая.
+микроволновка|Разогрей суп в микроволновке.
+раковина|Помой кружки в раковине.
+подушка|Мне нужна ещё одна подушка.
+плед|Этот плед очень тёплый.
+зеркало|Посмотри в зеркало.
+душ|Душ находится в ванной.
+ванна|В ванне лежит резиновая уточка.
+полотенце|Моё полотенце мокрое.
+шторы|Открой шторы, уже утро.
+чайник|В чайнике горячая вода.
+мусорное ведро|Выбрось это в мусорное ведро.
+книжный шкаф|В книжном шкафу сто книг.
+#
+математика|Я люблю математику.
+английский язык|Я учу английский язык.
+польский язык|Польский язык — мой любимый предмет.
+природоведение|На природоведении мы изучаем растения.
+рисование|На уроке рисования мы рисуем красками.|Na plastyce malujemy farbami.
+музыка|На уроке музыки мы поём песни.
+физкультура|На физкультуре мы играем в мяч.
+информатика|На информатике мы пользуемся компьютерами.
+религия|Религия у нас раз в неделю.|Religię mamy raz w tygodniu.
+история|История — интересный предмет.|Historia to ciekawy przedmiot.
+расписание уроков|Проверь расписание уроков.
+любимый|Русский язык — мой любимый предмет.|Rosyjski to mój ulubiony przedmiot.
+слово|Что значит это слово?
+предложение|Напиши одно предложение.
+вопрос|У меня есть вопрос.
+рассказ|Этот рассказ смешной.
+словарь|Проверь это в словаре.
+считать|Я умею считать до ста.
+карта|Покажи мне Польшу на карте.
+спортзал|Мы играем в баскетбол в спортзале.
+#
+просыпаться|Я просыпаюсь в семь часов.
+вставать|В воскресенье я люблю поздно вставать.|W niedzielę lubię późno wstawać.
+одеваться|Я одеваюсь очень быстро.
+чистить зубы|Нужно чистить зубы два раза в день.|Trzeba myć zęby dwa razy dziennie.
+расчёсывать волосы|Я расчёсываю волосы перед зеркалом.
+завтракать|Мы завтракаем на кухне.
+идти в школу|Пора идти в школу!|Pora iść do szkoły!
+возвращаться домой|Я возвращаюсь домой в два часа.
+обедать|Мы обедаем вместе.
+убирать свою комнату|Я убираю свою комнату в субботу.
+гулять с собакой|Я гуляю с собакой после школы.
+принимать душ|Вечером я принимаю душ.
+ложиться спать|Детям нужно рано ложиться спать.|Dzieci powinny wcześnie chodzić spać.
+утро|Утром я пью какао.
+вторая половина дня|Во второй половине дня я играю в футбол.
+вечер|Вечером я читаю книгу.
+ночь|Совы не спят ночью.
+рано|Мой дедушка встаёт рано.
+поздно|Уже поздно. Иди спать!
+пора|Пора обедать!
+#
+работа|Моя мама любит свою работу.
+врач|Врач помогает больным людям.
+медсестра|Медсестра работает в больнице.
+стоматолог|Стоматолог осматривает мои зубы.
+полицейский|Полицейский показывает нам дорогу.
+пожарный|Пожарный очень смелый.
+ветеринар|Ветеринар лечит моего кота.
+повар|Мой дядя — повар.
+продавец|Продавец очень приветливый.
+парикмахер|Парикмахер стрижёт мне волосы.
+водитель|Водитель автобуса говорит: «Добрый день!»
+пилот|Пилот летает на самолёте.
+механик|Механик чинит нашу машину.
+почтальон|У почтальона есть для тебя письмо.
+певец|Мой любимый певец из Польши.
+актёр|Этот актёр снимается в фильмах.
+строитель|Строитель строит дом.
+больница|Больница большая и белая.
+форма|Полицейские носят форму.
+помогать|Я люблю помогать людям.
+#
+тигр|У тигра есть полоски.
+медведь|Зимой медведь спит.
+волк|Волк живёт в лесу.
+лиса|Лиса хитрая.
+олень|Олень быстро бегает.
+ёж|Ёж весь в иголках.|Jeż jest cały w kolcach.
+горилла|Горилла ест фрукты и листья.
+кенгуру|Кенгуру прыгает очень далеко.
+пингвин|Пингвин не умеет летать.
+тюлень|Тюлень ест рыбу.
+акула|У акулы острые зубы.
+кит|Кит больше, чем слон.
+дельфин|Дельфин очень умный.
+осьминог|У осьминога восемь щупалец.
+краб|Краб ходит боком.
+медуза|Не трогай медузу!
+морская звезда|На песке лежит морская звезда.
+джунгли|Попугаи живут в джунглях.
+пустыня|В пустыне мало воды.
+океан|Океан глубокий.
+#
+каникулы|Я провожу каникулы на море.|Spędzam wakacje nad morzem.
+пляж|Мы играем на пляже.
+море|Сегодня море спокойное.
+песок|Песок горячий.
+замок из песка|Давай построим замок из песка!
+ракушка|У меня есть ракушка с пляжа.
+волна|Эта волна огромная!
+солнечные очки|Летом я ношу солнечные очки.
+солнцезащитный крем|Не забудь солнцезащитный крем.
+купальник|Мой купальник мокрый.
+гора|На вершине горы лежит снег.
+озеро|Мы плаваем на лодке по озеру.
+река|В этой реке есть рыба.
+лес|В лесу растут грибы.
+палатка|Мы спим в палатке.
+костёр|Мы поём песни у костра.
+пикник|Давай устроим пикник в парке.
+открытка|Я пишу открытку бабушке.
+чемодан|Мой чемодан тяжёлый.
+лодка|Эта лодка белая.
+#
+хобби|Какое у тебя хобби?
+футбол|Я играю в футбол с друзьями.
+баскетбол|Баскетбол — мой любимый вид спорта.
+волейбол|Мы играем в волейбол на пляже.
+теннис|Моя сестра хорошо играет в теннис.
+настольный теннис|Давай поиграем в настольный теннис.
+бадминтон|Мы играем в бадминтон в саду.
+плавание|Плавание полезно для здоровья.
+катание на лыжах|Катание на лыжах — отличное развлечение.
+катание на коньках|Зимой моё любимое занятие — катание на коньках.|Zimą moje ulubione zajęcie to jazda na łyżwach.
+катание на роликах|Мне нравится катание на роликах в парке.
+карате|Мой брат занимается карате.
+гимнастика|Гимнастика — трудный вид спорта.|Gimnastyka to trudny sport.
+шахматы|Я играю в шахматы с дедушкой.
+команда|Я играю в школьной команде.|Gram w szkolnej drużynie.
+матч|Матч начинается в пять часов.
+выиграть|Мы хотим выиграть этот матч.
+пнуть|Попробуй пнуть мяч!|Spróbuj kopnąć piłkę!
+бросать|Я умею бросать мяч в корзину.|Umiem rzucać piłkę do kosza.
+ловить|Я умею ловить мяч одной рукой.|Umiem łapać piłkę jedną ręką.
+#
+компьютер|Мой компьютер медленный.
+ноутбук|Папа работает на ноутбуке.
+планшет|Я смотрю мультики на планшете.
+мобильный телефон|Мой мобильный телефон в сумке.
+экран|Экран большой и яркий.
+клавиатура|На клавиатуре много букв.
+наушники|Я слушаю музыку в наушниках.
+принтер|В принтере нет бумаги.
+фотоаппарат|Папа подарил мне фотоаппарат.|Tata podarował mi aparat fotograficzny.
+колонка|Эта колонка очень громкая.
+батарейка|Мне нужна новая батарейка.
+компьютерная игра|Это моя любимая компьютерная игра.
+сайт|Я учусь на этом сайте.
+сообщение|У меня сообщение от Оли.
+фотография|Давай сделаем фотографию!
+видео|Мы смотрим смешное видео о котах.
+пароль|Никому не говори свой пароль.
+кликнуть|Кликни здесь.
+включить|Включи компьютер.
+выключить|Выключи планшет и иди спать.`, `убирать|Я убираю свою комнату каждую субботу.
+готовить|Мама готовит обед каждый день.|Mama codziennie gotuje obiad.
+пылесосить|Он пылесосит ковёр два раза в неделю.
+мыть посуду|Я не люблю мыть посуду.|Nie lubię zmywać.
+заправлять кровать|Каждое утро нужно заправлять кровать.|Każdego ranka trzeba ścielić łóżko.
+поливать цветы|Не забывай поливать цветы.|Nie zapominaj podlewać kwiatów.
+выйти из дома|Нам нужно выйти из дома в 7:30.|Musimy wyjść z domu o 7:30.
+запирать на ключ|Запирай дверь на ключ, когда уходишь.
+открывать|Не надо открывать окно, на улице холодно.|Nie trzeba otwierać okna, na dworze jest zimno.
+проветривать|Проветривай комнату каждое утро.
+гладить|Папа гладит свои рубашки.
+вытирать пыль|Я вытираю пыль раз в неделю.
+подметать|Я подметаю пол на кухне.
+мыть пол|В субботу я помогаю маме мыть пол.|W sobotę pomagam mamie myć podłogę.
+выносить мусор|Мой брат не любит выносить мусор.|Mój brat nie lubi wynosić śmieci.
+накрывать на стол|Я всегда накрываю на стол перед обедом.
+убирать со стола|Мой брат убирает со стола.
+стирать бельё|Мы стираем бельё в субботу.
+кормить собаку|Нужно кормить собаку утром и вечером.|Trzeba karmić psa rano i wieczorem.
+делать покупки|Родители делают покупки в пятницу.
+складывать одежду|Я помогаю маме складывать одежду.
+чинить|Дедушка чинит мой велосипед.
+класть на место|Не забывай класть на место свои игрушки.|Nie zapominaj odkładać na miejsce swoich zabawek.
+искать|Мама помогает мне искать ключи.|Mama pomaga mi szukać kluczy.
+включать свет|Не надо включать свет, ещё светло.|Nie trzeba zapalać światła, jest jeszcze jasno.
+#
+писать|Я не люблю писать сочинения.|Nie lubię pisać wypracowań.
+читать|Я читаю книгу.|Czytam książkę.
+учиться|Я люблю учиться.|Lubię się uczyć.
+слушать|Я слушаю учителя.
+отвечать|Я отвечаю на вопрос.
+спрашивать|Я спрашиваю, что значит это слово.|Pytam, co znaczy to słowo.
+контрольная работа|Завтра у меня контрольная работа по математике.
+оценка|Я получил хорошую оценку по русскому языку.|Dostałem dobrą ocenę z rosyjskiego.
+домашнее задание|Мне нужно сделать домашнее задание.
+задание|Это трудное задание.
+повторять|Не нужно повторять, я всё понимаю.|Nie trzeba powtarzać, wszystko rozumiem.
+произносить по буквам|Я умею произносить по буквам своё имя.|Umiem literować swoje imię.
+понимать|Я не понимаю это предложение.
+помнить|Я помню эти слова.
+забывать|Не забывай тетрадь!|Nie zapominaj zeszytu!
+учить наизусть|Что нужно учить наизусть?|Czego trzeba uczyć się na pamięć?
+проверять|Всегда проверяй свои ответы.|Zawsze sprawdzaj swoje odpowiedzi.
+объяснять|Учитель объясняет новую тему.
+поднимать руку|Поднимай руку, если знаешь ответ.|Podnoś rękę, jeśli znasz odpowiedź.
+ошибка|Я сделал только одну ошибку.
+страница|Откройте книги на десятой странице.
+упражнение|Сделай третье упражнение.
+правило|Это важное правило.
+работать в парах|Работайте в парах.
+закончить|Закончи упражнение дома.
+#
+невысокий|Мой лучший друг невысокий.
+стройный|Она высокая и стройная.
+сильный|Мой папа очень сильный.
+молодой|Наш тренер молодой.
+красивый|У неё красивая улыбка.
+симпатичный|Твой старший брат симпатичный.
+кудрявые волосы|У Ани кудрявые волосы.
+прямые волосы|У меня длинные прямые волосы.
+волнистые волосы|У моей мамы волнистые волосы.
+светлые волосы|У Лены короткие светлые волосы.
+борода|У моего дедушки белая борода.
+усы|У господина Новака есть усы.
+очки|Я ношу очки для чтения.
+веснушки|У неё веснушки на носу.
+дружелюбный|Наши соседи дружелюбные.
+застенчивый|Новый ученик застенчивый.
+умный|Сова Зося очень умная.
+забавный|Мой двоюродный брат очень забавный.
+смелый|Будь смелым!
+отзывчивый|Куба очень отзывчивый.|Kuba jest bardzo pomocny.
+добрый|Она добра ко всем.
+вежливый|Будь вежливым и скажи «спасибо».
+грубый|Не будь грубым с бабушкой.
+спортивный|Моя сестра очень спортивная.
+озорной|Наш кот озорной.
+#
+джинсы|Эти джинсы слишком маленькие.
+спортивный костюм|На физкультуре я ношу спортивный костюм.
+толстовка|Эта толстовка удобная.
+леггинсы|У Оли чёрные леггинсы.
+блузка|На маме белая блузка.
+колготки|Зимой я ношу тёплые колготки.
+кроссовки|Мне нужны новые кроссовки.
+сандалии|Летом я ношу сандалии.
+тапочки|Мои тапочки под кроватью.
+резиновые сапоги|Надень резиновые сапоги, на улице мокро.
+дождевик|Мой дождевик жёлтый.
+костюм|Папа ходит на работу в костюме.|Tata chodzi do pracy w garniturze.
+галстук|Этот галстук элегантный.
+ремень|Мне нужен ремень к этим брюкам.
+браслет|Я сделала браслет для подруги.
+ожерелье|У бабушки золотое ожерелье.
+серёжки|Мне нравятся твои серёжки.
+кольцо|Это кольцо очень дорогое.
+часы|Мои часы синие.
+сумочка|Мама что-то ищет в сумочке.
+карман|У меня в кармане ключ.
+пуговица|Не хватает одной пуговицы.
+молния|Молния на моей куртке сломана.
+в полоску|У меня есть футболка в полоску.
+примерять|Я не люблю примерять одежду.|Nie lubię przymierzać ubrań.
+#
+булочка|Дайте, пожалуйста, две булочки.
+джем|Я люблю блины с джемом.
+хлопья|Я ем хлопья с молоком.
+мясо|Вегетарианцы не едят мясо.
+мука|Для пирога нам нужна мука.
+сахар|В этом напитке много сахара.
+соль|Передай мне соль, пожалуйста.
+перец|Добавь в суп немного перца.
+растительное масло|В бутылке нет растительного масла.
+лук|Я плачу, когда режу лук.
+чеснок|Я не люблю чеснок.
+капуста|Эта капуста весит два килограмма.
+салат|Помой салат и помидоры.
+гриб|Не ешь этот гриб!
+кукуруза|Я люблю пиццу с кукурузой.
+фасоль|Англичане едят фасоль на завтрак.
+слива|Эта слива сладкая.
+персик|Персик мягкий и сочный.
+ананас|Ты любишь ананасовый сок?
+арбуз|Летом мы едим арбуз.
+орехи|Орехи полезны для здоровья.
+чипсы|Не ешь так много чипсов.
+бутылка|Купи бутылку воды.
+пачка|У меня есть пачка печенья.
+список покупок|Что в нашем списке покупок?
+#
+городок|Я живу в маленьком городке.
+площадь|Давай встретимся на площади.
+церковь|Церковь очень старая.
+замок|Мы осматриваем замок в Мальборке.
+почта|Мне нужно пойти на почту.
+полицейский участок|Полицейский участок находится за углом.
+банк|В воскресенье банк закрыт.
+ресторан|Это итальянский ресторан.
+супермаркет|Мы покупаем еду в супермаркете.
+пекарня|В этой пекарне вкусный хлеб.
+книжный магазин|Я купил этот комикс в книжном магазине.
+аптека|Здесь поблизости есть аптека?
+железнодорожный вокзал|Как дойти до железнодорожного вокзала?
+театр|Сегодня вечером мы идём в театр.
+стадион|На стадионе много людей.
+угол|Поверни за угол, там магазин.|Skręć za róg, tam jest sklep.
+перекрёсток|На перекрёстке поверни налево.
+иди прямо|Иди прямо и пройди мимо школы.
+поверни налево|Поверни налево у банка.
+поверни направо|Теперь поверни направо.
+напротив|Кинотеатр находится напротив парка.
+рядом с|Я сижу рядом с Мареком.
+между|Банк находится между кинотеатром и гостиницей.
+перед|Перед домом стоит машина.
+за|Кот прячется за деревом.
+#
+страна|Какую страну ты хочешь увидеть?
+столица|Лондон — столица Великобритании.
+флаг|Флаг Польши бело-красный.
+язык|Русский — интересный язык.|Rosyjski to ciekawy język.
+мир|Я хочу увидеть весь мир.
+Европа|Польша находится в Европе.
+Польша|Я из Польши.
+Германия|Берлин находится в Германии.
+Франция|Эйфелева башня находится во Франции.
+Испания|Летом мы едем в Испанию.
+Италия|Пицца родом из Италии.
+Великобритания|Моя тётя живёт в Великобритании.
+Соединённые Штаты|Нью-Йорк находится в Соединённых Штатах.
+Китай|Панды живут в Китае.
+Украина|Киев — столица Украины.
+немецкий|Эта машина немецкая.
+французский|Я люблю французский сыр.
+испанский|Это испанская песня.
+итальянский|Я обожаю итальянскую еду.
+британский|Это британский актёр.
+американский|Я смотрю американские фильмы.
+китайский|Китайский язык трудный.
+украинский|Мне очень нравится украинский борщ.
+говорить|Я говорю по-польски и по-русски.|Mówię po polsku i po rosyjsku.
+быть родом из|Моя бабушка родом из Кракова.|Moja babcia pochodzi z Krakowa.
+#
+январь|В январе у нас зимние каникулы.
+февраль|Февраль — самый короткий месяц.
+март|Весна начинается в марте.
+апрель|В апреле часто идёт дождь.
+май|Мой любимый месяц — май.|Mój ulubiony miesiąc to maj.
+июнь|Учебный год заканчивается в июне.
+июль|В июле мы едем на море.
+август|Август жаркий.
+сентябрь|В сентябре мы возвращаемся в школу.
+октябрь|Хэллоуин отмечают в октябре.|Halloween obchodzi się w październiku.
+ноябрь|В ноябре дни короткие.
+декабрь|В декабре мы наряжаем ёлку.
+месяц|Какой сейчас месяц?
+год|В году двенадцать месяцев.
+дата|Какая сегодня дата?
+Рождество|Мы проводим Рождество с семьёй.
+Пасха|На Пасху мы красим яйца.
+новогодняя ночь|В новогоднюю ночь я ложусь спать после полуночи.
+ёлка|Наша ёлка очень высокая.
+пасхальное яйцо|Это пасхальное яйцо очень красивое.
+вечеринка|Я приглашаю тебя на свою вечеринку.
+гость|Первый гость уже здесь.
+приглашение|Я получил приглашение на день рождения.
+фейерверк|В полночь мы смотрим фейерверк.
+праздновать|Как ты празднуешь день рождения?`, `квартира|Мы живём в маленькой квартире.
+микрорайон|Наш микрорайон очень тихий.
+сосед|У нашего соседа большая собака.
+сад|В саду растут цветы.
+гараж|Папа держит машину в гараже.
+балкон|Летом мы завтракаем на балконе.
+этаж|Наша квартира на последнем этаже.|Nasze mieszkanie jest na ostatnim piętrze.
+первый этаж|Магазин находится на первом этаже.
+лифт|Давай поедем на лифте!|Pojedźmy windą!
+лестница|Лестница очень крутая.
+многоквартирный дом|В нашем многоквартирном доме десять этажей.
+частный дом|Мои бабушка и дедушка живут в частном доме.
+вход|Вход находится справа.
+ворота|Закрой ворота, а то собака убежит.
+труба|Из трубы идёт дым.
+почтовый ящик|В почтовом ящике лежит открытка.
+тротуар|Не езди на велосипеде по тротуару.
+парковка|Парковка перед магазином заполнена.
+скамейка|На скамейке сидит пожилой мужчина.
+фонарь|Фонарь перед нашим домом не работает.
+газон|В субботу папа стрижёт газон.
+качели|Мой младший брат обожает эти качели.
+детская площадка|На детской площадке новые качели.
+деревня|Это маленькая тихая деревня.
+переезжать|В следующем месяце мы переезжаем.
+#
+перемена|У нас большая перемена.
+столовая|Я обедаю в столовой.
+гардероб|Я оставил куртку в гардеробе.
+шкафчик|Мой шкафчик закрыт.
+библиотека|Я беру книги в библиотеке.
+экскурсия|Завтра мы едем на экскурсию.
+директор|Директор произносит речь.
+табель|У меня в табеле хорошие оценки.|Na moim świadectwie są dobre oceny.
+торжественная линейка|На торжественной линейке мы поём гимн.
+школьная форма|Тебе нужно носить школьную форму?
+предмет|Какой у тебя любимый предмет?
+география|На географии мы изучаем Азию.
+биология|Биология очень интересная.
+коридор|Не бегай по коридору!
+учительская|Госпожа Ковальская в учительской.
+кабинет естествознания|Мы проводим опыты в кабинете естествознания.
+учебник|Я забыл учебник по истории.
+доска объявлений|Расписание уроков висит на доске объявлений.
+конкурс|Наш класс победил в конкурсе.
+приз|Первый приз — новый велосипед.
+школьный спектакль|Я играю короля в школьном спектакле.
+одноклассник|Мой одноклассник из Украины.
+опоздать|Не опоздай на урок!
+отсутствовать|Завтра Оля будет отсутствовать.
+брать на время|Эти книги можно брать на время.|Te książki można wypożyczać.
+#
+природа|Я люблю отдыхать на природе.
+сельская местность|В сельской местности чистый воздух.
+холм|На вершине холма стоит замок.
+долина|По долине течёт река.
+водопад|Высота этого водопада — пятьдесят метров.
+остров|На этом острове никто не живёт.
+утёс|Не подходи к краю утёса!
+пещера|В пещере темно и холодно.
+вулкан|Этот вулкан всё ещё активен.
+ручей|Вода в ручье ледяная.
+пруд|По пруду плавают утки.
+луг|На лугу растут полевые цветы.
+тропинка|Иди по этой тропинке до самого леса.
+скала|На скале сидит ящерица.
+лист|Я нашла красный кленовый лист.
+ветка|На ветке поёт птица.
+цветок|Этот цветок чудесно пахнет.
+куст|Ёж спит под кустом.
+небо|Сегодня небо голубое.
+звезда|Я вижу одну яркую звезду.
+луна|Сегодня полная луна.
+планета|Земля — наша планета.
+восход солнца|Мы рано встали, чтобы увидеть восход солнца.
+закат|Закат над морем очень красивый.
+вид|Из нашего окна прекрасный вид.
+#
+поездка|Поездка длилась шесть часов.
+самолёт|Наш самолёт вылетает в шесть часов.
+корабль|Этот корабль плывёт в Швецию.
+паром|Мы плывём на остров на пароме.
+вертолёт|Вертолёт садится на крышу больницы.
+мотоцикл|У моего дяди старый мотоцикл.
+трамвай|Мы едем в центр на трамвае.
+грузовик|Этот грузовик везёт мебель.
+туристический автобус|На экскурсию мы едем на туристическом автобусе.
+метро|Метро в Лондоне очень старое.
+аэропорт|Мы должны быть в аэропорту в пять часов.
+платформа|Поезд в Гданьск отправляется со второй платформы.
+билет|Дайте, пожалуйста, билет до Кракова.
+пассажир|У каждого пассажира должен быть билет.
+багаж|У нас слишком много багажа.
+место|Это место свободно?
+ремень безопасности|Пристегни ремень безопасности.
+шлем|Всегда надевай шлем, когда едешь на велосипеде.
+водить машину|Мама водит машину очень осторожно.
+летать / лететь|Я люблю летать на самолёте.|Lubię latać samolotem.
+ходить под парусом|Летом мы ходим под парусом на Мазурских озёрах.
+садиться в автобус|Мы садимся в автобус на площади.
+выходить из автобуса|Нам нужно выходить из автобуса на следующей остановке.|Musimy wysiadać z autobusu na następnym przystanku.
+быстрый|Этот поезд очень быстрый.
+медленный|Старый автобус медленный.
+#
+рецепт|Это рецепт моей бабушки.
+ингредиент|Самый важный ингредиент — шоколад.
+тарелка|Положи бутерброды на тарелку.
+миска|Разбей два яйца в миску.
+чашка|Хочешь чашку чая?
+стакан|Перед завтраком я выпиваю стакан воды.
+вилка|Мы едим макароны вилкой.
+нож|Осторожно, этот нож острый!
+ложка|Мне нужна ложка для супа.
+сковорода|Сковорода горячая.
+кастрюля|В кастрюле томатный суп.
+мелко нарезать|Лук нужно мелко нарезать.|Cebulę trzeba posiekać.
+нарезать ломтиками|Сыр нужно нарезать ломтиками.|Ser trzeba pokroić w plasterki.
+смешивать|Начинай смешивать муку с сахаром.|Zacznij mieszać mąkę z cukrem.
+добавлять|Соль нужно добавлять в конце.|Sól trzeba dodawać na końcu.
+наливать|Осторожно наливай молоко в стакан.|Ostrożnie nalewaj mleko do szklanki.
+варить|Вари картошку двадцать минут.
+жарить|Папа жарит блины.
+печь|В воскресенье мы печём пирог.
+сладкий|Этот десерт слишком сладкий.
+кислый|Эти яблоки кислые.
+солёный|Суп слишком солёный.
+острый|Я не люблю острую еду.
+вкусный|Обед был очень вкусный!
+десерт|Что ты хочешь на десерт?
+#
+домашнее животное|У тебя есть домашнее животное?
+хомяк|Мой хомяк спит весь день.
+морская свинка|Морская свинка любит салат.
+сова|Сова охотится ночью.
+орёл|Орёл очень хорошо видит.|Orzeł bardzo dobrze widzi.
+летучая мышь|Летучая мышь спит вниз головой.
+белка|Белка собирает орехи.
+белый медведь|Белый медведь живёт на севере.
+верблюд|Верблюд может долго не пить.
+ящерица|Ящерица любит тёплые камни.
+пчела|Пчела делает мёд.
+муравей|Муравей маленький, но сильный.
+мех|У лисы рыжий мех.
+перо|Я нашёл перо павлина.
+крыло|У этой птицы сломано крыло.
+хвост|Собака виляет хвостом.
+клюв|У пеликана огромный клюв.
+лапа|Кот лижет свою лапу.
+коготь|Коготь тигра очень острый.
+рог|У этого носорога один рог.
+гнездо|В гнезде три яйца.
+клетка|Попугай выбрался из клетки.
+опасный|Крокодилы опасны.
+исчезающий|Тигры — исчезающий вид.
+ядовитый|Этот гриб ядовитый?
+#
+учёный|Учёный работает в лаборатории.
+инженер|Инженер проектирует мосты.
+писатель|Этот писатель пишет книги для детей.
+журналист|Журналист задаёт много вопросов.
+фотограф|Фотограф делает снимок нашего класса.|Fotograf robi zdjęcie naszej klasie.
+художник|Этот художник рисует животных.|Ten artysta maluje zwierzęta.
+музыкант|Музыкант играет на скрипке.
+официант|Официант приносит нам меню.
+шеф-повар|Шеф-повар готовит обед.
+пекарь|Пекарь начинает работать в четыре часа утра.
+электрик|Электрик чинит освещение.
+сантехник|Нам нужен сантехник, кран течёт.
+юрист|Мой крёстный — юрист.
+солдат|Солдат носит зелёную форму.
+космонавт|Космонавт летит в космос.
+спасатель|Спасатель следит за людьми на пляже.
+уборщик|Уборщик моет полы после уроков.
+офисный работник|Моя мама — офисный работник.
+экскурсовод|Экскурсовод знает много историй.
+офис|Папин офис находится в центре города.|Biuro taty jest w centrum miasta.
+фабрика|На этой фабрике делают шоколад.
+начальник|Её начальник очень добрый.
+зарабатывать деньги|Летом я хочу зарабатывать деньги.|Latem chcę zarabiać pieniądze.
+работать в команде|Я люблю работать в команде.
+работа мечты|Моя работа мечты — работа с животными.
+#
+гандбол|Наша школа хорошо играет в гандбол.
+хоккей|Хоккей популярен в Канаде.
+верховая езда|Верховая езда — моя страсть.
+скалолазание|Для скалолазания нужны сильные руки.
+сноуборд|Сноуборд сложнее, чем лыжи.
+сёрфинг|Сёрфинг популярен в Австралии.
+лёгкая атлетика|Лёгкая атлетика — королева спорта.
+велоспорт|Мой папа любит велоспорт.
+дзюдо|Я занимаюсь дзюдо два раза в неделю.
+ракетка|Это новая теннисная ракетка.
+очки для плавания|В бассейне я ношу очки для плавания.
+лыжи|Мои лыжи слишком короткие.
+коньки|Можно взять коньки напрокат?
+сетка|Мяч в сетке!
+футбольное поле|Игроки уже на футбольном поле.
+гол|Это был красивый гол!
+игрок|У этого игрока десятый номер.
+чемпион|Он чемпион мира.|On jest mistrzem świata.
+медаль|Я завоевала серебряную медаль.
+гонка|Кто выиграл гонку?
+спортивный центр|В спортивном центре есть бассейн.
+тренироваться|Я тренируюсь каждый день после школы.
+разминаться|Перед тренировкой нужно разминаться.|Przed treningiem trzeba się rozgrzewać.
+проиграть|Проиграть — это не страшно.|Przegrać to nic strasznego.
+забить гол|Я хочу забить гол в этом матче.`, `просторный|Новая гостиная очень просторная.
+уютный|Я обожаю нашу уютную кухню.
+захламлённый|Его письменный стол всегда захламлён.
+меблированный|Это красивая меблированная квартира.|To jest ładne umeblowane mieszkanie.
+отремонтированный|Наша ванная недавно отремонтирована.
+хорошо освещённый|Кабинет хорошо освещён.
+небольшой|Это небольшая, но современная кухня.
+роскошный|Они живут на роскошной вилле.
+скромный|Их дом скромный, но удобный.
+шумный|Улица за окном слишком шумная.
+удобный|Этот диван очень удобный.
+современный|Мы живём в современном многоэтажном доме.
+убранный|Моя комната редко бывает убранной.
+неубранный|Почему твой письменный стол всегда неубранный?
+деревянный|У нас в столовой деревянный стол.
+наверху|Спальни находятся наверху.
+внизу|Кухня находится внизу.
+кресло|Дедушка заснул в кресле.
+декоративная подушка|Эта декоративная подушка подходит к дивану.
+комод|Носки лежат в комоде.
+камин|Зимой мы сидим у камина.
+морозилка|Мороженое лежит в морозилке.
+духовка|Поставь пиццу в духовку.
+кран|Закрывай кран, когда чистишь зубы.
+рулонные шторы|Опусти рулонные шторы, солнце светит мне в глаза.
+#
+требовательный|Этот учитель очень требовательный.
+справедливый|Наша учительница справедливая.
+строгий|Я не люблю строгих учителей.
+трудолюбивый|Аня очень трудолюбивая.
+способный|Мой брат — очень способный ученик.|Mój brat to bardzo zdolny uczeń.
+ленивый|Не будь ленивым!
+скучный|Этот урок скучный.
+интересный|Тема очень интересная.
+трудный|Это трудный вопрос.
+лёгкий|Контрольная была лёгкой.
+терпеливый|Наша учительница очень терпеливая.
+уверенный в себе|Будь уверенным в себе во время презентации.
+чувствительный|Он чувствительный, и его легко обидеть.
+щедрый|Моя тётя щедрая и дарит нам подарки.
+эгоистичный|Не будь эгоистичным, поделись.
+ревнивый|Наш кот ревнивый и не любит других кошек.|Nasz kot jest zazdrosny i nie lubi innych kotów.
+жизнерадостный|Наш почтальон всегда жизнерадостный.
+серьёзный|Почему ты сегодня такой серьёзный?
+любопытный|Маленькие дети любопытные.
+ответственный|Марта ответственная и заботится о брате.
+организованный|Я организованный и ничего не теряю.
+забывчивый|Мой брат забывчивый. У него опять нет ключей.
+упрямый|Ты упрямый как осёл!
+амбициозный|Она амбициозная и хочет стать врачом.
+спокойный|Перед контрольной я всегда спокойный.|Przed sprawdzianem zawsze jestem spokojny.
+#
+торговый центр|В субботу торговый центр переполнен.
+универмаг|Мы купили это в универмаге.
+овощной магазин|Купи морковь в овощном магазине.
+магазин одежды|Здесь открыли новый магазин одежды.|Otworzyli tu nowy sklep odzieżowy.
+покупатель|Покупатель ждёт у кассы.
+касса|У кассы длинная очередь.
+тележка|Наша тележка полная.
+цена|Какая цена у этой куртки?
+распродажа|Я купила эти туфли на распродаже.
+скидка|У школьников есть скидка на билеты.
+чек|Сохрани чек.
+сдача|Вот твоя сдача.
+монета|Я нашёл старую монету.
+купюра|У меня только одна купюра.
+наличные|Можно заплатить наличными?
+кредитная карта|Папа потерял кредитную карту.
+кошелёк|Мой кошелёк пустой.
+карманные деньги|Сколько карманных денег ты получаешь?
+дешёвый|Эта тетрадь дешёвая.
+дорогой|Этот телефон слишком дорогой.
+платить|Сегодня моя очередь платить за мороженое.|Dzisiaj moja kolej, żeby płacić za lody.
+тратить|Не надо тратить все деньги.|Nie trzeba wydawać wszystkich pieniędzy.
+копить|Я начал копить на новый велосипед.|Zacząłem oszczędzać na nowy rower.
+продавать|В этом магазине продают комиксы.
+стоить|Сколько стоит этот телефон?|Ile kosztuje ten telefon?
+#
+температура|У меня высокая температура.
+грипп|У половины класса грипп.
+быть простуженным|Я простужен и чихаю.
+боль в спине|У дедушки боль в спине.
+аллергия|У меня аллергия на орехи.
+порез|Это всего лишь маленький порез.
+синяк|У меня синяк на колене.
+ожог|Ожог нужно охладить водой.
+сломанная нога|У Томека сломана нога.
+подвернуть ногу|Осторожно, ты можешь подвернуть ногу!
+чихать|Я чихаю, когда глажу кота.
+болеть|У меня перестала болеть нога.|Przestała mnie boleć noga.
+кружится голова|У меня кружится голова. Мне нужно сесть.
+тошнит|В машине меня часто тошнит.
+повязка|Медсестра накладывает мне повязку.
+таблетка|Прими одну таблетку после еды.
+сироп|Этот сироп на вкус как малина.
+термометр|Где термометр?
+аптечка|Аптечка лежит в машине.
+скорая помощь|Вызови скорую помощь!
+приём у врача|Завтра у меня приём у врача.|Jutro mam wizytę u lekarza.
+принимать лекарство|Мне нужно принимать лекарство два раза в день.
+остаться в постели|Тебе нужно остаться в постели.
+выздороветь|Надеюсь, ты скоро выздоровеешь!
+здоровый|Овощи — это здоровая еда.|Warzywa to zdrowe jedzenie.
+#
+устройство|Это устройство считает шаги.
+зарядка|Можно взять твою зарядку?
+пульт|Кто видел пульт?
+игровая приставка|На день рождения он получил игровую приставку.
+сенсорный экран|Мой сенсорный экран треснул.
+умные часы|Умные часы показывают сообщения.
+дрон|Дрон делает снимки сверху.
+приложение|Это приложение учит новым словам.
+ссылка|Я пришлю тебе ссылку на видео.
+файл|Я не могу открыть этот файл.
+папка|Сохрани фотографии в новой папке.
+имя пользователя|Введи имя пользователя и пароль.
+профиль|Мой профиль закрытый.
+аккаунт|У меня есть аккаунт в этом приложении.|Mam konto w tej aplikacji.
+пост|Твой последний пост был очень смешным.
+комментарий|Напиши добрый комментарий.
+делиться|Не делись фотографиями без разрешения.
+скачивать|Здесь можно бесплатно скачивать песни.|Tutaj można za darmo pobierać piosenki.
+войти в аккаунт|Я не могу войти в аккаунт.
+выйти из аккаунта|Не забудь выйти из аккаунта.|Nie zapomnij się wylogować.
+искать|Ты умеешь искать информацию в интернете?|Umiesz wyszukiwać informacje w internecie?
+удалять|Не забывай удалять старые сообщения.|Nie zapominaj usuwać starych wiadomości.
+печатать|Этот принтер умеет печатать фотографии.|Ta drukarka umie drukować zdjęcia.
+переписываться|Я переписываюсь с двоюродной сестрой из Лондона.
+отправить электронное письмо|Мне нужно отправить электронное письмо учителю.|Muszę wysłać e-mail do nauczyciela.
+#
+турист|Этот турист спрашивает дорогу.
+за границей|Ты когда-нибудь был за границей?
+паспорт|Не забудь паспорт!
+гостиница / отель|Наша гостиница недалеко от пляжа.
+кемпинг|В кемпинге мы нашли новых друзей.
+путеводитель|В путеводителе есть карта города.
+сувенир|Я купила сувенир для бабушки.
+памятник|Этому памятнику пятьсот лет.
+статуя|В парке стоит старая статуя.|W parku stoi stary posąg.
+башня|Мы поднялись на самый верх башни.
+дворец|Король живёт во дворце.
+руины|Мы осматривали руины старого города.
+художественная галерея|В художественной галерее нельзя трогать картины.
+достопримечательность|Это самая популярная достопримечательность Лондона.
+спальный мешок|Мой спальный мешок тёплый и лёгкий.
+фонарик|Возьми фонарик, в пещере темно.
+компас|Компас показывает на север.
+приключение|Это было настоящее приключение!
+собрать чемодан|Сегодня мне нужно собрать чемодан.
+забронировать номер|Я хотел бы забронировать номер.
+осматривать достопримечательности|Завтра мы будем осматривать достопримечательности Рима.|Jutro będziemy zwiedzać Rzym.
+ходить в походы|Летом мы ходим в походы по Татрам.
+поехать с палаткой|Я хочу поехать с палаткой на озеро.|Chcę pojechać pod namiot nad jezioro.
+загорать|Не загорай в полдень.
+фотографировать|Я люблю фотографировать старые дома.
+#
+родиться|Ребёнок скоро родится!
+взрослеть|Дети быстро взрослеют.
+пойти в школу|Мой младший брат хочет пойти в школу.|Mój młodszy brat chce zacząć szkołę.
+окончить школу|Что ты хочешь делать, когда окончишь школу?
+поступить в университет|Моя сестра хочет поступить в университет.
+получить работу|Мой двоюродный брат хочет получить работу в Англии.
+влюбиться|Можно ли влюбиться за один день?|Czy można się zakochać w jeden dzień?
+пожениться|Они хотят пожениться в июне.
+иметь детей|Они хотят иметь детей.
+выйти на пенсию|В этом году дедушка хочет выйти на пенсию.|W tym roku dziadek chce przejść na emeryturę.
+детство|У бабушки было счастливое детство.
+подросток|Мой брат уже подросток.
+взрослый|Билет для взрослого стоит двадцать злотых.
+свадьба|На свадьбе мы танцевали до утра.
+муж|Это мой муж, Адам.
+жена|Его жена — врач.
+сын|Их сын ходит в детский сад.
+дочь|У нашей соседки взрослая дочь.
+племянник|Моему племяннику два года.
+племянница|Моя племянница обожает сказки.
+близнецы|Эти близнецы выглядят одинаково.
+родственник|У меня есть родственник в Канаде.
+подружиться|С ней легко подружиться.
+поссориться|Я боюсь поссориться с подругой.|Boję się pokłócić z przyjaciółką.
+помириться|Они поссорились, но скоро помирятся.
+#
+меню|Можно меню, пожалуйста?
+закуска|На закуску я возьму салат.
+основное блюдо|Какое сегодня основное блюдо?|Jakie jest dziś danie główne?
+гарнир|Картошка фри — популярный гарнир.
+перекус|Яблоко — это полезный перекус.
+счёт|Принесите, пожалуйста, счёт.
+чаевые|Давай оставим официанту чаевые.
+официантка|Официантка очень приветливая.
+забронировать столик|Я хочу забронировать столик на четверых.
+заказывать|Вы уже готовы заказывать?|Czy są państwo już gotowi zamawiać?
+говядина|Этот бургер из говядины.
+свинина|Она не ест свинину.
+индейка|На Рождество англичане едят индейку.
+морепродукты|Ты любишь морепродукты?
+вегетарианец|Я вегетарианец и не ем мясо.|Jestem wegetarianinem i nie jem mięsa.
+молочные продукты|Молоко и сыр — это молочные продукты.
+газированный напиток|В газированном напитке много сахара.
+блин|Дайте, пожалуйста, блин с джемом.
+омлет|Папа приготовил омлет с сыром.
+вареники|Я люблю вареники с картошкой.|Lubię pierogi z ziemniakami.
+свежий|Эти булочки свежие.
+сырой|Суши делают из сырой рыбы.
+жареный|Жареная рыба не очень полезная.
+на гриле|Я обожаю овощи на гриле.
+отвратительный|Этот суп отвратительный!`, `фасад|У этого дома классический фасад.|Ten dom ma klasyczną fasadę.
+чердак|Мы храним старые фотографии на чердаке.
+подвал|У папы в подвале мастерская.
+лестничная клетка|Давай встретимся на лестничной клетке.
+мансарда|Мой двоюродный брат живёт в мансарде.
+терраса|Мы строим новую террасу.
+подъездная дорожка|Припаркуйся на подъездной дорожке, пожалуйста.
+забор|Вчера они покрасили забор.
+черепица|Во время грозы с крыши упала черепица.|Podczas burzy z dachu spadła dachówka.
+отопление|Отопление опять сломалось.
+небоскрёб|Это самый высокий небоскрёб в Польше.
+таунхаус|Моя английская подруга живёт в таунхаусе.
+дом на две семьи|Они купили дом на две семьи в пригороде.
+домик|Мы сняли домик у озера.
+потолок|С потолка свисает большая лампа.
+прихожая|Оставь обувь в прихожей.
+подоконник|Кот спит на подоконнике.
+дверной звонок|Позвони в дверной звонок два раза.
+кирпич|Эта стена из кирпича.
+бетон|Мост построили из бетона.
+пригород|Мы живём в пригороде.
+центр города|Центр города всегда полон туристов.
+жилой район|Это тихий жилой район.
+архитектор|Архитектор показал нам планы дома.
+строить|Рядом с парком будут строить новую школу.|Obok parku będą budować nową szkołę.
+#
+группа продлённого дня|Я жду маму в группе продлённого дня.
+ученический совет|Я председатель ученического совета.
+прогулы|В некоторых школах прогулы — это большая проблема.
+опоздание|Учитель не любит опоздания.
+замечание|Я получил замечание за разговоры на уроке.
+похвала|Я получила похвалу за проект.
+полугодие|Первое полугодие было трудным.
+стипендия|Мажена получила стипендию за хорошую учёбу.|Marzena dostała stypendium za dobrą naukę.
+экзамен|Экзамен после восьмого класса проходит в мае.
+проект|Мы работаем над проектом в группах.
+физика|Физика объясняет, как устроен мир.
+химия|На химии мы проводим интересные опыты.
+иностранный язык|Полезно знать иностранный язык.
+сочинение|К понедельнику мне нужно написать сочинение.
+презентация|Наша презентация длилась десять минут.
+эксперимент|Эксперимент удался.
+знания|Книги дают нам знания.
+повторять|Перед контрольной нужно повторять материал.|Przed sprawdzianem trzeba powtarzać materiał.
+сдавать|Работы нужно сдавать вовремя.|Prace trzeba oddawać na czas.
+списывать|На экзамене нельзя списывать.
+сдать экзамен|Я учусь, чтобы сдать экзамен.
+провалить экзамен|Никто не хочет провалить экзамен.
+посещаемость|Посещаемость в нашем классе очень хорошая.
+школьный обмен|Я поехал в Италию по школьному обмену.
+обязательный|Математика — обязательный предмет.|Matematyka to przedmiot obowiązkowy.
+#
+комедия|Эта комедия рассмешила всю семью.
+фильм ужасов|Я боюсь смотреть этот фильм ужасов.
+мультфильм|Это мой любимый мультфильм из детства.
+документальный фильм|Мы посмотрели документальный фильм о китах.
+телесериал|В этом телесериале пять сезонов.
+серия|Я посмотрю ещё одну серию.
+сюжет|Сюжет было трудно понять.
+главный герой|У главного героя есть тайна.
+режиссёр|Режиссёр получил премию «Оскар».
+сценарий|Актёры учат сценарий.
+спецэффекты|Спецэффекты были потрясающими.
+субтитры|Я смотрю фильмы с русскими субтитрами.|Oglądam filmy z rosyjskimi napisami.
+публика|Публика аплодировала пять минут.
+сцена|Группа выходит на сцену.
+музыкальная группа|Я играю на гитаре в музыкальной группе.
+текст песни|Я выучил весь текст песни.|Nauczyłem się całego tekstu piosenki.
+барабаны|Сосед играет на барабанах по вечерам.
+скрипка|У скрипки четыре струны.
+выставка|Выставка открыта до воскресенья.
+картина|Эта картина стоит миллионы.
+скульптура|Скульптура стоит перед музеем.
+портрет|Художница рисует портрет своей дочери.
+рецензия|Я прочитал хорошую рецензию на эту книгу.
+рекомендовать|Я рекомендую этот фильм всем друзьям.|Polecam ten film wszystkim przyjaciołom.
+выйти на экраны|Новая часть должна выйти на экраны в мае.|Nowa część ma wejść na ekrany w maju.
+#
+прогноз погоды|По прогнозу погоды, завтра будет дождь.
+температура|Температура упала ниже нуля.
+гром|Мы услышали сильный гром.
+молния|Молния ударила в дерево.
+туман|Водитель ничего не видел в тумане.
+иней|Утром на траве был иней.
+град|Град повредил машины.
+волна жары|Волна жары длилась две недели.
+ледяной|На улице дует ледяной ветер!|Na dworze wieje lodowaty wiatr!
+влажный|Летом воздух здесь жаркий и влажный.
+засуха|Из-за засухи нет урожая.
+наводнение|Наводнение затопило всю деревню.
+землетрясение|Землетрясение длилось минуту.
+ураган|Ураган приближается к побережью.
+лавина|Лавина сошла ночью.
+извержение вулкана|Извержение вулкана было видно издалека.
+лесной пожар|Лесной пожар уничтожил сотни деревьев.
+стихийное бедствие|Наводнение — это стихийное бедствие.
+убежище|Мы нашли убежище в старой школе.
+жертва|Жертвам наводнения раздали одеяла.|Ofiarom powodzi rozdano koce.
+спасать|Пожарные спасают собаку из реки.|Strażacy ratują psa z rzeki.
+предупреждать|По радио предупреждают о грозе.|W radiu ostrzegają przed burzą.
+разрушить|Сильный ветер может разрушить крышу.
+выжить|Они узнали, как выжить в лесу.
+предсказывать|Землетрясения трудно предсказывать.|Trudno przewidywać trzęsienia ziemi.
+#
+бухгалтер|Мой папа — бухгалтер.
+программист|Программист пишет новую игру.
+стюардесса / стюард|Стюардесса показала нам наши места.
+фельдшер|Фельдшер приехал через пять минут.
+хирург|Хирург оперировал шесть часов.
+переводчик|Переводчик знает четыре языка.
+охранник|Охранник стоит у входа.
+модельер|Модельер показал новую коллекцию.
+работодатель|Мой работодатель дал мне выходной.
+сотрудник|У каждого сотрудника есть свой стол.
+коллега|Мой коллега сегодня болеет.
+зарплата|У неё довольно высокая зарплата.
+работа на полный рабочий день|Она ищет работу на полный рабочий день.
+работа на полставки|У студентов часто бывает работа на полставки.
+собеседование|Завтра у меня собеседование.
+подать заявку на работу|Я хочу подать заявку на работу в кафе.
+резюме|Пришлите нам своё резюме.
+опыт|У меня нет опыта в этой работе.
+навык|Умение готовить — полезный навык.
+хорошо оплачиваемый|Это хорошо оплачиваемая работа.
+сложный|Я ищу более сложную задачу.|Szukam bardziej wymagającego zadania.
+стрессовый|У полицейских стрессовая работа.|Policjanci mają stresującą pracę.
+приносящий удовлетворение|Помогать другим — занятие, приносящее удовлетворение.|Pomaganie innym to satysfakcjonujące zajęcie.
+работать сверхурочно|Маме иногда приходится работать сверхурочно.
+получить повышение|Он много работает, чтобы получить повышение.
+#
+спортсмен|Этот спортсмен тренируется каждый день.
+капитан|Капитан команды получил кубок.
+вратарь|Вратарь отбил пенальти.
+соперник|Мой соперник был быстрее.
+судья|Судья показал жёлтую карточку.
+болельщик|Каждый болельщик пел вместе с командой.
+турнир|В турнире играют восемь команд.
+чемпионат|Чемпионат пройдёт в Париже.
+корт|Теннисный корт находится за школой.
+каток|Зимой каток открыт до десяти часов.
+беговая дорожка|Мы тренируемся на новой беговой дорожке.
+фол|Это был явный фол.
+ничья|Счёт два — два, это ничья!|Wynik dwa do dwóch, to remis!
+победа|Эта победа — для наших болельщиков.
+поражение|После поражения команда грустила.
+травма|Он не играет из-за травмы.
+победить|Мы можем победить любую команду.
+соревноваться|В финале соревнуются десять спортсменов.
+тренироваться|Мы тренируемся три раза в неделю.
+начать заниматься|Я хочу начать заниматься теннисом.
+поддерживать форму|Я бегаю, чтобы поддерживать форму.
+побить рекорд|Она хочет побить рекорд.
+фехтование|Фехтование требует быстроты.
+гребля|Гребля тренирует всё тело.
+стрельба из лука|Стрельба из лука учит терпению.
+#
+полёт|Наш полёт длился три часа.
+вылет|Вылет в шесть часов утра.
+прилёт / приезд|Мы ждём прилёта бабушки.
+посадочный талон|Покажите, пожалуйста, посадочный талон.
+ручная кладь|Можно взять с собой только ручную кладь.
+таможенный контроль|На таможенном контроле открыли мой чемодан.
+задержанный|Рейс задержан на час.|Lot jest opóźniony o godzinę.
+отменить|Им пришлось отменить рейс из-за тумана.
+взлетать|Самолёт начинает взлетать.|Samolot zaczyna startować.
+приземляться|Через десять минут мы будем приземляться.|Za dziesięć minut będziemy lądować.
+билет туда и обратно|Купи билет туда и обратно, он дешевле.
+билет в один конец|Дайте, пожалуйста, билет в один конец до Лодзи.
+билетная касса|Билетная касса уже закрыта.
+пробка|Мы застряли в пробке.
+автострада|По автостраде мы доедем быстрее.
+автозаправка|Давай остановимся на автозаправке.
+круговой перекрёсток|На круговом перекрёстке поезжай прямо.
+место назначения|Наше место назначения — Греция.|Celem naszej podróży jest Grecja.
+проживание|В цену входит проживание.
+туристическое агентство|Туристическое агентство организовало для нас поездку.
+круиз|Бабушка и дедушка отправились в круиз.
+экипаж|Экипаж поприветствовал пассажиров.
+отправиться в путь|Нам нужно отправиться в путь на рассвете.
+заблудиться|Возьми карту, чтобы не заблудиться.
+заселиться|Мы можем заселиться после двух часов дня.
+#
+модный|Эти туфли сейчас очень модные.
+старомодный|Эта шляпа немного старомодная.
+подержанный|Я покупаю подержанную одежду.
+ручной работы|Это свитер ручной работы.
+марка|Какая это марка?
+хлопок|Эта футболка из хлопка.
+кожа|Эта сумочка из кожи.
+шерсть|Шерсть тёплая, но иногда колется.
+шёлк|Этот шарф из шёлка.
+однотонный|Мне больше нравятся однотонные футболки.
+в клетку|У папы есть рубашка в клетку.
+обтягивающий|Эти джинсы слишком обтягивающие.
+свободный|Я люблю свободную одежду.
+примерочная|Примерочная находится слева.
+подходить по размеру|Эти брюки не подходят мне по размеру, они слишком маленькие.
+быть к лицу|Мне к лицу эта причёска?
+выгодная покупка|Эта куртка — действительно выгодная покупка!
+специальное предложение|На клубнику сегодня специальное предложение.|Na truskawki jest dziś oferta specjalna.
+подарочная карта|Я получила подарочную карту книжного магазина.
+доставка|Доставка бесплатная.
+возврат денег|Я хотел бы оформить возврат денег.
+обменивать|В этом магазине можно обменивать одежду.|W tym sklepie można wymieniać ubrania.
+жаловаться|Этот клиент любит жаловаться.|Ten klient lubi narzekać.
+позволить себе|Я не могу позволить себе этот телефон.
+тратить деньги впустую|Перестань тратить деньги впустую!|Przestań marnować pieniądze!`, `недвижимость|Они инвестируют в недвижимость.
+ипотека|Мы выплачиваем ипотеку.
+аренда|Аренда в этом городе очень дорогая.|Wynajem w tym mieście jest bardzo drogi.
+меблированный|Мы ищем меблированную квартиру.
+жилец|Новый жилец въезжает завтра.
+арендная плата|Ежемесячная арендная плата включает коммунальные услуги.
+залог|Хозяин потребовал залог за два месяца.
+договор аренды|Подпиши договор аренды перед заселением.
+выселение|Суд вынес решение о выселении.
+риелтор|Мы нашли эту квартиру через риелтора.
+хозяин квартиры|Хозяин квартиры повысил арендную плату.
+сосед по квартире|Мой сосед по квартире отлично готовит.
+счета за квартиру|Счета за квартиру становятся всё выше.
+центральное отопление|В старом доме не было центрального отопления.
+кондиционер|Летом кондиционер очень полезен.
+электричество|После грозы не было электричества.
+ремонтировать|Летом мы будем ремонтировать ванную.|Latem będziemy remontować łazienkę.
+въехать|Когда мы можем въехать?
+съехать|Моя сестра хочет съехать от родителей.|Moja siostra chce się wyprowadzić od rodziców.
+однокомнатная квартира|Она сняла маленькую однокомнатную квартиру.
+район|Это очень безопасный район.
+городской|Мне нравится городской образ жизни.
+сельский|В сельской местности мало автобусов.
+переполненный|Утром метро переполнено.
+оживлённый|Мы живём в оживлённом районе.
+#
+приём|Приём в лицей начинается в мае.
+лицей|Я хочу поступить в хороший лицей.
+техникум|Мой брат учится в техникуме.|Mój brat uczy się w technikum.
+экзамен на аттестат зрелости|До экзамена на аттестат зрелости осталось два года.
+аттестат зрелости|В аттестате зрелости стоят оценки.
+степень|Она получила степень доктора.
+профильный предмет|Русский язык — мой профильный предмет.|Rosyjski to mój przedmiot rozszerzony.
+образование|У моей мамы высшее образование.
+выпускник|Я выпускник этой школы.
+заявление|Я подал заявление в лицей.
+начальная школа|Мой младший брат ходит в начальную школу.|Mój młodszy brat chodzi do szkoły podstawowej.
+школа-интернат|Это школа-интернат, ученики ездят домой на выходные.|To szkoła z internatem, uczniowie jeżdżą do domu na weekend.
+письменный экзамен|Письменный экзамен длится девяносто минут.
+устный экзамен|Я боюсь устного экзамена.
+внеклассные занятия|Наша школа предлагает много внеклассных занятий.
+занятия с репетитором|Я хожу на занятия с репетитором по математике.
+лекция|Лекция о космосе была увлекательной.
+университет|Мой брат учится в университете.
+сделать перерыв на год|Перед учёбой в университете я хочу сделать перерыв на год.
+сосредоточиться|Я не могу сосредоточиться, когда шумно.
+запомнить|Как запомнить столько слов?
+улучшить|Я хочу улучшить свой русский.|Chcę poprawić swój rosyjski.
+достичь|Ты можешь достичь своей цели.
+крайний срок|Крайний срок — пятница.
+делать успехи|Ты каждый день делаешь успехи.
+#
+верный|Собака — самый верный друг.
+надёжный|Кася всегда держит слово. Она надёжная.
+заслуживающий доверия|Мы ищем человека, заслуживающего доверия.
+открытый|Путешествия учат нас быть открытыми.
+общительный|Я общительная и люблю вечеринки.
+лёгкий в общении|Наш тренер лёгкий в общении.
+капризный|Подростки бывают капризными.
+властный|Моя старшая сестра властная.
+высокомерный|Он высокомерный и никого не слушает.
+нечестный|Обман — это нечестный поступок.|Oszustwo to nieuczciwy czyn.
+тактичный|Будь тактичным и сделай музыку тише.
+доверять|Я доверяю своей лучшей подруге.
+уважать|Мы должны уважать пожилых людей.
+поддерживать|Родители всегда меня поддерживают.
+хорошо ладить с|Я стараюсь хорошо ладить с братом.|Staram się dobrze dogadywać z bratem.
+поссориться с|Я боюсь поссориться с лучшим другом.|Boję się pokłócić z najlepszym przyjacielem.
+расстаться с|Она решила расстаться со своим парнем.
+иметь много общего|У нас много общего.
+брать пример с|Тебе стоит брать пример с сестры.|Warto, żebyś brał przykład z siostry.
+подвести|Я не хочу никого из вас подвести.
+сохранить тайну|Ты сможешь сохранить тайну?
+извиняться|Не нужно извиняться, всё в порядке.|Nie musisz przepraszać, wszystko w porządku.
+простить|Пожалуйста, прости меня!
+сплетничать|Я не люблю сплетничать о других.
+давление сверстников|Давление сверстников может быть очень сильным.
+#
+симптом|Кашель — типичный симптом гриппа.
+инфекция|Это всего лишь лёгкая инфекция.
+болезнь|Учёные изучают эту болезнь.
+лечение|Лечение длилось несколько месяцев.
+операция|Операция прошла успешно.
+рецепт|Врач выписал мне рецепт.
+обезболивающее|Прими обезболивающее и отдохни.
+антибиотик|Антибиотик не действует на вирусы.
+прививка|Прививка защищает от болезни.
+выздоравливать|Она уже начинает выздоравливать.|Ona już zaczyna wracać do zdrowia.
+упасть в обморок|В жару можно упасть в обморок.
+экстренный случай|В экстренном случае звони по номеру 112.
+пищевое отравление|У него было пищевое отравление после мороженого.
+сердце|Моё сердце быстро бьётся.
+лёгкие|Курение разрушает лёгкие.
+мозг|Мозгу нужен сон.
+мышца|Я потянул мышцу во время бега.
+кость|Самая длинная кость находится в ноге.
+сбалансированное питание|Сбалансированное питание — основа здоровья.
+похудеть|Дедушке нужно немного похудеть.
+набрать вес|От фастфуда легко набрать вес.
+зависимость|Зависимость от телефона — серьёзная проблема.
+психическое здоровье|Заботься о своём психическом здоровье.
+вредный|Сигареты вредны для здоровья.
+высыпаться|Подростки часто не высыпаются.
+#
+научные исследования|Они проводят научные исследования сна.
+открытие|Это открытие изменило медицину.
+изобретение|Колесо — гениальное изобретение.
+лаборатория|В лаборатории нужно носить защитные очки.
+доказательство|Этому нет никаких доказательств.
+теория|Это интересная теория, но никто её не проверил.
+клетка|Под микроскопом видна клетка.
+гравитация|На Луне гравитация слабее.
+космос|Я мечтаю о полёте в космос.
+спутник|Спутник вращается вокруг Земли.
+космический корабль|Космический корабль долетел до Марса.
+искусственный интеллект|Искусственный интеллект умеет переводить тексты.
+программное обеспечение|Это программное обеспечение бесплатное.
+обновление|Установи последнее обновление.
+персональные данные|Не сообщай незнакомым людям свои персональные данные.
+поисковая система|Введи это в поисковую систему.
+прорыв|Это настоящий прорыв в науке.
+разработать|Компания хочет разработать новое приложение.
+доказать|Ты можешь это доказать?
+запустить|В мае они хотят запустить новую ракету.
+измерять|Мы измеряем температуру каждый час.
+наблюдать|Учёные наблюдают за поведением животных.
+соединить|Этот кабель нужен, чтобы соединить компьютер с принтером.|Ten kabel jest potrzebny, żeby połączyć komputer z drukarką.
+зависнуть|Если открыть слишком много программ, компьютер может зависнуть.
+неисправный|Лифт опять неисправен.
+#
+окружающая среда|Мы должны заботиться об окружающей среде.
+загрязнение|Загрязнение воздуха вредит здоровью.
+изменение климата|Изменение климата касается всех нас.
+глобальное потепление|Из-за глобального потепления тают ледники.|Przez globalne ocieplenie topnieją lodowce.
+парниковые газы|Машины выделяют парниковые газы.
+выхлопные газы|В центре пахнет выхлопными газами.
+мусор|Не оставляй мусор в лесу.
+отходы|Завод сбрасывает отходы в реку.
+перерабатывать|Мы перерабатываем стекло и бумагу.
+использовать повторно|Эту сумку можно использовать повторно.
+сокращать|Нужно сокращать использование пластика.|Trzeba ograniczać zużycie plastiku.
+сортировать мусор|Дома мы всегда сортируем мусор.
+выбрасывать|Не выбрасывай еду!
+возобновляемая энергия|Возобновляемая энергия — это чистая энергия.
+солнечная панель|У нас на крыше солнечная панель.
+ветряная турбина|Эта ветряная турбина даёт электричество всей деревне.
+уголь|Уголь загрязняет воздух.|Węgiel zanieczyszcza powietrze.
+тропический лес|Тропический лес — дом для миллионов животных.
+вырубка лесов|Вырубка лесов уничтожает природу.
+вид|Этот вид живёт только в Африке.
+вымерший|Динозавры — вымершие животные.|Dinozaury to wymarłe zwierzęta.
+национальный парк|В национальном парке нельзя разводить огонь.
+дикая природа|На фотографиях — дикая природа Польши.
+защищать|Мы должны защищать пчёл.
+углеродный след|Езда на велосипеде уменьшает твой углеродный след.
+#
+общество|Мы живём в современном обществе.
+гражданин|У каждого гражданина есть свои права.
+правительство|Правительство объявило о новых правилах.
+выборы|Выборы состоятся в воскресенье.
+голосовать|В Польше можно голосовать с восемнадцати лет.
+закон|Закон одинаков для всех.
+преступление|Кража — это преступление.
+вор|Вор убежал через окно.
+взломщик|Взломщик проник в дом ночью.
+красть|Красть чужие вещи нельзя.|Nie wolno kraść cudzych rzeczy.
+арестовать|Полиция хочет арестовать этого человека.
+свидетель|Свидетель описал вора.
+судья|Судья выслушала обе стороны.
+тюрьма|Он провёл два года в тюрьме.
+штраф|Она получила штраф за превышение скорости.
+бедность|Многие люди в мире живут в бедности.
+безработица|Безработица в этом городе низкая.
+бездомный|Мы собираем одеяла для бездомных людей.
+благотворительная организация|Эта благотворительная организация помогает детям.
+волонтёр|Я волонтёр в приюте для животных.
+пожертвовать|Я хочу пожертвовать игрушки больнице.
+кампания|Кампания против насилия начинается завтра.
+равные права|Женщины боролись за равные права.
+дискриминация|Дискриминация противозаконна.
+мир|Мы все хотим мира на Земле.
+#
+новости|Родители смотрят новости в семь часов вечера.
+заголовок|Этот заголовок привлекает внимание.
+статья|Я написал статью для школьной газеты.
+редактор|Редактор исправил мой текст.
+интервью|Актриса дала интервью.
+канал|На этом канале идут передачи о природе.
+транслировать|Матч будут транслировать по телевизору.
+в прямом эфире|Мы смотрим концерт в прямом эфире.
+реклама|Эта реклама повсюду!
+телезритель|Каждый телезритель может проголосовать.
+источник|Всегда проверяй источник информации.
+фейковые новости|В интернете много фейковых новостей.
+социальные сети|Я провожу слишком много времени в социальных сетях.
+подписчик|Каждый подписчик получит фотографию моего кота!
+инфлюенсер|Известный инфлюенсер посоветовал эту книгу.
+знаменитость|На вечеринке была знаменитость.
+роман|Это её первый роман.
+автор|Кто автор этого стихотворения?
+стихотворение|Я выучила это стихотворение наизусть.
+биография|Я читаю биографию Марии Склодовской-Кюри.
+бестселлер|Эта книга быстро стала бестселлером.
+выступление|После выступления им подарили цветы.
+репетиция|Репетиция начинается в четыре часа.
+пейзаж|Этот пейзаж написал Моне.
+шедевр|Эта картина — шедевр.`],
+  es: [`la casa|Esta es mi casa.
+la cocina|Mamá está en la cocina.
+la habitación|Tengo mi propia habitación.
+la cama|Mi cama es blanda.
+la ventana|Mira la ventana.
+la puerta|Cierra la puerta, por favor.
+la mesa|El libro está en la mesa.
+la silla|Siéntate en la silla.
+la lámpara|Enciende la lámpara.
+el suelo|El suelo está frío.
+el baño|El baño es pequeño.
+el dormitorio|Este es mi dormitorio.
+la pared|La pared es blanca.
+el tejado|El pájaro está en el tejado.
+el estante|El osito está en el estante.
+el armario|Las tazas están en el armario.
+el reloj|¡Mira el reloj!
+la llave|Esta es la llave de casa.
+la caja|¿Qué hay en la caja?
+el teléfono|El teléfono está en la mesa.
+#
+el colegio|Voy al colegio.
+la clase|Estamos en clase.
+la pizarra|El profesor escribe en la pizarra.
+el libro|Abre el libro.
+el cuaderno|Este es mi cuaderno.
+el lápiz|Tengo un lápiz nuevo.
+el bolígrafo|Escribe con el bolígrafo.
+la goma|¿Dónde está mi goma?
+la mochila|Mi mochila pesa mucho.
+el estuche|El estuche está en la mochila.
+la regla|Tengo una regla larga.
+las tijeras|Coge las tijeras.
+el pegamento|¿Dónde está el pegamento?
+el sacapuntas|Este es mi sacapuntas.
+el papel|Necesito una hoja de papel.
+las pinturas|Tengo pinturas nuevas.
+el dibujo|Este es un dibujo bonito.
+dibujar|Me gusta dibujar gatos.
+colorear|Colorea este dibujo.
+la bolsa|Mi bolsa es azul.
+#
+rojo|La manzana es roja.
+azul|Mi bicicleta es azul.
+verde|La rana es verde.
+amarillo|El sol es amarillo.
+naranja|La zanahoria es naranja.
+rosa|El cerdito es rosa.
+morado|Me gusta el color morado.
+marrón|Mi osito es marrón.
+negro|Este gato es negro.
+blanco|La leche es blanca.
+uno|Cuenta conmigo: uno, dos, tres.|Policz ze mną: jeden, dwa, trzy.
+dos|Tengo dos manos.
+tres|Veo tres pájaros.
+cuatro|La mesa tiene cuatro patas.
+cinco|Tengo cinco lápices de colores.
+seis|Tengo seis años.
+siete|La semana tiene siete días.
+ocho|La araña tiene ocho patas.
+nueve|En la caja hay nueve pelotas.
+diez|Tengo diez dedos.
+#
+la mamá|Esta es mi mamá.
+el papá|Mi papá es alto.
+la hermana|Mi hermana tiene cinco años.
+el hermano|Tengo un hermano.
+la abuela|Quiero mucho a mi abuela.|Bardzo kocham swoją babcię.
+el abuelo|El abuelo está en el jardín.
+la tía|Mi tía se llama Ewa.
+el tío|Mi tío tiene un coche rojo.
+el primo|Juego con mi primo.
+el bebé|El bebé está durmiendo.
+la familia|Esta es mi familia.
+el niño|Este niño tiene un perro.
+la niña|A la niña le gusta el helado.
+el nombre|Escribe aquí tu nombre.|Napisz tutaj swoje imię.
+el cumpleaños|¡Hoy es mi cumpleaños!
+el regalo|Este regalo es para ti.
+alegre|Hoy estoy alegre.
+triste|¿Por qué estás triste?
+querer|¡Te voy a querer siempre, mamá!|Zawsze będę cię kochać, mamo!
+abrazar|Me gusta abrazar a mi osito.|Lubię przytulać swojego misia.
+#
+el perro|Mi perro es grande.
+el gato|El gato está en la silla.
+el ratón|Al ratón le gusta el queso.
+el conejo|El conejo tiene las orejas largas.
+el pez|El pez sabe nadar.
+el pájaro|El pájaro sabe volar.
+el loro|Este loro es verde.
+la serpiente|La serpiente es larga.
+la rana|La rana sabe saltar.
+el mono|El mono come un plátano.
+el león|El león es fuerte.
+el elefante|El elefante es muy grande.
+la jirafa|La jirafa tiene el cuello largo.
+la cebra|La cebra es blanca y negra.
+el cocodrilo|El cocodrilo tiene los dientes grandes.
+el hipopótamo|El hipopótamo está en el agua.
+la araña|La araña está en la pared.
+la mariposa|Esta mariposa es preciosa.
+el caracol|El caracol es lento.
+la tortuga|La tortuga come lechuga.
+#
+la manzana|Me gustan las manzanas.
+el plátano|El plátano es amarillo.
+la pera|Una pera, por favor.
+la cereza|La cereza es pequeña y roja.
+la fresa|Esta fresa está dulce.
+el limón|El limón es ácido.
+las uvas|Me gustan las uvas verdes.
+el tomate|El tomate es rojo.
+la zanahoria|El conejo come una zanahoria.
+la patata|Esta es una patata grande.
+la leche|Bebo leche.
+el zumo|Un zumo de manzana, por favor.
+el agua|El agua está fría.
+el queso|Me gusta el queso.
+el huevo|Desayuno un huevo.
+el jamón|No me gusta el jamón.
+el pan|Compramos pan fresco.
+la tarta|Esta tarta está riquísima.
+el helado|En verano como helado.
+el chocolate|El chocolate es dulce.
+#
+el juguete|Este es mi juguete favorito.
+la pelota|¡Coge la pelota!
+la muñeca|La muñeca tiene un vestido azul.
+el osito de peluche|Duermo con mi osito de peluche.
+el coche|Mi coche es rápido.
+la bicicleta|Tengo una bicicleta nueva.
+el patinete|Monto en patinete en el parque.
+el monopatín|Este es el monopatín de mi hermano.
+la cometa|Mi cometa vuela alto.
+el robot|El robot sabe caminar.
+el tren|Juego con mi tren.
+el puzle|Este puzle es fácil.
+el juego de mesa|¡Vamos a jugar a un juego de mesa!
+el globo|Tengo un globo rojo.
+los bloques|Construyo una torre con bloques.
+correr|Sé correr rápido.
+saltar|¡Salta alto!
+bailar|Nos gusta bailar.
+cantar|Sé cantar esta canción.
+jugar|¡Ven a jugar conmigo!
+#
+la cabeza|Tócate la cabeza.
+el pelo|Tengo el pelo corto.
+la cara|Lávate la cara.
+el ojo|Cierra un ojo.
+la oreja|Esta es mi oreja.
+la nariz|El payaso tiene la nariz roja.
+la boca|Abre la boca.
+los dientes|Me lavo los dientes.
+el cuello|El cisne tiene el cuello largo.
+el brazo|Levanta el brazo.
+la mano|Enséñame la mano.
+el dedo|Este es mi dedo.
+la barriga|Tengo la barriga llena.
+la pierna|Levanta una pierna.|Podnieś jedną nogę.
+la rodilla|Me duele la rodilla.
+el pie|Mi pie es pequeño.
+el dedo del pie|Tócate el dedo del pie.
+ver|Los ojos son para ver.|Oczy są po to, żeby widzieć.
+oír|¿Puedes oír al pájaro?|Czy słyszysz ptaka?
+tocar|Eso no se puede tocar.|Tego nie wolno dotykać.`, `grande|Tenemos una casa grande.
+pequeño|Su habitación es pequeña.
+nuevo|Este es nuestro sofá nuevo.
+viejo|Esta mesa es muy vieja.
+limpio|Hoy mi habitación está limpia.
+sucio|El suelo está sucio.
+cálido|La cocina es un lugar cálido.|Kuchnia to ciepłe miejsce.
+frío|Esta habitación es fría en invierno.
+luminoso|El salón es luminoso.
+oscuro|El baño está oscuro.
+alto|Este edificio es alto.
+blando|Mi almohada es blanda.
+duro|Esta silla es dura.
+ruidoso|Nuestra calle es ruidosa.
+silencioso|Por la noche la casa está silenciosa.
+bonito|Tienes un jardín bonito.
+feo|Este sillón es feo.|Ten fotel jest brzydki.
+vacío|Esta caja está vacía.
+lleno|La cesta está llena.
+colorido|Mi habitación es muy colorida.|Mój pokój jest bardzo kolorowy.
+#
+el profesor|Nuestro profesor es amable.
+el alumno|Soy alumno de segundo.
+el amigo|Este es mi amigo Jan.
+la amiga|Esta es mi amiga Ania.
+la clase|La clase empieza a las ocho.
+el timbre|Suena el timbre.
+el campo de deportes|Jugamos al fútbol en el campo de deportes.
+el pupitre|Estoy sentado en mi pupitre.
+la silla|Esta es mi silla.
+el lápiz de color|Necesito un lápiz de color rojo.|Potrzebuję czerwonej kredki.
+el lunes|El lunes tenemos español.|W poniedziałek mamy hiszpański.
+el martes|El martes tenemos música.
+el miércoles|El miércoles voy a la piscina.
+el jueves|Hoy es jueves.
+el viernes|¡Me gustan los viernes!|Lubię piątki!
+el sábado|El sábado no hay colegio.
+el domingo|El domingo visito a mi abuela.
+hoy|Hoy estoy en el colegio.
+mañana|¡Hasta mañana!
+la semana|La semana tiene siete días.
+#
+el abrigo|En invierno llevo un abrigo.
+la chaqueta|Mi chaqueta es azul.
+el jersey|Este jersey abriga mucho.|Ten sweter jest bardzo ciepły.
+la camiseta|Tengo una camiseta blanca.
+la camisa|Papá tiene una camisa nueva.
+los pantalones|Estos pantalones son demasiado largos.
+los pantalones cortos|En verano llevo pantalones cortos.
+la falda|Su falda es rosa.
+el vestido|Este es un vestido precioso.
+los zapatos|¿Dónde están mis zapatos?
+las botas|Ponte las botas, está nevando.
+los calcetines|Mis calcetines son rojos.
+el sombrero|La abuela tiene un sombrero grande.
+la gorra|Llevo una gorra cuando hace sol.|Noszę czapkę z daszkiem, gdy świeci słońce.
+la bufanda|Mi bufanda es larga.
+los guantes|Tengo frío en las manos. Necesito guantes.
+el pijama|Duermo en pijama.
+la sudadera con capucha|Mi sudadera con capucha es gris.
+llevar|Me gusta llevar vestidos.
+ponerse|Hace frío. Hay que ponerse la chaqueta.|Jest zimno. Trzeba założyć kurtkę.
+#
+la primavera|En primavera veo flores.
+el verano|El verano es caluroso.
+el otoño|En otoño las hojas son marrones.
+el invierno|En invierno hacemos un muñeco de nieve.
+el sol|El sol brilla.
+la lluvia|No me gusta la lluvia.
+la nieve|La nieve es blanca.
+el viento|Hoy el viento es fuerte.
+la nube|Esta nube parece un perro.
+el arcoíris|¡Mira, un arcoíris!
+la tormenta|A mi perro le da miedo la tormenta.
+soleado|Hoy es un día soleado.
+lluvioso|Es un lunes lluvioso.
+nevado|En invierno las montañas están nevadas.
+ventoso|Es un día ventoso. ¡Vamos a volar una cometa!|To wietrzny dzień. Puśćmy latawiec!
+nublado|El día está nublado.
+caluroso|Hoy es un día muy caluroso.|Dzisiaj jest bardzo gorący dzień.
+el paraguas|¡Coge el paraguas!
+el muñeco de nieve|Nuestro muñeco de nieve tiene una nariz de zanahoria.
+el tiempo|¿Qué tiempo hace hoy?
+#
+la granja|Mi tío tiene una granja.
+el granjero|El granjero da de comer a los animales.
+la vaca|La vaca nos da leche.
+el caballo|Sé montar a caballo.
+el cerdo|El cerdo está en el barro.
+la oveja|La oveja tiene la lana blanca.
+la cabra|La cabra come hierba.
+la gallina|La gallina tiene tres huevos.
+el pato|El pato nada en el estanque.
+la oca|Esta oca es ruidosa.
+el pollito|El pollito es amarillo.
+el cordero|El cordero es muy pequeño.
+el cachorro|Al cachorro le gusta jugar.
+el gatito|El gatito está durmiendo.
+el tractor|El tractor es rojo.
+el granero|El gato vive en el granero.
+el campo|Los caballos están en el campo.
+la hierba|La hierba es verde.
+el árbol|Debajo del árbol hay un perro.
+dar de comer|Me gusta dar de comer a las gallinas.|Lubię karmić kury.
+#
+el desayuno|Tomo el desayuno a las siete.
+el almuerzo|Tengo el almuerzo en la mochila.
+la comida|¡La comida está lista!
+la sopa|Esta sopa está caliente.
+la ensalada|Me gusta la ensalada con tomate.
+la pasta|La pasta es mi plato favorito.
+el arroz|Comemos pollo con arroz.
+la pizza|¿Te gusta la pizza?
+el bocadillo|Un bocadillo de queso, por favor.
+el pollo|Para comer hay pollo.
+las patatas fritas|Las patatas fritas no son sanas.
+la salchicha|A mi perro le gustan las salchichas.|Mój pies lubi kiełbaski.
+el yogur|Como yogur con fresas.
+la galleta|¿Puedo comer una galleta?
+el té|La abuela bebe té.
+la miel|A los osos les gusta la miel.
+la mantequilla|Me gusta el pan con mantequilla.
+el pepino|El pepino es verde.
+tener hambre|Tengo hambre. ¿Qué hay para comer?
+tener sed|Tengo sed. Agua, por favor.
+#
+el dolor de cabeza|Mamá tiene dolor de cabeza.
+el dolor de muelas|Tengo dolor de muelas.
+el dolor de barriga|He comido demasiado y tengo dolor de barriga.
+el dolor de oído|Mi hermano tiene dolor de oído.
+el dolor de garganta|Tengo dolor de garganta y no puedo cantar.
+la tos|Ania tiene tos.
+el catarro|Tengo catarro. Dame un pañuelo.
+la tirita|Tengo una tirita en la rodilla.
+la medicina|Esta medicina es amarga.
+enfermo|Estoy enfermo y me quedo en casa.
+cansado|Papá está cansado después del trabajo.
+tener sueño|Tengo sueño. ¡Buenas noches!
+enfadado|¿Por qué estás enfadado?
+aburrido|Estoy aburrido. ¡Vamos a jugar a algo!
+emocionado|Mañana voy al zoo. ¡Estoy emocionada!
+asustado|El gatito está asustado.
+descansar|Siéntate y descansa.
+dormir|Los niños necesitan dormir mucho.|Dzieci muszą dużo spać.
+lavarse las manos|Hay que lavarse las manos antes de comer.|Trzeba umyć ręce przed jedzeniem.
+sonreír|¡Vamos a sonreír para la foto!|Uśmiechnijmy się do zdjęcia!
+#
+la ciudad|Varsovia es una ciudad grande.
+la calle|Vivo en esta calle.
+el parque|¡Vamos al parque!
+el zoo|En el zoo hay leones y monos.
+la tienda|La tienda está abierta.
+el cine|El sábado vamos al cine.
+el museo|En el museo hay dinosaurios.
+la piscina|La piscina está al lado del colegio.
+el parque de atracciones|¡Me encanta el parque de atracciones!
+la cafetería|Comemos helado en la cafetería.
+el autobús|Voy al colegio en autobús.
+la parada de autobús|Espero en la parada de autobús.
+el taxi|Este taxi es amarillo.
+el puente|Por debajo del puente pasa un río.
+el semáforo|Párate en el semáforo.
+la izquierda|Mira a la izquierda.
+la derecha|Ahora mira a la derecha.
+parar|¡Para! El semáforo está en rojo.
+cruzar la calle|Podemos cruzar la calle.
+ir a pie|Me gusta ir a pie al colegio.|Lubię chodzić do szkoły pieszo.`, `la nevera|En la nevera hay leche.
+el televisor|El televisor está en el salón.
+el sofá|Siéntate en el sofá.
+la alfombra|La alfombra es suave.
+el armario|Mi ropa está en el armario.
+la cocina|¡Cuidado! La cocina está caliente.|Uważaj! Kuchenka jest gorąca.
+el lavavajillas|Pon los platos en el lavavajillas.
+la lavadora|La lavadora es nueva.
+el microondas|Calienta la sopa en el microondas.
+el fregadero|Lava las tazas en el fregadero.
+la almohada|Necesito otra almohada.
+la manta|Esta manta abriga mucho.
+el espejo|Mírate en el espejo.
+la ducha|La ducha está en el baño.
+la bañera|En la bañera hay un pato de goma.
+la toalla|Mi toalla está mojada.
+las cortinas|Abre las cortinas, ya es de día.|Otwórz zasłony, jest już dzień.
+el hervidor|En el hervidor hay agua caliente.
+el cubo de la basura|Tíralo al cubo de la basura.
+la estantería|En la estantería hay cien libros.
+#
+las matemáticas|Me gustan las matemáticas.
+el inglés|Estoy aprendiendo inglés.
+el polaco|El polaco es mi asignatura favorita.
+las ciencias naturales|En ciencias naturales estudiamos las plantas.
+la plástica|En plástica pintamos cuadros.
+la música|En clase de música cantamos canciones.
+la educación física|En educación física jugamos a la pelota.
+la informática|En informática usamos ordenadores.
+la religión|Tenemos religión una vez a la semana.
+la historia|La historia es interesante.
+el horario|Mira tu horario.
+favorito|El español es mi asignatura favorita.|Hiszpański to mój ulubiony przedmiot.
+la palabra|¿Qué significa esta palabra?
+la frase|Escribe una frase.
+la pregunta|Tengo una pregunta.
+el cuento|Este cuento es divertido.
+el diccionario|Búscalo en el diccionario.
+contar|Sé contar hasta cien.
+el mapa|Enséñame Polonia en el mapa.
+el gimnasio|Jugamos al baloncesto en el gimnasio.
+#
+despertarse|Hay que despertarse a las siete.|Trzeba się obudzić o siódmej.
+levantarse|El domingo me levanto tarde.
+vestirse|Mi hermano sabe vestirse solo.|Mój brat umie sam się ubrać.
+lavarse los dientes|Hay que lavarse los dientes dos veces al día.|Trzeba myć zęby dwa razy dziennie.
+peinarse|Mamá quiere peinarse delante del espejo.|Mama chce uczesać włosy przed lustrem.
+desayunar|Desayunamos en la cocina.
+ir al colegio|Tengo que ir al colegio a las ocho.|Muszę iść do szkoły o ósmej.
+volver a casa|Quiero volver a casa a las dos.|Chcę wrócić do domu o drugiej.
+comer|Nos gusta comer juntos a las dos.|Lubimy jeść razem obiad o drugiej.
+ordenar mi habitación|El sábado tengo que ordenar mi habitación.|W sobotę muszę posprzątać swój pokój.
+pasear al perro|Me gusta pasear al perro después del colegio.|Lubię wyprowadzać psa po szkole.
+ducharse|Papá prefiere ducharse por la noche.|Tata woli brać prysznic wieczorem.
+acostarse|Los niños tienen que acostarse a las nueve.|Dzieci muszą iść spać o dziewiątej.
+la mañana|Por la mañana tomo cacao.
+la tarde|Por la tarde juego al fútbol.
+el anochecer|Al anochecer leo un libro.
+la noche|Los búhos no duermen por la noche.
+temprano|Mi abuelo se levanta temprano.
+tarde|Es tarde. ¡Vete a la cama!
+la hora|¡Es la hora de comer!
+#
+el trabajo|A mi madre le gusta su trabajo.
+el médico|El médico ayuda a los enfermos.
+la enfermera|La enfermera trabaja en un hospital.
+el dentista|El dentista me mira los dientes.
+el policía|El policía nos indica el camino.
+el bombero|El bombero es muy valiente.
+el veterinario|El veterinario cura a mi gato.
+el cocinero|Mi tío es cocinero.
+el dependiente|El dependiente es muy amable.
+el peluquero|El peluquero me corta el pelo.
+el conductor|El conductor del autobús dice: «Buenos días».
+el piloto|El piloto está en el avión.|Pilot jest w samolocie.
+el mecánico|El mecánico arregla nuestro coche.
+el cartero|El cartero tiene una carta para ti.
+el cantante|Mi cantante favorito es de Polonia.
+el actor|Este actor sale en películas.
+el albañil|El albañil construye una casa.
+el hospital|El hospital es grande y blanco.
+el uniforme|Los policías llevan uniforme.
+ayudar|Me gusta ayudar a la gente.
+#
+el tigre|El tigre tiene rayas.
+el oso|El oso duerme en invierno.
+el lobo|El lobo vive en el bosque.
+el zorro|El zorro es astuto.
+el ciervo|El ciervo corre rápido.
+el erizo|El erizo tiene púas.
+el gorila|El gorila come fruta y hojas.
+el canguro|El canguro salta muy lejos.
+el pingüino|El pingüino no sabe volar.
+la foca|La foca come peces.
+el tiburón|El tiburón tiene los dientes afilados.
+la ballena|La ballena es más grande que el elefante.
+el delfín|El delfín es muy inteligente.
+el pulpo|El pulpo tiene ocho brazos.
+el cangrejo|El cangrejo camina de lado.
+la medusa|¡No toques la medusa!
+la estrella de mar|En la arena hay una estrella de mar.
+la selva|Los loros viven en la selva.
+el desierto|En el desierto hay poca agua.
+el océano|El océano es profundo.
+#
+las vacaciones|Estoy de vacaciones junto al mar.
+la playa|Jugamos en la playa.
+el mar|Hoy el mar está tranquilo.
+la arena|La arena está caliente.
+el castillo de arena|¡Vamos a hacer un castillo de arena!
+la concha|Tengo una concha de la playa.
+la ola|¡Esta ola es enorme!
+las gafas de sol|En verano llevo gafas de sol.
+la crema solar|No olvides la crema solar.
+el bañador|Mi bañador está mojado.
+la montaña|En la cima de la montaña hay nieve.
+el lago|Vamos en barca por el lago.
+el río|En este río hay peces.
+el bosque|En el bosque crecen setas.
+la tienda de campaña|Dormimos en una tienda de campaña.
+la hoguera|Cantamos canciones junto a la hoguera.
+el picnic|¡Vamos a hacer un picnic en el parque!
+la postal|Escribo una postal a mi abuela.
+la maleta|Mi maleta pesa mucho.
+la barca|Esta barca es blanca.
+#
+el hobby|¿Cuál es tu hobby?
+el fútbol|Juego al fútbol con mis amigos.
+el baloncesto|El baloncesto es mi deporte favorito.
+el voleibol|Jugamos al voleibol en la playa.
+el tenis|Mi hermana juega bien al tenis.
+el tenis de mesa|¡Vamos a jugar al tenis de mesa!
+el bádminton|Jugamos al bádminton en el jardín.
+la natación|La natación es buena para la salud.
+el esquí|El esquí es muy divertido.
+el patinaje sobre hielo|En invierno practico patinaje sobre hielo.|Zimą jeżdżę na łyżwach.
+el patinaje en línea|Me gusta el patinaje en línea.|Lubię jazdę na rolkach.
+el kárate|Mi hermano practica kárate.
+la gimnasia|La gimnasia es difícil.
+el ajedrez|Juego al ajedrez con mi abuelo.
+el equipo|Estoy en el equipo del colegio.
+el partido|El partido empieza a las cinco.
+ganar|Queremos ganar este partido.
+dar una patada|Quiero dar una patada a la pelota.|Chcę kopnąć piłkę.
+lanzar|Lanza la pelota a la canasta.
+atrapar|Puedo atrapar la pelota con una mano.
+#
+el ordenador|Mi ordenador es lento.
+el portátil|Papá trabaja con el portátil.
+la tableta / la tablet|Veo dibujos animados en la tableta.
+el móvil|Mi móvil está en la bolsa.
+la pantalla|La pantalla es grande y luminosa.
+el teclado|El teclado tiene muchas letras.
+los auriculares|Escucho música con los auriculares.
+la impresora|En la impresora no hay papel.
+la cámara de fotos|Mi cámara de fotos es un regalo de papá.|Mój aparat fotograficzny to prezent od taty.
+el altavoz|Este altavoz suena muy fuerte.
+la pila|Necesito una pila nueva.
+el videojuego|Este es mi videojuego favorito.
+la página web|Aprendo en esta página web.
+el mensaje|Tengo un mensaje de Ola.
+la foto|¡Vamos a hacer una foto!
+el vídeo|Estamos viendo un vídeo divertido sobre gatos.
+la contraseña|No le digas a nadie tu contraseña.
+hacer clic|Tienes que hacer clic aquí.|Musisz kliknąć tutaj.
+encender|¿Puedes encender el ordenador?|Czy możesz włączyć komputer?
+apagar|Apaga la tableta y vete a la cama.`, `limpiar|Limpio mi habitación todos los sábados.
+cocinar|Mamá empieza a cocinar a las seis.|Mama zaczyna gotować o szóstej.
+pasar la aspiradora|Hay que pasar la aspiradora dos veces por semana.|Trzeba odkurzać dwa razy w tygodniu.
+fregar los platos|¿Puedes fregar los platos después de comer?|Czy możesz pozmywać po obiedzie?
+hacer la cama|Tienes que hacer la cama antes de ir al colegio.|Musisz pościelić łóżko, zanim pójdziesz do szkoły.
+regar las plantas|Hay que regar las plantas, parecen secas.|Trzeba podlać kwiaty, wyglądają na suche.
+salir de casa|Tenemos que salir de casa a las 7:30.|Musimy wyjść z domu o 7:30.
+cerrar con llave|Al salir, hay que cerrar con llave la puerta.|Wychodząc, trzeba zamknąć drzwi na klucz.
+abrir|¿Puedes abrir la ventana?
+ventilar|Ventila la habitación todas las mañanas.
+planchar|Papá plancha sus camisas.
+quitar el polvo|Tengo que quitar el polvo una vez a la semana.|Muszę ścierać kurze raz w tygodniu.
+barrer|Tengo que barrer el suelo de la cocina.|Muszę zamieść podłogę w kuchni.
+fregar el suelo|El sábado voy a fregar el suelo.|W sobotę umyję podłogę mopem.
+sacar la basura|¿Puedes sacar la basura?
+poner la mesa|Antes de comer hay que poner la mesa.|Przed obiadem trzeba nakryć do stołu.
+recoger la mesa|Mi hermano tiene que recoger la mesa.|Mój brat musi posprzątać ze stołu.
+hacer la colada|El sábado vamos a hacer la colada.|W sobotę zrobimy pranie.
+dar de comer al perro|Hay que dar de comer al perro por la mañana y por la noche.|Trzeba karmić psa rano i wieczorem.
+hacer la compra|El viernes mis padres van a hacer la compra.|W piątek rodzice zrobią zakupy.
+doblar la ropa|Ayudo a mamá a doblar la ropa.
+arreglar|El abuelo arregla mi bicicleta.
+guardar|Guarda los juguetes en su sitio.
+buscar|Busco mis llaves.
+encender la luz|¿Puedes encender la luz? Está oscuro.|Czy możesz zapalić światło? Jest ciemno.
+#
+escribir|Escribo una redacción.
+leer|Tengo que leer un libro para clase.|Muszę przeczytać lekturę.
+estudiar|Estudio español todos los días.|Uczę się hiszpańskiego codziennie.
+escuchar|Escucho al profesor.
+responder|Respondo a la pregunta.
+preguntar|Pregunto por una palabra.
+el examen|Mañana tengo un examen de matemáticas.
+la nota|He sacado una buena nota en español.|Dostałem dobrą ocenę z hiszpańskiego.
+los deberes|Tengo que hacer los deberes.
+la tarea|Esta es una tarea difícil.
+repetir|¿Puede repetir, por favor?
+deletrear|¿Puedes deletrear tu nombre?
+entender|No puedo entender esta frase.|Nie mogę zrozumieć tego zdania.
+recordar|Quiero recordar estas palabras.|Chcę pamiętać te słówka.
+olvidar|¡No olvides el cuaderno!
+aprender de memoria|¿Qué tienes que aprender de memoria?
+revisar|Revisa tus respuestas.
+explicar|El profesor explica el tema nuevo.
+levantar la mano|Para hablar en clase hay que levantar la mano.|Żeby coś powiedzieć na lekcji, trzeba podnieść rękę.
+el error|Solo he cometido un error.
+la página|Abrid el libro por la página diez.
+el ejercicio|Haz el ejercicio tres.
+la regla|Esta es una regla importante.
+trabajar en parejas|Hoy vamos a trabajar en parejas.|Dziś będziemy pracować w parach.
+terminar|Termina el ejercicio en casa.
+#
+bajo|Mi mejor amigo es bajo.
+delgado|Ella es alta y delgada.
+fuerte|Mi padre es muy fuerte.
+joven|Nuestro entrenador es joven.
+precioso|Ella tiene una sonrisa preciosa.
+guapo|Tu hermano mayor es guapo.
+el pelo rizado|Ania tiene el pelo rizado.
+el pelo liso|Tengo el pelo liso y largo.
+el pelo ondulado|Mi madre tiene el pelo ondulado.
+el pelo rubio|Lena tiene el pelo rubio y corto.
+la barba|Mi abuelo tiene la barba blanca.
+el bigote|El señor Nowak tiene bigote.
+las gafas|Uso gafas para leer.
+las pecas|Ella tiene pecas en la nariz.
+simpático|Nuestros vecinos son simpáticos.
+tímido|El alumno nuevo es tímido.
+listo|La lechuza Zosia es muy lista.
+divertido|Mi primo es muy divertido.
+valiente|¡Sé valiente!
+servicial|Kuba siempre es servicial.
+amable|Ella es amable con todos.
+educado|Sé educado y di «gracias».
+maleducado|No seas maleducado con la abuela.
+deportista|Mi hermana es muy deportista.
+travieso|Nuestro gato es travieso.
+#
+los vaqueros|Estos vaqueros son demasiado pequeños.
+el chándal|En educación física llevo un chándal.
+la sudadera|Esta sudadera es cómoda.
+las mallas|Ola tiene unas mallas negras.
+la blusa|Mamá lleva una blusa blanca.
+las medias|En invierno llevo medias gruesas.|Zimą noszę grube rajstopy.
+las zapatillas de deporte|Necesito unas zapatillas de deporte nuevas.
+las sandalias|En verano llevo sandalias.
+las zapatillas de casa|Mis zapatillas de casa están debajo de la cama.
+las botas de agua|Ponte las botas de agua, el suelo está mojado.
+el impermeable|Mi impermeable es amarillo.
+el traje|Papá lleva traje para ir al trabajo.
+la corbata|Esta corbata es elegante.
+el cinturón|Necesito un cinturón para estos pantalones.
+la pulsera|He hecho una pulsera para mi amiga.
+el collar|La abuela tiene un collar de oro.
+los pendientes|Me gustan tus pendientes.
+el anillo|Este anillo es muy caro.
+el reloj|Mi reloj es azul.
+el bolso|Mamá busca algo en el bolso.
+el bolsillo|Tengo una llave en el bolsillo.
+el botón|Falta un botón.
+la cremallera|La cremallera de mi chaqueta está rota.
+de rayas|Tengo una camiseta de rayas.
+probarse|¿Puedo probarme estos zapatos?
+#
+el panecillo|Dos panecillos, por favor.
+la mermelada|Me gustan las crepes con mermelada.
+los cereales|Como cereales con leche.
+la carne|Los vegetarianos no comen carne.
+la harina|Necesitamos harina para la tarta.
+el azúcar|En esta bebida hay mucho azúcar.
+la sal|Pásame la sal, por favor.
+la pimienta|Echa un poco de pimienta en la sopa.
+el aceite|En la botella no hay aceite.
+la cebolla|Lloro cuando corto cebolla.
+el ajo|No me gusta el ajo.
+el repollo|Este repollo pesa dos kilos.
+la lechuga|Lava la lechuga y los tomates.
+la seta|¡No te comas esta seta!
+el maíz|Me gusta la pizza con maíz.
+las alubias|Los ingleses desayunan alubias.
+la ciruela|Esta ciruela está dulce.
+el melocotón|El melocotón está blando y jugoso.
+la piña|¿Te gusta el zumo de piña?
+la sandía|En verano comemos sandía.
+los frutos secos|Los frutos secos son sanos.
+las patatas fritas de bolsa|No comas tantas patatas fritas de bolsa.
+la botella|Compra una botella de agua.
+el paquete|Tengo un paquete de galletas.
+la lista de la compra|¿Qué hay en nuestra lista de la compra?
+#
+el pueblo|Vivo en un pueblo pequeño.
+la plaza|Nos vemos en la plaza.
+la iglesia|La iglesia es muy antigua.
+el castillo|Visitamos el castillo de Malbork.
+la oficina de correos|Tengo que ir a la oficina de correos.
+la comisaría|La comisaría está a la vuelta de la esquina.
+el banco|El banco está cerrado los domingos.
+el restaurante|Este es un restaurante italiano.
+el supermercado|Compramos comida en el supermercado.
+la panadería|Esta panadería tiene un pan delicioso.
+la librería|Compré este cómic en la librería.
+la farmacia|¿Hay alguna farmacia por aquí?
+la estación de tren|¿Cómo se va a la estación de tren?
+el teatro|Esta noche vamos al teatro.
+el estadio|En el estadio hay mucha gente.
+la esquina|La tienda está en la esquina.
+el cruce|En el cruce, gira a la izquierda.
+sigue recto|Sigue recto y pasa por delante del colegio.
+gira a la izquierda|Gira a la izquierda en el banco.
+gira a la derecha|Ahora gira a la derecha.
+enfrente de|El cine está enfrente del parque.
+al lado de|Me siento al lado de Marek.
+entre|El banco está entre el cine y el hotel.
+delante de|Delante de la casa hay un coche.
+detrás de|El gato se esconde detrás del árbol.
+#
+el país|¿Qué país quieres ver?
+la capital|Londres es la capital de Gran Bretaña.
+la bandera|La bandera de Polonia es blanca y roja.
+el idioma|El español es un idioma fácil.|Hiszpański to łatwy język.
+el mundo|Quiero ver el mundo entero.
+Europa|Polonia está en Europa.
+Polonia|Soy de Polonia.
+Alemania|Berlín está en Alemania.
+Francia|La torre Eiffel está en Francia.
+España|En verano vamos a España.
+Italia|La pizza viene de Italia.
+Gran Bretaña|Mi tía vive en Gran Bretaña.
+Estados Unidos|Nueva York está en Estados Unidos.
+China|Los pandas viven en China.
+Ucrania|Kiev es la capital de Ucrania.
+alemán|Este coche es alemán.
+francés|Me gusta el queso francés.
+español|Esta es una canción española.
+italiano|Me encanta la comida italiana.
+británico|Este es un actor británico.
+estadounidense / americano|Veo películas estadounidenses.
+chino|El chino es difícil.
+ucraniano|Me gusta mucho el borsch ucraniano.
+hablar|Hablo polaco y español.|Mówię po polsku i po hiszpańsku.
+ser de|Me gustaría ser de España.|Chciałbym pochodzić z Hiszpanii.
+#
+enero|En enero hay vacaciones de invierno.
+febrero|Febrero es el mes más corto.
+marzo|La primavera empieza en marzo.
+abril|En abril llueve a menudo.
+mayo|Mi cumpleaños es en mayo.
+junio|El curso escolar termina en junio.
+julio|En julio vamos al mar.
+agosto|Agosto es caluroso.
+septiembre|En septiembre volvemos al colegio.
+octubre|Halloween es en octubre.
+noviembre|En noviembre los días son cortos.
+diciembre|En diciembre decoramos el árbol de Navidad.
+el mes|¿En qué mes estamos?
+el año|El año tiene doce meses.
+la fecha|¿Qué fecha es hoy?
+la Navidad|Pasamos la Navidad con la familia.
+la Pascua|En Pascua pintamos huevos.
+la Nochevieja|En Nochevieja me acuesto después de medianoche.
+el árbol de Navidad|Nuestro árbol de Navidad es muy alto.
+el huevo de Pascua|Este huevo de Pascua es precioso.
+la fiesta|Te invito a mi fiesta.
+el invitado|El primer invitado ya está aquí.
+la invitación|He recibido una invitación a un cumpleaños.
+los fuegos artificiales|A medianoche vemos los fuegos artificiales.
+celebrar|¿Cómo celebras tu cumpleaños?`, `el piso|Vivimos en un piso pequeño.
+la urbanización|Nuestra urbanización es muy tranquila.
+el vecino|Nuestro vecino tiene un perro grande.
+el jardín|En el jardín hay flores.
+el garaje|Papá guarda el coche en el garaje.
+el balcón|En verano desayunamos en el balcón.
+la planta|Nuestro piso está en la tercera planta.
+la planta baja|La tienda está en la planta baja.
+el ascensor|Sube en ascensor a la quinta planta.
+las escaleras|Las escaleras son muy empinadas.
+el bloque de pisos|Nuestro bloque de pisos tiene diez plantas.
+la casa independiente|Mis abuelos viven en una casa independiente.
+la entrada|La entrada está a la derecha.
+la verja|Cierra la verja o se escapará el perro.
+la chimenea|Sale humo de la chimenea.
+el buzón|En el buzón hay una postal.
+la acera|No vayas en bicicleta por la acera.
+el aparcamiento|El aparcamiento de delante de la tienda está lleno.
+el banco|Un señor mayor está sentado en el banco.
+la farola|La farola de delante de nuestra casa no funciona.
+el césped|Papá corta el césped el sábado.
+el columpio|A mi hermano pequeño le encanta este columpio.
+el parque infantil|En el parque infantil hay columpios nuevos.
+el pueblo|Este es un pueblo pequeño y tranquilo.
+mudarse|Ana va a mudarse el mes que viene.|Ania przeprowadza się w przyszłym miesiącu.
+#
+el recreo|Tenemos un recreo largo.
+el comedor|Como en el comedor del colegio.
+el guardarropa|He dejado la chaqueta en el guardarropa.
+la taquilla|Mi taquilla está cerrada.
+la biblioteca|Saco libros de la biblioteca.
+la excursión|Mañana vamos de excursión.
+el director|El director da un discurso.
+el boletín de notas|He recibido un buen boletín de notas.
+el acto escolar|En el acto escolar cantamos el himno.
+el uniforme escolar|¿Tienes que llevar uniforme escolar?
+la asignatura|¿Cuál es tu asignatura favorita?
+la geografía|En geografía estamos estudiando Asia.
+la biología|La biología es muy interesante.
+el pasillo|¡No corras por el pasillo!
+la sala de profesores|La señora Kowalska está en la sala de profesores.
+el laboratorio de ciencias|Hacemos experimentos en el laboratorio de ciencias.
+el libro de texto|He olvidado el libro de texto de historia.
+el tablón de anuncios|El horario está en el tablón de anuncios.
+el concurso|Nuestra clase ha ganado el concurso.
+el premio|El primer premio es una bicicleta nueva.
+la función escolar|Hago de rey en la función escolar.
+el compañero de clase|Mi compañero de clase es de Ucrania.
+llegar tarde|¡No puedes llegar tarde a clase!|Nie możesz spóźnić się na lekcję!
+faltar a clase|Mañana Ola va a faltar a clase.
+coger prestado|¿Puedo coger prestado este libro?
+#
+la naturaleza|Me gusta descansar en plena naturaleza.
+el campo|El aire del campo es limpio.
+la colina|En lo alto de la colina hay un castillo.
+el valle|Por el valle pasa un río.
+la cascada|Esta cascada mide cincuenta metros.
+la isla|En esta isla no vive nadie.
+el acantilado|¡No te acerques al borde del acantilado!
+la cueva|En la cueva está oscuro y hace frío.
+el volcán|Este volcán todavía está activo.
+el arroyo|El agua del arroyo está helada.
+el estanque|Los patos nadan en el estanque.
+el prado|En el prado crecen flores silvestres.
+el sendero|Sigue este sendero hasta el bosque.
+la roca|La lagartija está sobre la roca.
+la hoja|He encontrado una hoja roja de arce.
+la rama|El pájaro canta en la rama.
+la flor|Esta flor huele muy bien.
+el arbusto|El erizo duerme debajo del arbusto.
+el cielo|Hoy el cielo está azul.
+la estrella|Veo una estrella brillante.
+la luna|Hoy hay luna llena.
+el planeta|La Tierra es nuestro planeta.
+el amanecer|Nos hemos levantado temprano para ver el amanecer.
+la puesta de sol|La puesta de sol sobre el mar es preciosa.
+la vista|Desde nuestra ventana hay una vista maravillosa.
+#
+el viaje|El viaje duró seis horas.
+el avión|Nuestro avión sale a las seis.
+el barco|Este barco va a Suecia.
+el ferri|Vamos a la isla en ferri.
+el helicóptero|El helicóptero aterriza en la azotea del hospital.
+la moto|Mi tío tiene una moto vieja.
+el tranvía|Vamos al centro en tranvía.
+el camión|Este camión lleva muebles.
+el autocar|Vamos de excursión en autocar.
+el metro|El metro de Londres es muy antiguo.
+el aeropuerto|Tenemos que estar en el aeropuerto a las cinco.
+el andén|El tren a Gdansk sale del andén dos.
+el billete|Un billete a Cracovia, por favor.
+el pasajero|Cada pasajero debe tener un billete.
+el equipaje|Llevamos demasiado equipaje.
+el asiento|¿Está libre este asiento?
+el cinturón de seguridad|Abróchate el cinturón de seguridad.
+el casco|Ponte siempre el casco para ir en bicicleta.
+conducir|Mamá conduce con mucho cuidado.
+volar|Mañana volamos a España.
+navegar|En verano navegamos por los lagos de Mazuria.
+subir|Subimos al autobús en la plaza.
+bajar|Baja en la próxima parada.
+rápido|Este tren es muy rápido.
+lento|El autobús viejo es lento.
+#
+la receta|Esta es la receta de mi abuela.
+el ingrediente|El ingrediente más importante es el chocolate.
+el plato|Pon los bocadillos en el plato.
+el bol|Casca dos huevos en el bol.
+la taza|¿Quieres una taza de té?
+el vaso|Bebo un vaso de agua antes del desayuno.
+el tenedor|Comemos la pasta con tenedor.
+el cuchillo|¡Cuidado, este cuchillo está afilado!
+la cuchara|Necesito una cuchara para la sopa.
+la sartén|La sartén está caliente.
+la olla|En la olla hay sopa de tomate.
+picar|Pica la cebolla.
+cortar en lonchas|¿Puedes cortar el queso en lonchas?|Czy możesz pokroić ser w plasterki?
+mezclar|Mezcla la harina con el azúcar.
+añadir|Añade una pizca de sal.
+echar|Echa leche en el vaso.
+cocer|Hay que cocer las patatas durante veinte minutos.|Ziemniaki trzeba gotować przez dwadzieścia minut.
+freír|Voy a freír dos huevos.|Usmażę dwa jajka.
+hornear|El domingo horneamos una tarta.
+dulce|Este postre está demasiado dulce.
+ácido|Estas manzanas están ácidas.
+salado|La sopa está demasiado salada.
+picante|No me gusta la comida picante.
+delicioso|¡La comida estaba deliciosa!
+el postre|¿Qué quieres de postre?
+#
+la mascota|¿Tienes alguna mascota?
+el hámster|Mi hámster duerme todo el día.
+la cobaya|A la cobaya le gusta la lechuga.
+el búho|El búho caza por la noche.
+el águila|El águila tiene una vista excelente.
+el murciélago|El murciélago duerme boca abajo.
+la ardilla|La ardilla recoge nueces.
+el oso polar|El oso polar vive en el norte.
+el camello|El camello puede estar mucho tiempo sin beber.
+la lagartija|A la lagartija le gustan las piedras calientes.
+la abeja|La abeja hace miel.
+la hormiga|La hormiga es pequeña, pero fuerte.
+el pelaje|El zorro tiene el pelaje rojizo.
+la pluma|He encontrado una pluma de pavo real.
+el ala|Este pájaro tiene un ala rota.
+la cola|El perro mueve la cola.
+el pico|El pelícano tiene un pico enorme.
+la pata|El gato se lame la pata.
+la garra|La garra del tigre es muy afilada.
+el cuerno|Este rinoceronte tiene un cuerno.
+el nido|En el nido hay tres huevos.
+la jaula|El loro ha salido de la jaula.
+peligroso|Los cocodrilos son peligrosos.
+en peligro de extinción|Los tigres son una especie en peligro de extinción.
+venenoso|¿Es venenosa esta seta?
+#
+el científico|El científico trabaja en un laboratorio.
+el ingeniero|El ingeniero diseña puentes.
+el escritor|Este escritor escribe libros para niños.
+el periodista|El periodista hace muchas preguntas.
+el fotógrafo|El fotógrafo nos hace una foto.
+el artista|Esta artista pinta animales.
+el músico|El músico toca el violín.
+el camarero|El camarero nos trae la carta.
+el chef|El chef prepara la comida.
+el panadero|El panadero empieza a trabajar a las cuatro de la mañana.
+el electricista|El electricista arregla la luz.
+el fontanero|Necesitamos un fontanero, el grifo gotea.
+el abogado|Mi padrino es abogado.
+el soldado|El soldado lleva un uniforme verde.
+el astronauta|El astronauta viaja al espacio.
+el socorrista|El socorrista vigila a la gente en la playa.
+el limpiador|El limpiador friega los suelos después de las clases.
+el oficinista|Mi madre es oficinista.
+el guía turístico|El guía turístico conoce muchas historias.
+la oficina|La oficina de papá está en la quinta planta.
+la fábrica|En esta fábrica hacen chocolate.
+el jefe|Su jefe es muy amable.
+ganar dinero|Quiero ganar dinero para las vacaciones.
+trabajar en equipo|Me gusta trabajar en equipo.
+el trabajo de mis sueños|El trabajo de mis sueños es trabajar con animales.
+#
+el balonmano|Nuestro colegio es bueno en balonmano.
+el hockey sobre hielo|El hockey sobre hielo es popular en Canadá.
+la equitación|La equitación es mi pasión.
+la escalada|Para la escalada se necesitan brazos fuertes.
+el snowboard|El snowboard es más difícil que el esquí.
+el surf|El surf es popular en Australia.
+el atletismo|El atletismo es el rey de los deportes.
+el ciclismo|A mi padre le gusta el ciclismo.
+el judo|Hago judo dos veces a la semana.
+la raqueta|Esta es una raqueta de tenis nueva.
+las gafas de natación|Llevo gafas de natación en la piscina.
+los esquís|Mis esquís son demasiado cortos.
+los patines de hielo|¿Puedo alquilar unos patines de hielo?
+la red|¡El balón está en la red!
+el campo de fútbol|Los jugadores ya están en el campo de fútbol.
+el gol|¡Ha sido un gol precioso!
+el jugador|Este jugador lleva el número diez.
+el campeón|Ella es campeona del mundo.
+la medalla|He ganado una medalla de plata.
+la carrera|¿Quién ha ganado la carrera?
+el polideportivo|En el polideportivo hay una piscina.
+entrenar|Entreno todos los días después del colegio.
+calentar|Hay que calentar antes del entrenamiento.|Przed treningiem trzeba się rozgrzać.
+perder|A veces perdemos y no pasa nada.
+marcar un gol|Quiero marcar un gol en este partido.`, `espacioso|El salón nuevo es muy espacioso.
+acogedor|Me encanta nuestra acogedora cocina.
+abarrotado|Su escritorio siempre está abarrotado de cosas.
+amueblado|El piso está muy bien amueblado.
+reformado|Nuestro baño está recién reformado.
+bien iluminado|El despacho está bien iluminado.
+pequeño|Es una cocina pequeña, pero moderna.
+lujoso|Viven en un chalé lujoso.
+modesto|Su casa es modesta, pero cómoda.
+ruidoso|La calle de fuera es demasiado ruidosa.
+cómodo|Este sofá es muy cómodo.
+moderno|Vivimos en un bloque moderno.
+ordenado|Mi habitación casi nunca está ordenada.
+desordenado|¿Por qué tu escritorio siempre está desordenado?
+de madera|En el comedor tenemos una mesa de madera.
+arriba|Los dormitorios están arriba.
+abajo|La cocina está abajo.
+el sillón|El abuelo se ha dormido en el sillón.
+el cojín|Este cojín combina con el sofá.
+la cómoda|Los calcetines están en la cómoda.
+la chimenea|En invierno nos sentamos junto a la chimenea.
+el congelador|El helado está en el congelador.
+el horno|Mete la pizza en el horno.
+el grifo|Cierra el grifo mientras te lavas los dientes.
+las persianas|Baja las persianas, me da el sol en los ojos.
+#
+exigente|Este profesor es muy exigente.
+justo|Nuestra profesora es justa.
+estricto|No me gustan los profesores estrictos.
+trabajador|Ania es muy trabajadora.
+talentoso|Mi hermano es un músico talentoso.|Mój brat jest zdolnym muzykiem.
+perezoso|¡No seas perezoso!
+aburrido|Esta clase es aburrida.
+interesante|El tema es muy interesante.
+difícil|Esta es una pregunta difícil.
+fácil|El examen ha sido fácil.
+paciente|Nuestra profesora es muy paciente.
+seguro de sí mismo|Durante la presentación, Kuba parecía seguro de sí mismo.|Podczas prezentacji Kuba wydawał się pewny siebie.
+sensible|Él es sensible y es fácil hacerle daño.
+generoso|Mi tía es generosa y nos hace regalos.
+egoísta|No seas egoísta, comparte.
+celoso|Ella está celosa de su hermana.
+alegre|Nuestro cartero siempre está alegre.
+serio|¿Por qué estás tan serio hoy?
+curioso|Los niños pequeños son curiosos.
+responsable|Marta es responsable y cuida de su hermano.
+organizado|Soy organizado y nunca pierdo nada.
+olvidadizo|Mi hermano es olvidadizo. Otra vez no tiene las llaves.
+terco|¡Eres terco como una mula!
+ambicioso|Ella es ambiciosa y quiere ser médica.
+tranquilo|Mantente tranquilo durante el examen.
+#
+el centro comercial|El sábado el centro comercial está lleno de gente.
+los grandes almacenes|Lo compramos en unos grandes almacenes.
+la verdulería|Compra zanahorias en la verdulería.
+la tienda de ropa|Han abierto una nueva tienda de ropa.
+el cliente|El cliente espera junto a la caja.
+la caja|En la caja hay una cola larga.
+el carrito de la compra|Nuestro carrito de la compra está lleno.
+el precio|¿Cuál es el precio de esta chaqueta?
+las rebajas|Compré estos zapatos en las rebajas.
+el descuento|Los alumnos tienen descuento en los billetes.
+el tique de compra|Guarda el tique de compra.
+el cambio|Aquí tienes el cambio.
+la moneda|He encontrado una moneda antigua.
+el billete|Solo tengo un billete.
+el efectivo|¿Puedo pagar en efectivo?
+la tarjeta de crédito|Papá ha perdido la tarjeta de crédito.
+la cartera|Mi cartera está vacía.
+la paga|¿Cuánto te dan de paga?
+barato|Este cuaderno es barato.
+caro|Este teléfono es demasiado caro.
+pagar|Voy a pagar los helados.
+gastar|No debes gastar todo el dinero.|Nie powinieneś wydawać wszystkich pieniędzy.
+ahorrar|Estoy ahorrando para una bicicleta nueva.
+vender|En esta tienda venden cómics.
+costar|¿Cuánto pueden costar estas gafas?|Ile mogą kosztować te okulary?
+#
+la fiebre|Tengo mucha fiebre.
+la gripe|Media clase tiene gripe.
+estar resfriado|Estoy resfriado y estornudo.
+el dolor de espalda|El abuelo tiene dolor de espalda.
+la alergia|Tengo alergia a los frutos secos.
+el corte|Es solo un corte pequeño.
+el moratón|Tengo un moratón en la rodilla.
+la quemadura|Hay que enfriar la quemadura con agua.
+la pierna rota|Tomek tiene la pierna rota.
+torcerse el tobillo|¡Cuidado! Aquí es fácil torcerse el tobillo.|Uważaj! Tutaj łatwo skręcić kostkę.
+estornudar|Estornudo cuando acaricio a un gato.
+doler|Después de correr te pueden doler las piernas.|Po bieganiu mogą cię boleć nogi.
+estar mareado|Estoy mareado. Tengo que sentarme.
+tener náuseas|En el coche suelo tener náuseas.
+la venda|La enfermera me pone una venda.
+la pastilla|Toma una pastilla después de comer.
+el jarabe|Este jarabe sabe a frambuesa.
+el termómetro|¿Dónde está el termómetro?
+el botiquín|El botiquín está en el coche.
+la ambulancia|¡Llama a una ambulancia!
+la cita|Tengo una cita con el dentista a las tres.
+tomar la medicina|Tengo que tomar la medicina dos veces al día.
+quedarse en la cama|Kuba debería quedarse en la cama.|Kuba powinien zostać w łóżku.
+recuperarse|Mi hermana quiere recuperarse pronto.|Moja siostra chce szybko wyzdrowieć.
+sano|Las verduras son sanas.
+#
+el dispositivo|Este dispositivo cuenta los pasos.
+el cargador|¿Me prestas el cargador?
+el mando a distancia|¿Quién ha visto el mando a distancia?
+la consola de videojuegos|Le regalaron una consola de videojuegos por su cumpleaños.
+la pantalla táctil|Mi pantalla táctil está rota.
+el reloj inteligente|El reloj inteligente muestra los mensajes.
+el dron|El dron hace fotos desde arriba.
+la aplicación|Esta aplicación enseña palabras.
+el enlace|Te enviaré un enlace al vídeo.
+el archivo|No puedo abrir este archivo.
+la carpeta|Guarda las fotos en una carpeta nueva.
+el nombre de usuario|Escribe tu nombre de usuario y tu contraseña.
+el perfil|Mi perfil es privado.
+la cuenta de usuario|Tengo una cuenta de usuario en Sowie Fiszki.
+la publicación|Tu última publicación fue divertida.
+el comentario|Escribe un comentario amable.
+compartir|No compartas fotos sin preguntar.
+descargar|Puedes descargar esta canción gratis.
+iniciar sesión|No puedo iniciar sesión.
+cerrar sesión|No olvides cerrar sesión cuando termines.|Nie zapomnij się wylogować, gdy skończysz.
+buscar|Busca información en internet.
+borrar|Borra los mensajes antiguos.
+imprimir|¿Puedes imprimir esto?
+chatear|Chateo con mi prima de Londres.
+enviar un correo electrónico|Tengo que enviar un correo electrónico al profesor.|Muszę wysłać e-mail do nauczyciela.
+#
+el turista|Este turista pregunta por el camino.
+en el extranjero|¿Has estado alguna vez en el extranjero?
+el pasaporte|¡No olvides el pasaporte!
+el hotel|Nuestro hotel está cerca de la playa.
+el camping|En el camping conocimos a nuevos amigos.
+la guía|En la guía hay un mapa de la ciudad.
+el recuerdo|Compré un recuerdo para mi abuela.
+el monumento|Este monumento tiene quinientos años.
+la estatua|En el parque hay una estatua enorme.|W parku stoi ogromny posąg.
+la torre|Subimos a lo alto de la torre.
+el palacio|El rey vive en un palacio.
+las ruinas|Visitamos las ruinas de una ciudad antigua.
+la galería de arte|En la galería de arte no se pueden tocar los cuadros.
+la atracción turística|Es la atracción turística más popular de Londres.
+el saco de dormir|Mi saco de dormir es cálido y ligero.
+la linterna|Coge una linterna, la cueva está oscura.
+la brújula|La brújula señala el norte.
+la aventura|¡Fue una verdadera aventura!
+hacer la maleta|Hoy tengo que hacer la maleta.
+reservar una habitación|Me gustaría reservar una habitación.
+visitar|Mañana queremos visitar Roma.
+hacer senderismo|En verano nos gusta hacer senderismo en los montes Tatras.|Latem lubimy chodzić na piesze wycieczki w Tatrach.
+ir de acampada|Este fin de semana queremos ir de acampada.|W ten weekend chcemy jechać pod namiot.
+tomar el sol|No es bueno tomar el sol al mediodía.|Nie jest dobrze opalać się w południe.
+hacer fotos|Me gusta hacer fotos de casas antiguas.
+#
+nacer|¡El bebé va a nacer pronto!
+crecer|Los niños crecen rápido.
+empezar el colegio|En Polonia los niños suelen empezar el colegio a los siete años.|W Polsce dzieci zwykle zaczynają szkołę w wieku siedmiu lat.
+terminar el colegio|¿Qué quieres hacer después de terminar el colegio?|Co chcesz robić po skończeniu szkoły?
+ir a la universidad|Mi hermana quiere ir a la universidad.
+conseguir un trabajo|Mi primo quiere conseguir un trabajo en Inglaterra.
+enamorarse|En las películas la gente se enamora rápido.
+casarse|Quieren casarse en junio.
+tener hijos|Ellos quieren tener hijos.
+jubilarse|El abuelo va a jubilarse este año.
+la infancia|La abuela tuvo una infancia feliz.
+el adolescente|Mi hermano ya es adolescente.
+el adulto|La entrada para un adulto cuesta 20 zlotys.
+la boda|En la boda bailamos hasta la mañana.
+el marido|Este es mi marido, Adam.
+la esposa|Su esposa es médica.
+el hijo|Su hijo va a la escuela infantil.
+la hija|Nuestra vecina tiene una hija adulta.
+el sobrino|Mi sobrino tiene dos años.
+la sobrina|A mi sobrina le encantan los cuentos.
+los gemelos|Estos gemelos son iguales.
+el pariente|Tengo un pariente en Canadá.
+hacerse amigo de|Es fácil hacerse amigo de ella.
+discutir|No quiero discutir contigo.
+hacer las paces|Han discutido, pero van a hacer las paces enseguida.
+#
+la carta|¿Nos trae la carta, por favor?
+el entrante|De entrante voy a tomar una ensalada.
+el plato principal|¿Qué hay de plato principal?
+la guarnición|Las patatas fritas son una guarnición popular.
+el tentempié|Una manzana es un tentempié sano.
+la cuenta|La cuenta, por favor.
+la propina|Vamos a dejarle propina al camarero.
+la camarera|La camarera es muy amable.
+reservar una mesa|Quiero reservar una mesa para cuatro personas.
+pedir|¿Están listos para pedir?
+la ternera|Esta hamburguesa es de ternera.
+la carne de cerdo|Ella no come carne de cerdo.
+el pavo|Los ingleses comen pavo en Navidad.
+el marisco|¿Te gusta el marisco?
+el vegetariano|Soy vegetariana y no como carne.
+los productos lácteos|La leche y el queso son productos lácteos.
+el refresco|Los refrescos tienen mucho azúcar.|Napoje gazowane mają dużo cukru.
+la crepe|Una crepe con mermelada, por favor.
+la tortilla|Papá ha hecho una tortilla con queso.
+los pierogi|Los pierogi son un plato polaco.
+fresco|Estos panecillos son frescos.
+crudo|El sushi se hace con pescado crudo.
+frito|El pescado frito no es muy sano.
+a la parrilla|Me encantan las verduras a la parrilla.
+asqueroso|¡Esta sopa está asquerosa!`, `la fachada|La fachada de esta casa tiene un aire clásico.
+el desván|Guardamos fotos antiguas en el desván.
+el sótano|Papá tiene un taller en el sótano.
+la escalera|Nos vemos en la escalera del edificio.
+el ático|Mi primo vive en un ático.
+la terraza|Estamos construyendo una terraza nueva.
+la entrada del garaje|Aparca en la entrada del garaje, por favor.
+la valla|Ayer pintaron la valla.
+la teja|Durante la tormenta se cayó una teja.
+la calefacción|La calefacción se ha vuelto a estropear.
+el rascacielos|Este es el rascacielos más alto de Polonia.
+la casa adosada|Mi amiga inglesa vive en una casa adosada.
+la casa pareada|Han comprado una casa pareada en las afueras.
+la cabaña|Alquilamos una cabaña junto al lago.
+el techo|Del techo cuelga una lámpara grande.
+el recibidor|Deja los zapatos en el recibidor.
+el alféizar|El gato duerme en el alféizar.
+el timbre|Toca el timbre dos veces.
+el ladrillo|Esta pared es de ladrillo.
+el hormigón|El puente está hecho de hormigón.
+las afueras|Vivimos en las afueras.
+el centro de la ciudad|El centro de la ciudad siempre está lleno de turistas.
+el barrio residencial|Este es un barrio residencial tranquilo.
+el arquitecto|El arquitecto nos enseñó los planos de la casa.
+construir|Quieren construir un colegio nuevo al lado del parque.
+#
+la ludoteca|Espero a mi madre en la ludoteca del colegio.
+el consejo de estudiantes|Soy el presidente del consejo de estudiantes.
+el absentismo escolar|En algunos colegios el absentismo escolar es un gran problema.
+el retraso|Al profesor no le gustan los retrasos.
+la amonestación|Me pusieron una amonestación por hablar en clase.
+el elogio|Recibí un elogio por mi proyecto.
+el semestre|El primer semestre fue difícil.
+la beca|Marzena ha recibido una beca de estudios.
+el examen|El examen de octavo es en mayo.
+el proyecto|Trabajamos en el proyecto en grupos.
+la física|La física explica cómo funciona el mundo.
+la química|En química hacemos experimentos interesantes.
+la lengua extranjera|Vale la pena saber una lengua extranjera.
+la redacción|Tengo que escribir una redacción para el lunes.
+la presentación|Nuestra presentación duró diez minutos.
+el experimento|El experimento salió bien.
+los conocimientos|Los libros nos aportan conocimientos.
+repasar|Tengo que repasar para el examen.
+entregar|Tenéis hasta el viernes para entregar los trabajos.|Macie czas do piątku, żeby oddać prace.
+copiar|Está prohibido copiar en el examen.
+aprobar el examen|Estudio para aprobar el examen.
+suspender el examen|Nadie quiere suspender el examen.
+la asistencia|La asistencia en nuestra clase es muy buena.
+el intercambio escolar|Fui a Italia de intercambio escolar.
+obligatorio|Las matemáticas son obligatorias.
+#
+la comedia|Esta comedia hizo reír a toda la familia.
+la película de terror|Me da miedo ver esta película de terror.
+los dibujos animados|Estos son mis dibujos animados favoritos de la infancia.
+el documental|Vimos un documental sobre las ballenas.
+la serie de televisión|Esta serie de televisión tiene cinco temporadas.
+el episodio|Voy a ver un episodio más.
+el argumento|El argumento era difícil de entender.
+el protagonista|El protagonista tiene un secreto.
+el director|El director ganó un Óscar.
+el guion|Los actores se aprenden el guion.
+los efectos especiales|Los efectos especiales fueron increíbles.
+los subtítulos|Veo películas con subtítulos en español.|Oglądam filmy z hiszpańskimi napisami.
+el público|El público aplaudió durante cinco minutos.
+el escenario|El grupo sale al escenario.
+el grupo de música|Toco la guitarra en un grupo de música.
+la letra|Me sé toda la letra de esta canción.
+la batería|Mi vecino toca la batería por las noches.
+el violín|El violín tiene cuatro cuerdas.
+la exposición|La exposición está abierta hasta el domingo.
+el cuadro|Este cuadro vale millones.
+la escultura|La escultura está delante del museo.
+el retrato|La artista pinta un retrato de su hija.
+la reseña|He leído una buena reseña de este libro.
+recomendar|¿Me puedes recomendar una buena película?
+estrenarse|¿Cuándo se estrena la nueva parte?
+#
+la previsión del tiempo|Según la previsión del tiempo, mañana lloverá.
+la temperatura|La temperatura bajó de los cero grados.
+el trueno|Oímos un trueno muy fuerte.
+el rayo|Un rayo cayó sobre el árbol.
+la niebla|El conductor no veía nada en la niebla.
+la escarcha|Por la mañana había escarcha en la hierba.
+el granizo|El granizo destrozó los coches.
+la ola de calor|La ola de calor duró dos semanas.
+helado|Fuera sopla un viento helado.|Na dworze wieje lodowaty wiatr.
+húmedo|En verano aquí el aire es caliente y húmedo.
+la sequía|No hay cosechas a causa de la sequía.
+la inundación|La inundación cubrió todo el pueblo.
+el terremoto|El terremoto duró un minuto.
+el huracán|El huracán se acerca a la costa.
+la avalancha|La avalancha cayó por la noche.
+la erupción volcánica|La erupción volcánica se veía desde lejos.
+el incendio forestal|El incendio forestal destruyó cientos de árboles.
+el desastre natural|Una inundación es un desastre natural.
+el refugio|Encontramos refugio en un colegio viejo.
+la víctima|Cada víctima de la inundación recibió una manta.
+rescatar|Los bomberos intentan rescatar a un perro del río.
+advertir|Tenemos que advertir a los vecinos de la tormenta.
+destruir|El viento fuerte puede destruir un tejado.
+sobrevivir|Aprendieron a sobrevivir en el bosque.
+predecir|Es difícil predecir un terremoto.
+#
+el contable|Mi padre es contable.
+el programador|El programador está creando un juego nuevo.
+la azafata / el auxiliar de vuelo|La azafata nos enseñó nuestros asientos.
+el paramédico|El paramédico llegó a los cinco minutos.
+el cirujano|El cirujano operó durante seis horas.
+el traductor|El traductor sabe cuatro idiomas.
+el guardia de seguridad|El guardia de seguridad está en la entrada.
+el diseñador de moda|El diseñador de moda presentó una nueva colección.
+el empleador|Mi empleador me dio un día libre.
+el empleado|Cada empleado tiene su propio escritorio.
+el compañero de trabajo|Mi compañero de trabajo está enfermo hoy.
+el sueldo|Su sueldo es bastante alto.
+el trabajo a tiempo completo|Ella busca un trabajo a tiempo completo.
+el trabajo a tiempo parcial|Los estudiantes suelen tener un trabajo a tiempo parcial.
+la entrevista de trabajo|Mañana tengo una entrevista de trabajo.
+solicitar un trabajo|Quiero solicitar un trabajo en una cafetería.
+el currículum|Envíanos tu currículum.
+la experiencia|No tengo experiencia en este trabajo.
+la habilidad|Cocinar es una habilidad útil.
+bien pagado|Este es un trabajo bien pagado.
+exigente|Busco una actividad más exigente.
+estresante|El trabajo de policía es estresante.
+gratificante|Ayudar a los demás es gratificante.
+hacer horas extras|A veces mamá tiene que hacer horas extras.
+conseguir un ascenso|Él trabaja mucho para conseguir un ascenso.
+#
+el deportista|Este deportista entrena todos los días.
+el capitán|El capitán del equipo recogió la copa.
+el portero|El portero paró el penalti.
+el rival|Mi rival era más rápido.
+el árbitro|El árbitro sacó una tarjeta amarilla.
+el aficionado|Cada aficionado cantaba con el equipo.
+el torneo|En el torneo juegan ocho equipos.
+el campeonato|El campeonato se celebrará en París.
+la pista de tenis|La pista de tenis está detrás del colegio.
+la pista de hielo|En invierno la pista de hielo está abierta hasta las diez.
+la pista de atletismo|Entrenamos en la nueva pista de atletismo.
+la falta|Ha sido una falta clara.
+el empate|El partido terminó en empate.
+la victoria|Esta victoria es para nuestros aficionados.
+la derrota|Después de la derrota el equipo estaba triste.
+la lesión|No juega por culpa de una lesión.
+vencer|Podemos vencer a cualquier equipo.
+competir|Diez deportistas van a competir en la final.|W finale będzie rywalizować dziesięciu zawodników.
+entrenar|Entrenamos tres veces a la semana.
+empezar a practicar|Quiero empezar a practicar tenis.
+mantenerse en forma|El deporte ayuda a mantenerse en forma.|Sport pomaga utrzymywać formę.
+batir un récord|Ella quiere batir un récord.
+la esgrima|La esgrima requiere rapidez.
+el remo|El remo ejercita todo el cuerpo.
+el tiro con arco|El tiro con arco enseña a tener paciencia.
+#
+el vuelo|Nuestro vuelo duró tres horas.
+la salida|La salida es a las seis de la mañana.
+la llegada|Esperamos la llegada de la abuela.
+la tarjeta de embarque|Muestre su tarjeta de embarque, por favor.
+el equipaje de mano|Solo puedes llevar equipaje de mano.
+el control de aduanas|En el control de aduanas me abrieron la maleta.
+retrasado|El tren va una hora retrasado.
+cancelar|Tuvieron que cancelar el vuelo por la niebla.
+despegar|El avión está a punto de despegar.
+aterrizar|Vamos a aterrizar dentro de diez minutos.
+el billete de ida y vuelta|Compra un billete de ida y vuelta, es más barato.
+el billete de ida|Un billete de ida a Lodz, por favor.
+la taquilla|La taquilla ya está cerrada.
+el atasco|Nos quedamos atrapados en un atasco.
+la autopista|Por la autopista llegaremos más rápido.
+la gasolinera|Vamos a parar en la gasolinera.
+la rotonda|En la rotonda, sigue recto.
+el destino|Grecia es un destino popular.
+el alojamiento|El precio incluye el alojamiento.
+la agencia de viajes|La agencia de viajes nos organizó una excursión.
+el crucero|Mis abuelos se fueron de crucero.
+la tripulación|La tripulación dio la bienvenida a los pasajeros.
+partir|Tenemos que partir al amanecer.
+perderse|Lleva un mapa para no perderte.
+registrarse|Podemos registrarnos después de las dos de la tarde.
+#
+de moda|Estos zapatos están muy de moda ahora.
+anticuado|Este sombrero es un poco anticuado.
+de segunda mano|Compro ropa de segunda mano.
+hecho a mano|Este es un jersey hecho a mano.
+la marca|¿De qué marca es?
+el algodón|Esta camiseta es de algodón.
+el cuero|El bolso es de cuero.
+la lana|La lana abriga, pero a veces pica.
+la seda|Esta bufanda es de seda.
+liso|Prefiero las camisetas lisas.
+de cuadros|Papá tiene una camisa de cuadros.
+ajustado|Estos vaqueros son demasiado ajustados.
+holgado|Me gusta la ropa holgada.
+el probador|El probador está a la izquierda.
+quedar bien|Estos pantalones no me quedan bien, son demasiado pequeños.
+favorecer|¿Me favorece este peinado?
+la ganga|¡Esta chaqueta es una verdadera ganga!
+la oferta especial|Hoy hay una oferta especial de fresas.|Dzisiaj jest oferta specjalna na truskawki.
+la tarjeta regalo|He recibido una tarjeta regalo de una librería.
+el envío|El envío es gratuito.
+el reembolso|Quisiera pedir un reembolso.
+cambiar|¿Puedo cambiar esto por una talla más grande?
+poner una reclamación / quejarse|El cliente quiere poner una reclamación.
+permitirse|No puedo permitirme este teléfono.
+malgastar el dinero|No hay que malgastar el dinero en tonterías.|Nie należy marnować pieniędzy na głupoty.`, `el inmueble|Invierten en inmuebles.
+la hipoteca|Estamos pagando la hipoteca.
+el alquiler|El alquiler en esta ciudad es muy alto.
+amueblado|Buscamos un piso amueblado.
+el inquilino|El nuevo inquilino se instala mañana.
+el alquiler mensual|El alquiler mensual incluye los gastos de agua y luz.|Miesięczny czynsz obejmuje opłaty za wodę i prąd.
+la fianza|El casero pidió una fianza de dos meses.
+el contrato de alquiler|Firma el contrato de alquiler antes de instalarte.
+el desahucio|El juzgado emitió una orden de desahucio.
+el agente inmobiliario|Encontramos este piso a través de un agente inmobiliario.
+el casero|Nuestro casero ha subido el alquiler.
+el compañero de piso|Mi compañero de piso cocina muy bien.
+las facturas de la casa|Las facturas de la casa son cada vez más altas.
+la calefacción central|En la casa vieja no había calefacción central.
+el aire acondicionado|En verano el aire acondicionado es muy útil.
+la electricidad|Después de la tormenta no había electricidad.
+reformar|Queremos reformar el baño.
+instalarse|¿Cuándo podemos instalarnos?
+irse de casa|Mi hermana quiere irse de casa.
+el estudio|Ella ha alquilado un estudio pequeño.
+el barrio|Este es un barrio muy seguro.
+urbano|Me gusta el estilo de vida urbano.
+rural|En las zonas rurales hay pocos autobuses.
+abarrotado|El metro está abarrotado por la mañana.
+lleno de vida|Vivimos en un barrio lleno de vida.
+#
+la admisión|La admisión en el instituto empieza en mayo.
+el instituto|Quiero ir a un buen instituto.
+el instituto técnico|El instituto técnico termina con el examen de bachillerato.
+el examen de bachillerato|Faltan dos años para el examen de bachillerato.
+el certificado de bachillerato|En el certificado de bachillerato aparecen las notas.
+el grado|Ella obtuvo el grado de doctora.
+la asignatura de nivel avanzado|El español es mi asignatura de nivel avanzado.|Hiszpański to mój przedmiot rozszerzony.
+los estudios|Mi madre tiene estudios superiores.
+el antiguo alumno|Soy antiguo alumno de este colegio.
+la solicitud|He presentado una solicitud para el instituto.
+la escuela primaria|Este año termino la escuela primaria.
+el internado|Los alumnos del internado vuelven a casa el fin de semana.
+el examen escrito|El examen escrito dura noventa minutos.
+el examen oral|Me da miedo el examen oral.
+las actividades extraescolares|Nuestro colegio ofrece muchas actividades extraescolares.
+las clases particulares|Voy a clases particulares de matemáticas.
+la conferencia|La conferencia sobre el espacio fue fascinante.
+la universidad|Mi hermano estudia en la universidad.
+tomarse un año sabático|Mi hermano quiere tomarse un año sabático antes de la universidad.|Mój brat chce zrobić sobie rok przerwy przed studiami.
+concentrarse|No puedo concentrarme con el ruido.
+memorizar|¿Cómo puedo memorizar tantas palabras?
+mejorar|Quiero mejorar mi español.|Chcę poprawić swój hiszpański.
+alcanzar|Puedes alcanzar tu objetivo.
+la fecha límite|La fecha límite es el viernes.
+progresar|Progresas cada día.
+#
+leal|El perro es el amigo más leal.
+fiable|Kasia siempre cumple su palabra. Es fiable.
+digno de confianza|Buscamos a una persona digna de confianza.
+abierto|Viajar nos enseña a ser abiertos.
+sociable|Soy sociable y me gustan las fiestas.
+relajado|Nuestro entrenador es muy relajado.|Nasz trener jest bardzo wyluzowany.
+temperamental|Los adolescentes a veces son temperamentales.
+mandón|Mi hermano mayor es mandón.|Mój starszy brat jest apodyktyczny.
+arrogante|Él es arrogante y no escucha a nadie.
+deshonesto|Hacer trampa es deshonesto.
+considerado|Sé considerado y baja la música.
+confiar en|Puedo confiar en mi mejor amiga.|Mogę ufać swojej najlepszej przyjaciółce.
+respetar|Debemos respetar a las personas mayores.
+apoyar|Mis padres siempre me apoyan.
+llevarse bien con|Es importante llevarse bien con los compañeros.|Ważne jest, żeby dobrze się dogadywać z kolegami.
+pelearse con|Mi hermano no quiere pelearse con su mejor amigo.|Mój brat nie chce się pokłócić ze swoim najlepszym przyjacielem.
+romper con|Ella decidió romper con su novio.
+tener mucho en común|Los buenos amigos suelen tener mucho en común.|Dobrzy przyjaciele zwykle mają ze sobą dużo wspólnego.
+admirar|Los alumnos más pequeños la admiran.|Młodsi uczniowie ją podziwiają.
+decepcionar a alguien|No quiero decepcionar a ninguno de vosotros.
+guardar un secreto|¿Sabes guardar un secreto?
+disculparse|Me gustaría disculparme por el retraso.|Chciałbym przeprosić za spóźnienie.
+perdonar|¿Me puedes perdonar, por favor?|Czy możesz mi wybaczyć?
+cotillear|No me gusta cotillear sobre los demás.
+la presión de grupo|La presión de grupo puede ser muy fuerte.
+#
+el síntoma|La tos es un síntoma típico de la gripe.
+la infección|Es solo una infección leve.
+la enfermedad|Los científicos investigan esta enfermedad.
+el tratamiento|El tratamiento duró varios meses.
+la operación|La operación salió bien.
+la receta|El médico me hizo una receta.
+el analgésico|Toma un analgésico y descansa.
+el antibiótico|El antibiótico no funciona contra los virus.
+la vacunación|La vacunación protege contra la enfermedad.
+recuperarse|Ella necesita tiempo para recuperarse.
+desmayarse|Cuando hace mucho calor, uno puede desmayarse.
+la emergencia|En caso de emergencia, llama al 112.
+la intoxicación alimentaria|Tuvo una intoxicación alimentaria por culpa del helado.
+el corazón|Mi corazón late rápido.
+los pulmones|Fumar daña los pulmones.
+el cerebro|El cerebro necesita dormir.
+el músculo|Me dio un tirón en un músculo mientras corría.
+el hueso|El hueso más largo está en la pierna.
+la dieta equilibrada|Una dieta equilibrada es la base de la salud.
+adelgazar|El abuelo tiene que adelgazar un poco.
+engordar|Con la comida rápida es fácil engordar.
+la adicción|La adicción al móvil es un problema serio.
+la salud mental|Cuida tu salud mental.
+perjudicial|El tabaco es perjudicial para la salud.|Tytoń jest szkodliwy dla zdrowia.
+dormir lo suficiente|Los adolescentes necesitan dormir lo suficiente.|Nastolatki muszą się wysypiać.
+#
+la investigación científica|Hacen una investigación científica sobre el sueño.
+el descubrimiento|Este descubrimiento cambió la medicina.
+el invento|La rueda es un invento genial.
+el laboratorio|En el laboratorio hay que llevar gafas protectoras.
+la prueba|No hay ninguna prueba de ello.
+la teoría|Es una teoría interesante, pero nadie la ha comprobado.
+la célula|Con el microscopio se puede ver una célula.
+la gravedad|En la Luna la gravedad es más débil.
+el espacio|Sueño con volar al espacio.
+el satélite|El satélite gira alrededor de la Tierra.
+la nave espacial|La nave espacial llegó a Marte.
+la inteligencia artificial|La inteligencia artificial puede traducir textos.
+el software|Este software es gratuito.
+la actualización|Instala la última actualización.
+los datos personales|No des tus datos personales a desconocidos.
+el buscador|Escríbelo en el buscador.
+el gran avance|Este es un gran avance para la ciencia.|To wielki przełom w nauce.
+desarrollar|La empresa quiere desarrollar una nueva aplicación.
+demostrar|¿Lo puedes demostrar?
+lanzar|En mayo quieren lanzar un cohete nuevo.
+medir|Medimos la temperatura cada hora.
+observar|Los científicos observan el comportamiento de los animales.
+conectar|No puedo conectar el móvil a internet.|Nie mogę połączyć telefonu z internetem.
+bloquearse|Si abres demasiados programas, el ordenador puede bloquearse.
+fuera de servicio|El ascensor está otra vez fuera de servicio.
+#
+el medio ambiente|Debemos cuidar el medio ambiente.
+la contaminación|La contaminación del aire es mala para la salud.
+el cambio climático|El cambio climático nos afecta a todos.
+el calentamiento global|El calentamiento global derrite los glaciares.
+los gases de efecto invernadero|Los coches producen gases de efecto invernadero.
+los gases de escape|En el centro huele a gases de escape.
+la basura|No dejes basura en el bosque.
+los residuos|La fábrica vierte residuos al río.
+reciclar|Reciclamos vidrio y papel.
+reutilizar|Puedes reutilizar esta bolsa.
+reducir|Deberíamos reducir el uso de plástico.
+separar la basura|En casa hay que separar la basura.|W domu trzeba segregować śmieci.
+tirar|¡No hay que tirar la comida!|Nie należy wyrzucać jedzenia!
+la energía renovable|La energía renovable es limpia.
+el panel solar|En el tejado tenemos un panel solar.
+la turbina eólica|Esta turbina eólica da electricidad a todo el pueblo.
+el carbón|Quemar carbón contamina el aire.
+la selva tropical|La selva tropical es el hogar de millones de animales.
+la deforestación|La deforestación destruye la naturaleza.
+la especie|Esta especie solo vive en África.
+extinto|Los dinosaurios están extintos.
+el parque nacional|En el parque nacional está prohibido encender fuego.
+la naturaleza salvaje|Las fotos muestran la naturaleza salvaje de Polonia.
+proteger|Debemos proteger a las abejas.
+la huella de carbono|Ir en bicicleta reduce tu huella de carbono.
+#
+la sociedad|Vivimos en una sociedad moderna.
+el ciudadano|Cada ciudadano tiene sus derechos.
+el gobierno|El gobierno ha anunciado nuevas normas.
+las elecciones|Las elecciones se celebrarán el domingo.
+votar|En Polonia se puede votar a partir de los dieciocho años.
+la ley|La ley es igual para todos.
+el delito|Robar es un delito.
+el ladrón|El ladrón escapó por la ventana.
+el ladrón de casas|El ladrón de casas entró por la noche.
+robar|Alguien intentó robar mi bicicleta.
+detener|La policía quiere detener a este hombre.
+el testigo|El testigo describió al ladrón.
+el juez|El juez escuchó a ambas partes.|Sędzia wysłuchał obu stron.
+la cárcel|Él pasó dos años en la cárcel.
+la multa|Le pusieron una multa por exceso de velocidad.
+la pobreza|Muchas personas en el mundo viven en la pobreza.
+el desempleo|El desempleo en esta ciudad es bajo.
+sin hogar|Recogemos mantas para las personas sin hogar.
+la organización benéfica|Esta organización benéfica ayuda a los niños.
+el voluntario|Soy voluntaria en un refugio de animales.
+donar|Quiero donar juguetes al hospital.
+la campaña|La campaña contra la violencia empieza mañana.
+la igualdad de derechos|Las mujeres lucharon por la igualdad de derechos.
+la discriminación|La discriminación es ilegal.
+la paz|Todos queremos la paz en el mundo.
+#
+las noticias|Mis padres ven las noticias a las siete de la tarde.
+el titular|Este titular llama la atención.
+el artículo|He escrito un artículo para el periódico del colegio.
+el redactor|El redactor corrigió mi texto.
+la entrevista|La actriz concedió una entrevista.
+el canal|En este canal hay programas sobre la naturaleza.
+transmitir|Van a transmitir el partido por televisión.
+en directo|Estamos viendo el concierto en directo.
+el anuncio|¡Este anuncio está en todas partes!
+el telespectador|Cada telespectador puede votar.
+la fuente|Comprueba siempre la fuente de la información.
+las noticias falsas|En internet hay muchas noticias falsas.
+las redes sociales|Paso demasiado tiempo en las redes sociales.
+el seguidor|¡Cada seguidor recibirá una foto de mi gato!
+el influencer|Un influencer famoso recomendó este libro.
+la persona famosa|En la fiesta había una persona famosa.
+la novela|Esta es su primera novela.
+el autor|¿Quién es el autor de este poema?
+el poema|Me aprendí este poema de memoria.
+la biografía|Estoy leyendo una biografía de Marie Curie.
+el superventas|Este libro se convirtió rápidamente en un superventas.
+la actuación|Después de la actuación recibieron flores.
+el ensayo|El ensayo empieza a las cuatro.
+el paisaje|Monet pintó este paisaje.
+la obra maestra|Este cuadro es una obra maestra.`],
+  it: [`la casa|Questa è la mia casa.
+la cucina|La mamma è in cucina.
+la stanza|Ho una stanza tutta mia.
+il letto|Il mio letto è morbido.
+la finestra|Guarda la finestra.
+la porta|Chiudi la porta, per favore.
+il tavolo|Il libro è sul tavolo.
+la sedia|Siediti sulla sedia.
+la lampada|Accendi la lampada.
+il pavimento|Il pavimento è freddo.
+il bagno|Il bagno è piccolo.
+la camera da letto|Questa è la mia camera da letto.
+la parete|La parete è bianca.
+il tetto|L'uccello è sul tetto.
+la mensola|L'orsacchiotto è sulla mensola.
+l'armadietto|Le tazze sono nell'armadietto.
+l'orologio|Guarda l'orologio!
+la chiave|Questa è la chiave di casa.
+la scatola|Che cosa c'è nella scatola?
+il telefono|Il telefono è sul tavolo.
+#
+la scuola|Vado a scuola.
+la classe|Siamo in classe.
+la lavagna|L'insegnante scrive alla lavagna.
+il libro|Apri il libro.
+il quaderno|Questo è il mio quaderno.
+la matita|Ho una matita nuova.
+la penna|Scrivi con la penna.
+la gomma|Dov'è la mia gomma?
+lo zaino|Il mio zaino è pesante.
+l'astuccio|L'astuccio è nello zaino.
+il righello|Ho un righello lungo.
+le forbici|Prendi le forbici.
+la colla|Dov'è la colla?
+il temperamatite|Questo è il mio temperamatite.
+la carta|Ho bisogno di un foglio di carta.
+le tempere|Ho le tempere nuove.
+il disegno|Questo è un bel disegno.
+disegnare|Mi piace disegnare i gatti.
+colorare|Colora questo disegno.
+la borsa|La mia borsa è blu.
+#
+rosso|La mela è rossa.
+blu|La mia bicicletta è blu.
+verde|La rana è verde.
+giallo|Il sole è giallo.
+arancione|La carota è arancione.
+rosa|Il maialino è rosa.
+viola|Mi piace il colore viola.
+marrone|Il mio orsacchiotto è marrone.
+nero|Questo gatto è nero.
+bianco|Il latte è bianco.
+uno|Uno più due fa tre.|Jeden plus dwa to trzy.
+due|Ho due mani.
+tre|Vedo tre uccelli.
+quattro|Il tavolo ha quattro gambe.
+cinque|Ho cinque pastelli.
+sei|Ho sei anni.
+sette|La settimana ha sette giorni.
+otto|Il ragno ha otto zampe.
+nove|Nella scatola ci sono nove palle.
+dieci|Ho dieci dita.
+#
+la mamma|Questa è la mia mamma.
+il papà|Il mio papà è alto.
+la sorella|Mia sorella ha cinque anni.
+il fratello|Ho un fratello.
+la nonna|Voglio bene a mia nonna.
+il nonno|Il nonno è in giardino.
+la zia|Mia zia si chiama Ewa.
+lo zio|Lo zio ha una macchina rossa.
+il cugino|Gioco con mio cugino.
+il neonato|Il neonato dorme.
+la famiglia|Questa è la mia famiglia.
+il bambino|Questo bambino ha un cane.
+la bambina|Alla bambina piace il gelato.
+il nome|Qual è il tuo nome?
+il compleanno|Oggi è il mio compleanno!
+il regalo|Questo regalo è per te.
+allegro|Oggi sono allegro.
+triste|Perché sei triste?
+voler bene|Ti voglio bene, mamma!
+abbracciare|Abbracciami!
+#
+il cane|Il mio cane è grande.
+il gatto|Il gatto è sulla sedia.
+il topo|Al topo piace il formaggio.
+il coniglio|Il coniglio ha le orecchie lunghe.
+il pesce|Il pesce sa nuotare.
+l'uccello|L'uccello sa volare.
+il pappagallo|Questo pappagallo è verde.
+il serpente|Il serpente è lungo.
+la rana|La rana sa saltare.
+la scimmia|La scimmia mangia una banana.
+il leone|Il leone è forte.
+l'elefante|L'elefante è molto grande.
+la giraffa|La giraffa ha il collo lungo.
+la zebra|La zebra è bianca e nera.
+il coccodrillo|Il coccodrillo ha i denti grandi.
+l'ippopotamo|L'ippopotamo è nell'acqua.
+il ragno|Il ragno è sulla parete.
+la farfalla|Questa farfalla è bellissima.
+la lumaca|La lumaca è lenta.
+la tartaruga|La tartaruga mangia la lattuga.
+#
+la mela|Mi piacciono le mele.
+la banana|La banana è gialla.
+la pera|Vorrei una pera, per favore.
+la ciliegia|La ciliegia è piccola e rossa.
+la fragola|Questa fragola è dolce.
+il limone|Il limone è aspro.
+l'uva|Mi piace l'uva.|Lubię winogrona.
+il pomodoro|Il pomodoro è rosso.
+la carota|Il coniglio mangia una carota.
+la patata|Questa è una patata grande.
+il latte|Bevo il latte.
+il succo|Vorrei un succo di mela, per favore.
+l'acqua|L'acqua è fredda.
+il formaggio|Mi piace il formaggio.
+l'uovo|Mangio un uovo a colazione.
+il prosciutto|Non mi piace il prosciutto.
+il pane|Compriamo il pane fresco.
+la torta|Questa torta è buonissima.
+il gelato|D'estate mangio il gelato.
+il cioccolato|Il cioccolato è dolce.
+#
+il giocattolo|Questo è il mio giocattolo preferito.
+la palla|Prendi la palla!
+la bambola|La bambola ha un vestito blu.
+l'orsacchiotto|Dormo con il mio orsacchiotto.
+la macchina|La mia macchina è veloce.
+la bicicletta|Ho una bicicletta nuova.
+il monopattino|Nel parco vado in monopattino.
+lo skateboard|Questo è lo skateboard di mio fratello.
+l'aquilone|Il mio aquilone vola in alto.
+il robot|Il robot sa camminare.
+il treno|Gioco con il treno.
+il puzzle|Questo puzzle è facile.
+il gioco da tavolo|Facciamo un gioco da tavolo!
+il palloncino|Ho un palloncino rosso.
+i mattoncini|Costruisco una torre con i mattoncini.
+correre|So correre veloce.
+saltare|Salta in alto!
+ballare|Ci piace ballare.
+cantare|So cantare questa canzone.
+giocare|Vieni a giocare con me!
+#
+la testa|Toccati la testa.
+i capelli|Ho i capelli corti.
+il viso|Lavati il viso.
+l'occhio|Chiudi un occhio.
+l'orecchio|Questo è il mio orecchio.
+il naso|Il pagliaccio ha il naso rosso.
+la bocca|Apri la bocca.
+i denti|Mi lavo i denti.
+il collo|Il cigno ha il collo lungo.
+il braccio|Alza il braccio.
+la mano|Fammi vedere la mano.
+il dito|Questo è il mio dito.
+la pancia|Ho la pancia piena.
+la gamba|Stai su una gamba sola.
+il ginocchio|Mi fa male il ginocchio.
+il piede|Il mio piede è piccolo.
+il dito del piede|Toccati un dito del piede.
+vedere|Vedo un gatto.
+sentire|Sento un uccello.
+toccare|Non toccare!|Nie dotykaj!`, `grande|Abbiamo una casa grande.
+piccolo|La sua stanza è piccola.
+nuovo|Questo è il nostro nuovo divano.
+vecchio|Questo tavolo è molto vecchio.
+pulito|Oggi la mia stanza è pulita.
+sporco|Il pavimento è sporco.
+caldo|In cucina fa caldo.
+freddo|D'inverno in questa stanza fa freddo.
+luminoso|Il soggiorno è luminoso.
+buio|In bagno è buio.
+alto|Questo edificio è alto.
+morbido|Il mio cuscino è morbido.
+duro|Questa sedia è dura.
+rumoroso|La nostra strada è rumorosa.
+silenzioso|Di notte la casa è silenziosa.
+bello|Il tuo giardino è bello.|Twój ogród jest ładny.
+brutto|Questa lampada è brutta.
+vuoto|Questa scatola è vuota.
+pieno|Il cesto è pieno.
+colorato|La mia stanza è colorata.
+#
+l'insegnante|Il nostro insegnante è gentile.
+l'alunno|Sono un alunno di seconda.
+l'amico|Questo è il mio amico Jan.
+l'amica|Questa è la mia amica Ania.
+la lezione|La lezione comincia alle otto.
+la campanella|Suona la campanella.
+il campo sportivo|Giochiamo a calcio al campo sportivo.
+il banco|Siedo al mio banco.
+la sedia|Questa è la mia sedia.
+il pastello|Disegno con i pastelli.
+il lunedì|Il lunedì abbiamo italiano.|W poniedziałek mamy włoski.
+il martedì|Il martedì abbiamo musica.
+il mercoledì|Il mercoledì vado in piscina.
+il giovedì|Oggi è giovedì.
+il venerdì|Mi piace il venerdì!
+il sabato|Il sabato non c'è scuola.
+la domenica|La domenica vado a trovare la nonna.
+oggi|Oggi sono a scuola.
+domani|Ci vediamo domani!
+la settimana|La settimana ha sette giorni.
+#
+il cappotto|D'inverno porto il cappotto.
+la giacca|La mia giacca è blu.
+il maglione|Questo maglione è caldo.
+la maglietta|Ho una maglietta bianca.
+la camicia|Papà ha una camicia nuova.
+i pantaloni|Questi pantaloni sono troppo lunghi.
+i pantaloncini|D'estate porto i pantaloncini.
+la gonna|La sua gonna è rosa.
+il vestito|Questo è un vestito bellissimo.
+le scarpe|Dove sono le mie scarpe?
+gli stivali|Mettiti gli stivali, nevica.
+i calzini|I miei calzini sono rossi.
+il cappello|La nonna ha un grande cappello.
+il cappellino con la visiera|Al sole porto il cappellino con la visiera.
+la sciarpa|La mia sciarpa è lunga.
+i guanti|Ho le mani fredde. Ho bisogno dei guanti.
+il pigiama|Dormo in pigiama.
+la felpa con il cappuccio|La mia felpa con il cappuccio è grigia.
+indossare|Mi piace indossare le gonne.|Lubię nosić spódnice.
+mettersi|Mettiti la giacca!
+#
+la primavera|In primavera vedo i fiori.
+l'estate|L'estate è calda.
+l'autunno|In autunno le foglie sono marroni.
+l'inverno|D'inverno facciamo un pupazzo di neve.
+il sole|Splende il sole.
+la pioggia|Non mi piace la pioggia.
+la neve|La neve è bianca.
+il vento|Oggi il vento è forte.
+la nuvola|Questa nuvola sembra un cane.
+l'arcobaleno|Guarda, un arcobaleno!
+il temporale|Il mio cane ha paura del temporale.
+soleggiato|Oggi è una giornata soleggiata.
+piovoso|È un lunedì piovoso.
+nevoso|Gennaio è un mese nevoso.|Styczeń to śnieżny miesiąc.
+ventoso|È una giornata ventosa. Facciamo volare l'aquilone!
+nuvoloso|Oggi il cielo è nuvoloso.|Dziś niebo jest pochmurne.
+caldissimo|Oggi fa caldissimo.
+l'ombrello|Prendi l'ombrello!
+il pupazzo di neve|Il nostro pupazzo di neve ha una carota al posto del naso.
+il tempo|Che tempo fa oggi?
+#
+la fattoria|Mio zio ha una fattoria.
+il contadino|Il contadino dà da mangiare agli animali.
+la mucca|La mucca ci dà il latte.
+il cavallo|So andare a cavallo.
+il maiale|Il maiale è nel fango.
+la pecora|La pecora ha la lana bianca.
+la capra|La capra mangia l'erba.
+la gallina|La gallina ha tre uova.
+l'anatra|L'anatra nuota nello stagno.
+l'oca|Quest'oca è rumorosa.
+il pulcino|Il pulcino è giallo.
+l'agnello|L'agnello è molto piccolo.
+il cucciolo|Al cucciolo piace giocare.
+il gattino|Il gattino dorme.
+il trattore|Il trattore è rosso.
+il fienile|Il gatto vive nel fienile.
+il campo|I cavalli sono nel campo.
+l'erba|L'erba è verde.
+l'albero|Sotto l'albero c'è un cane.
+dare da mangiare|Do da mangiare alle galline.
+#
+la colazione|Faccio colazione alle sette.
+la merenda|Ho la merenda nello zaino.
+il pranzo|Il pranzo è pronto!
+la zuppa|Questa zuppa è molto calda.
+l'insalata|Mi piace l'insalata di pomodori.
+la pasta|La pasta è il mio piatto preferito.
+il riso|Mangiamo il pollo con il riso.
+la pizza|Ti piace la pizza?
+il panino|Vorrei un panino al formaggio, per favore.
+il pollo|Per pranzo c'è il pollo.
+le patatine fritte|Le patatine fritte non sono sane.
+la salsiccia|Al mio cane piace la salsiccia.
+lo yogurt|Mangio lo yogurt con le fragole.
+il biscotto|Posso mangiare un biscotto?
+il tè|La nonna beve il tè.
+il miele|Agli orsi piace il miele.
+il burro|Mi piace il pane con il burro.
+il cetriolo|Il cetriolo è verde.
+affamato|Sono affamato. Che cosa c'è per pranzo?
+assetato|Il cane è assetato. Dagli dell'acqua.|Pies jest spragniony. Daj mu wody.
+#
+il mal di testa|La mamma ha mal di testa.
+il mal di denti|Ho mal di denti.
+il mal di pancia|Ho mangiato troppo e ho mal di pancia.
+il mal d'orecchio|Mio fratello ha mal d'orecchio.
+il mal di gola|Ho mal di gola e non posso cantare.
+la tosse|Ania ha la tosse.
+il raffreddore|Ho il raffreddore. Dammi un fazzoletto.
+il cerotto|Ho un cerotto sul ginocchio.
+la medicina|Questa medicina è amara.
+malato|Sono malato e resto a casa.
+stanco|Dopo il lavoro papà è stanco.
+assonnato|Sono assonnata. Buonanotte!
+arrabbiato|Perché sei arrabbiato?
+annoiato|Sono annoiato. Giochiamo a qualcosa!
+emozionato|Domani vado allo zoo. Sono emozionata!
+spaventato|Il gattino è spaventato.
+riposarsi|Siediti e riposati.
+dormire|I bambini dormono a lungo.
+lavarsi le mani|Lavati le mani prima di pranzo.
+sorridere|Sorridi per la foto!
+#
+la città|Varsavia è una grande città.
+la strada|Abito in questa strada.
+il parco|Andiamo al parco!
+lo zoo|Allo zoo ci sono leoni e scimmie.
+il negozio|Il negozio è aperto.
+il cinema|Sabato andiamo al cinema.
+il museo|Nel museo ci sono i dinosauri.
+la piscina|La piscina è accanto alla scuola.
+il luna park|Adoro il luna park!
+la caffetteria|Mangiamo il gelato in caffetteria.
+l'autobus|Vado a scuola in autobus.
+la fermata dell'autobus|Aspetto alla fermata dell'autobus.
+il taxi|Questo taxi è giallo.
+il ponte|Sotto il ponte scorre un fiume.
+il semaforo|Fermati al semaforo.
+la sinistra|Guarda a sinistra.
+la destra|Ora guarda a destra.
+fermarsi|Fermati! Il semaforo è rosso.
+attraversare la strada|Possiamo attraversare la strada.
+andare a piedi|Vado a scuola a piedi.`, `il frigorifero|Nel frigorifero c'è il latte.
+il televisore|Il televisore è in soggiorno.
+il divano|Siediti sul divano.
+il tappeto|Il tappeto è morbido.
+l'armadio|I miei vestiti sono nell'armadio.
+i fornelli|I fornelli sono caldi.
+la lavastoviglie|Metti i piatti nella lavastoviglie.
+la lavatrice|La lavatrice è nuova.
+il microonde|Riscalda la zuppa nel microonde.
+il lavello|Lava le tazze nel lavello.
+il cuscino|Ho bisogno di un altro cuscino.
+la coperta|Questa coperta è molto calda.
+lo specchio|Guardati allo specchio.
+la doccia|La doccia è in bagno.
+la vasca da bagno|Nella vasca da bagno c'è una paperella di gomma.
+l'asciugamano|Il mio asciugamano è bagnato.
+le tende|Apri le tende, è già mattina.
+il bollitore|Nel bollitore c'è dell'acqua calda.
+il cestino|Buttalo nel cestino.
+la libreria|Nella libreria ci sono cento libri.
+#
+la matematica|Mi piace la matematica.
+l'inglese|Studio l'inglese.
+il polacco|Il polacco è la mia materia preferita.
+le scienze|Nell'ora di scienze studiamo le piante.
+l'educazione artistica|Nell'ora di educazione artistica dipingiamo con le tempere.|Na plastyce malujemy farbami.
+la musica|Nell'ora di musica cantiamo delle canzoni.
+l'educazione fisica|Nell'ora di educazione fisica giochiamo a palla.
+l'informatica|Nell'ora di informatica usiamo i computer.
+la religione|Abbiamo religione una volta alla settimana.
+la storia|La storia è interessante.
+l'orario delle lezioni|Controlla l'orario delle lezioni.
+preferito|L'italiano è la mia materia preferita.|Włoski to mój ulubiony przedmiot.
+la parola|Che cosa significa questa parola?
+la frase|Scrivi una frase.
+la domanda|Ho una domanda.
+il racconto|Questo racconto è divertente.
+il dizionario|Controllalo nel dizionario.
+contare|So contare fino a cento.
+la cartina|Fammi vedere la Polonia sulla cartina.
+la palestra|Giochiamo a pallacanestro in palestra.
+#
+svegliarsi|Mi sveglio alle sette.
+alzarsi|La domenica mi alzo tardi.
+vestirsi|Mi vesto molto in fretta.
+lavarsi i denti|Mi lavo i denti due volte al giorno.
+pettinarsi|Mi pettino davanti allo specchio.
+fare colazione|Facciamo colazione in cucina.
+andare a scuola|Vado a scuola alle otto.
+tornare a casa|Torno a casa alle due.
+pranzare|Pranziamo insieme.
+riordinare la stanza|Il sabato riordino la stanza.
+portare fuori il cane|Dopo la scuola porto fuori il cane.
+fare la doccia|La sera faccio la doccia.
+andare a dormire|Vado a dormire alle nove.
+la mattina|La mattina bevo latte e cacao.
+il pomeriggio|Il pomeriggio gioco a calcio.
+la sera|La sera leggo un libro.
+la notte|Di notte i gufi non dormono.
+presto|Mio nonno si alza presto.
+tardi|È tardi. Vai a dormire!
+l'ora|È ora di pranzo!
+#
+il lavoro|Alla mia mamma piace il suo lavoro.
+il medico|Il medico aiuta le persone malate.
+l'infermiera|L'infermiera lavora in ospedale.
+il dentista|Il dentista mi guarda i denti.
+il poliziotto|Il poliziotto ci indica la strada.
+il pompiere|Il pompiere è molto coraggioso.
+il veterinario|Il veterinario cura il mio gatto.
+il cuoco|Mio zio fa il cuoco.
+il commesso|Il commesso è molto gentile.
+il parrucchiere|Il parrucchiere mi taglia i capelli.
+l'autista|L'autista dell'autobus dice buongiorno.
+il pilota|Il pilota guida l'aereo.
+il meccanico|Il meccanico ripara la nostra macchina.
+il postino|Il postino ha una lettera per te.
+il cantante|Il mio cantante preferito è polacco.
+l'attore|Questo attore recita nei film.
+il muratore|Il muratore costruisce una casa.
+l'ospedale|L'ospedale è grande e bianco.
+la divisa|I poliziotti portano la divisa.
+aiutare|Mi piace aiutare le persone.
+#
+la tigre|La tigre ha le strisce.
+l'orso|D'inverno l'orso dorme.
+il lupo|Il lupo vive nel bosco.
+la volpe|La volpe è furba.
+il cervo|Il cervo corre veloce.
+il riccio|Il riccio ha gli aculei.
+il gorilla|Il gorilla mangia frutta e foglie.
+il canguro|Il canguro salta molto lontano.
+il pinguino|Il pinguino non sa volare.
+la foca|La foca mangia i pesci.
+lo squalo|Lo squalo ha i denti affilati.
+la balena|La balena è più grande dell'elefante.
+il delfino|Il delfino è molto intelligente.
+il polpo|Il polpo ha otto braccia.
+il granchio|Il granchio cammina di lato.
+la medusa|Non toccare la medusa!
+la stella marina|Sulla sabbia c'è una stella marina.
+la giungla|I pappagalli vivono nella giungla.
+il deserto|Nel deserto c'è poca acqua.
+l'oceano|L'oceano è profondo.
+#
+le vacanze|Passo le vacanze al mare.|Spędzam wakacje nad morzem.
+la spiaggia|Giochiamo in spiaggia.
+il mare|Oggi il mare è calmo.
+la sabbia|La sabbia è molto calda.
+il castello di sabbia|Costruiamo un castello di sabbia!
+la conchiglia|Sulla spiaggia c'è una conchiglia.|Na plaży leży muszla.
+l'onda|Quest'onda è enorme!
+gli occhiali da sole|D'estate porto gli occhiali da sole.
+la crema solare|Non dimenticare la crema solare.
+il costume da bagno|Il mio costume da bagno è bagnato.
+la montagna|In cima alla montagna c'è la neve.
+il lago|Andiamo in barca sul lago.
+il fiume|In questo fiume ci sono dei pesci.
+il bosco|Nel bosco crescono i funghi.
+la tenda|Dormiamo in tenda.
+il falò|Cantiamo canzoni intorno al falò.
+il picnic|Facciamo un picnic al parco!
+la cartolina|Scrivo una cartolina alla nonna.
+la valigia|La mia valigia è pesante.
+la barca|Questa barca è bianca.
+#
+l'hobby|Qual è il tuo hobby?
+il calcio|Gioco a calcio con gli amici.
+la pallacanestro|La pallacanestro è il mio sport preferito.
+la pallavolo|Giochiamo a pallavolo in spiaggia.
+il tennis|Mia sorella gioca bene a tennis.
+il ping-pong|Giochiamo a ping-pong!
+il badminton|Giochiamo a badminton in giardino.
+il nuoto|Il nuoto fa bene alla salute.
+lo sci|Lo sci è molto divertente.
+il pattinaggio su ghiaccio|D'inverno faccio pattinaggio su ghiaccio.
+il pattinaggio a rotelle|Mi piace fare pattinaggio a rotelle al parco.
+il karate|Mio fratello fa karate.
+la ginnastica|La ginnastica è difficile.
+gli scacchi|Gioco a scacchi con il nonno.
+la squadra|Sono nella squadra della scuola.
+la partita|La partita comincia alle cinque.
+vincere|Vogliamo vincere questa partita.
+calciare|Calcia la palla verso di me!
+lanciare|Lancia la palla nel canestro.
+prendere|So prendere la palla con una mano.
+#
+il computer|Il mio computer è lento.
+il portatile|Papà lavora al portatile.
+il tablet|Guardo i cartoni animati sul tablet.
+il cellulare|Il mio cellulare è nella borsa.
+lo schermo|Lo schermo è grande e luminoso.
+la tastiera|La tastiera ha molte lettere.
+le cuffie|Ascolto la musica con le cuffie.
+la stampante|Nella stampante non c'è carta.
+la macchina fotografica|Questa macchina fotografica è un regalo di papà.|Ten aparat fotograficzny to prezent od taty.
+l'altoparlante|Dall'altoparlante si sente la musica.|Z głośnika słychać muzykę.
+la batteria|Ho bisogno di una batteria nuova.
+il videogioco|Questo è il mio videogioco preferito.
+il sito internet|Studio su questo sito internet.
+il messaggio|Ho un messaggio di Ola.
+la foto|Facciamo una foto!
+il video|Guardiamo un video divertente sui gatti.
+la password|Non dire a nessuno la tua password.
+cliccare|Clicca qui.
+accendere|Accendi il computer.
+spegnere|Spegni il tablet e vai a dormire.`, `pulire|Ogni sabato pulisco la mia stanza.
+cucinare|La domenica papà cucina il pranzo.|W niedzielę tata gotuje obiad.
+passare l'aspirapolvere|Papà passa l'aspirapolvere due volte alla settimana.|Tata odkurza dwa razy w tygodniu.
+lavare i piatti|Per favore, lava i piatti dopo pranzo.
+rifare il letto|Rifai il letto prima di andare a scuola.
+annaffiare i fiori|Annaffia i fiori, sembrano secchi.
+uscire di casa|Usciamo di casa alle sette e mezza.
+chiudere a chiave|Chiudi la porta a chiave quando esci.
+aprire|Puoi aprire la finestra?
+arieggiare la stanza|Arieggia la stanza ogni mattina.
+stirare|Papà stira le sue camicie.
+spolverare|Spolvero i mobili una volta alla settimana.
+spazzare|Spazzo il pavimento della cucina.
+lavare il pavimento|Il sabato lavo il pavimento con il mocio.
+portare fuori la spazzatura|Puoi portare fuori la spazzatura?
+apparecchiare la tavola|Apparecchio sempre la tavola prima di pranzo.
+sparecchiare la tavola|Mio fratello sparecchia la tavola.
+fare il bucato|Il sabato facciamo il bucato.
+dare da mangiare al cane|Do da mangiare al cane la mattina e la sera.
+fare la spesa|Il venerdì i miei genitori fanno la spesa.
+piegare i vestiti|Aiuto la mamma a piegare i vestiti.
+riparare|Il nonno ripara la mia bicicletta.
+rimettere a posto|Rimetti a posto i giocattoli.
+cercare|Cerco le mie chiavi.
+accendere la luce|Accendi la luce, è buio.
+#
+scrivere|Scrivo un tema.
+leggere|Leggo un libro per la scuola.
+studiare|Studio l'italiano ogni giorno.|Uczę się włoskiego codziennie.
+ascoltare|Ascolto l'insegnante.
+rispondere|Rispondo alla domanda.
+chiedere|Chiedo il significato di una parola.|Pytam o znaczenie słówka.
+la verifica|Domani ho una verifica di matematica.
+il voto|Ho preso un bel voto in italiano.|Dostałem dobrą ocenę z włoskiego.
+i compiti per casa|Devo fare i compiti per casa.
+il compito|Questo è un compito difficile.
+ripetere|Può ripetere, per favore?
+fare lo spelling|Puoi fare lo spelling del tuo nome?
+capire|Non capisco questa frase.
+ricordare|Ricordo queste parole.
+dimenticare|Non dimenticare il quaderno!
+imparare a memoria|Che cosa devi imparare a memoria?
+controllare|Controlla le tue risposte.
+spiegare|L'insegnante spiega il nuovo argomento.
+alzare la mano|Alza la mano se sai la risposta.
+l'errore|Ho fatto solo un errore.
+la pagina|Aprite i libri a pagina dieci.
+l'esercizio|Fai l'esercizio numero tre.
+la regola|Questa è una regola importante.
+lavorare in coppia|Lavorate in coppia.
+finire|Finisci l'esercizio a casa.
+#
+basso|Il mio migliore amico è basso.
+snello|Lei è alta e snella.
+forte|Il mio papà è molto forte.
+giovane|Il nostro allenatore è giovane.
+bellissimo|Lei ha un sorriso bellissimo.
+bello|Tuo fratello maggiore è bello.
+i capelli ricci|Ania ha i capelli ricci.
+i capelli lisci|Ho i capelli lunghi e lisci.
+i capelli mossi|La mia mamma ha i capelli mossi.
+i capelli biondi|Lena ha i capelli biondi e corti.
+la barba|Mio nonno ha la barba bianca.
+i baffi|Il signor Nowak ha i baffi.
+gli occhiali|Porto gli occhiali per leggere.
+le lentiggini|Lei ha le lentiggini sul naso.
+amichevole|I nostri vicini sono amichevoli.
+timido|Il nuovo alunno è timido.
+intelligente|La civetta Zosia è molto intelligente.
+divertente|Mio cugino è molto divertente.
+coraggioso|Sii coraggioso!
+disponibile|Kuba è sempre disponibile.
+gentile|Lei è gentile con tutti.
+educato|Sii educato e di' grazie.
+maleducato|Non essere maleducato con la nonna.
+sportivo|Mia sorella è molto sportiva.
+birichino|Il nostro gatto è birichino.
+#
+i jeans|Questi jeans sono troppo piccoli.
+la tuta|Nell'ora di educazione fisica porto la tuta.
+la felpa|Questa felpa è comoda.
+i leggings|Ola ha i leggings neri.
+la camicetta|La mamma indossa una camicetta bianca.
+i collant|D'inverno porto i collant caldi.
+le scarpe da ginnastica|Ho bisogno di scarpe da ginnastica nuove.
+i sandali|D'estate porto i sandali.
+le pantofole|Le mie pantofole sono sotto il letto.
+gli stivali di gomma|Mettiti gli stivali di gomma, fuori è bagnato.
+l'impermeabile|Il mio impermeabile è giallo.
+il completo|Al lavoro papà porta il completo.
+la cravatta|Questa cravatta è elegante.
+la cintura|Ho bisogno di una cintura per questi pantaloni.
+il braccialetto|Ho fatto un braccialetto per la mia amica.
+la collana|La nonna ha una collana d'oro.
+gli orecchini|Mi piacciono i tuoi orecchini.
+l'anello|Questo anello è molto costoso.
+l'orologio|Il mio orologio è blu.
+la borsetta|La mamma cerca qualcosa nella borsetta.
+la tasca|Ho una chiave in tasca.
+il bottone|Manca un bottone.
+la cerniera|La cerniera della mia giacca è rotta.
+a righe|Ho una maglietta a righe.
+provare|Posso provare queste scarpe?
+#
+il panino|Vorrei due panini, per favore.
+la marmellata|Mi piace il pane con la marmellata.|Lubię chleb z dżemem.
+i cereali|Mangio i cereali con il latte.
+la carne|I vegetariani non mangiano la carne.
+la farina|Per la torta ci serve la farina.
+lo zucchero|In questa bevanda c'è molto zucchero.
+il sale|Passami il sale, per favore.
+il pepe|Aggiungi un po' di pepe alla zuppa.
+l'olio|Nella bottiglia non c'è olio.
+la cipolla|Piango quando taglio la cipolla.
+l'aglio|Non mi piace l'aglio.
+il cavolo|Questo cavolo pesa due chili.
+la lattuga|Lava la lattuga e i pomodori.
+il fungo|Non mangiare questo fungo!
+il mais|Mi piace la pizza con il mais.
+i fagioli|Gli inglesi mangiano i fagioli a colazione.
+la prugna|Questa prugna è dolce.
+la pesca|La pesca è morbida e succosa.
+l'ananas|Ti piace il succo d'ananas?
+l'anguria|D'estate mangiamo l'anguria.
+le noci|Le noci fanno bene alla salute.
+le patatine|Non mangiare così tante patatine.
+la bottiglia|Compra una bottiglia d'acqua.
+il pacchetto|Ho un pacchetto di biscotti.
+la lista della spesa|Che cosa c'è sulla nostra lista della spesa?
+#
+la cittadina|Abito in una piccola cittadina.
+la piazza|Incontriamoci in piazza.
+la chiesa|La chiesa è molto antica.
+il castello|Visitiamo il castello di Malbork.
+l'ufficio postale|Devo andare all'ufficio postale.
+il commissariato di polizia|Il commissariato di polizia è dietro l'angolo.
+la banca|La domenica la banca è chiusa.
+il ristorante|Questo è un ristorante italiano.
+il supermercato|Compriamo il cibo al supermercato.
+il panificio|Questo panificio ha un pane buonissimo.
+la libreria|Ho comprato questo fumetto in libreria.
+la farmacia|C'è una farmacia qui vicino?
+la stazione ferroviaria|Come si arriva alla stazione ferroviaria?
+il teatro|Stasera andiamo a teatro.
+lo stadio|Allo stadio c'è molta gente.
+l'angolo|Il negozio è all'angolo.
+l'incrocio|All'incrocio gira a sinistra.
+vai dritto|Vai dritto e supera la scuola.
+gira a sinistra|Quando arrivi alla banca, gira a sinistra.
+gira a destra|Adesso gira a destra.
+di fronte a|Il cinema è di fronte al parco.
+accanto a|Siedo accanto a Marek.
+tra|La banca è tra il cinema e l'hotel.
+davanti a|Davanti alla casa c'è una macchina.
+dietro|Il gatto si nasconde dietro l'albero.
+#
+il paese|Quale paese vuoi vedere?
+la capitale|Londra è la capitale della Gran Bretagna.
+la bandiera|La bandiera della Polonia è bianca e rossa.
+la lingua|L'italiano è una lingua facile.|Włoski to łatwy język.
+il mondo|Voglio vedere tutto il mondo.
+l'Europa|La Polonia è in Europa.
+la Polonia|Vengo dalla Polonia.
+la Germania|Berlino è in Germania.
+la Francia|La Torre Eiffel è in Francia.
+la Spagna|D'estate andiamo in Spagna.
+l'Italia|La pizza viene dall'Italia.
+la Gran Bretagna|Mia zia vive in Gran Bretagna.
+gli Stati Uniti|New York è negli Stati Uniti.
+la Cina|I panda vivono in Cina.
+l'Ucraina|Kiev è la capitale dell'Ucraina.
+tedesco|Questa macchina è tedesca.
+francese|Mi piace il formaggio francese.
+spagnolo|Questa è una canzone spagnola.
+italiano|Adoro il cibo italiano.
+britannico|Questo è un attore britannico.
+americano|Guardo i film americani.
+cinese|Il cinese è difficile.
+ucraino|Mi piace molto il borsch ucraino.
+parlare|Parlo polacco e italiano.|Mówię po polsku i po włosku.
+venire da|Da dove vieni?
+#
+gennaio|A gennaio ci sono le vacanze invernali.
+febbraio|Febbraio è il mese più corto.
+marzo|La primavera comincia a marzo.
+aprile|Ad aprile piove spesso.
+maggio|Il mio compleanno è a maggio.
+giugno|L'anno scolastico finisce a giugno.
+luglio|A luglio andiamo al mare.
+agosto|Agosto è caldo.
+settembre|A settembre torniamo a scuola.
+ottobre|Halloween è a ottobre.
+novembre|A novembre le giornate sono corte.
+dicembre|A dicembre addobbiamo l'albero di Natale.
+il mese|In che mese siamo?
+l'anno|L'anno ha dodici mesi.
+la data|Qual è la data di oggi?
+il Natale|Passiamo il Natale con la famiglia.
+la Pasqua|A Pasqua dipingiamo le uova.
+San Silvestro|A San Silvestro vado a dormire dopo mezzanotte.
+l'albero di Natale|Il nostro albero di Natale è molto alto.
+l'uovo di Pasqua|Questo uovo di Pasqua è bellissimo.
+la festa|Ti invito alla mia festa.
+l'ospite|Il primo ospite è già qui.
+l'invito|Ho ricevuto un invito a una festa di compleanno.
+i fuochi d'artificio|A mezzanotte guardiamo i fuochi d'artificio.
+festeggiare|Come festeggi il tuo compleanno?`, `l'appartamento|Abitiamo in un piccolo appartamento.
+il quartiere|Il nostro quartiere è molto tranquillo.
+il vicino|Il nostro vicino ha un cane grande.
+il giardino|In giardino ci sono i fiori.
+il garage|Papà tiene la macchina in garage.
+il balcone|D'estate facciamo colazione sul balcone.
+il piano|Il nostro appartamento è al terzo piano.
+il piano terra|Il negozio è al piano terra.
+l'ascensore|Prendi l'ascensore fino al quinto piano.
+le scale|Le scale sono molto ripide.
+il condominio|Il nostro condominio ha dieci piani.
+la casa indipendente|I miei nonni abitano in una casa indipendente.
+l'entrata|L'entrata è sulla destra.
+il cancello|Chiudi il cancello, altrimenti il cane scappa.
+il camino|Dal camino esce il fumo.
+la cassetta delle lettere|Nella cassetta delle lettere c'è una cartolina.
+il marciapiede|Non andare in bicicletta sul marciapiede.
+il parcheggio|Il parcheggio davanti al negozio è pieno.
+la panchina|Un signore anziano è seduto sulla panchina.
+il lampione|Il lampione davanti a casa nostra non funziona.
+il prato del giardino|Il sabato papà taglia il prato del giardino.
+l'altalena|Il mio fratellino adora questa altalena.
+il parco giochi|Nel parco giochi ci sono delle altalene nuove.
+il paesino|Questo è un paesino tranquillo.
+traslocare|Il mese prossimo traslochiamo.
+#
+l'intervallo|Abbiamo un intervallo lungo.
+la mensa|A pranzo mangio in mensa.
+il guardaroba|Ho lasciato la giacca nel guardaroba.
+l'armadietto|Il mio armadietto è chiuso.
+la biblioteca|Prendo in prestito i libri in biblioteca.
+la gita|Domani andiamo in gita.
+il preside|Il preside fa un discorso.
+la pagella|Ho ricevuto una bella pagella.
+la cerimonia scolastica|Alla cerimonia scolastica cantiamo l'inno.
+la divisa scolastica|Devi portare la divisa scolastica?
+la materia|Qual è la tua materia preferita?
+la geografia|Nell'ora di geografia studiamo l'Asia.
+la biologia|La biologia è molto interessante.
+il corridoio|Non correre nel corridoio!
+la sala insegnanti|La signora Kowalska è nella sala insegnanti.
+il laboratorio di scienze|Facciamo gli esperimenti nel laboratorio di scienze.
+il libro di testo|Ho dimenticato il libro di testo di storia.
+la bacheca|L'orario delle lezioni è appeso in bacheca.
+il concorso|La nostra classe ha vinto il concorso.
+il premio|Il primo premio è una bicicletta nuova.
+la recita scolastica|Nella recita scolastica faccio il re.
+il compagno di classe|Il mio compagno di classe viene dall'Ucraina.
+arrivare in ritardo|Non arrivare in ritardo a lezione!
+essere assente|Domani Ola sarà assente.
+prendere in prestito|Posso prendere in prestito questo libro?
+#
+la natura|Mi piace rilassarmi a contatto con la natura.
+la campagna|In campagna l'aria è pulita.
+la collina|In cima alla collina c'è un castello.
+la valle|Un fiume attraversa la valle.
+la cascata|Questa cascata è alta cinquanta metri.
+l'isola|Su quest'isola non abita nessuno.
+la scogliera|Non avvicinarti al bordo della scogliera!
+la grotta|Nella grotta è buio e fa freddo.
+il vulcano|Questo vulcano è ancora attivo.
+il ruscello|L'acqua del ruscello è gelida.
+lo stagno|Le anatre nuotano nello stagno.
+il prato|Nel prato crescono i fiori selvatici.
+il sentiero|Segui questo sentiero fino al bosco.
+la roccia|La lucertola è sulla roccia.
+la foglia|Ho trovato una foglia d'acero rossa.
+il ramo|Un uccello canta sul ramo.
+il fiore|Questo fiore ha un profumo bellissimo.
+il cespuglio|Il riccio dorme sotto il cespuglio.
+il cielo|Oggi il cielo è azzurro.
+la stella|Vedo una stella luminosa.
+la luna|Stasera c'è la luna piena.
+il pianeta|La Terra è il nostro pianeta.
+l'alba|Ci siamo alzati presto per vedere l'alba.
+il tramonto|Il tramonto sul mare è bellissimo.
+la vista|Dalla nostra finestra c'è una vista meravigliosa.
+#
+il viaggio|Il viaggio è durato sei ore.
+l'aereo|Il nostro aereo parte alle sei.
+la nave|Questa nave va in Svezia.
+il traghetto|Andiamo sull'isola in traghetto.
+l'elicottero|L'elicottero atterra sul tetto dell'ospedale.
+la moto|Mio zio ha una vecchia moto.
+il tram|Andiamo in centro in tram.
+il camion|Questo camion trasporta mobili.
+il pullman|Andiamo in gita in pullman.
+la metropolitana|La metropolitana di Londra è molto vecchia.
+l'aeroporto|Dobbiamo essere all'aeroporto alle cinque.
+il binario|Il treno per Danzica parte dal binario due.
+il biglietto|Vorrei un biglietto per Cracovia, per favore.
+il passeggero|Ogni passeggero deve avere il biglietto.
+i bagagli|Abbiamo troppi bagagli.
+il posto|È libero questo posto?
+la cintura di sicurezza|Allaccia la cintura di sicurezza.
+il casco|In bicicletta porta sempre il casco.
+guidare|La mamma guida con molta prudenza.
+volare|Domani voliamo in Spagna.
+andare in barca a vela|D'estate andiamo in barca a vela sui laghi della Masuria.
+salire|Saliamo sull'autobus in piazza.
+scendere|Scendi alla prossima fermata.
+veloce|Questo treno è molto veloce.
+lento|Il vecchio autobus è lento.
+#
+la ricetta|Questa è la ricetta di mia nonna.
+l'ingrediente|L'ingrediente più importante è il cioccolato.
+il piatto|Metti i panini sul piatto.
+la ciotola|Rompi due uova nella ciotola.
+la tazza|Vuoi una tazza di tè?
+il bicchiere|Bevo un bicchiere d'acqua prima di colazione.
+la forchetta|Mangiamo la pasta con la forchetta.
+il coltello|Fai attenzione, questo coltello è affilato!
+il cucchiaio|Ho bisogno di un cucchiaio per la zuppa.
+la padella|La padella è molto calda.
+la pentola|Nella pentola c'è la zuppa di pomodoro.
+tritare|Trita la cipolla.
+tagliare a fette|Taglia il formaggio a fette.
+mescolare|Mescola la farina con lo zucchero.
+aggiungere|Aggiungi un pizzico di sale.
+versare|Versa il latte nel bicchiere.
+far bollire|Fai bollire le patate per venti minuti.
+friggere|Papà frigge le patatine.|Tata smaży frytki.
+cuocere al forno|Cuoci la torta al forno per quaranta minuti.|Piecz ciasto w piekarniku przez czterdzieści minut.
+dolce|Questo dessert è troppo dolce.
+aspro|Queste mele sono aspre.
+salato|La zuppa è troppo salata.
+piccante|Non mi piace il cibo piccante.
+buonissimo|Il pranzo era buonissimo!
+il dessert|Che cosa vuoi come dessert?
+#
+l'animale domestico|Hai un animale domestico?
+il criceto|Il mio criceto dorme tutto il giorno.
+il porcellino d'India|Al porcellino d'India piace la lattuga.
+il gufo|Il gufo caccia di notte.
+l'aquila|L'aquila ha una vista eccezionale.
+il pipistrello|Il pipistrello dorme a testa in giù.
+lo scoiattolo|Lo scoiattolo raccoglie le noci.
+l'orso polare|L'orso polare vive al nord.
+il cammello|Il cammello può stare a lungo senza bere.
+la lucertola|Alla lucertola piacciono le pietre calde.
+l'ape|L'ape fa il miele.
+la formica|La formica è piccola ma forte.
+il pelo|La volpe ha il pelo rosso.
+la piuma|Ho trovato una piuma di pavone.
+l'ala|Questo uccello ha un'ala rotta.
+la coda|Il cane muove la coda.
+il becco|Il pellicano ha un becco enorme.
+la zampa|Il gatto si lecca la zampa.
+l'artiglio|L'artiglio della tigre è molto affilato.
+il corno|Questo rinoceronte ha un solo corno.
+il nido|Nel nido ci sono tre uova.
+la gabbia|Il pappagallo è uscito dalla gabbia.
+pericoloso|I coccodrilli sono pericolosi.
+a rischio di estinzione|Le tigri sono una specie a rischio di estinzione.
+velenoso|Questo fungo è velenoso?
+#
+lo scienziato|Lo scienziato lavora in laboratorio.
+l'ingegnere|L'ingegnere progetta ponti.
+lo scrittore|Questo scrittore scrive libri per bambini.
+il giornalista|Il giornalista fa molte domande.
+il fotografo|Il fotografo ci fa una foto.
+l'artista|Questa artista dipinge animali.
+il musicista|Il musicista suona il violino.
+il cameriere|Il cameriere ci porta il menù.
+lo chef|Lo chef prepara il pranzo.
+il fornaio|Il fornaio comincia a lavorare alle quattro del mattino.
+l'elettricista|L'elettricista ripara la luce.
+l'idraulico|Abbiamo bisogno di un idraulico, il rubinetto perde.
+l'avvocato|Il mio padrino fa l'avvocato.
+il soldato|Il soldato porta una divisa verde.
+l'astronauta|L'astronauta vola nello spazio.
+il bagnino|Il bagnino sorveglia le persone in spiaggia.
+l'addetto alle pulizie|L'addetto alle pulizie lava i pavimenti dopo le lezioni.
+l'impiegato|Mio zio fa l'impiegato.|Mój wujek jest pracownikiem biurowym.
+la guida turistica|La guida turistica conosce molte storie.
+l'ufficio|L'ufficio di papà è al quinto piano.
+la fabbrica|In questa fabbrica fanno il cioccolato.
+il capo|Il suo capo è molto gentile.
+guadagnare soldi|Voglio guadagnare soldi per le vacanze.
+lavorare in squadra|Mi piace lavorare in squadra.
+il lavoro dei sogni|Per me il lavoro dei sogni è lavorare con gli animali.
+#
+la pallamano|La nostra scuola è forte nella pallamano.
+l'hockey su ghiaccio|L'hockey su ghiaccio è popolare in Canada.
+l'equitazione|L'equitazione è la mia passione.
+l'arrampicata|Per l'arrampicata servono braccia forti.
+lo snowboard|Lo snowboard è più difficile dello sci.
+il surf|Il surf è popolare in Australia.
+l'atletica leggera|L'atletica leggera è la regina degli sport.
+il ciclismo|Al mio papà piace il ciclismo.
+il judo|Faccio judo due volte alla settimana.
+la racchetta|Questa è una racchetta da tennis nuova.
+gli occhialini|In piscina porto gli occhialini.
+gli sci|I miei sci sono troppo corti.
+i pattini da ghiaccio|Posso noleggiare i pattini da ghiaccio?
+la rete|La palla è in rete!
+il campo da calcio|I giocatori sono già sul campo da calcio.
+il gol|È stato un gol bellissimo!
+il giocatore|Questo giocatore ha il numero dieci.
+il campione|Lui è il campione del mondo.|On jest mistrzem świata.
+la medaglia|Ho vinto una medaglia d'argento.
+la gara|Chi ha vinto la gara?
+il centro sportivo|Nel centro sportivo c'è una piscina.
+allenarsi|Mi alleno ogni giorno dopo la scuola.
+riscaldarsi|Riscaldati prima dell'allenamento.
+perdere|A volte perdiamo e non c'è niente di male.
+segnare un gol|Voglio segnare un gol in questa partita.`, `spazioso|Il nuovo soggiorno è molto spazioso.
+accogliente|Adoro la nostra cucina accogliente.
+ingombro|La sua scrivania è sempre ingombra.
+arredato|L'appartamento è arredato molto bene.
+ristrutturato|Il nostro bagno è stato ristrutturato da poco.
+ben illuminato|Lo studio è ben illuminato.
+piccolo|È una cucina piccola ma moderna.
+lussuoso|Abitano in una villa lussuosa.
+modesto|La loro casa è modesta ma comoda.
+rumoroso|La strada qui fuori è troppo rumorosa.
+comodo|Questo divano è molto comodo.
+moderno|Abitiamo in un condominio moderno.
+in ordine|La mia stanza è raramente in ordine.
+in disordine|Perché la tua scrivania è sempre in disordine?
+di legno|Abbiamo un tavolo di legno nella sala da pranzo.
+di sopra|Le camere da letto sono di sopra.
+di sotto|La cucina è di sotto.
+la poltrona|Il nonno si è addormentato in poltrona.
+il cuscino|Questo cuscino sta bene con il divano.
+la cassettiera|I calzini sono nella cassettiera.
+il camino|D'inverno stiamo seduti davanti al camino.
+il congelatore|Il gelato è nel congelatore.
+il forno|Metti la pizza nel forno.
+il rubinetto|Chiudi il rubinetto quando ti lavi i denti.
+le tapparelle|Abbassa le tapparelle, ho il sole negli occhi.
+#
+esigente|Questo insegnante è molto esigente.
+giusto|La nostra insegnante è giusta.
+severo|Non mi piacciono gli insegnanti severi.
+diligente|Ania è molto diligente.
+dotato|Mio fratello è dotato per la matematica.
+pigro|Non essere pigro!
+noioso|Questa lezione è noiosa.
+interessante|L'argomento è molto interessante.
+difficile|Questa è una domanda difficile.
+facile|La verifica era facile.
+paziente|La nostra insegnante è molto paziente.
+sicuro di sé|Sii sicuro di te durante la presentazione.
+sensibile|Lui è sensibile ed è facile ferirlo.
+generoso|La zia è generosa e ci fa dei regali.
+egoista|Non essere egoista, condividi con gli altri.
+geloso|Lei è gelosa di sua sorella.
+allegro|Il nostro postino è sempre allegro.
+serio|Perché oggi sei così serio?
+curioso|I bambini piccoli sono curiosi.
+responsabile|Marta è responsabile e si prende cura del fratello.
+ben organizzato|Sono ben organizzato e non perdo mai niente.
+smemorato|Mio fratello è smemorato. È di nuovo senza chiavi.
+testardo|Sei testardo come un mulo!
+ambizioso|Lei è ambiziosa e vuole diventare medico.
+calmo|Resta calmo durante la verifica.
+#
+il centro commerciale|Il sabato il centro commerciale è affollato.
+i grandi magazzini|L'abbiamo comprato ai grandi magazzini.
+il fruttivendolo|Compra le carote dal fruttivendolo.
+il negozio di abbigliamento|Hanno aperto un nuovo negozio di abbigliamento.
+il cliente|Il cliente aspetta alla cassa.
+la cassa|Alla cassa c'è una lunga fila.
+il carrello|Il nostro carrello è pieno.
+il prezzo|Qual è il prezzo di questa giacca?
+i saldi|Ho comprato queste scarpe ai saldi.
+lo sconto|Gli studenti hanno uno sconto sui biglietti.
+lo scontrino|Conserva lo scontrino.
+il resto|Ecco il tuo resto.
+la moneta|Ho trovato una vecchia moneta.
+la banconota|Ho solo una banconota.
+i contanti|Posso pagare in contanti?
+la carta di credito|Papà ha perso la carta di credito.
+il portafoglio|Il mio portafoglio è vuoto.
+la paghetta|Quanto prendi di paghetta?
+economico|Questo quaderno è economico.
+caro|Questo telefono è troppo caro.
+pagare|Pago io il gelato.
+spendere|Non spendere tutti i soldi.
+risparmiare|Risparmio per una bicicletta nuova.
+vendere|In questo negozio vendono fumetti.
+costare|Quanto costano questi occhiali?
+#
+la febbre|Ho la febbre alta.
+l'influenza|Metà della classe ha l'influenza.
+essere raffreddato|Sono raffreddato e starnutisco.
+il mal di schiena|Il nonno ha mal di schiena.
+l'allergia|Ho un'allergia alle noci.
+il taglio|È solo un piccolo taglio.
+il livido|Ho un livido sul ginocchio.
+la scottatura|Bisogna raffreddare la scottatura con l'acqua.
+la gamba rotta|Tomek ha una gamba rotta.
+slogarsi la caviglia|Fai attenzione, puoi slogarti la caviglia!
+starnutire|Starnutisco quando accarezzo il gatto.
+fare male|Mi fanno molto male le gambe.
+avere giramenti di testa|Ho giramenti di testa. Devo sedermi.
+avere la nausea|In macchina ho spesso la nausea.
+la benda|L'infermiera mi mette una benda.
+la pastiglia|Prendi una pastiglia dopo aver mangiato.
+lo sciroppo|Questo sciroppo sa di lamponi.
+il termometro|Dov'è il termometro?
+la cassetta del pronto soccorso|La cassetta del pronto soccorso è in macchina.
+l'ambulanza|Chiama un'ambulanza!
+la visita|Alle tre ho una visita dal dentista.
+prendere la medicina|Devo prendere la medicina due volte al giorno.
+restare a letto|Dovresti restare a letto.
+guarire|Spero che tu guarisca presto!
+sano|La verdura è sana.
+#
+il dispositivo|Questo dispositivo conta i passi.
+il caricabatterie|Posso prendere in prestito il caricabatterie?
+il telecomando|Chi ha visto il telecomando?
+la console per videogiochi|Al compleanno ha ricevuto una console per videogiochi.
+il touchscreen|Il mio touchscreen è incrinato.
+lo smartwatch|Lo smartwatch mostra i messaggi.
+il drone|Il drone fa foto dall'alto.
+l'app|Questa app insegna le parole.
+il link|Ti mando il link del video.
+il file|Non riesco ad aprire questo file.
+la cartella|Salva le foto in una nuova cartella.
+il nome utente|Inserisci il nome utente e la password.
+il profilo|Il mio profilo è privato.
+l'account|Ho un account su Sowie Fiszki.
+il post|Il tuo ultimo post era divertente.
+il commento|Scrivi un commento gentile.
+condividere|Non condividere le foto senza chiedere.
+scaricare|Puoi scaricare questa canzone gratis.
+accedere|Non riesco ad accedere.
+disconnettersi|Disconnettiti quando hai finito.
+cercare|Cerca le informazioni su internet.
+cancellare|Cancella i vecchi messaggi.
+stampare|Puoi stamparlo?
+chattare|Chatto con mia cugina di Londra.
+mandare un'e-mail|Manda un'e-mail all'insegnante.
+#
+il turista|Questo turista chiede indicazioni.
+all'estero|Sei mai stato all'estero?
+il passaporto|Non dimenticare il passaporto!
+l'hotel|Il nostro hotel è vicino alla spiaggia.
+il campeggio|In campeggio abbiamo conosciuto nuovi amici.
+la guida|Nella guida c'è una mappa della città.
+il souvenir|Ho comprato un souvenir per la nonna.
+il monumento|Questo monumento ha cinquecento anni.
+la statua|La Statua della Libertà è una statua enorme.
+la torre|Siamo saliti in cima alla torre.
+il palazzo|Il re vive in un palazzo.
+le rovine|Abbiamo visitato le rovine di una città antica.
+la galleria d'arte|Nella galleria d'arte non si possono toccare i quadri.
+l'attrazione turistica|È l'attrazione turistica più popolare di Londra.
+il sacco a pelo|Il mio sacco a pelo è caldo e leggero.
+la torcia|Prendi la torcia, nella grotta è buio.
+la bussola|La bussola indica il nord.
+l'avventura|È stata una vera avventura!
+fare la valigia|Oggi devo fare la valigia.
+prenotare una camera|Vorrei prenotare una camera.
+visitare|Domani vogliamo visitare Roma.
+fare escursioni|D'estate facciamo escursioni sui monti Tatra.
+andare in campeggio|Andiamo in campeggio questo fine settimana!
+prendere il sole|Non prendere il sole a mezzogiorno.
+fare foto|Mi piace fare foto di vecchie case.
+#
+nascere|Il bambino nascerà presto!
+crescere|I bambini crescono in fretta.
+iniziare la scuola|In Polonia iniziamo la scuola a sette anni.
+finire la scuola|Che cosa vuoi fare quando finisci la scuola?
+andare all'università|Mia sorella vuole andare all'università.
+trovare lavoro|Mio cugino vuole trovare lavoro in Inghilterra.
+innamorarsi|Nei film la gente si innamora in fretta.
+sposarsi|Vogliono sposarsi a giugno.
+avere figli|Loro vogliono avere figli.
+andare in pensione|Quest'anno il nonno va in pensione.
+l'infanzia|La nonna ha avuto un'infanzia felice.
+l'adolescente|Mio fratello è già un adolescente.
+l'adulto|Il biglietto per un adulto costa 20 zloty.
+il matrimonio|Al matrimonio abbiamo ballato fino al mattino.
+il marito|Questo è mio marito, Adam.
+la moglie|Sua moglie è medico.
+il figlio|Il loro figlio va all'asilo.
+la figlia|La nostra vicina ha una figlia adulta.
+il nipote|Mio nipote ha due anni.
+la nipote|Mia nipote adora le fiabe.
+i gemelli|Questi gemelli sono identici.
+il parente|Ho un parente in Canada.
+fare amicizia|È facile fare amicizia con lei.
+litigare|Non voglio litigare con te.
+fare pace|Hanno litigato, ma fra poco faranno pace.
+#
+il menù|Possiamo avere il menù, per favore?
+l'antipasto|Come antipasto prendo un'insalata.
+il piatto principale|Che cosa c'è come piatto principale?
+il contorno|Le patatine fritte sono un contorno popolare.
+lo spuntino|La mela è uno spuntino sano.
+il conto|Il conto, per favore.
+la mancia|Lasciamo la mancia al cameriere.
+la cameriera|La cameriera è molto gentile.
+prenotare un tavolo|Voglio prenotare un tavolo per quattro persone.
+ordinare|Siete pronti per ordinare?
+la carne di manzo|Questo hamburger è fatto con carne di manzo.
+la carne di maiale|Lei non mangia la carne di maiale.
+il tacchino|Gli inglesi mangiano il tacchino a Natale.
+i frutti di mare|Ti piacciono i frutti di mare?
+il vegetariano|Sono vegetariana e non mangio la carne.
+i latticini|Lo yogurt e il formaggio sono latticini.|Jogurt i ser to nabiał.
+la bevanda gassata|Una bevanda gassata contiene molto zucchero.
+la crespella|Vorrei una crespella con la marmellata, per favore.
+l'omelette|Papà ha fatto un'omelette al formaggio.
+i pierogi|I pierogi sono un piatto polacco.
+fresco|Questi panini sono freschi.
+crudo|Il sushi si fa con il pesce crudo.
+fritto|Il pesce fritto non è molto sano.
+alla griglia|Adoro le verdure alla griglia.
+disgustoso|Questa zuppa è disgustosa!`, `la facciata|La facciata di questa casa ha un aspetto classico.
+la soffitta|Teniamo le vecchie foto in soffitta.
+la cantina|Papà ha un'officina in cantina.
+il vano scale|Incontriamoci nel vano scale.
+la mansarda|Mio cugino abita in una mansarda.
+la terrazza|Costruiamo una nuova terrazza.
+il vialetto|Parcheggia nel vialetto, per favore.
+lo steccato|Ieri hanno verniciato lo steccato.
+la tegola|Durante il temporale è caduta una tegola.
+il riscaldamento|Il riscaldamento si è rotto di nuovo.
+il grattacielo|È il grattacielo più alto della Polonia.
+la villetta a schiera|La mia amica inglese abita in una villetta a schiera.
+la villetta bifamiliare|Hanno comprato una villetta bifamiliare in periferia.
+la casetta|Abbiamo affittato una casetta sul lago.
+il soffitto|Dal soffitto pende una grande lampada.
+l'ingresso|Lascia le scarpe nell'ingresso.
+il davanzale|Il gatto dorme sul davanzale.
+il campanello|Suona il campanello due volte.
+il mattone|Questo muro è di mattoni.
+il cemento|Il ponte è stato costruito in cemento.
+la periferia|Abitiamo in periferia.
+il centro della città|Il centro della città è sempre pieno di turisti.
+il quartiere residenziale|Questo è un quartiere residenziale tranquillo.
+l'architetto|L'architetto ci ha mostrato i progetti della casa.
+costruire|Vogliono costruire una nuova scuola accanto al parco.
+#
+il doposcuola|Aspetto la mamma al doposcuola.
+il consiglio studentesco|Sono il presidente del consiglio studentesco.
+le assenze ingiustificate|In alcune scuole le assenze ingiustificate sono un grande problema.
+il ritardo|All'insegnante non piacciono i ritardi.
+la nota|Ho preso una nota perché chiacchieravo.
+l'elogio|Ho ricevuto un elogio per il mio progetto.
+il semestre|Il primo semestre è stato difficile.
+la borsa di studio|Marzena ha ricevuto una borsa di studio.
+l'esame|L'esame dell'ottava classe è a maggio.
+il progetto|Lavoriamo al progetto in gruppo.
+la fisica|La fisica spiega come funziona il mondo.
+la chimica|Nell'ora di chimica facciamo esperimenti interessanti.
+la lingua straniera|Vale la pena conoscere una lingua straniera.
+il tema|Devo scrivere un tema per lunedì.
+la presentazione|La nostra presentazione è durata dieci minuti.
+l'esperimento|L'esperimento è riuscito.
+la conoscenza|I libri sono una fonte di conoscenza.|Książki są źródłem wiedzy.
+ripassare|Devo ripassare per la verifica.
+consegnare|Consegnate i lavori entro venerdì.
+copiare|All'esame non si può copiare.
+superare l'esame|Studio per superare l'esame.
+essere bocciato all'esame|Nessuno vuole essere bocciato all'esame.
+la frequenza|La frequenza nella nostra classe è molto buona.
+lo scambio scolastico|Sono andato in Italia per uno scambio scolastico.
+obbligatorio|La matematica è obbligatoria.
+#
+la commedia|Questa commedia ha fatto ridere tutta la famiglia.
+il film horror|Ho paura di guardare questo film horror.
+il cartone animato|È il cartone animato preferito della mia infanzia.
+il documentario|Abbiamo guardato un documentario sulle balene.
+la serie TV|Questa serie TV ha cinque stagioni.
+l'episodio|Guarderò ancora un episodio.
+la trama|La trama era difficile da capire.
+il protagonista|Il protagonista ha un segreto.
+il regista|Il regista ha vinto l'Oscar.
+la sceneggiatura|Gli attori studiano la sceneggiatura.
+gli effetti speciali|Gli effetti speciali erano incredibili.
+i sottotitoli|Guardo i film con i sottotitoli in italiano.|Oglądam filmy z włoskimi napisami.
+il pubblico|Il pubblico ha applaudito per cinque minuti.
+il palco|Il gruppo sale sul palco.
+il gruppo musicale|Suono la chitarra in un gruppo musicale.
+il testo della canzone|So a memoria tutto il testo della canzone.|Znam na pamięć cały tekst piosenki.
+la batteria|La sera il vicino suona la batteria.
+il violino|Il violino ha quattro corde.
+la mostra|La mostra è aperta fino a domenica.
+il quadro|Questo quadro vale milioni.
+la scultura|La scultura si trova davanti al museo.
+il ritratto|L'artista dipinge il ritratto di sua figlia.
+la recensione|Ho letto una buona recensione di questo libro.
+consigliare|Puoi consigliarmi un bel film?
+uscire|Quando uscirà la nuova parte?
+#
+le previsioni del tempo|Secondo le previsioni del tempo domani pioverà.
+la temperatura|La temperatura è scesa sotto zero.
+il tuono|Abbiamo sentito un forte tuono.
+il fulmine|Il fulmine ha colpito l'albero.
+la nebbia|Il conducente non vedeva niente nella nebbia.
+la brina|La mattina sull'erba c'era la brina.
+la grandine|La grandine ha distrutto le macchine.
+l'ondata di caldo|L'ondata di caldo è durata due settimane.
+gelido|Fuori fa un freddo gelido!
+umido|D'estate qui l'aria è calda e umida.
+la siccità|A causa della siccità non ci sono raccolti.
+l'alluvione|L'alluvione ha sommerso tutto il paese.
+il terremoto|Il terremoto è durato un minuto.
+l'uragano|L'uragano si avvicina alla costa.
+la valanga|La valanga è scesa di notte.
+l'eruzione vulcanica|L'eruzione vulcanica si vedeva da lontano.
+l'incendio|L'incendio ha distrutto centinaia di alberi.
+il disastro naturale|L'alluvione è un disastro naturale.
+il rifugio|Abbiamo trovato rifugio in una vecchia scuola.
+la vittima|Ogni vittima dell'alluvione ha ricevuto una coperta.
+salvare|I vigili del fuoco cercano di salvare un cane dal fiume.
+avvertire|Dobbiamo avvertire i vicini del temporale.
+distruggere|Un vento forte può distruggere il tetto.
+sopravvivere|Hanno imparato a sopravvivere nel bosco.
+prevedere|È difficile prevedere un terremoto.
+#
+il contabile|Mio padre fa il contabile.
+il programmatore|Il programmatore scrive un nuovo gioco.
+l'assistente di volo|L'assistente di volo ci ha mostrato i nostri posti.
+il paramedico|Il paramedico è arrivato dopo cinque minuti.
+il chirurgo|Il chirurgo ha operato per sei ore.
+il traduttore|Il traduttore conosce quattro lingue.
+la guardia di sicurezza|La guardia di sicurezza è all'ingresso.
+lo stilista|Lo stilista ha presentato una nuova collezione.
+il datore di lavoro|Il mio datore di lavoro mi ha dato un giorno libero.
+il dipendente|Ogni dipendente ha la sua scrivania.
+il collega|Oggi il mio collega è malato.
+lo stipendio|Il suo stipendio è piuttosto alto.
+il lavoro a tempo pieno|Lei cerca un lavoro a tempo pieno.
+il lavoro part-time|Gli studenti hanno spesso un lavoro part-time.
+il colloquio di lavoro|Domani ho un colloquio di lavoro.
+fare domanda di lavoro|Voglio fare domanda di lavoro in un bar.
+il curriculum|Mandaci il tuo curriculum.
+l'esperienza|Non ho esperienza in questo lavoro.
+l'abilità|Cucinare è un'abilità utile.
+ben pagato|Questo è un lavoro ben pagato.
+impegnativo|Cerco un'attività più impegnativa.
+stressante|Il lavoro del poliziotto è stressante.
+gratificante|Aiutare gli altri è gratificante.
+fare gli straordinari|A volte la mamma deve fare gli straordinari.
+ottenere una promozione|Lavora sodo per ottenere una promozione.
+#
+l'atleta|Questo atleta si allena ogni giorno.
+il capitano|Il capitano della squadra ha ricevuto la coppa.
+il portiere|Il portiere ha parato il rigore.
+l'avversario|Il mio avversario era più veloce.
+l'arbitro|L'arbitro ha mostrato il cartellino giallo.
+il tifoso|Ogni tifoso cantava insieme alla squadra.
+il torneo|Al torneo partecipano otto squadre.
+il campionato|Il campionato si svolgerà a Parigi.
+il campo da tennis|Il campo da tennis è dietro la scuola.
+la pista di pattinaggio|D'inverno la pista di pattinaggio è aperta fino alle dieci.
+la pista di atletica|Ci alleniamo sulla nuova pista di atletica.
+il fallo|È stato un fallo evidente.
+il pareggio|La partita è finita con un pareggio.
+la vittoria|Questa vittoria è per i nostri tifosi.
+la sconfitta|Dopo la sconfitta la squadra era triste.
+l'infortunio|Non gioca a causa di un infortunio.
+battere|Possiamo battere qualsiasi squadra.
+gareggiare|In finale gareggiano dieci atleti.
+allenarsi|Ci alleniamo tre volte alla settimana.
+iniziare a praticare|Voglio iniziare a praticare il tennis.
+tenersi in forma|Corro per tenermi in forma.
+battere un record|Lei vuole battere un record.
+la scherma|La scherma richiede velocità.
+il canottaggio|Il canottaggio allena tutto il corpo.
+il tiro con l'arco|Il tiro con l'arco insegna la pazienza.
+#
+il volo|Il nostro volo è durato tre ore.
+la partenza|La partenza è alle sei del mattino.
+l'arrivo|Aspettiamo l'arrivo della nonna.
+la carta d'imbarco|Mostri la carta d'imbarco, per favore.
+il bagaglio a mano|Puoi portare solo il bagaglio a mano.
+il controllo doganale|Al controllo doganale hanno aperto la mia valigia.
+in ritardo|Il treno è in ritardo di un'ora.
+cancellare|Hanno dovuto cancellare il volo a causa della nebbia.
+decollare|L'aereo sta per decollare.
+atterrare|Atterriamo tra dieci minuti.
+il biglietto di andata e ritorno|Compra un biglietto di andata e ritorno, costa meno.
+il biglietto di sola andata|Vorrei un biglietto di sola andata per Varsavia.|Poproszę bilet w jedną stronę do Warszawy.
+la biglietteria|La biglietteria è già chiusa.
+l'ingorgo|Siamo rimasti bloccati in un ingorgo.
+l'autostrada|Con l'autostrada arriveremo prima.
+la stazione di servizio|Fermiamoci alla stazione di servizio.
+la rotonda|Alla rotonda vai dritto.
+la destinazione|La Grecia è una destinazione popolare.
+l'alloggio|Il prezzo comprende l'alloggio.
+l'agenzia di viaggi|L'agenzia di viaggi ci ha organizzato una gita.
+la crociera|I nonni sono andati in crociera.
+l'equipaggio|L'equipaggio ha dato il benvenuto ai passeggeri.
+partire|Dobbiamo partire all'alba.
+perdersi|Prendi una mappa per non perderti.
+fare il check-in|Possiamo fare il check-in dopo le quattordici.
+#
+alla moda|Queste scarpe adesso sono molto alla moda.
+antiquato|Questo cappello è un po' antiquato.
+di seconda mano|Compro vestiti di seconda mano.
+fatto a mano|Questo è un maglione fatto a mano.
+la marca|Di che marca è?
+il cotone|Questa maglietta è di cotone.
+la pelle|La borsetta è di pelle.
+la lana|La lana è calda, ma a volte pizzica.
+la seta|Questa sciarpa è di seta.
+a tinta unita|Preferisco le magliette a tinta unita.
+a quadri|Papà ha una camicia a quadri.
+aderente|Questi jeans sono troppo aderenti.
+largo|Mi piacciono i vestiti larghi.
+il camerino|Il camerino è a sinistra.
+andare bene|Questi pantaloni non mi vanno bene, sono troppo piccoli.
+stare bene|Mi sta bene questo taglio di capelli?
+l'affare|Questa giacca è un vero affare!
+l'offerta speciale|Le fragole sono in offerta speciale.
+la carta regalo|Ho ricevuto una carta regalo per una libreria.
+la consegna|La consegna è gratuita.
+il rimborso|Vorrei chiedere un rimborso.
+cambiare|Posso cambiarlo con una taglia più grande?
+fare un reclamo|Il cliente vuole fare un reclamo.
+permettersi|Non posso permettermi questo telefono.
+sprecare soldi|Non sprecare soldi in sciocchezze.`, `l'immobile|Investono in immobili.
+il mutuo|Stiamo pagando il mutuo.
+l'affitto|In questa città l'affitto è molto caro.|W tym mieście wynajem jest bardzo drogi.
+ammobiliato|Cerchiamo un appartamento ammobiliato.
+l'inquilino|Il nuovo inquilino si trasferisce qui domani.
+il canone di affitto|Il canone di affitto mensile comprende le bollette.
+la cauzione|Il padrone di casa ha chiesto una cauzione di due mesi.
+il contratto di affitto|Firma il contratto di affitto prima di trasferirti.
+lo sfratto|Il tribunale ha ordinato lo sfratto.
+l'agente immobiliare|Abbiamo trovato questo appartamento tramite un agente immobiliare.
+il padrone di casa|Il nostro padrone di casa ha aumentato l'affitto.
+il coinquilino|Il mio coinquilino cucina benissimo.
+le bollette|Le bollette sono sempre più alte.
+il riscaldamento centralizzato|Nella vecchia casa non c'era il riscaldamento centralizzato.
+l'aria condizionata|D'estate l'aria condizionata è molto utile.
+l'elettricità|Dopo il temporale non c'era elettricità.
+ristrutturare|Vogliamo ristrutturare il bagno.
+trasferirsi|Quando possiamo trasferirci?
+andare via di casa|Mia sorella vuole andare via di casa.
+il monolocale|Ha affittato un piccolo monolocale.
+la zona|Questa è una zona molto sicura.
+urbano|Mi piace lo stile di vita urbano.
+rurale|Nelle zone rurali ci sono pochi autobus.
+affollato|La mattina la metropolitana è affollata.
+vivace|Abitiamo in un quartiere vivace.
+#
+le iscrizioni|Le iscrizioni al liceo cominciano a maggio.
+il liceo|Voglio frequentare un buon liceo.
+l'istituto tecnico|L'istituto tecnico si conclude con la maturità.
+la maturità|Mancano due anni alla maturità.
+il diploma di maturità|Sul diploma di maturità ci sono i voti.
+il titolo accademico|Ha ottenuto il titolo accademico di dottore di ricerca.
+la materia di livello avanzato|L'italiano è la mia materia di livello avanzato.|Włoski to mój przedmiot rozszerzony.
+l'istruzione|Mia madre ha un'istruzione universitaria.
+il diplomato|Sono un diplomato di questa scuola.
+la domanda di iscrizione|Ho presentato la domanda di iscrizione al liceo.
+la scuola primaria|Quest'anno finisco la scuola primaria.
+il collegio|Gli studenti del collegio tornano a casa per il fine settimana.
+l'esame scritto|L'esame scritto dura novanta minuti.
+l'esame orale|Ho paura dell'esame orale.
+le attività extrascolastiche|La nostra scuola offre molte attività extrascolastiche.
+le ripetizioni|Vado a ripetizioni di matematica.
+la conferenza|La conferenza sullo spazio è stata affascinante.
+l'università|Mio fratello studia all'università.
+prendersi un anno sabbatico|Prima dell'università voglio prendermi un anno sabbatico.
+concentrarsi|Non riesco a concentrarmi con il rumore.
+memorizzare|Come si fa a memorizzare così tante parole?
+migliorare|Voglio migliorare il mio italiano.|Chcę poprawić swój włoski.
+raggiungere|Puoi raggiungere il tuo obiettivo.
+la scadenza|La scadenza è venerdì.
+fare progressi|Ogni giorno fai progressi.
+#
+leale|Il cane è l'amico più leale.
+affidabile|Kasia mantiene sempre la parola. È affidabile.
+degno di fiducia|Cerchiamo una persona degna di fiducia.
+aperto|I viaggi ci insegnano a essere aperti.
+socievole|Sono socievole e mi piacciono le feste.
+rilassato|Il nostro allenatore è un tipo rilassato.
+lunatico|Gli adolescenti a volte sono lunatici.
+autoritario|Mia sorella maggiore è autoritaria.
+arrogante|Lui è arrogante e non ascolta nessuno.
+disonesto|Imbrogliare è disonesto.
+rispettoso|Sii rispettoso e abbassa la musica.
+fidarsi|Mi fido della mia migliore amica.
+rispettare|Dovremmo rispettare gli anziani.
+sostenere|I miei genitori mi sostengono sempre.
+andare d'accordo con|Vado d'accordo con mio fratello.
+litigare con|Non voglio litigare con te.
+rompere con|Ha deciso di rompere con il suo ragazzo.
+avere molto in comune|Abbiamo molto in comune.
+prendere esempio da|Gli alunni più piccoli prendono esempio da lei.
+deludere|Non voglio deludere nessuno di voi.
+mantenere un segreto|Sai mantenere un segreto?
+scusarsi|Vorrei scusarmi con te per il ritardo.
+perdonare|Ti prego, perdonami!
+spettegolare|Non mi piace spettegolare sugli altri.
+la pressione dei coetanei|La pressione dei coetanei può essere molto forte.
+#
+il sintomo|La tosse è un sintomo tipico dell'influenza.
+l'infezione|È solo una lieve infezione.
+la malattia|Gli scienziati studiano questa malattia.
+la cura|La cura è durata alcuni mesi.
+l'operazione|L'operazione è riuscita.
+la ricetta|Il medico mi ha scritto una ricetta.
+l'antidolorifico|Prendi un antidolorifico e riposati.
+l'antibiotico|L'antibiotico non funziona contro i virus.
+la vaccinazione|La vaccinazione protegge dalla malattia.
+guarire|Ha bisogno di tempo per guarire.
+svenire|Quando fa molto caldo si può svenire.
+l'emergenza|In caso di emergenza chiama il 112.
+l'intossicazione alimentare|Ha avuto un'intossicazione alimentare dopo aver mangiato un gelato.
+il cuore|Il mio cuore batte veloce.
+i polmoni|Il fumo danneggia i polmoni.
+il cervello|Il cervello ha bisogno di sonno.
+il muscolo|Mi sono stirato un muscolo durante la corsa.
+l'osso|L'osso più lungo è nella gamba.
+la dieta equilibrata|Una dieta equilibrata è la base della salute.
+dimagrire|Il nonno deve dimagrire un po'.
+ingrassare|Con il fast food è facile ingrassare.
+la dipendenza|La dipendenza dal telefono è un problema serio.
+la salute mentale|Prenditi cura della tua salute mentale.
+dannoso|Le sigarette sono dannose.
+dormire abbastanza|Gli adolescenti spesso non dormono abbastanza.
+#
+le ricerche scientifiche|Conducono ricerche scientifiche sul sonno.
+la scoperta|Questa scoperta ha cambiato la medicina.
+l'invenzione|La ruota è un'invenzione geniale.
+il laboratorio|In laboratorio bisogna portare gli occhiali di protezione.
+la prova|Non c'è nessuna prova di questo.
+la teoria|È una teoria interessante, ma nessuno l'ha verificata.
+la cellula|Al microscopio si vede una cellula.
+la gravità|Sulla Luna la gravità è più debole.
+lo spazio|Sogno di volare nello spazio.
+il satellite|Il satellite gira intorno alla Terra.
+la navicella spaziale|La navicella spaziale ha raggiunto Marte.
+l'intelligenza artificiale|L'intelligenza artificiale sa tradurre i testi.
+il software|Questo software è gratuito.
+l'aggiornamento|Installa l'ultimo aggiornamento.
+i dati personali|Non dare i tuoi dati personali agli sconosciuti.
+il motore di ricerca|Scrivilo nel motore di ricerca.
+la svolta|Questa è una vera svolta nella scienza.
+sviluppare|L'azienda vuole sviluppare una nuova app.
+dimostrare|Puoi dimostrarlo?
+lanciare|A maggio vogliono lanciare un nuovo razzo.
+misurare|Misuriamo la temperatura ogni ora.
+osservare|Gli scienziati osservano il comportamento degli animali.
+collegare|Devi collegare la stampante al computer.|Musisz połączyć drukarkę z komputerem.
+bloccarsi|Se apri troppi programmi, il computer può bloccarsi.
+fuori servizio|L'ascensore è di nuovo fuori servizio.
+#
+l'ambiente|Dobbiamo prenderci cura dell'ambiente.
+l'inquinamento|L'inquinamento dell'aria fa male alla salute.
+il cambiamento climatico|Il cambiamento climatico riguarda tutti noi.
+il riscaldamento globale|Il riscaldamento globale scioglie i ghiacciai.
+i gas serra|Le macchine producono gas serra.
+i gas di scarico|In centro si sente l'odore dei gas di scarico.
+la spazzatura|Non lasciare la spazzatura nel bosco.
+i rifiuti|La fabbrica getta i rifiuti nel fiume.
+riciclare|Ricicliamo il vetro e la carta.
+riutilizzare|Puoi riutilizzare questa borsa.
+ridurre|Dovremmo ridurre l'uso della plastica.
+fare la raccolta differenziata|A casa facciamo sempre la raccolta differenziata.
+buttare via|Non buttare via il cibo!
+l'energia rinnovabile|L'energia rinnovabile è pulita.
+il pannello solare|Sul tetto abbiamo un pannello solare.
+la turbina eolica|Questa turbina eolica fornisce elettricità a tutto il paese.
+il carbone|Bruciare il carbone inquina l'aria.
+la foresta pluviale|La foresta pluviale è la casa di milioni di animali.
+la deforestazione|La deforestazione distrugge la natura.
+la specie|Questa specie vive solo in Africa.
+estinto|I dinosauri sono estinti.
+il parco nazionale|Nel parco nazionale è vietato accendere fuochi.
+la natura selvaggia|Le foto mostrano la natura selvaggia della Polonia.
+proteggere|Dobbiamo proteggere le api.
+l'impronta di carbonio|Andare in bicicletta riduce la tua impronta di carbonio.
+#
+la società|Viviamo in una società moderna.
+il cittadino|Ogni cittadino ha i suoi diritti.
+il governo|Il governo ha annunciato nuove norme.
+le elezioni|Le elezioni si terranno domenica.
+votare|In Polonia si può votare a partire dai diciotto anni.
+la legge|La legge è uguale per tutti.
+il reato|Il furto è un reato.
+il ladro|Il ladro è scappato dalla finestra.
+lo scassinatore|Lo scassinatore è entrato in casa di notte.
+rubare|Qualcuno ha cercato di rubare la mia bicicletta.
+arrestare|La polizia vuole arrestare quest'uomo.
+il testimone|Il testimone ha descritto il ladro.
+il giudice|Il giudice ha ascoltato entrambe le parti.|Sędzia wysłuchał obu stron.
+la prigione|Ha passato due anni in prigione.
+la multa|Ha preso una multa per eccesso di velocità.
+la povertà|Molte persone nel mondo vivono in povertà.
+la disoccupazione|In questa città la disoccupazione è bassa.
+il senzatetto|Raccogliamo coperte per i senzatetto.
+l'organizzazione benefica|Questa organizzazione benefica aiuta i bambini.
+il volontario|Faccio la volontaria in un rifugio per animali.
+donare|Voglio donare dei giocattoli all'ospedale.
+la campagna|La campagna contro la violenza comincia domani.
+la parità dei diritti|Le donne hanno lottato per la parità dei diritti.
+la discriminazione|La discriminazione è contro la legge.
+la pace|Tutti vogliamo la pace nel mondo.
+#
+il telegiornale|I miei genitori guardano il telegiornale alle diciannove.
+il titolo|Questo titolo attira l'attenzione.
+l'articolo|Ho scritto un articolo per il giornalino della scuola.
+il redattore|Il redattore ha corretto il mio testo.
+l'intervista|L'attrice ha rilasciato un'intervista.
+il canale|Su questo canale ci sono programmi sulla natura.
+trasmettere|Trasmetteranno la partita in televisione.
+in diretta|Guardiamo il concerto in diretta.
+la pubblicità|Questa pubblicità è dappertutto!
+il telespettatore|Ogni telespettatore può votare.
+la fonte|Controlla sempre la fonte delle informazioni.
+le notizie false|Su internet ci sono molte notizie false.
+i social media|Passo troppo tempo sui social media.
+il follower|Ogni follower riceverà una foto del mio gatto!
+l'influencer|Un famoso influencer ha consigliato questo libro.
+la celebrità|Alla festa c'era una celebrità.
+il romanzo|Questo è il suo primo romanzo.
+l'autore|Chi è l'autore di questa poesia?
+la poesia|Ho imparato questa poesia a memoria.
+la biografia|Sto leggendo la biografia di Marie Curie.
+il bestseller|Questo libro è diventato presto un bestseller.
+lo spettacolo|Dopo lo spettacolo hanno ricevuto dei fiori.
+le prove|Le prove cominciano alle quattro.
+il paesaggio|Monet ha dipinto questo paesaggio.
+il capolavoro|Questo quadro è un capolavoro.`]
+};
+(function () {
+  var N = { fr: ['Francuski', 'Fr', 'fr-FR'], de: ['Niemiecki', 'De', 'de-DE'], ru: ['Rosyjski', 'Ru', 'ru-RU'], es: ['Hiszpański', 'Es', 'es-ES'], it: ['Włoski', 'It', 'it-IT'] };
+  var KL = ['Dom, rodzina, zwierzęta i jedzenie — pierwsze słówka', 'Ubrania, posiłki, zdrowie i miasto — proste słówka na co dzień', 'Mój dzień, pogoda, zawody i podróże — krótkie, praktyczne zdania', 'Wygląd, zakupy, kraje i czas — już całe zdania', 'Przyroda, podróże, kuchnia i sport — więcej słówek do opowiadania', 'Zakupy, zdrowie, technologia i uczucia — język codziennych rozmów', 'Kultura, środowisko, praca i moda — słówka do dłuższych wypowiedzi', 'Praca, zdrowie, społeczeństwo i media — tematy jak na egzaminie ósmoklasisty'];
+  var ST = [['🌱', '#55efc4', 'Zaczynasz od zera: najpotrzebniejsze słówka o domu, szkole, rodzinie i jedzeniu (A1)'],
+    ['🌿', '#ffd166', 'Drugi krok: codzienne sprawy, ludzie, zakupy i podróże (A1+)'],
+    ['🌳', '#74b9ff', 'Swobodniej w rozmowie: kuchnia, praca, zdrowie i technologia (A2)'],
+    ['🏔️', '#a29bfe', 'Tematy maturalne na dobry początek: kultura, nauka, środowisko i społeczeństwo (A2+/B1)']];
+  // [nazwa rozdziału, ikona, kolor, [klasa, rozdział], [klasa, rozdział]]
+  var PAIRS = [
+    [['Dom', '🏠', '#60b8ff', [1, 1], [2, 1]], ['Szkoła', '🏫', '#ffd166', [1, 2], [2, 2]], ['Kolory, liczby i ubrania', '🎨', '#ff6b6b', [1, 3], [2, 3]], ['Rodzina i czas wolny', '👨‍👩‍👧', '#fd79a8', [1, 4], [1, 7]], ['Zwierzęta i wieś', '🐄', '#55efc4', [1, 5], [2, 5]], ['Jedzenie i posiłki', '🍽️', '#fdcb6e', [1, 6], [2, 6]], ['Ciało i zdrowie', '💪', '#a29bfe', [1, 8], [2, 7]], ['Miasto i pogoda', '🏙️', '#74b9ff', [2, 4], [2, 8]]],
+    [['Dom i obowiązki', '🧹', '#60b8ff', [3, 1], [4, 1]], ['Szkoła', '📚', '#ffd166', [3, 2], [4, 2]], ['Mój dzień i miesiące', '⏰', '#ff6b6b', [3, 3], [4, 8]], ['Ludzie: wygląd i zawody', '🧑', '#fd79a8', [4, 3], [3, 4]], ['Zakupy i ubrania', '🛍️', '#55efc4', [4, 5], [4, 4]], ['Podróże, kraje i języki', '🌍', '#fdcb6e', [3, 6], [4, 7]], ['Sport, hobby i przyroda', '⚽', '#a29bfe', [3, 7], [3, 5]], ['W mieście i w sieci', '📱', '#74b9ff', [4, 6], [3, 8]]],
+    [['Dom i okolica', '🏡', '#60b8ff', [5, 1], [6, 1]], ['Szkoła i charakter', '🎒', '#ffd166', [5, 2], [6, 2]], ['Przyroda', '🌲', '#55efc4', [5, 3], [5, 6]], ['Podróże', '✈️', '#74b9ff', [5, 4], [6, 6]], ['Kuchnia i restauracja', '🍲', '#ff6b6b', [5, 5], [6, 8]], ['Praca i pieniądze', '💼', '#fdcb6e', [5, 7], [6, 3]], ['Sport i zdrowie', '🏃', '#a29bfe', [5, 8], [6, 4]], ['Ludzie i technologia', '💻', '#fd79a8', [6, 7], [6, 5]]],
+    [['Mieszkanie', '🛋️', '#60b8ff', [7, 1], [8, 1]], ['Edukacja', '🎓', '#ffd166', [7, 2], [8, 2]], ['Kultura i media', '🎬', '#fd79a8', [7, 3], [8, 8]], ['Pogoda i środowisko', '🌦️', '#55efc4', [7, 4], [8, 6]], ['Praca, nauka i technika', '🔬', '#74b9ff', [7, 5], [8, 5]], ['Sport i zdrowie', '🩺', '#ff6b6b', [7, 6], [8, 4]], ['Podróże i moda', '🧳', '#fdcb6e', [7, 7], [7, 8]], ['Ludzie i społeczeństwo', '🤝', '#a29bfe', [8, 3], [8, 7]]]
+  ];
+  Object.keys(_SF_KLASY).forEach(function (l) {
+    var T = _SF_KLASY[l].map(function (s) { return s.split('#').map(function (u) { return u.trim().split(/\r?\n/); }); });
+    // słówka rozdziału: [polski, słówko, emoji, zdanie po polsku, zdanie]
+    function words(k, u) {
+      return BOOKS['klasa' + k].units['unit' + u].words.map(function (w, i) {
+        var p = String(T[k - 1][u - 1][i] || '-').split('|');
+        return p.length < 2 ? null : [w[0], p[0], w[2], p[2] || w[3], p[1]];
+      });
+    }
+    for (var k = 1; k <= 8; k++) {
+      var b = BOOKS['klasa' + k], units = {};
+      Object.keys(b.units).forEach(function (uk, i) {
+        var x = b.units[uk];
+        units[uk] = { name: x.name, icon: x.icon, color: x.color, words: words(k, i + 1).filter(Boolean) };
+      });
+      BOOKS['klasa' + k + N[l][1]] = { id: 'klasa' + k + N[l][1], language: l, lang: N[l][2], schoolType: 'primary', grade: k, defaultAccess: true, name: N[l][0] + ' — Klasa ' + k, shortName: N[l][0] + ' kl. ' + k, icon: b.icon, color: b.color, description: KL[k - 1], units: units };
+    }
+    PAIRS.forEach(function (P, i) {
+      var units = {};
+      P.forEach(function (r, j) {
+        // stała kolejność (postęp uczniów): najpierw słówka z chwili powstania podręcznika (20 / 25 w rozdziale), dopisane później — na końcu
+        var a = words(r[3][0], r[3][1]), c = words(r[4][0], r[4][1]), na = r[3][0] < 4 ? 20 : 25, nc = r[4][0] < 4 ? 20 : 25, pl = {}, en = {};
+        var all = a.slice(0, na).concat(c.slice(0, nc), a.slice(na), c.slice(nc)).filter(function (w) {
+          if (!w || pl[w[0]] || en[w[1]]) return false;   // to samo słówko w obu rozdziałach — raz
+          pl[w[0]] = en[w[1]] = 1; return true;
+        });
+        units['unit' + (j + 1)] = { name: r[0], icon: r[1], color: r[2], words: all };
+      });
+      var id = 'start' + N[l][1] + (i + 1);
+      BOOKS[id] = { id: id, language: l, lang: N[l][2], schoolType: 'secondary', defaultAccess: true, name: N[l][0] + ' od podstaw — część ' + (i + 1), shortName: N[l][0] + ' od podstaw ' + (i + 1), icon: ST[i][0], color: ST[i][1], description: ST[i][2], units: units };
+    });
+  });
+  _SF_KLASY = null;
+})();
+// ─── KONIEC: KLASA 1–8 W INNYCH JĘZYKACH ───
+
+// ─── JĘZYKI (27.12.2026) — wspólne dla app.html i stron z grami ───
+// sfLangTxt('po angielsku', 'es') → „po hiszpańsku”; sfNoArt('la maison', 'fr') → „maison” (gry z literami: krzyżówka, wykreślanka, wąż);
+// sfOneWord — czy słówko to jeden wyraz (rodzajnik się nie liczy). sfGroupBooks — lista podręczników w grupach według języka.
+var SF_LANGS = { en: ['Angielski', '🇬🇧', 'angielsk', 'en-GB'], fr: ['Francuski', '🇫🇷', 'francusk', 'fr-FR'], de: ['Niemiecki', '🇩🇪', 'niemieck', 'de-DE'], ru: ['Rosyjski', '🇷🇺', 'rosyjsk', 'ru-RU'], es: ['Hiszpański', '🇪🇸', 'hiszpańsk', 'es-ES'], it: ['Włoski', '🇮🇹', 'włosk', 'it-IT'] };
+function sfBcp(l) { return l === 'pl' ? 'pl-PL' : (SF_LANGS[l] || SF_LANGS.en)[3]; }   // kod języka dla lektora
+var SF_ART = { fr: /^(?:(?:le|la|les|un|une|des)\s+|l['’]\s*)(?=\S)/i, de: /^(?:der|die|das)\s+(?=\S)/i, es: /^(?:el|la|los|las)\s+(?=\S)/i, it: /^(?:(?:il|lo|la|i|gli|le)\s+|l['’]\s*)(?=\S)/i };
+function sfLangTxt(t, lang) { var L = SF_LANGS[lang]; return !L || lang === 'en' ? String(t) : String(t).replace(/angielsk/g, L[2]).replace(/Angielsk/g, L[2].charAt(0).toUpperCase() + L[2].slice(1)).replace(/🇬🇧/g, L[1]).replace(/\bEN\b/g, lang.toUpperCase()); }
+function sfNoArt(w, lang) { var r = SF_ART[lang]; w = String(w == null ? '' : w).trim(); return r ? w.replace(r, '') : w; }
+function sfLangUi(root, lang) {   // napisy z atrybutem data-lt: tekst dla angielskiego → dla języka podręcznika
+  if (root) Array.prototype.forEach.call(root.querySelectorAll('[data-lt]'), function (e) { if (!e.getAttribute('data-lt')) e.setAttribute('data-lt', e.innerHTML); e.innerHTML = sfLangTxt(e.getAttribute('data-lt'), lang); });
+}
+function sfOneWord(w, lang) { return !/\s/.test(sfNoArt(w, lang)); }
+function sfGroupBooks(sel) {
+  var o = Array.prototype.slice.call(sel.options), G = {}, order = Object.keys(SF_LANGS), n = 0;
+  if (o.length < 12 || sel.querySelector('optgroup')) return;
+  o.forEach(function (x) { var b = BOOKS[x.value]; if (!b) return; var l = SF_LANGS[b.language] ? b.language : 'en'; if (!G[l]) { G[l] = []; n++; } G[l].push(x); });
+  if (n < 2) return;
+  var v = sel.selectedIndex >= 0 ? o[sel.selectedIndex] : null;
+  order.forEach(function (l) {
+    if (!G[l]) return;
+    var g = document.createElement('optgroup'); g.label = SF_LANGS[l][1] + ' ' + SF_LANGS[l][0];
+    G[l].forEach(function (x) { g.appendChild(x); }); sel.appendChild(g);
+  });
+  if (v) v.selected = true;
+}
+
 // ─── DOSTĘP DO PODRĘCZNIKÓW (27.12.2026) ───
 // Kto widzi podręcznik, gdy admin nie ustawił tego ręcznie (book_access_overrides — „🔓 Dostęp → ⚙️ Globalnie”).
 // Przydzielony podręcznik (user_books) widać zawsze. Jedna reguła dla app.html i stron z wyborem podręcznika:

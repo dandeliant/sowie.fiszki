@@ -24,14 +24,17 @@
   var mine = !!(acc && login && acc.u === login);
 
   // ── 1. podręczniki i poprawki z bazy (kopia tej samej osoby) ──
+  // teksty z bazy trafiają na strony jako HTML — bez < > " (ta sama zasada co _admTxt / _admCol w db.js)
+  var tx = function (s, d) { return String(s == null || s === '' ? d : s).replace(/[<>]/g, '').replace(/"/g, '”'); };
+  var co = function (c) { return /^#[0-9a-f]{3,8}$/i.test(String(c || '').trim()) ? String(c).trim() : '#a29bfe'; };
   if (login && login !== '__guest__' && ad && ad.own === login && Array.isArray(ad.b) && Array.isArray(ad.u) && Array.isArray(ad.w)) {
     try {
       ad.b.forEach(function (row) {
         if (!row || !row.book_id || BOOKS[row.book_id]) return;
         BOOKS[row.book_id] = {
-          id: row.book_id, name: row.name, shortName: row.short_name || row.name,
-          icon: row.icon || '📖', color: row.color || '#a29bfe',
-          description: row.description || '',
+          id: row.book_id, name: tx(row.name, row.book_id), shortName: tx(row.short_name || row.name, row.book_id),
+          icon: tx(row.icon, '📖'), color: co(row.color),
+          description: tx(row.description, ''),
           lang: row.lang || 'en-GB',
           language: row.language || 'en',
           schoolType: row.school_type || 'courses',
@@ -45,7 +48,7 @@
       ad.u.forEach(function (row) {
         var b = row && BOOKS[row.book_id];
         if (!b || !b.units || b.units[row.unit_key]) return;
-        b.units[row.unit_key] = { name: row.name, icon: row.icon || '📖', color: row.color || '#a29bfe', words: [], _isAdminUnit: true };
+        b.units[row.unit_key] = { name: tx(row.name, row.unit_key), icon: tx(row.icon, '📖'), color: co(row.color), words: [], _isAdminUnit: true };
       });
       ad.w.forEach(function (row) {
         var b = row && BOOKS[row.book_id];
@@ -97,6 +100,20 @@
     for (var i = 0; i < lists.length; i++) if (lists[i].id === unit && lists[i].book === book) return lists[i].unit;
     return 'all';
   };
+  // ── 🌍 lista podręczników w grupach według języka (sfGroupBooks) i napisy zależne od języka podręcznika (data-lt) — data.js ──
+  if (typeof sfGroupBooks === 'function') {
+    var gDue = false, gVal = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').get;
+    var gRun = function () {
+      gDue = false;
+      var all = document.querySelectorAll('select');
+      for (var i = 0; i < all.length; i++) { try { sfGroupBooks(all[i]); var b = BOOKS[gVal.call(all[i])]; if (b) sfLangUi(document, b.language || 'en'); } catch (e) {} }
+    };
+    var gLater = function () { if (!gDue) { gDue = true; setTimeout(gRun, 0); } };
+    new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (ms[i].target && ms[i].target.nodeName === 'SELECT') { gLater(); return; } }).observe(document, { childList: true, subtree: true });
+    document.addEventListener('change', gLater, true);
+    document.addEventListener('DOMContentLoaded', gLater);
+  }
+
   window.sfApplyLists = function () {};
   if (!lists.length) return;
   var clean = function (s) { return String(s == null ? '' : s).replace(/[<>]/g, '').replace(/"/g, '”').slice(0, 40) || 'Moja lista'; };

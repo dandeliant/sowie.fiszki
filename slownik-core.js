@@ -17,7 +17,7 @@
   function noPar(s) { return String(s).replace(/\s*\([^()]*\)/g, '').replace(/\s*\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim(); }
   function isSentence(s) { return /[.?!…]["”']?$/.test(s) || /[.?!]\s+\p{Lu}/u.test(s); }
   var ART = {
-    en: /^(to|a|an|the)\s+(?=\S)/i, fr: /^(le|la|les|un|une|des)\s+|^l'/i, de: /^(der|die|das|ein|eine|den|dem)\s+/i, ru: /^$/
+    en: /^(to|a|an|the)\s+(?=\S)/i, fr: /^(le|la|les|un|une|des)\s+|^l'/i, de: /^(der|die|das|ein|eine|den|dem)\s+/i, ru: /^$/, es: /^(el|la|los|las|un|una)\s+(?=\S)/i, it: /^(il|lo|la|i|gli|le|un|uno|una)\s+(?=\S)|^(l|un)'/i
   };
 
   // Warianty po ukośniku: „autumn / fall”, „kasjer/kasjerka”, „at/in school”, „nauczyciel/ka”

@@ -410,12 +410,12 @@ body::before{
 
     <label>🎨 Tryb</label>
     <div class="mode-row">
-      <button class="mode-btn active" data-mode="emoji_en" onclick="setMode('emoji_en')"><span class="mb-emoji">🖼️</span>Obrazek + EN<small>wpisz po polsku</small></button>
-      <button class="mode-btn" data-mode="emoji" onclick="setMode('emoji')"><span class="mb-emoji">🧸</span>Tylko obrazek<small>wpisz po angielsku</small></button>
-      <button class="mode-btn" data-mode="draw_en" onclick="setMode('draw_en')"><span class="mb-emoji">✏️</span>Narysuj<small>EN → rysunek + PL</small></button>
-      <button class="mode-btn" data-mode="pl_en" onclick="setMode('pl_en')"><span class="mb-emoji">📖</span>PL + EN<small>przepisz słowo</small></button>
-      <button class="mode-btn" data-mode="en" onclick="setMode('en')"><span class="mb-emoji">🔤</span>Tylko EN<small>wpisz po polsku</small></button>
-      <button class="mode-btn" data-mode="pl" onclick="setMode('pl')"><span class="mb-emoji">🅿️</span>Tylko PL<small>wpisz po angielsku</small></button>
+      <button class="mode-btn active" data-mode="emoji_en" data-lt="" onclick="setMode('emoji_en')"><span class="mb-emoji">🖼️</span>Obrazek + EN<small>wpisz po polsku</small></button>
+      <button class="mode-btn" data-mode="emoji" data-lt="" onclick="setMode('emoji')"><span class="mb-emoji">🧸</span>Tylko obrazek<small>wpisz po angielsku</small></button>
+      <button class="mode-btn" data-mode="draw_en" data-lt="" onclick="setMode('draw_en')"><span class="mb-emoji">✏️</span>Narysuj<small>EN → rysunek + PL</small></button>
+      <button class="mode-btn" data-mode="pl_en" data-lt="" onclick="setMode('pl_en')"><span class="mb-emoji">📖</span>PL + EN<small>przepisz słowo</small></button>
+      <button class="mode-btn" data-mode="en" data-lt="" onclick="setMode('en')"><span class="mb-emoji">🔤</span>Tylko EN<small>wpisz po polsku</small></button>
+      <button class="mode-btn" data-mode="pl" data-lt="" onclick="setMode('pl')"><span class="mb-emoji">🅿️</span>Tylko PL<small>wpisz po angielsku</small></button>
     </div>
 
     <label>🔢 Rozmiar siatki</label>
@@ -502,10 +502,10 @@ if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged
 function pickVoice(lang){
   if (!_voices.length) loadVoices();
   if (!_voices.length) return null;
-  const want = lang === 'fr' ? 'fr-FR' : (lang === 'pl' ? 'pl-PL' : 'en-GB');
+  const want = sfBcp(lang);
   return _voices.find(v => /Online.*Natural/i.test(v.name) && v.lang === want) ||
          _voices.find(v => v.lang === want) ||
-         _voices.find(v => v.lang && v.lang.startsWith(lang === 'fr' ? 'fr' : (lang === 'pl' ? 'pl' : 'en'))) || null;
+         _voices.find(v => v.lang && v.lang.startsWith(sfBcp(lang).slice(0, 2))) || null;
 }
 function speakWith(text, lang, callback){
   if (!soundOn || !text || !('speechSynthesis' in window)) {
@@ -517,7 +517,7 @@ function speakWith(text, lang, callback){
     setTimeout(() => {
       try {
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = lang === 'fr' ? 'fr-FR' : (lang === 'pl' ? 'pl-PL' : 'en-GB');
+        u.lang = sfBcp(lang);
         u.rate = 0.95; u.volume = 1;
         const v = pickVoice(lang);
         if (v) u.voice = v;
@@ -730,7 +730,7 @@ function generate(){
       : 'Brak słówek w wybranym unicie.');
     return;
   }
-  const isSingle = w => !/\s/.test(w.en) && !/\s/.test(w.pl);
+  const isSingle = w => sfOneWord(w.en, bookLang) && !/\s/.test(w.pl);
   const preferPic = currentMode === 'emoji_en';
   const rank = w => (preferPic && w.emoji ? 0 : 2) + (isSingle(w) ? 0 : 1);
   cand = shuffle([...cand]).sort((a, b) => rank(a) - rank(b));
@@ -752,12 +752,12 @@ function generate(){
   const book = BOOKS[bId];
   const unitName = (uKey === '__all__') ? '🌍 Wszystkie słowa' : (book.units?.[uKey]?.name || uKey);
   const ctx = (book.icon||'📖') + ' ' + (book.name||bId) + ' · ' + unitName;
-  const modeLabel = MODES[currentMode].label;
+  const modeLabel = sfLangTxt(MODES[currentMode].label, bookLang);
   const note = size !== currentSize || need < size * size ? ' · w unicie jest mniej słów, siatka jest mniejsza' : '';
   document.getElementById('gridMeta').innerHTML = `<b>${escHtml(modeLabel)}</b> · ${size}×${size} (${need} słów)${escHtml(note)} · kliknij komórkę, aby usłyszeć słowo`;
   document.getElementById('printMeta').textContent = ctx + ' · ' + need + ' słów';
   document.getElementById('footInfo').textContent = modeLabel.replace(/^\S+\s/, '') + ' · ' + size + '×' + size;
-  document.getElementById('shInstr').textContent = MODES[currentMode].instr;
+  document.getElementById('shInstr').textContent = sfLangTxt(MODES[currentMode].instr, bookLang);
   const br = sfBranding();
   document.getElementById('shBrand').innerHTML = (br.logo || br.name)
     ? (br.logo ? `<img src="${escHtml(br.logo)}" alt="">` : '') + (br.name ? `<span>${escHtml(br.name)}</span>` : '')
@@ -781,7 +781,7 @@ function renderGrid(){
   sh.style.setProperty('--ppic', S[2]); sh.style.setProperty('--pwfs', S[3]); sh.style.setProperty('--prow', S[4]); sh.style.setProperty('--pline', S[5]);
 
   const target = MODES[currentMode].target;
-  const ph = target === 'en' ? '… EN' : '… PL';
+  const ph = target === 'en' ? sfLangTxt('… EN', bookLang) : '… PL';
 
   currentCells.forEach((cell, i) => {
     const div = document.createElement('div');
@@ -810,7 +810,7 @@ function renderGrid(){
     }
 
     // Linia do wpisywania odpowiedzi
-    html += `<div class="cell-line"><input type="text" placeholder="${escHtml(currentMode === 'pl_en' ? '✎ EN' : ph)}" data-cell="${i}" aria-label="Odpowiedź ${i + 1}" autocomplete="off" spellcheck="false"></div><div class="cell-ans"></div>`;
+    html += `<div class="cell-line"><input type="text" placeholder="${escHtml(currentMode === 'pl_en' ? sfLangTxt('✎ EN', bookLang) : ph)}" data-cell="${i}" aria-label="Odpowiedź ${i + 1}" autocomplete="off" spellcheck="false"></div><div class="cell-ans"></div>`;
 
     div.innerHTML = html;
     div.addEventListener('click', (ev) => {
@@ -839,7 +839,7 @@ function renderBank(){
   bankWrap.style.display = '';
 
   const target = MODES[currentMode].target;
-  const targetLabel = target === 'en' ? 'po angielsku' : 'po polsku';
+  const targetLabel = target === 'en' ? sfLangTxt('po angielsku', bookLang) : 'po polsku';
   title.innerHTML = '📝 Bank słów (' + targetLabel + ') <span class="bank-count" id="bankCount"></span>';
 
   const items = currentCells.map(c => target === 'pl' ? c.pl : c.en).filter(Boolean);

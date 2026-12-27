@@ -1934,6 +1934,10 @@ const DB = (() => {
     return out;
   }
 
+  // Nazwy, opisy, ikony i kolory podręczników z bazy (tworzą je też nauczyciele) trafiają na wiele ekranów jako HTML —
+  // bez < > " i tylko poprawny kolor (ta sama zasada w book-access.js).
+  const _admTxt = (s, d) => String(s == null || s === '' ? d : s).replace(/[<>]/g, '').replace(/"/g, '”');
+  const _admCol = c => /^#[0-9a-f]{3,8}$/i.test(String(c || '').trim()) ? String(c).trim() : '#a29bfe';
   function _applyAdminData() {
     _adminDeletes = [];
     // 1. Nowe podręczniki → dodaj do BOOKS (z meta-danymi: language, schoolType, grade)
@@ -1942,9 +1946,9 @@ const DB = (() => {
     _adminBooks.forEach(row => {
       if (!BOOKS[row.book_id]) {
         BOOKS[row.book_id] = {
-          id: row.book_id, name: row.name, shortName: row.short_name || row.name,
-          icon: row.icon || '📖', color: row.color || '#a29bfe',
-          description: row.description || '',
+          id: row.book_id, name: _admTxt(row.name, row.book_id), shortName: _admTxt(row.short_name || row.name, row.book_id),
+          icon: _admTxt(row.icon, '📖'), color: _admCol(row.color),
+          description: _admTxt(row.description, ''),
           lang: row.lang || 'en-GB',
           // Metadane do filtrowania w sSchool / refreshBooks (wprowadzone w migracji #29):
           language:   row.language    || 'en',
@@ -1966,8 +1970,8 @@ const DB = (() => {
       if (!BOOKS[row.book_id]) return;
       if (!BOOKS[row.book_id].units[row.unit_key]) {
         BOOKS[row.book_id].units[row.unit_key] = {
-          name: row.name, icon: row.icon || '📖',
-          color: row.color || '#a29bfe', words: [], _isAdminUnit: true
+          name: _admTxt(row.name, row.unit_key), icon: _admTxt(row.icon, '📖'),
+          color: _admCol(row.color), words: [], _isAdminUnit: true
         };
       }
     });

@@ -163,12 +163,12 @@ let titleTouched = false;
 const LS = 'fiszki_wsb_cfg';
 
 const BLOCKS = [
-  { id: 'match',     ico: '🔗', name: 'Połącz w pary',          sub: 'linie PL – EN',                 en: 'Match the words.',             counts: [4,6,8,10,12], def: 8, on: true },
+  { id: 'match',     ico: '🔗', name: 'Połącz w pary',          sub: 'linie do połączenia',                 en: 'Match the words.',             counts: [4,6,8,10,12], def: 8, on: true },
   { id: 'gaps',      ico: '✍️', name: 'Uzupełnij luki',         sub: 'zdania + ramka z wyrazami',     en: 'Complete the sentences.',      counts: [3,4,5,6,8],   def: 5, on: true },
   { id: 'scramble',  ico: '🔀', name: 'Rozsypanka literowa',    sub: 'ułóż słowo z liter',             en: 'Unscramble the words.',        counts: [4,6,8,10],    def: 6, on: true },
   { id: 'pictures',  ico: '🖼️', name: 'Podpisz obrazki',        sub: 'obrazki ze słowniczka / emoji',  en: 'Label the pictures.',          counts: [3,6,9,12],    def: 6, on: true },
-  { id: 'wordsearch',ico: '🔎', name: 'Mini-wykreślanka',       sub: 'znajdź angielskie słowa',        en: 'Find the words.',              counts: [5,6,8,10],    def: 8, on: true },
-  { id: 'translate', ico: '🌍', name: 'Przetłumacz zdania',     sub: 'z polskiego na angielski',       en: 'Translate into English.',      counts: [2,3,4,5,6],   def: 3, on: true }
+  { id: 'wordsearch',ico: '🔎', name: 'Mini-wykreślanka',       sub: 'znajdź ukryte słowa',        en: 'Find the words.',              counts: [5,6,8,10],    def: 8, on: true },
+  { id: 'translate', ico: '🌍', name: 'Przetłumacz zdania',     sub: 'z polskiego na język obcy',       en: 'Translate into English.',      counts: [2,3,4,5,6],   def: 3, on: true }
 ];
 let cfg = { blocks: {} };
 BLOCKS.forEach(b => { cfg.blocks[b.id] = { on: b.on, n: b.def }; });
@@ -252,6 +252,7 @@ async function startApp(){
   const want = p.get('book') || cfg.book;
   const sel = document.getElementById('book');
   sel.innerHTML = books.map(b=>`<option value="${esc(b.id)}">${esc(b.name||b.id)}</option>`).join('');
+  sfGroupBooks(sel);   // grupy według języka
   if(want && books.some(b=>b.id===want)) sel.value = want;
   renderBlockRows();
   await onBook(p.get('unit'));
@@ -287,7 +288,7 @@ function buildEntries(){
       const emoji = (w[2] && isEmoji(w[2])) ? w[2] : (w[4] && isEmoji(w[4]) ? w[4] : '');
       let { sentPl, sentEn } = getInlineSent(w);
       if(!sentEn && sentMap[pl]){ sentPl = sentMap[pl].pl; sentEn = sentMap[pl].en; }
-      entriesAll.push({ unit:k, pl, en, enC: clean(en), emoji, img: imgMap[k+'|'+pl] || '', sentPl: sentPl||'', sentEn: sentEn||'' });
+      entriesAll.push({ unit:k, pl, en, enC: clean(en), enW: sfNoArt(clean(en), curBook.language), emoji, img: imgMap[k+'|'+pl] || '', sentPl: sentPl||'', sentEn: sentEn||'' });
     });
   });
 }
@@ -307,14 +308,14 @@ function reroll(){ seed = Math.floor(Math.random()*1e9); render(); }
 const F = {
   match:     e => e.enC.length <= 34 && e.pl.length <= 46,
   gaps:      e => !!gapOf(e),
-  scramble:  e => /^[A-Za-z -]+$/.test(e.enC) && e.enC.split(' ').length <= 2 && e.enC.replace(/[^A-Za-z]/g,'').length >= 3 && e.enC.replace(/[^A-Za-z]/g,'').length <= 13,
+  scramble:  e => /^[\p{L} -]+$/u.test(e.enW) && e.enW.split(' ').length <= 2 && e.enW.replace(/[^\p{L}]/gu,'').length >= 3 && e.enW.replace(/[^\p{L}]/gu,'').length <= 13,
   pictures:  e => !!(e.img || e.emoji),
-  wordsearch:e => /^[A-Za-z]{3,10}$/.test(e.enC),
+  wordsearch:e => /^\p{L}{3,10}$/u.test(e.enW),
   translate: e => !!(e.sentPl && e.sentEn) || (e.enC.length <= 40)
 };
 function gapOf(e){
   if(!e.sentEn || !e.enC) return null;
-  const re = new RegExp('\\b(' + reEsc(e.enC) + '(?:s|es|ed|d|ing)?)\\b', 'i');
+  const re = new RegExp('(?<!\\p{L})(' + reEsc(e.enW) + '(?:s|es|ed|d|ing)?)(?!\\p{L})', 'iu');
   const m = e.sentEn.match(re);
   if(!m || e.enC.split(' ').length > 3) return null;
   const text = e.sentEn.slice(0, m.index) + '%%GAP%%' + e.sentEn.slice(m.index + m[1].length);
@@ -343,7 +344,7 @@ function makePicker(r){
 function scrambleWord(w, r){
   const parts = w.split(' ');
   return parts.map(p=>{
-    const letters = p.replace(/[^A-Za-z]/g,'').toUpperCase().split('');
+    const letters = p.replace(/[^\p{L}]/gu,'').toUpperCase().split('');
     if(letters.length < 2) return letters.join('');
     let s = letters.join('');
     for(let k=0;k<12 && s===letters.join('');k++) s = shuffle(letters, r).join('');
@@ -370,11 +371,11 @@ function makeWordsearch(words, r){
       placed.push(w); return;
     }
   });
-  const AB='ABCDEFGHIJKLMNOPRSTUWY';
+  const AB=/[а-я]/i.test(W.join('')) ? 'АБВГДЕЖЗИКЛМНОПРСТУЧЫЬЯ' : 'ABCDEFGHIJKLMNOPRSTUWY' + [...new Set(W.join('').replace(/[A-Z]/g,''))].join('');
   for(let y=0;y<size;y++) for(let x=0;x<size;x++) if(!g[y][x]) g[y][x]=AB[Math.floor(r()*AB.length)];
   return { g, hits, placed };
 }
-function instr(pl, en){ return esc(pl) + (document.getElementById('optEn').checked ? ' <small>/ ' + esc(en) + '</small>' : ''); }
+function instr(pl, en){ const l = (curBook||{}).language || 'en'; pl = sfLangTxt(pl, l); en = l==='en' ? en : en.replace('English', ({fr:'French',de:'German',ru:'Russian',es:'Spanish',it:'Italian'})[l] || 'English'); return esc(pl) + (document.getElementById('optEn').checked ? ' <small>/ ' + esc(en) + '</small>' : ''); }
 function ptsHtml(n){ return document.getElementById('optPts').checked ? `<span class="pts">…… / ${n} pkt</span>` : ''; }
 
 function buildVersion(ver, r){
@@ -405,7 +406,7 @@ function buildVersion(ver, r){
       html = blockHtml(nr, instr('Uzupełnij zdania wyrazami z ramki. Jeden wyraz jest dodatkowy.', b.en), pts, html);
     }
     else if(b.id==='scramble'){
-      html = `<div class="scr">${items.map((e,i)=>`<div class="it"><div><b>${i+1}.</b>&nbsp; <span class="letters">${esc(scrambleWord(e.enC, r))}</span></div><div class="ans"><span class="hint">(${esc(e.pl)})</span><span class="line"></span></div></div>`).join('')}</div>`;
+      html = `<div class="scr">${items.map((e,i)=>`<div class="it"><div><b>${i+1}.</b>&nbsp; <span class="letters">${esc(scrambleWord(e.enW, r))}</span></div><div class="ans"><span class="hint">(${esc(e.pl)})</span><span class="line"></span></div></div>`).join('')}</div>`;
       key = items.map((e,i)=>`${i+1}. ${esc(e.enC)}`).join(' · ');
       html = blockHtml(nr, instr('Ułóż angielskie słowa z rozsypanych liter.', b.en), pts, html);
     }
@@ -415,8 +416,8 @@ function buildVersion(ver, r){
       html = blockHtml(nr, instr('Podpisz obrazki po angielsku.', b.en), pts, html);
     }
     else if(b.id==='wordsearch'){
-      const ws = makeWordsearch(items.map(e=>e.enC), r);
-      const okItems = items.filter(e=>ws.placed.includes(e.enC.toUpperCase()));
+      const ws = makeWordsearch(items.map(e=>e.enW), r);
+      const okItems = items.filter(e=>ws.placed.includes(e.enW.toUpperCase()));
       pts = okItems.length;
       const table = h => `<table>${ws.g.map((row,y)=>`<tr>${row.map((c,x)=>`<td${h && ws.hits[y][x]?' class="hit"':''}>${c}</td>`).join('')}</tr>`).join('')}</table>`;
       html = `<div class="ws">${table(false)}<div class="wl">${okItems.map(e=>`<div>☐ ${esc(e.pl)}</div>`).join('')}</div></div>`;

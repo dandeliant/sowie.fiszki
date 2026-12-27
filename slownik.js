@@ -8,7 +8,7 @@
   var jp = function (s, d) { try { var x = JSON.parse(s); return x == null ? d : x; } catch (e) { return d; } };
   var ic = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   var app = $('#app'), form = $('#sf'), Q = $('#q'), sug = $('#sug'), pop = $('#pop');
-  var LANG = { en: ['Angielski', 'po angielsku', 'en-GB'], fr: ['Francuski', 'po francusku', 'fr-FR'], de: ['Niemiecki', 'po niemiecku', 'de-DE'], ru: ['Rosyjski', 'po rosyjsku', 'ru-RU'] };
+  var LANG = { en: ['Angielski', 'po angielsku', 'en-GB'], fr: ['Francuski', 'po francusku', 'fr-FR'], de: ['Niemiecki', 'po niemiecku', 'de-DE'], ru: ['Rosyjski', 'po rosyjsku', 'ru-RU'], es: ['Hiszpański', 'po hiszpańsku', 'es-ES'], it: ['Włoski', 'po włosku', 'it-IT'] };
   var L = 'en', view = { type: '' }, login = '';
   try { login = sessionStorage.getItem('fiszki_user') || localStorage.getItem('fiszki_user_persist') || ''; } catch (e) {}
   if (login === '__guest__') login = '';
@@ -190,7 +190,7 @@
     if (h.length) { $('#hist').hidden = false; $('#hist .chips').innerHTML = h.map(function (m) { return '<a class="chip" data-nav href="' + esc(url(L, m.key, m.dir)) + '">' + (m.em ? '<span class="em">' + m.em + '</span>' : '') + '<span class="' + (m.dir === 'pl' ? 'pl' : 'en') + '">' + esc(m.head) + '</span></a>'; }).join(''); }
     var my = tok; call('stats', L).then(function (s) {
       if (my !== tok) return; var f = function (n) { return n.toLocaleString('pl-PL'); };
-      $('#cnt').textContent = f(s.heads) + ' haseł ' + { en: 'angielskich', fr: 'francuskich', de: 'niemieckich', ru: 'rosyjskich' }[L] + ' i ' + f(s.pl) + ' polskich';
+      $('#cnt').textContent = f(s.heads) + ' haseł ' + { en: 'angielskich', fr: 'francuskich', de: 'niemieckich', ru: 'rosyjskich', es: 'hiszpańskich', it: 'włoskich' }[L] + ' i ' + f(s.pl) + ' polskich';
       if (L !== 'en') call('field', L, 24).then(function (a) { if (my === tok) field(a); });
       call('day', L, today).then(function (m) { if (my !== tok) return; $('#two').insertAdjacentHTML('afterbegin', '<section class="pan day"><h2>Słówko dnia</h2>' + (m.em ? '<div class="big em">' + m.em + '</div>' : '') + '<div><a class="hw" data-nav href="' + esc(url(L, m.key, 'en')) + '" style="text-decoration:none">' + esc(m.head) + '</a> <p class="tr pl" style="margin-top:4px">' + esc(m.tr) + '</p><p class="s">' + esc(m.ex.t) + '</p><p class="s">' + esc(m.ex.pl) + '</p><div class="acts" style="margin-top:14px"><button class="btn p say" ' + sayAttr(m.head, m.aud) + '>' + ic('say') + 'Posłuchaj</button><a class="btn" data-nav href="' + esc(url(L, m.key, 'en')) + '">Otwórz hasło</a></div></div></section>'); });
       guess(my);
