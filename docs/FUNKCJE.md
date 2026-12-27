@@ -471,3 +471,11 @@ Adres `app.html#/bookedit/<id>` (ekran `sBookEdit`, `openBookEditor`). Wejście:
 - **Błąd zdań kontekstowych (27.09–27.12.2026)**: `saveContexts` wysyłał kolumnę `updated_by`, której `word_contexts` nie ma („Could not find the 'updated_by' column…”), a przed zapisem usuwał stare zdania. Teraz wysyła `created_by`, najpierw dodaje nowe wiersze, a dopiero potem usuwa stare.
 - Usunięcie podręcznika usuwa też jego zdania i wskazówki.
 - Testy: `bash .claude/sftest/be-run.sh <katalog>` (admin, lista, nauczyciel, uczeń równolegle; dane `be-pre.js`), zrzuty: `case=shots`.
+
+**🔄 Nowa wersja po powrocie do otwartej aplikacji (27.12.2026, SW v1.338):** przeglądarka sama sprawdza `sw.js` tylko przy wczytaniu strony, więc kto trzymał aplikację otwartą przez kilka dni (telefon, zainstalowana PWA), nie dostawał ani komunikatu, ani zmian. `sw-update.js`:
+- `onReturn` (odsłonięcie strony, `focus`, `online`, powrót z pamięci przeglądarki) woła `registration.update()` — pobiera sam `sw.js`, najwyżej raz na 10 minut, bez zapytań do bazy; po nieudanej próbie ponawia do 3 razy co 15 s.
+- `offer` → `held`: komunikat czeka (sprawdza co 4 s), gdy ktoś się uczy, gra, pisze test, jest w edytorze, słucha 🎧, ma otwarte okienko (`window.sfUpdateHold` w app.html, lista `UPD_BUSY`) albo wpisuje tekst.
+- Strona otwarta ponad minutę: jest przycisk „Później” (przypomni po 12 godzinach albo przy następnym wejściu), a kursor nie staje na OK, żeby Enter nie przeładował strony. OK włącza zawsze najnowszą czekającą wersję.
+- Komunikat pokazuje się nad paskiem o danych (`#sowie-cookie-banner`) — wcześniej się pod nim chował.
+- Słówka i podręczniki dodane w bazie nadal wczytują się przy wejściu na stronę lub odświeżeniu (`loadAdminData` w BOOT).
+- Test (widoczne okno, prawdziwa minimalizacja): `node .claude/sftest/upd-server.js 8799`, potem `app-cdp.js` z `upd-start.html?me=S1&js=upd-t.js` (`&one=1` — krótko, `&load=1&js=upd-load-t.js` — zwykłe wejście).

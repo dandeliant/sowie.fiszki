@@ -5,6 +5,9 @@
 //  pokazuje „Co nowego” (wpisy dodaje się tylko po akceptacji właściciela).
 //  OK działa jak Ctrl+Shift+R: aktywuje nową wersję, pobiera główne pliki
 //  z pominięciem pamięci przeglądarki i przeładowuje stronę.
+//  Nową wersję sprawdza przeglądarka przy wczytaniu strony, a my także po
+//  powrocie do otwartej aplikacji (onReturn). Okno czeka, aż skończy się
+//  nauka, gra, pisanie albo otwarte okienko (held).
 // ═══════════════════════════════════════════════════════════════════
 (function () {
   if (!('serviceWorker' in navigator)) return;
@@ -48,6 +51,7 @@
 
   function hardUpdate(waitingSW) {
     hard = true;
+    if (_reg && _reg.waiting) waitingSW = _reg.waiting;   // gdy okno było otwarte, mogła dojść jeszcze nowsza wersja
     try { if (waitingSW && waitingSW.state === 'installed') waitingSW.postMessage({ type: 'SKIP_WAITING' }); else doReload(); }
     catch (e) { doReload(); }
     setTimeout(doReload, 6000); // gdyby nowa wersja się nie przełączyła
@@ -72,7 +76,7 @@
         && (lo ? verNum(e.v) > lo : verNum(e.v) === hi))
       .sort((a, b) => verNum(b.v) - verNum(a.v));
   }
-  function notesHtml(notes, title) {
+  function notesHtml(notes, title, later) {
     const items = notes.map(n =>
       '<div style="margin:10px 0 4px;font-weight:900;color:#ffd166;font-size:.95rem">' + esc(n.title || 'Nowości') + '</div>'
       + '<ul style="margin:0;padding-left:20px;line-height:1.55;font-size:.88rem;font-weight:600">'
@@ -80,9 +84,24 @@
     return '<div role="dialog" aria-modal="true" aria-labelledby="swUpdTitle" style="background:#2a1d6e;color:#f8f4ff;border:2px solid rgba(162,155,254,.35);border-radius:18px;max-width:480px;width:100%;max-height:86vh;overflow-y:auto;padding:20px 20px 16px;box-shadow:0 24px 60px rgba(0,0,0,.5)">'
       + '<div id="swUpdTitle" style="font-family:\'Playfair Display\',serif;font-size:1.25rem;color:#ffd166;margin-bottom:2px">' + esc(title) + '</div>'
       + '<div style="font-size:.78rem;opacity:.8;font-weight:700">Co nowego:</div>' + items
-      + '<div style="display:flex;justify-content:flex-end;margin-top:16px"><button id="swUpdateOk" style="background:#2b7cff;color:#fff;border:none;padding:10px 26px;border-radius:10px;font-weight:900;cursor:pointer;font-family:inherit;font-size:1rem">OK</button></div></div>';
+      + '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">' + (later ? '<button id="swUpdateLater" style="background:transparent;color:#f8f4ff;border:2px solid rgba(162,155,254,.45);padding:8px 18px;border-radius:10px;font-weight:800;cursor:pointer;font-family:inherit;font-size:.95rem">Później</button>' : '') + '<button id="swUpdateOk" style="background:#2b7cff;color:#fff;border:none;padding:10px 26px;border-radius:10px;font-weight:900;cursor:pointer;font-family:inherit;font-size:1rem">OK</button></div></div>';
   }
   const OVERLAY = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Nunito,system-ui,sans-serif';
+
+  // Czy teraz nie przeszkadzać: nauka, gra, test, otwarte okienko (window.sfUpdateHold z app.html) albo wpisywanie tekstu
+  function held() {
+    const el = document.activeElement;
+    if (el && (el.isContentEditable || (/^(INPUT|TEXTAREA)$/.test(el.tagName) && !/^(button|submit|checkbox|radio|range|color|file)$/.test(el.type) && el.value))) return true;
+    try { return !!(window.sfUpdateHold && window.sfUpdateHold()); } catch (e) { return false; }
+  }
+  let holdT = null, laterUntil = 0;
+  function offer(waitingSW) {
+    clearTimeout(holdT); holdT = null;
+    if (refreshing || document.getElementById('swUpdateBanner') || Date.now() < laterUntil) return;
+    if (document.hidden) return;   // pokaże onReturn, gdy ktoś wróci
+    if (held()) { holdT = setTimeout(() => offer((_reg && _reg.waiting) || waitingSW), 4000); return; }
+    showUpdate(waitingSW);
+  }
 
   async function showUpdate(waitingSW) {
     if (document.getElementById('swUpdateBanner')) return;
@@ -93,20 +112,27 @@
       notes = pick(list, cv || getLS('fiszki_app_ver'), nv);
     } catch (e) {}
     if (document.getElementById('swUpdateBanner')) return;
+    if (held()) { offer(waitingSW); return; }   // w międzyczasie zaczęła się nauka
+    // Strona otwarta od dawna: „Później” i bez kursora na OK (Enter nie przeładuje komuś strony)
+    const late = performance.now() > 60000;
     const b = document.createElement('div');
     b.id = 'swUpdateBanner';
     if (notes.length) {
       b.style.cssText = OVERLAY;
-      b.innerHTML = notesHtml(notes, '🦉 Nowa wersja Sowich Fiszek');
+      b.innerHTML = notesHtml(notes, '🦉 Nowa wersja Sowich Fiszek', late);
       setLS('fiszki_notes_seen', newV);   // po przeładowaniu nie pokazujemy drugi raz
     } else {
       b.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;background:#2b7cff;color:#fff;padding:14px 18px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:Nunito,system-ui,sans-serif;font-weight:700;font-size:.95rem;box-shadow:0 8px 32px rgba(0,0,0,.25);z-index:99999;max-width:520px;margin:0 auto';
-      b.innerHTML = '<span>🔄 Nowa wersja dostępna. Kliknij OK, aby odświeżyć.</span><button id="swUpdateOk" style="background:#fff;color:#2b7cff;border:none;padding:9px 18px;border-radius:8px;font-weight:800;cursor:pointer;font-family:inherit;font-size:.95rem">OK</button>';
+      b.innerHTML = '<span>🔄 Nowa wersja dostępna. Kliknij OK, aby odświeżyć.</span>' + (late ? '<button id="swUpdateLater" style="margin-left:auto;background:transparent;color:#fff;border:2px solid rgba(255,255,255,.6);padding:7px 12px;border-radius:8px;font-weight:800;cursor:pointer;font-family:inherit;font-size:.88rem">Później</button>' : '') + '<button id="swUpdateOk" style="background:#fff;color:#2b7cff;border:none;padding:9px 18px;border-radius:8px;font-weight:800;cursor:pointer;font-family:inherit;font-size:.95rem">OK</button>';
     }
     document.body.appendChild(b);
+    const ck = document.getElementById('sowie-cookie-banner');   // pasek o danych na dole — komunikat nad nim
+    if (!notes.length && ck && ck.offsetHeight) b.style.bottom = ck.offsetHeight + 12 + 'px';
     const ok = document.getElementById('swUpdateOk');
     ok.addEventListener('click', () => { ok.disabled = true; ok.textContent = '⏳'; hardUpdate(waitingSW); });
-    try { ok.focus(); } catch (e) {}
+    const lt = document.getElementById('swUpdateLater');
+    if (lt) lt.addEventListener('click', () => { laterUntil = Date.now() + 12 * 3600e3; b.remove(); });
+    if (!late) try { ok.focus(); } catch (e) {}
   }
 
   // Po wczytaniu nowej wersji: „Co nowego” raz, jeśli nie pokazało się przed przeładowaniem
@@ -133,20 +159,42 @@
     const ok = document.getElementById('swUpdateOk');
     ok.addEventListener('click', () => {
       b.remove();
-      if (_reg && _reg.waiting && navigator.serviceWorker.controller) showUpdate(_reg.waiting);
+      if (_reg && _reg.waiting && navigator.serviceWorker.controller) offer(_reg.waiting);
     });
     try { ok.focus(); } catch (e) {}
   }
 
+  // Powrót do otwartej aplikacji (odblokowany telefon, powrót do karty lub okna, internet znów działa):
+  // pobierz sam plik sw.js i sprawdź wersję — najwyżej raz na 10 minut, bez zapytań do bazy.
+  const CHECK_MS = 10 * 60e3;
+  let lastCheck = Date.now(), retries = 0;
+  function onReturn() {
+    if (document.hidden || !_reg || refreshing || !navigator.serviceWorker.controller) return;
+    const show = () => { if (_reg.waiting && !_reg.installing && !holdT) offer(_reg.waiting); };
+    if (navigator.onLine === false || Date.now() - lastCheck < CHECK_MS) { show(); return; }
+    const prev = lastCheck;
+    lastCheck = Date.now();
+    // nowszą wersję pokaże „updatefound”; tu — tę, która już czeka
+    _reg.update().then(() => { retries = 0; show(); }).catch(() => {   // telefon dopiero łączy się z siecią
+      lastCheck = prev;
+      show();
+      if (retries++ < 3) setTimeout(onReturn, 15000); else { retries = 0; lastCheck = Date.now(); }
+    });
+  }
+  document.addEventListener('visibilitychange', onReturn);
+  window.addEventListener('focus', onReturn);
+  window.addEventListener('online', onReturn);
+  window.addEventListener('pageshow', e => { if (e.persisted) onReturn(); });
+
   navigator.serviceWorker.register('sw.js').then(reg => {
     _reg = reg;
     afterLoad().catch(() => {});
-    if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+    if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const sw = reg.installing;
       if (!sw) return;
       sw.addEventListener('statechange', () => {
-        if (sw.state === 'installed' && navigator.serviceWorker.controller) showUpdate(sw);
+        if (sw.state === 'installed' && navigator.serviceWorker.controller) offer(sw);
       });
     });
   }).catch(() => {});
