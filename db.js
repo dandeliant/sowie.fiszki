@@ -1040,7 +1040,7 @@ const DB = (() => {
       _alignMemo.set(prog.wordStates, m);
     }
     if (!m.r) return prog;
-    return Object.assign({}, prog, { wordStates: m.r.states, knownCount: m.r.known, moved: m.r.moved || 0, stamp: m.r.stamp || 0 });
+    return Object.assign({}, prog, { wordStates: m.r.states, knownCount: m.r.known, moved: m.r.moved || 0, stamp: m.r.stamp || 0, gone: m.r.gone || [] });
   }
   // Klucze zapisanych rozdziałów (naprawa po starcie — app.html: _wsRepairAll)
   function getUnitProgressKeys() { return _profile ? Object.keys(_profile.unitProgress || {}) : []; }
@@ -2266,6 +2266,86 @@ const DB = (() => {
     const words = BOOKS[bookId]?.units[unitKey]?.words;
     if (words) { const i = words.findIndex(w => w[0] === wordPl); if (i !== -1) words.splice(i, 1); }
     _adTouch();
+  }
+
+  // ☑️ Kilka słówek naraz (SW v1.340). pls = polskie słówka. Po błędzie w połowie BOOKS zgadza się z bazą.
+  async function adminDeleteWords(bookId, unitKey, pls) {
+    const u = BOOKS[bookId]?.units[unitKey], want = new Set(pls), before = u ? u.words.length : 0;
+    const gone = list => { const s = new Set(list); if (u) for (let i = u.words.length - 1; i >= 0; i--) if (s.has(u.words[i][0])) u.words.splice(i, 1); };
+    const parts = async (a, fn) => { for (let i = 0; i < a.length; i += 100) await fn(a.slice(i, i + 100)); };
+    const check = (r, n) => { if (r.error) throw new Error(r.error.message); if (n && !(r.data || []).length) throw new Error('Nic się nie zmieniło w bazie. Odśwież stronę i spróbuj ponownie.'); };
+    const mine = w => w.book_id === bookId && w.unit_key === unitKey && !w.is_deleted;
+    try {
+      // dodane w bazie — kasujemy wiersze
+      const own = _adminWords.filter(w => mine(w) && !w.original_pl && want.has(w.word_pl));
+      await parts(own, async a => {
+        const ids = a.map(w => w.id);
+        check(await supabase.from('admin_words').delete().in('id', ids).select('id'), a.length);
+        _adminWords = _adminWords.filter(w => !ids.includes(w.id));
+        gone(a.map(w => w.word_pl));
+      });
+      // z data.js — oznaczamy jako usunięte (poprawione wcześniej mają już swój wiersz)
+      const rest = (u ? u.words : []).map(w => w[0]).filter(pl => want.has(pl));
+      const edited = _adminWords.filter(w => mine(w) && w.original_pl && rest.includes(w.word_pl)), ed = new Set(edited.map(w => w.word_pl));
+      await parts(edited, async a => {
+        const upd = { is_deleted: true, updated_at: _adStamp() };
+        check(await supabase.from('admin_words').update(upd).in('id', a.map(w => w.id)).select('id'), a.length);
+        a.forEach(w => Object.assign(w, upd));
+        gone(a.map(w => w.word_pl));
+      });
+      await parts(rest.filter(pl => !ed.has(pl)), async a => {
+        const r = await supabase.from('admin_words').insert(a.map(pl => ({ book_id: bookId, unit_key: unitKey, word_pl: '', word_target: '', original_pl: pl, is_deleted: true, created_by: _userId, updated_at: _adStamp() }))).select();
+        check(r, a.length);
+        r.data.forEach(d => _adminWords.push(d));
+        gone(a);
+      });
+    } finally { _adTouch(); }
+    return before - (u ? u.words.length : 0);
+  }
+
+  // Przenosi słówka do innego rozdziału tego samego podręcznika (na koniec, w tej samej kolejności).
+  // rows = [{ pl, target, emoji, sentPl, sentEn }] → { moved, skipped: [polskie słówka, które już tam są] }.
+  // Najpierw kopia, potem usunięcie ze starego rozdziału; po błędzie kopie są wycofywane. Zdania z luką i wskazówki
+  // mają klucz bez rozdziału, nagrania i obrazki przepinamy, postęp uczniów przenosi app.html (_wsCarry).
+  async function adminMoveWords(bookId, fromKey, toKey, rows) {
+    const src = BOOKS[bookId]?.units[fromKey], dst = BOOKS[bookId]?.units[toKey];
+    if (!src || !dst || fromKey === toKey) throw new Error('Nie ma takiego rozdziału.');
+    const there = new Set(dst.words.map(w => w[0])), go = rows.filter(r => !there.has(r.pl)), pls = go.map(r => r.pl);
+    const skipped = rows.filter(r => there.has(r.pl)).map(r => r.pl);
+    if (!go.length) return { moved: 0, skipped };
+    try {
+      await adminAddWords(bookId, toKey, go);
+      await adminDeleteWords(bookId, fromKey, pls);
+    } catch (e) {
+      const left = new Set(src.words.map(w => w[0]));   // te zostały w starym rozdziale → ich kopie są zbędne
+      try { await adminDeleteWords(bookId, toKey, pls.filter(pl => left.has(pl))); } catch (e2) { console.warn('[adminMoveWords] wycofanie:', e2 && e2.message); }
+      throw e;
+    }
+    const jobs = [];
+    pls.forEach(pl => {
+      const a = _waKey(bookId, fromKey, pl), b = _waKey(bookId, toKey, pl);
+      if (_wordAudioCache[a]) jobs.push({ t: 'word_audio', pl, ok: () => { _wordAudioCache[b] = _wordAudioCache[a]; delete _wordAudioCache[a]; } });
+      if (_dictImages[bookId + '|' + pl]) jobs.push({ t: 'dictionary_words', pl, ok: () => {} });
+    });
+    await Promise.all([0, 1, 2, 3, 4, 5].map(async () => {
+      while (jobs.length) {
+        const j = jobs.shift();
+        try {
+          const { error } = await supabase.from(j.t).update({ unit_key: toKey }).eq('book_id', bookId).eq('unit_key', fromKey).eq('word_pl', j.pl);
+          if (error) console.warn('[adminMoveWords] ' + j.t + ':', error.message); else j.ok();
+        } catch (e) { console.warn('[adminMoveWords] ' + j.t + ':', e && e.message); }
+      }
+    }));
+    return { moved: pls.length, skipped };
+  }
+
+  // Słówka dodane ostatnio jednym ruchem (📋 Wklej listę / przeniesienie) — kolejne znaczniki updated_at co ~1 ms
+  function adminLastBatch(bookId, unitKey) {
+    const a = _adminWords.filter(w => w.book_id === bookId && w.unit_key === unitKey && !w.original_pl && !w.is_deleted)
+      .map(w => ({ pl: w.word_pl, t: Date.parse(w.updated_at) || 0 })).sort((x, y) => x.t - y.t);
+    let i = a.length - 1;
+    while (i > 0 && a[i].t - a[i - 1].t <= 20) i--;
+    return a.length - i >= 2 ? a.slice(i).map(x => x.pl) : [];
   }
 
   // ── Podręczniki ──────────────────────────────────────────────
@@ -7555,7 +7635,7 @@ const DB = (() => {
     // admin — treść
     loadAdminData,
     adminAddWord,
-    adminAddWords, bookFileCheck, adminImportBook,
+    adminAddWords, adminDeleteWords, adminMoveWords, adminLastBatch, bookFileCheck, adminImportBook,
     adminEditWord,
     adminSetSentence,
     adminWordInfo,

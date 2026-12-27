@@ -2654,6 +2654,26 @@ html.hol-calm .hol-egg, body.sf-focus-on .hol-egg{display:none;}
 .be-pen{opacity:.55}.be-w:hover .be-pen,.be-w:focus-visible .be-pen{opacity:1}
 .be-new{display:grid;grid-template-columns:1fr 1fr 44px;gap:8px;padding:10px 0 4px}
 .be-new .be-go{border-color:var(--accent)}
+.be-unit.be-sel{overflow:visible}   /* pasek „Zaznaczono” przykleja się do dołu ekranu */
+.be-unit.be-sel .mb-unit-head{border-radius:14px 14px 0 0}
+.be-top{display:flex;justify-content:flex-end;padding:4px 0 2px}
+.be-pk{grid-template-columns:30px 1fr 1fr;user-select:none;-webkit-user-select:none}
+.be-pk[aria-checked=true]{background:rgba(162,155,254,.2)}
+.be-cb{width:22px;height:22px;border-radius:7px;border:2px solid var(--muted);display:grid;place-items:center;font-size:.85rem;font-weight:900;line-height:1}
+.be-pk[aria-checked=true] .be-cb{background:var(--purple);border-color:var(--purple);color:#1a1040}
+.be-pk[aria-checked=true] .be-cb::before{content:'✓'}
+.be-bar{position:sticky;bottom:0;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;background:var(--surface2);border-top:1.5px solid var(--border);border-radius:0 0 14px 14px;box-shadow:0 -8px 18px rgba(0,0,0,.22)}
+.be-bar b{font-size:.88rem;flex:1 1 130px}
+.be-bar .btn-sm{min-height:40px}
+.be-bar .btn-sm:disabled{opacity:.4;cursor:default}
+.be-bar i{flex:1 1 100%}
+@media (max-width:900px){body:has(.be-bar) :is(.hw-btn,.nd-btn,.xm-btn,.ny-btn,.hol-btn){display:none!important}}   /* świąteczny przycisk nie zasłania paska */
+.be-mvs{display:grid;gap:6px;max-height:42vh;overflow:auto;margin-top:6px}
+.be-mv{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 12px;border:1.5px solid var(--border);border-radius:12px;background:var(--surface2);color:var(--text);font:inherit;font-size:.92rem;font-weight:800;text-align:left;cursor:pointer}
+.be-mv:hover,.be-mv:focus-visible{border-color:var(--accent)}
+.be-mv span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.be-mv small{color:var(--muted);font-weight:700;white-space:nowrap}
+.be-mv:disabled{opacity:.5;cursor:default}
 .be-add{width:100%;min-height:54px;margin-bottom:22px;background:rgba(162,155,254,.07);border:2px dashed rgba(162,155,254,.4);border-radius:16px;color:var(--purple);font:inherit;font-weight:800;font-size:.95rem;cursor:pointer}
 .be-add:hover{border-color:var(--purple)}
 .bw-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:11px}
@@ -2678,6 +2698,11 @@ html.hol-calm .hol-egg, body.sf-focus-on .hol-egg{display:none;}
   .be-new{grid-template-columns:1fr 44px}
   .be-new [data-new="t"]{grid-column:1}
   .be-new .be-go{grid-column:2;grid-row:1 / span 2}
+  .be-pk{grid-template-columns:30px 1fr}
+  .be-cb{grid-row:1 / span 2}
+  .be-bar .btn-sm{flex:1 1 auto;padding:7px 9px;font-size:.78rem}
+  .be-bar b{flex:1 1 100%}
+  #beMoveModal .mb-input{font-size:16px}
   .bw-row{grid-template-columns:1fr}
   #bwCtx .mb-input,#beWordModal .mb-input{font-size:16px}
 }
@@ -7756,6 +7781,27 @@ szkoła	school"></textarea>
   </div>
 </div>
 
+<!-- ☑️ przenoszenie zaznaczonych słówek do innego rozdziału (edytor podręcznika, beMove*) -->
+<div class="modal-overlay" id="beMoveModal" style="display:none">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="beMoveTitle">
+    <div class="modal-title" id="beMoveTitle"></div>
+    <div id="beMoveNew">
+      <div class="modal-label" style="margin-top:12px">Do nowego rozdziału</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input class="mb-input" id="beMoveName" maxlength="60" placeholder="nazwa rozdziału" aria-label="Nazwa nowego rozdziału" autocomplete="off" style="flex:1 1 170px;min-width:0">
+        <button type="button" class="btn-sm accent" id="beMoveCreate">➕ Utwórz i przenieś</button>
+      </div>
+    </div>
+    <div id="beMoveOld">
+      <div class="modal-label" style="margin-top:12px">Do rozdziału, który już jest</div>
+      <div class="be-mvs" id="beMoveList"></div>
+    </div>
+    <div class="mb-hint" style="margin-top:10px">Razem ze słówkami przechodzą zdania, wskazówki, obrazki, nagrania i postęp uczniów.</div>
+    <div id="beMoveMsg" aria-live="polite" style="font-size:.8rem;font-weight:700;margin-top:6px;min-height:18px"></div>
+    <div class="modal-btns"><button type="button" class="btn-modal-cancel" onclick="beMoveClose()">Anuluj</button></div>
+  </div>
+</div>
+
 <!-- Modal: dodaj rozdział -->
 <div class="modal-overlay" id="adminUnitModal" style="display:none" onclick="if(event.target===this)closeModal('adminUnitModal')">
   <div class="modal-box">
@@ -9409,6 +9455,33 @@ function _wsSign(st, w) {
   st.ut = Date.now();
   return st;
 }
+// Słówko, którego nie ma już w tym rozdziale, a jest w innym rozdziale podręcznika (📂 przeniesione w edytorze, v1.340)
+function _wsMovedTo(b, u, st) {
+  const us = BOOKS[b] && BOOKS[b].units;
+  if (!us || u === 'all') return null;
+  for (const k of Object.keys(us)) {
+    if (k === u) continue;
+    const j = ((us[k] && us[k].words) || []).findIndex(w => w && w[0] === st.w && w[1] === st.e);
+    if (j >= 0) return { u: k, j };
+  }
+  return null;
+}
+// Czy to raczej to samo słówko po poprawce (literówka, dopisek), a nie zupełnie inne
+function _wsAlike(a, b) {
+  const n = s => String(s == null ? '' : s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  a = n(a); b = n(b);
+  if (!a || !b) return false;
+  if (a === b || (b.length > 2 && a.includes(b)) || (a.length > 2 && b.includes(a))) return true;
+  const B = new Set(b.split(' ').filter(x => x.length > 3));
+  if (a.split(' ').some(x => B.has(x))) return true;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const r = [i];
+    for (let j = 1; j <= b.length; j++) r[j] = Math.min(r[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = r;
+  }
+  return row[b.length] <= Math.min(3, Math.max(1, Math.floor(Math.max(a.length, b.length) / 3)));
+}
 function sfAlignStates(b, u, states) {
   if (!states || typeof states !== 'object' || !u || u.indexOf('__') === 0) return null;   // __hard__ — sesja bez rozdziału
   const words = _unitWordsFor(b, u);
@@ -9445,8 +9518,19 @@ function sfAlignStates(b, u, states) {
     if (ev) for (const e of ev) { if (t >= e.t) continue; j = _sfShiftIdx(e, j); if (j < 0) break; }
     if (j >= 0) put(j, st, i);
   });
-  // 3) podpis bez słówka na liście (zmienione PL i EN naraz) — zostaje na swoim numerze, jeśli wolny
-  lost.forEach(i => put(i, states[i], i));
+  // 3) podpis bez słówka na liście: przeniesione do innego rozdziału → gone (postęp przenosi _wsCarry);
+  //    zmienione PL i EN naraz → zostaje na swoim numerze, jeśli wolny; usunięte (pod numerem jest już inne
+  //    słówko) → nie przechodzi na nie. Rozróżniamy dopiero, gdy wczytały się słówka z bazy.
+  const gone = [];
+  lost.forEach(i => {
+    const st = states[i], w = words[i];
+    if (window._sfAdminOk) {
+      const to = _wsMovedTo(b, u, st);
+      if (to) { gone.push({ i, u: to.u, j: to.j, st }); return; }
+      if (w && !_wsAlike(st.w, w[0]) && !_wsAlike(st.e, w[1])) return;
+    }
+    put(i, st, i);
+  });
   // przeniesione i zwolnione numery: ut = teraz (wygrywają przy scalaniu w bazie); podpisy wg bieżącej listy
   // stamp — ile stanów dostało nowy / pierwszy podpis (do zapisania przy naprawie po starcie)
   let moved = 0, known = 0, stamp = 0;
@@ -9464,7 +9548,7 @@ function sfAlignStates(b, u, states) {
     out[i] = { ef: 2.5, reps: 0, interval: 1, nextReview: 0, known: false, errCount: 0, lastError: false, dueIn: 0, w: w[0], e: w[1], ut: now };
     moved++;
   });
-  return { states: out, known, moved, stamp, src };   // src: nowy numer → numer w bazie (↩️ przywracanie przez nauczyciela, #108)
+  return { states: out, known, moved, stamp, src, gone };   // src: nowy numer → numer w bazie (↩️ przywracanie przez nauczyciela, #108)
 }
 sfAlignStates.sig = (b, u) => {
   const w = _unitWordsFor(b, u);
@@ -9478,6 +9562,22 @@ function sfAlignRow(b, u, ws) { try { return sfAlignStates(b, u, ws || {}); } ca
 // podpisu (jednorazowe podpisanie starego postępu — od v1.263). Po kolei, co 1,2 s, najwyżej
 // 40 rozdziałów na jedno wejście (reszta przy kolejnym) — bez obciążania bazy.
 const WS_REPAIR_MAX = 40;
+// Postęp słówek przeniesionych do innego rozdziału: dopisz go tam (jeśli uczeń nie zaczął ich już od nowa)
+// i zwolnij stare numery spoza listy, żeby nie wracał przy każdym wejściu.
+function _wsCarry(b, gone, from, n) {
+  const by = {}, now = Date.now();
+  gone.forEach(g => (by[g.u] = by[g.u] || []).push(g));
+  Object.keys(by).forEach(u => {
+    const q = DB.getUnitProgress(currentUser, b, u), words = _unitWordsFor(b, u) || [], st = Object.assign({}, q && q.wordStates);
+    let ch = 0;
+    by[u].forEach(g => {
+      const w = words[g.j];
+      if (w && w[0] === g.st.w && !_wsHas(st[g.j])) { st[g.j] = Object.assign({}, g.st, { w: w[0], e: w[1], ut: now }); ch++; }
+    });
+    if (ch) DB.saveUnitProgress(currentUser, b, u, st, words.filter((w, i) => st[i] && st[i].known).length, words.length);
+  });
+  gone.forEach(g => { if (g.i >= n) from[g.i] = { ef: 2.5, reps: 0, interval: 1, nextReview: 0, known: false, errCount: 0, lastError: false, dueIn: 0, ut: now }; });
+}
 function _wsRepairAll() {
   if (isGuest || !currentUser || typeof DB === 'undefined' || !DB.getUnitProgressKeys || !window._sfAdminOk) return;
   if (DB.isProfileLoaded && !DB.isProfileLoaded()) return;
@@ -9486,19 +9586,21 @@ function _wsRepairAll() {
     const i = key.indexOf('__'), b = key.slice(0, i), u = key.slice(i + 2);
     if (!BOOKS[b] || u.indexOf('__') === 0) return;
     const p = DB.getUnitProgress(currentUser, b, u);
-    if (p && (p.moved > 0 || p.stamp > 0)) todo.push({ b, u, p });
+    if (p && (p.moved > 0 || p.stamp > 0 || (p.gone || []).length)) todo.push({ b, u, p });
   });
   if (!todo.length) return;
-  todo.sort((x, y) => (y.p.moved > 0) - (x.p.moved > 0));   // najpierw przesunięte
+  const pri = x => ((x.p.gone || []).length ? 2 : 0) + (x.p.moved > 0 ? 1 : 0);
+  todo.sort((x, y) => pri(y) - pri(x));   // najpierw przeniesione do innego rozdziału i przesunięte
   const now = todo.slice(0, WS_REPAIR_MAX);
   console.info('[🛟] Wyrównuję / podpisuję postęp słówek w rozdziałach:', now.map(x => x.b + '/' + x.u).join(', ')
     + (todo.length > now.length ? ' (+' + (todo.length - now.length) + ' przy kolejnym wejściu)' : ''));
   now.forEach((x, k) => setTimeout(() => {
     try {
       const p = DB.getUnitProgress(currentUser, x.b, x.u);   // świeży stan (sesja mogła już coś zapisać)
-      if (!p || !(p.moved > 0 || p.stamp > 0)) return;
-      const words = _unitWordsFor(x.b, x.u) || [];
-      DB.saveUnitProgress(currentUser, x.b, x.u, p.wordStates, p.knownCount, words.length);
+      if (!p || !(p.moved > 0 || p.stamp > 0 || (p.gone || []).length)) return;
+      const words = _unitWordsFor(x.b, x.u) || [], st = Object.assign({}, p.wordStates);
+      if ((p.gone || []).length) _wsCarry(x.b, p.gone, st, words.length);
+      DB.saveUnitProgress(currentUser, x.b, x.u, st, p.knownCount, words.length);
     } catch(e) {}
   }, 1500 + k * 1200));
 }
@@ -21943,6 +22045,7 @@ async function openBookEditor(bookId) {
   if (book._isMyBook) { location.hash = '#/mybook/' + bookId; return; }
   if (!canEditBookContent(bookId)) { toast('✏️ Edytować możesz tylko własne podręczniki.', 3000); location.hash = '#/book/' + bookId; return; }
   if (_beId !== bookId) { _beId = bookId; _beOpen = new Set(); }
+  _beSel = null;
   currentBookId = bookId;
   const keys = Object.keys(book.units);
   if (keys.length === 1) _beOpen.add(keys[0]);
@@ -21970,16 +22073,18 @@ function beRender() {
   box.innerHTML = h;
 }
 function beUnitHtml(k) {
-  const b = BOOKS[_beId], u = b.units[k], open = _beOpen.has(k), own = canEditBook(b) && u._isAdminUnit;
-  let h = '<section class="mb-unit be-unit" data-unit="' + escHtml(k) + '"><div class="mb-unit-head">'
+  const b = BOOKS[_beId], u = b.units[k], open = _beOpen.has(k), own = canEditBook(b) && u._isAdminUnit, sel = open && _beSel && _beSel.k === k;
+  let h = '<section class="mb-unit be-unit' + (sel ? ' be-sel' : '') + '" data-unit="' + escHtml(k) + '"><div class="mb-unit-head">'
     + '<button type="button" class="be-tog" data-be="toggle" aria-expanded="' + open + '"><span class="be-chev" aria-hidden="true">▸</span><span class="be-ui">' + escHtml(u.icon || '📖') + '</span><b>' + escHtml(u.name) + '</b><span class="mb-unit-count">' + _beWords(u.words.length) + '</span></button>'
     + (own ? '<button type="button" class="mb-ibtn" data-be="editUnit" title="Nazwa, ikona i kolor rozdziału">✏️</button><button type="button" class="mb-ibtn danger" data-be="delUnit" title="Usuń rozdział">🗑️</button>' : '') + '</div>';
-  if (open) {
-    h += '<div class="mb-words">' + u.words.map((w, i) => beRowHtml(w, i)).join('')
+  if (sel) h += beSelHtml(u);
+  else if (open) {
+    const many = '<button type="button" class="btn-sm" data-be="selOn" title="Zaznacz słówka, żeby je przenieść albo usunąć">☑️ Zaznacz kilka</button>';
+    h += '<div class="mb-words">' + (u.words.length > 12 ? '<div class="be-top">' + many + '</div>' : '') + u.words.map((w, i) => beRowHtml(w, i)).join('')
       + '<div class="be-new"><input class="mb-input" data-new="pl" maxlength="200" placeholder="nowe słówko po polsku" aria-label="Nowe słówko po polsku" autocomplete="off">'
       + '<input class="mb-input" data-new="t" maxlength="200" placeholder="' + _beLang(b) + '" aria-label="Tłumaczenie" autocomplete="off" spellcheck="false" autocapitalize="off">'
       + '<button type="button" class="mb-ibtn be-go" data-be="quick" title="Dodaj (Enter)">➕</button></div></div>'
-      + '<div class="mb-unit-foot"><button type="button" class="btn-sm accent" data-be="addWord">➕ Słówko ze zdaniami</button><button type="button" class="btn-sm" data-be="paste">📋 Wklej listę</button>'
+      + '<div class="mb-unit-foot"><button type="button" class="btn-sm accent" data-be="addWord">➕ Słówko ze zdaniami</button><button type="button" class="btn-sm" data-be="paste">📋 Wklej listę</button>' + (u.words.length > 1 ? many : '')
       + '<a class="btn-sm" href="app.html#/book/' + escHtml(b.id) + '/' + escHtml(k) + '" style="text-decoration:none">👁️ Zobacz rozdział</a></div>';
   }
   return h + '</section>';
@@ -22007,6 +22112,100 @@ function beUnitRefresh(k, focus) {
   const sm = document.querySelector('#beBox .be-bk small'), b = BOOKS[_beId];
   if (sm) sm.textContent = sm.textContent.replace(/\d+\u00a0słów\S*$/, _beWords(Object.keys(b.units).reduce((s, x) => s + b.units[x].words.length, 0)));
 }
+// ── ☑️ Kilka słówek naraz: przenieś do innego rozdziału albo usuń (SW v1.340) ──
+let _beSel = null;   // { k: rozdział, s: Set(polskie słówka), last: numer ostatnio klikniętego }
+function beSelHtml(u) {
+  const last = DB.adminLastBatch(_beId, _beSel.k), n = u.words.length;
+  return '<div class="mb-words">' + u.words.map((w, i) => '<div class="be-row" data-w="' + i + '"><button type="button" class="be-w be-pk" data-be="pick" role="checkbox" aria-checked="' + _beSel.s.has(w[0]) + '"><span class="be-cb" aria-hidden="true"></span>'
+      + '<span class="be-p">' + escHtml((w[2] && !isLikelySentence(w[2]) ? w[2] + ' ' : '') + w[0]) + '</span><span class="be-t">' + escHtml(w[1]) + '</span></button></div>').join('') + '</div>'
+    + '<div class="be-bar"><b aria-live="polite"></b><button type="button" class="btn-sm" data-be="selAll">Wszystkie (' + n + ')</button>'
+    + (last.length && last.length < n ? '<button type="button" class="btn-sm" data-be="selLast" title="Słówka z ostatnio wklejonej listy albo przeniesione razem">🕘 Ostatnio dodane (' + last.length + ')</button>' : '')
+    + '<i aria-hidden="true"></i><button type="button" class="btn-sm accent" data-be="selMove">📂 Przenieś</button><button type="button" class="btn-sm" data-be="selDel" style="border-color:var(--danger);color:var(--danger)">🗑️ Usuń</button><button type="button" class="btn-sm" data-be="selOff">Gotowe</button></div>';
+}
+function beSelPaint() {
+  const el = _beSel && [...document.querySelectorAll('#beBox .be-unit')].find(x => x.dataset.unit === _beSel.k);
+  if (!el || !el.querySelector('.be-bar')) return;
+  const words = BOOKS[_beId].units[_beSel.k].words, n = _beSel.s.size;
+  el.querySelectorAll('.be-row').forEach(r => r.firstElementChild.setAttribute('aria-checked', String(_beSel.s.has(words[+r.dataset.w][0]))));
+  el.querySelector('.be-bar b').textContent = n ? 'Zaznaczono ' + n + ' z ' + words.length : 'Kliknij słówka, które chcesz zaznaczyć';
+  el.querySelectorAll('[data-be=selMove],[data-be=selDel]').forEach(x => { x.disabled = !n; });
+  el.querySelector('[data-be=selAll]').textContent = n === words.length ? 'Odznacz wszystkie' : 'Wszystkie (' + words.length + ')';
+}
+function beSelSet(k) {   // włącz w rozdziale k (null = wyłącz)
+  const old = _beSel && _beSel.k;
+  _beSel = k ? { k, s: new Set(), last: -1 } : null;
+  [old, k].forEach(x => { if (x && BOOKS[_beId] && BOOKS[_beId].units[x]) beUnitRefresh(x); });
+  beSelPaint();
+}
+function beSelPick(i, range) {
+  const words = BOOKS[_beId].units[_beSel.k].words, on = !_beSel.s.has(words[i][0]);
+  const a = range && _beSel.last >= 0 ? Math.min(_beSel.last, i) : i, z = range && _beSel.last >= 0 ? Math.max(_beSel.last, i) : i;
+  for (let j = a; j <= z; j++) on ? _beSel.s.add(words[j][0]) : _beSel.s.delete(words[j][0]);
+  _beSel.last = i; beSelPaint();
+}
+async function beSelDelete(btn) {
+  const k = _beSel.k, u = BOOKS[_beId].units[k], pls = u.words.map(w => w[0]).filter(pl => _beSel.s.has(pl));
+  if (!pls.length || sfNeedNet()) return;
+  if (!confirm('Usunąć ' + _beWords(pls.length) + ' z rozdziału „' + u.name + '”?\n\n' + pls.slice(0, 8).join('\n') + (pls.length > 8 ? '\n… i jeszcze ' + (pls.length - 8) : '') + '\n\nTej operacji nie da się cofnąć.')) return;
+  btn.closest('.be-bar').querySelectorAll('button').forEach(x => { x.disabled = true; });
+  try {
+    const n = await DB.adminDeleteWords(_beId, k, pls);
+    _beSel = null; toast('🗑️ Usunięto ' + _beWords(n) + '.', 3000);
+  } catch (err) {
+    if (_beSel) { const have = new Set(u.words.map(w => w[0])); _beSel.s = new Set(pls.filter(pl => have.has(pl))); _beSel.last = -1; }
+    toast('❌ ' + err.message, 4000);
+  }
+  beUnitRefresh(k); beSelPaint();
+}
+let _beMoveBusy = false;
+function beMoveOpen() {
+  if (!_beSel || !_beSel.s.size || sfNeedNet()) return;
+  const b = BOOKS[_beId], keys = Object.keys(b.units).filter(k => k !== _beSel.k), own = canEditBook(b);
+  if (!keys.length && !own) return toast('Ten podręcznik ma tylko jeden rozdział.', 3000);
+  document.getElementById('beMoveTitle').textContent = '📂 Przenieś ' + _beWords(_beSel.s.size);
+  document.getElementById('beMoveNew').style.display = own ? '' : 'none';
+  document.getElementById('beMoveOld').style.display = keys.length ? '' : 'none';
+  document.getElementById('beMoveList').innerHTML = keys.map(k => '<button type="button" class="be-mv" data-to="' + escHtml(k) + '"><span>' + escHtml(b.units[k].icon || '📖') + '</span><span>' + escHtml(b.units[k].name) + '</span><small>' + _beWords(b.units[k].words.length) + '</small></button>').join('');
+  document.getElementById('beMoveName').value = '';
+  document.getElementById('beMoveMsg').textContent = '';
+  document.getElementById('beMoveModal').style.display = 'flex';
+  if (own && window.matchMedia && matchMedia('(hover:hover)').matches) setTimeout(() => document.getElementById('beMoveName').focus(), 80);
+}
+function beMoveClose() { if (!_beMoveBusy) document.getElementById('beMoveModal').style.display = 'none'; }
+async function beMoveGo(to) {   // to = klucz rozdziału; null = nowy o nazwie z pola
+  if (_beMoveBusy || !_beSel || sfNeedNet()) return;
+  const m = document.getElementById('beMoveModal'), msg = document.getElementById('beMoveMsg'), inp = document.getElementById('beMoveName'), name = inp.value.trim();
+  const b = BOOKS[_beId], from = _beSel.k, sel = _beSel.s, say = (t, bad) => { msg.style.color = bad ? 'var(--danger)' : 'var(--muted)'; msg.textContent = t; };
+  if (!to && !name) { say('Wpisz nazwę nowego rozdziału.', true); inp.focus(); return; }
+  if (!to && Object.values(b.units).some(u => u.name.trim().toLowerCase() === name.toLowerCase())) { say('Rozdział o tej nazwie już jest — wybierz go z listy.', true); return; }
+  _beMoveBusy = true; m.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); say('⏳ Przenoszę…');
+  try {
+    if (!to) { const k = _aUnitNextKey(b.units); await DB.adminAddUnit(_beId, k, name, '📖', '#a29bfe'); to = k; }
+    const rows = b.units[from].words.filter(w => sel.has(w[0])).map(w => { const s = wordSentences(w, _beId); return { pl: w[0], target: w[1], emoji: w[2] && !isLikelySentence(w[2]) ? w[2] : '', sentPl: s.sentPl, sentEn: s.sentEn }; });
+    const r = await DB.adminMoveWords(_beId, from, to, rows);
+    _beSel = r.skipped.length ? { k: from, s: new Set(r.skipped), last: -1 } : null;   // zostają zaznaczone te, które już tam są
+    _beOpen.add(to); m.style.display = 'none'; beRender(); beSelPaint();
+    toast((r.moved ? '✅ Przeniesiono ' + _beWords(r.moved) + ' do rozdziału „' + b.units[to].name + '”.' : '⚠️ Nic nie przeniesiono.') + (r.skipped.length ? ' Bez zmian: ' + r.skipped.length + ' — takie słówka już tam są.' : ''), r.skipped.length ? 5000 : 3200);
+    const el = [...document.querySelectorAll('#beBox .be-unit')].find(x => x.dataset.unit === to);
+    if (el && r.moved && !r.skipped.length) el.scrollIntoView({ block: 'start' });
+    if (r.moved) _wsRepairAll();   // własny postęp od razu; uczniom przeniesie się przy ich wejściu
+  } catch (err) {
+    beRender(); beSelPaint(); _beMoveBusy = false; beMoveOpen(); say('❌ ' + err.message, true);   // lista świeża — nowy rozdział mógł już powstać
+  } finally { _beMoveBusy = false; m.querySelectorAll('button,input').forEach(x => { x.disabled = false; }); }
+}
+(function _beMoveInit() {
+  const m = document.getElementById('beMoveModal');
+  m.addEventListener('click', e => {
+    if (e.target === m) return beMoveClose();
+    if (e.target.closest('#beMoveCreate')) return beMoveGo(null);
+    const x = e.target.closest('.be-mv'); if (x) beMoveGo(x.dataset.to);
+  });
+  m.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'beMoveName' && !e.isComposing) { e.preventDefault(); beMoveGo(null); } });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !_beSel || !_beOn()) return;
+    if (m.style.display !== 'none') beMoveClose(); else beSelSet(null);
+  });
+})();
 async function beQuickAdd(k) {
   const el = [...document.querySelectorAll('#beBox .be-unit')].find(x => x.dataset.unit === k);
   const a = el.querySelector('[data-new="pl"]'), c = el.querySelector('[data-new="t"]'), pl = a.value.trim(), t = c.value.trim();
@@ -22031,7 +22230,16 @@ async function beQuickAdd(k) {
     if (act === 'access') return openAssignBookAccessModal(_beId);
     if (act === 'addUnit') return openAdminUnitModal();
     if (!u) return;
-    if (act === 'toggle') { _beOpen.has(k) ? _beOpen.delete(k) : _beOpen.add(k); return beUnitRefresh(k); }
+    if (act === 'selOn') return beSelSet(k);
+    if (act === 'selOff') return beSelSet(null);
+    if (act === 'selAll' || act === 'selLast') {
+      const all = act === 'selLast' ? DB.adminLastBatch(_beId, k) : u.words.map(w => w[0]);
+      _beSel.s = new Set(act === 'selAll' && _beSel.s.size === all.length ? [] : all); _beSel.last = -1; return beSelPaint();
+    }
+    if (act === 'selMove') return beMoveOpen();
+    if (act === 'selDel') return beSelDelete(btn);
+    if (act === 'pick') return beSelPick(+btn.closest('.be-row').dataset.w, e.shiftKey);
+    if (act === 'toggle') { if (_beSel && _beSel.k === k) _beSel = null; _beOpen.has(k) ? _beOpen.delete(k) : _beOpen.add(k); return beUnitRefresh(k); }
     if (act === 'editUnit') return openAdminUnitModal(k);
     if (act === 'quick') return beQuickAdd(k);
     if (act === 'addWord') return beWordOpen(_beId, k, null, () => beUnitRefresh(k));
