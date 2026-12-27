@@ -486,6 +486,7 @@ Adres `app.html#/bookedit/<id>` (ekran `sBookEdit`, `openBookEditor`). Wejście:
   - **🗑️ Usuń** (`beSelDelete` → `DB.adminDeleteWords`): jedno pytanie z liczbą i początkiem listy, zapytania po 100 słówek. Słówka z data.js dostają znacznik usunięcia jak przy usuwaniu pojedynczym.
   - **Postęp uczniów**: przy wejściu ucznia `sfAlignStates` zwraca `gone` (podpisane słówka, które są teraz w innym rozdziale), a `_wsCarry` dopisuje ich stan w nowym rozdziale, jeśli uczeń nie zaczął ich tam od nowa. Postęp usuniętego słówka nie przechodzi już na inne słówko, które zajęło jego numer (wcześniej mogło ono wyglądać na umiane); poprawione słówko (`_wsAlike`) postęp zachowuje. Słówka z „📌 Moich list” ucznia nie przechodzą — lista jest przypisana do rozdziału.
   - Testy: `bs-t.js` + `bs-pre.js` (`case=move|del|builtin|teacher|student`), `node .claude/sftest/align-unit.js app.html`.
+- **Błąd „Nie znaleziono podręcznika” (2.05–27.12.2026, naprawiony w v1.341)**: kafelek „➕ Nowy podręcznik” miał `openAdminBookModal` podpięte wprost pod `click`, więc zdarzenie trafiało jako `bookId` i okno próbowało edytować nieistniejący podręcznik. Funkcję z opcjonalnym parametrem podpinaj przez `() => fn()`. Test prawdziwego kliknięcia: `nb-t.js`.
 - Usunięcie podręcznika usuwa też jego zdania i wskazówki.
 - Testy: `bash .claude/sftest/be-run.sh <katalog>` (admin, lista, nauczyciel, uczeń równolegle; dane `be-pre.js`), zrzuty: `case=shots`.
 
