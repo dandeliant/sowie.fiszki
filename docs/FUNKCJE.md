@@ -458,6 +458,18 @@ Obecnie **brak skrzynki na własnej domenie** — kontakt idzie na `sowie.fiszki
 - **Odnośniki:** nagłówek `app.html`, menu `home.html`, kafelek w `teacher.html`, `sitemap.xml`, `presence.js`; Polityka prywatności pkt 9.
 - **Testy (`.claude/sftest/`):** `node slownik-unit.js` (logika), `node dict-cdp.js dict-t.js <katalog zrzutów> 1280,860|390,800` (zachowanie), `dict-t2.js` (dostęp), `dict-many.js <szerokość>` (58 haseł: błędy i układ), `dict-sw.js` (offline), `slownik-near.js <słowa>` / `slownik-try.js <słowa>` (podgląd).
 
+## 📦 Podręcznik z pliku (SW v1.339)
+
+Admin: „➕ Nowy podręcznik” → „📦 Wybierz plik” → podgląd (nazwa, 🔒, liczba rozdziałów, słówek i obrazków) → „📥 Wczytaj podręcznik”. Powstało dla talii z Anki „1. Wyzwanie” („Fiszki - Challenge”); z kolejnych talii Claude przygotowuje taki sam plik.
+- **Pliki z prywatną treścią trzymamy poza repozytorium** (np. w Dokumentach właściciela) — nie w repo i nie w data.js.
+- Format (`.json`, UTF-8): `{ sowieFiszki: 'podrecznik', v: 1, book: { id, name, shortName, icon, color, description, lang, schoolType, language, grade, isPrivate }, units: [{ key: 'unit1', name, icon, color, words: [{ pl, en, emoji, sPl, sEn, hint, img }] }] }`. `en` = słówko w języku podręcznika, `sPl`/`sEn` = zdania, `hint` ≤ 200 znaków, `img` = `data:image/jpeg;base64,…` (najlepiej ok. 480 px, 30–60 KB).
+- `DB.bookFileCheck(o)` sprawdza plik (usuwa `< >`, limity długości, powtórki, klucze) i rzuca błąd po polsku. `DB.adminImportBook(p, onStep)` zapisuje: podręcznik → rozdziały → słówka (`adminAddWords`, teraz także z emoji) → wskazówki (`word_hints`) → obrazki (bucket `dict-images`, losowa nazwa pliku, wiersz w `dictionary_words`, po 4 naraz).
+- Dokłada tylko to, czego brakuje: po przerwaniu wystarczy wczytać ten sam plik jeszcze raz. Nie dopisze nic do innego podręcznika o tym samym ID ani do nieprywatnego, gdy plik jest prywatny.
+- Prywatność: słówka i zdania #119, wskazówki i adresy obrazków #121, lista plików #122.
+- `adminDeleteBook` kasuje też obrazki (pliki i wiersze) — wcześniej zostawały po usuniętym podręczniku.
+- Wskazówka w postaci „synonimy to scold, reprove”: `speakWordHint` czyta początek po polsku, a słowa po „synonimy to / synonim to” głosem języka podręcznika.
+- Test: `bf-t.js` (`pre=be-pre.js`, `case=admin|teacher`, dane `.claude/sftest/bf-pkg.json`), PGlite `test-listing122.mjs`.
+
 ## ✏️ Edytor podręcznika (SW v1.336)
 
 Adres `app.html#/bookedit/<id>` (ekran `sBookEdit`, `openBookEditor`). Wejście: przycisk **✏️ Edytuj podręcznik** na stronie podręcznika (`#bookEditBtn` w `sUnits`; przy podręczniku z data.js — „✏️ Edytuj słówka”). Admin edytuje każdy podręcznik, nauczyciel tylko własny (`canEditBookContent`); uczeń nie widzi przycisku, a adres przenosi go na stronę podręcznika. Własne podręczniki ucznia (`my_…`) mają osobny kreator (`#/mybook/…`).

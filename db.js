@@ -2017,12 +2017,13 @@ const DB = (() => {
     _adTouch();
   }
 
-  // 📋 Wklejona lista: rows = [{ pl, target, sentPl, sentEn }] → { added, skipped } (powtórki polskiego słowa pomijamy)
+  // 📋 Wklejona lista: rows = [{ pl, target, sentPl, sentEn, emoji? }] → { added, skipped } (powtórki polskiego słowa pomijamy)
   async function adminAddWords(bookId, unitKey, rows) {
-    const seen = new Set((BOOKS[bookId]?.units[unitKey]?.words || []).map(w => w[0]));
+    const seen = new Set((BOOKS[bookId]?.units[unitKey]?.words || []).map(w => w[0])), withEmoji = (rows || []).some(r => r && r.emoji);
     const list = (rows || []).filter(r => r && r.pl && r.target && !seen.has(r.pl) && seen.add(r.pl)).map(r => {
       const o = { book_id: bookId, unit_key: unitKey, word_pl: r.pl, word_target: r.target, original_pl: null, is_deleted: false, created_by: _userId, updated_at: _adStamp() };
       if (r.sentPl || r.sentEn) { o.sentence_pl = r.sentPl || ''; o.sentence_target = r.sentEn || ''; }
+      if (withEmoji) o.emoji = r.emoji || null;   // w całej paczce to samo pole (PostgREST)
       return o;
     });
     let added = 0;
@@ -2040,6 +2041,96 @@ const DB = (() => {
       .sort((a, b) => Date.parse(a.updated_at) - Date.parse(b.updated_at)).forEach(r => { if (!words.some(w => w[0] === r.word_pl)) words.push(_adWordArr(r)); });
     _adTouch();
     return { added, skipped: (rows || []).length - list.length };
+  }
+
+  // 📦 Podręcznik z pliku (SW v1.339, admin): plik .json z rozdziałami, słówkami, zdaniami, wskazówkami i obrazkami.
+  // Sprawdza plik i zwraca jego uporządkowaną wersję albo rzuca błąd po polsku. Format: docs/FUNKCJE.md „📦 Podręcznik z pliku”.
+  function bookFileCheck(o) {
+    const bad = m => { throw new Error(m); };
+    const txt = (v, max) => String(v == null ? '' : v).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+    const col = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : '#a29bfe';
+    if (!o || typeof o !== 'object' || o.sowieFiszki !== 'podrecznik' || !o.book || !Array.isArray(o.units)) bad('To nie jest plik z podręcznikiem Sowich Fiszek.');
+    if (o.v !== 1) bad('Ten plik jest w nowszym formacie. Odśwież aplikację i spróbuj ponownie.');
+    const b = o.book, book = {
+      id: String(b.id || ''), name: txt(b.name, 80), shortName: txt(b.shortName || b.name, 30), icon: txt(b.icon, 16) || '📖', color: col(b.color), description: txt(b.description, 300),
+      lang: /^[a-z]{2}(-[A-Z]{2})?$/.test(b.lang || '') ? b.lang : 'en-GB', schoolType: ['primary', 'secondary', 'courses', 'grammar'].includes(b.schoolType) ? b.schoolType : 'courses',
+      language: /^[a-z]{2}$/.test(b.language || '') ? b.language : 'en', grade: b.grade >= 1 && b.grade <= 8 ? Math.round(b.grade) : null, isPrivate: b.isPrivate === true
+    };
+    if (!/^[a-z0-9_]{2,40}$/.test(book.id) || /^my_/.test(book.id) || !book.name) bad('W pliku brakuje poprawnego ID albo nazwy podręcznika.');
+    const keys = new Set(); let words = 0, images = 0;
+    const units = o.units.map((u, i) => {
+      const key = String(u && u.key || ''), seen = new Set();
+      if (!/^[a-z0-9_]{1,40}$/i.test(key) || key === 'all' || /^lst_/.test(key) || keys.has(key)) bad('Rozdział ' + (i + 1) + ' ma niepoprawny klucz.');
+      keys.add(key);
+      const list = (Array.isArray(u.words) ? u.words : []).map((w, j) => {
+        const r = { pl: txt(w.pl, 200), target: txt(w.en, 200), emoji: txt(w.emoji, 16), sentPl: txt(w.sPl, 500), sentEn: txt(w.sEn, 500), hint: txt(w.hint, 200), img: '' };
+        if (!r.pl || !r.target) bad('Rozdział „' + txt(u.name, 60) + '”, słówko ' + (j + 1) + ': brakuje słówka albo tłumaczenia.');
+        if (seen.has(r.pl)) bad('Rozdział „' + txt(u.name, 60) + '”: słówko „' + r.pl + '” jest dwa razy.');
+        seen.add(r.pl);
+        if (w.img) {
+          if (!/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(w.img) || w.img.length > 700000) bad('Obrazek przy słówku „' + r.pl + '” jest uszkodzony albo za duży.');
+          r.img = w.img; images++;
+        }
+        return r;
+      });
+      words += list.length;
+      return { key, name: txt(u.name, 60) || 'Rozdział ' + (i + 1), icon: txt(u.icon, 16) || '📖', color: col(u.color), words: list };
+    });
+    if (!words) bad('W pliku nie ma słówek.');
+    if (words > 3000) bad('W pliku jest za dużo słówek (najwyżej 3000).');
+    return { book, units, words, images };
+  }
+  // Zapis podręcznika z pliku. Dokłada tylko to, czego jeszcze nie ma w bazie, więc po przerwaniu (brak sieci)
+  // wystarczy wczytać ten sam plik drugi raz. p = wynik bookFileCheck, onStep(tekst) → { words, hints, images, failed: [] }
+  async function adminImportBook(p, onStep) {
+    const step = t => { try { onStep && onStep(t); } catch (e) {} }, b = p.book, have = BOOKS[b.id], res = { words: 0, hints: 0, images: 0, failed: [] };
+    const stop = m => { const e = new Error(m); e.noRetry = true; throw e; };
+    if (have && (!have._isAdminBook || have.name !== b.name)) stop('ID „' + b.id + '” ma już podręcznik „' + have.name + '”.');
+    if (have && b.isPrivate && !have._isPrivate) stop('Podręcznik „' + have.name + '” już jest i nie jest prywatny. Zaznacz w nim „🔒 Prywatny” i wczytaj plik jeszcze raz.');
+    step('Tworzę podręcznik…');
+    if (!have) await adminAddBook(b.id, b.name, b.shortName, b.icon, b.color, b.description, b.lang, { schoolType: b.schoolType, language: b.language, grade: b.grade, isPrivate: b.isPrivate });
+    let done = 0;
+    for (const u of p.units) {
+      step('Słówka: ' + done + ' z ' + p.words + '…');
+      if (!BOOKS[b.id].units[u.key]) await adminAddUnit(b.id, u.key, u.name, u.icon, u.color);
+      res.words += (await adminAddWords(b.id, u.key, u.words)).added;
+      done += u.words.length;
+    }
+    // wskazówki (#86)
+    if (have) await loadWordHints(b.id);
+    const hints = [], seen = new Set();
+    p.units.forEach(u => u.words.forEach(w => { if (w.hint && !getWordHint(b.id, w.pl) && !seen.has(w.pl)) { seen.add(w.pl); hints.push({ book_id: b.id, word_pl: w.pl, hint: w.hint, updated_by: _userId, updated_at: new Date().toISOString() }); } }));
+    if (hints.length) {
+      step('Wskazówki…');
+      const { data, error } = await supabase.from('word_hints').upsert(hints, { onConflict: 'book_id,word_pl' }).select('word_pl,hint');
+      if (error) res.failed.push('wskazówki (' + error.message + ')');
+      else (data || []).forEach(h => { _hints[b.id + '__' + h.word_pl] = h.hint; res.hints++; });
+    }
+    // obrazki (#57): losowa nazwa pliku — adresu nie da się zgadnąć ani odczytać z niego słówka
+    const pics = []; let n = 0, bad = 0, why = '';
+    p.units.forEach(u => u.words.forEach(w => { if (w.img && !_dictImages[b.id + '|' + w.pl]) pics.push({ u: u.key, w }); }));
+    const one = async ({ u, w }) => {
+      const type = w.img.slice(5, w.img.indexOf(';')), raw = atob(w.img.slice(w.img.indexOf(',') + 1)), buf = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) buf[i] = raw.charCodeAt(i);
+      const rnd = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+      const path = b.id + '/' + u + '/' + rnd + '.' + (type === 'image/jpeg' ? 'jpg' : type.slice(6)), st = supabase.storage.from('dict-images');
+      const up = await st.upload(path, new Blob([buf], { type }), { contentType: type, upsert: false, cacheControl: '31536000' });
+      if (up.error) throw new Error(up.error.message);
+      const url = st.getPublicUrl(path).data.publicUrl;
+      const { data, error } = await supabase.from('dictionary_words').upsert({ book_id: b.id, unit_key: u, word_pl: w.pl, image_url: url, image_path: path, updated_by: _userId }, { onConflict: 'book_id,unit_key,word_pl' }).select('word_pl');
+      if (error || !data || !data.length) { try { await st.remove([path]); } catch (e) {} throw new Error(error ? error.message : 'brak uprawnień'); }
+      _dictImages[b.id + '|' + w.pl] = url;
+    };
+    const queue = pics.slice();
+    if (pics.length) step('Obrazki: 0 z ' + pics.length + '…');
+    await Promise.all([0, 1, 2, 3].map(async () => {   // po 4 naraz
+      while (queue.length) {
+        try { await one(queue.shift()); res.images++; } catch (e) { bad++; why = e.message || String(e); }
+        step('Obrazki: ' + (++n) + ' z ' + pics.length + '…');
+      }
+    }));
+    if (bad) res.failed.push('obrazki: ' + bad + ' z ' + pics.length + ' (' + why + ')');
+    return res;
   }
 
   // emoji (opcjonalne): undefined = bez zmian; działa tylko dla słówek dodanych w bazie
@@ -2301,9 +2392,14 @@ const DB = (() => {
         throw new Error('Możesz usuwać tylko własne podręczniki.');
       }
     }
-    // Zdania i wskazówki najpierw: bez wiersza admin_books nie chroniłaby ich już #121 (a word_hints nie dałoby się usunąć)
+    // Zdania, wskazówki i obrazki najpierw: bez wiersza admin_books nie chroniłaby ich już #121 (a word_hints nie dałoby się usunąć)
     if (_adminBooks.some(b => b.book_id === bookId)) {
-      for (const t of ['word_contexts', 'word_sentences', 'word_hints']) { try { await supabase.from(t).delete().eq('book_id', bookId); } catch (e) {} }
+      try {   // obrazki słówek: najpierw pliki, potem wiersze
+        const { data } = await supabase.from('dictionary_words').select('image_path').eq('book_id', bookId), files = (data || []).map(r => r.image_path).filter(Boolean);
+        if (files.length) await supabase.storage.from('dict-images').remove(files);
+      } catch (e) {}
+      for (const t of ['word_contexts', 'word_sentences', 'word_hints', 'dictionary_words']) { try { await supabase.from(t).delete().eq('book_id', bookId); } catch (e) {} }
+      Object.keys(_dictImages).forEach(k => { if (k.startsWith(bookId + '|')) delete _dictImages[k]; });
     }
     // Usuń słówka i unity (jeśli istnieje cascade w DB to nadmiarowo, ale bezpieczniej)
     await supabase.from('admin_words').delete().eq('book_id', bookId);
@@ -7459,7 +7555,7 @@ const DB = (() => {
     // admin — treść
     loadAdminData,
     adminAddWord,
-    adminAddWords,
+    adminAddWords, bookFileCheck, adminImportBook,
     adminEditWord,
     adminSetSentence,
     adminWordInfo,

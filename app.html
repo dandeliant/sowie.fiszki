@@ -7690,6 +7690,15 @@ szkoła	school"></textarea>
 <div class="modal-overlay" id="adminBookModal" style="display:none" onclick="if(event.target===this)closeModal('adminBookModal')">
   <div class="modal-box">
     <div class="modal-title" id="adminBookModalTitle">📚 Nowy podręcznik</div>
+    <!-- 📦 Podręcznik z pliku (SW v1.339, tylko admin) — bookFile* -->
+    <div id="aBookFileWrap" style="display:none;border:1.5px dashed var(--border);border-radius:12px;padding:11px 12px;margin-bottom:12px;font-size:.82rem;font-weight:600;line-height:1.45">
+      <div id="aBookFileInfo"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:9px">
+        <button type="button" class="btn-sm" id="aBookFilePick" onclick="document.getElementById('aBookFile').click()">📦 Wybierz plik</button>
+        <button type="button" class="btn-sm accent" id="aBookFileGo" onclick="bookFileImport()" style="display:none">📥 Wczytaj podręcznik</button>
+      </div>
+      <input type="file" id="aBookFile" accept=".json,application/json" onchange="bookFilePick(this)" style="display:none">
+    </div>
     <div class="modal-label" id="aBookIdLabel">ID (bez spacji, np. <code style="background:var(--surface2);padding:1px 5px;border-radius:4px;font-size:.75rem">moj_podrecznik</code>)</div>
     <textarea class="modal-textarea" id="aBookId" rows="1" style="min-height:40px" placeholder="moj_podrecznik"></textarea>
 
@@ -16614,7 +16623,14 @@ function _wordHintText(wordPl) {
 function speakWordHint() {
   if (curIdx === null) return;
   const h = _wordHintText(activeWords[curIdx][0]);
-  if (h) spkPl('Wskazówka: ' + h.replace(/\.{2,}|…/g, ', '));
+  if (!h) return;
+  const t = 'Wskazówka: ' + h.replace(/\.{2,}|…/g, ', '), m = t.match(/^(.*\bsynonimy? to) (.+)$/i);   // „synonimy to scold, reprove” — obce słowa czyta lektor języka podręcznika
+  spkPl(m ? m[1] : t);
+  if (m && 'speechSynthesis' in window) {
+    const u = new SpeechSynthesisUtterance(m[2].replace(/\s*\([^)]*\)/g, '')); u.lang = getBookLang(); u.rate = .85;
+    const v = getV(u.lang); if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  }
 }
 
 // 🔊 przy zdaniach (przód fiszki, tryb Wpisz): 'hint' = zdanie w języku pytania (pełne —
@@ -21765,6 +21781,7 @@ function openAdminBookModal(bookId) {
   onAdminBookSchoolTypeChange();
   const _pw = document.getElementById('aBookPrivateWrap');   // 🔒 #119 — tylko admin
   if (_pw) _pw.style.display = isCurrentUserAdmin() ? 'flex' : 'none';
+  bookFileReset(!isEdit && isCurrentUserAdmin());
   document.getElementById('adminBookModal').style.display = 'flex';
   setTimeout(() => document.getElementById(isEdit ? 'aBookName' : 'aBookId').focus(), 80);
 }
@@ -21829,6 +21846,56 @@ async function submitAdminBook() {
   } finally {
     btn.disabled = false;
     btn.textContent = isEdit ? '💾 Zapisz zmiany' : '💾 Utwórz';
+  }
+}
+
+// 📦 Podręcznik z pliku (SW v1.339, admin): rozdziały, słówka, zdania, wskazówki i obrazki za jednym razem.
+// Sprawdzanie i zapis: DB.bookFileCheck / DB.adminImportBook. Format pliku: docs/FUNKCJE.md „📦 Podręcznik z pliku”.
+let _bookFile = null, _bookFileBusy = false;
+function bookFileInfo(html, color) { const d = document.getElementById('aBookFileInfo'); d.style.color = color || ''; d.innerHTML = html; }
+function bookFileReset(on) {
+  document.getElementById('aBookFileWrap').style.display = on ? '' : 'none';
+  if (_bookFileBusy) return;   // wczytywanie trwa — zostaw postęp na ekranie
+  _bookFile = null;
+  document.getElementById('aBookFileGo').style.display = 'none';
+  document.getElementById('aBookFilePick').textContent = '📦 Wybierz plik';
+  bookFileInfo('Masz gotowy podręcznik w pliku? Wczytasz go tutaj w całości, bez wypełniania pól poniżej.');
+}
+async function bookFilePick(inp) {
+  const f = inp.files && inp.files[0]; inp.value = '';
+  if (!f || _bookFileBusy) return;
+  const go = document.getElementById('aBookFileGo'); go.style.display = 'none'; _bookFile = null;
+  try {
+    if (f.size > 40e6) throw new Error('Plik jest za duży (najwyżej 40 MB).');
+    let o; try { o = JSON.parse(await f.text()); } catch(e) { throw new Error('To nie jest plik z podręcznikiem Sowich Fiszek.'); }
+    const p = _bookFile = DB.bookFileCheck(o), b = p.book, nb = x => x.replace(/ /g, '\u00a0');
+    bookFileInfo('<b style="font-size:.95rem">' + escHtml(b.icon + ' ' + b.name) + '</b><br>'
+      + [b.isPrivate ? '🔒 Prywatny' : '🌍 Nieprywatny', BE_CAT[b.schoolType] + (b.grade ? ', klasa ' + b.grade : ''), p.units.length + ' ' + plural(p.units.length, 'rozdział', 'rozdziały', 'rozdziałów'),
+        p.words + ' ' + plural(p.words, 'słówko', 'słówka', 'słówek'), p.images ? p.images + ' ' + plural(p.images, 'obrazek', 'obrazki', 'obrazków') : ''].filter(Boolean).map(x => escHtml(nb(x))).join(' · ')
+      + (BOOKS[b.id] ? '<br><span style="color:var(--muted)">Ten podręcznik już jest. Dołożę tylko to, czego w nim brakuje.</span>' : ''));
+    go.style.display = ''; document.getElementById('aBookFilePick').textContent = '📦 Inny plik';
+  } catch(e) { bookFileInfo('⚠️ ' + escHtml(e.message), 'var(--danger)'); }
+}
+async function bookFileImport() {
+  if (!_bookFile || _bookFileBusy || !isCurrentUserAdmin() || sfNeedNet()) return;
+  const p = _bookFile, go = document.getElementById('aBookFileGo'), pick = document.getElementById('aBookFilePick'), save = document.getElementById('btnAdminBookSave');
+  _bookFileBusy = true; go.disabled = pick.disabled = save.disabled = true;
+  const leave = e => { e.preventDefault(); e.returnValue = ''; };
+  addEventListener('beforeunload', leave);
+  try {
+    const r = await DB.adminImportBook(p, t => bookFileInfo('⏳ ' + escHtml(t) + '<br><span style="color:var(--muted)">Nie zamykaj tej strony.</span>'));
+    refreshBooks();
+    if (r.failed.length) {
+      bookFileInfo('⚠️ Podręcznik jest zapisany, ale nie udało się dodać: ' + escHtml(r.failed.join(', ')) + '. Kliknij „Wczytaj podręcznik” jeszcze raz — dołożę tylko to, czego brakuje.', 'var(--danger)');
+      return;
+    }
+    _bookFile = null; closeModal('adminBookModal'); location.hash = '#/book/' + p.book.id;
+    toast('✅ Podręcznik „' + p.book.name + '” wczytany!', 3500);
+  } catch(e) {
+    bookFileInfo('❌ ' + escHtml(e.message) + (e.noRetry ? '' : '<br>Spróbuj jeszcze raz — dołożę tylko to, czego brakuje.'), 'var(--danger)');
+  } finally {
+    removeEventListener('beforeunload', leave);
+    _bookFileBusy = false; go.disabled = pick.disabled = save.disabled = false;
   }
 }
 
