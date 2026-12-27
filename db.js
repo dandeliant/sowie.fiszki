@@ -1872,6 +1872,22 @@ const DB = (() => {
       if (localStorage.getItem(AD_CACHE) !== s) localStorage.setItem(AD_CACHE, s);
     } catch (e) {}
   }
+  // Po edycji treści odśwież kopię (gry w osobnych plikach czytają z niej nowe słówka) — raz, chwilę po ostatniej zmianie
+  let _adTouchT = null;
+  function _adTouch() { clearTimeout(_adTouchT); _adTouchT = setTimeout(_adCacheWrite, 800); }
+  // Słówka i rozdziały wczytują się w kolejności updated_at, więc każdy nowy wpis musi mieć późniejszy czas niż poprzedni
+  let _adLastStamp = 0;
+  function _adStamp() { _adLastStamp = Math.max(Date.now(), _adLastStamp + 1); return new Date(_adLastStamp).toISOString(); }
+  // Słówko dodane w bazie → tablica jak w data.js: [pl, obce, emoji?, zdanie PL?, zdanie obce?]
+  function _adWordArr(row) {
+    const w = row.emoji ? [row.word_pl, row.word_target, row.emoji] : [row.word_pl, row.word_target];
+    if (row.sentence_pl || row.sentence_target) w.push(row.sentence_pl || '', row.sentence_target || '');   // 🔒 #119
+    return w;
+  }
+  // Wiersz słówka DODANEGO w bazie (nie: poprawka słówka z data.js)
+  function _adOwnRow(bookId, unitKey, wordPl) {
+    return _adminWords.find(w => w.book_id === bookId && w.unit_key === unitKey && w.word_pl === wordPl && !w.original_pl && !w.is_deleted) || null;
+  }
   async function loadAdminData() {
     let res = null;
     if (!_offline && !_navOffline()) {
@@ -1976,11 +1992,7 @@ const DB = (() => {
         }
       } else if (!row.is_deleted) {
         // Nowe słówko — dodaj jeśli nie duplikat
-        if (!words.find(w => w[0] === row.word_pl)) {
-          const w = row.emoji ? [row.word_pl, row.word_target, row.emoji] : [row.word_pl, row.word_target];
-          if (row.sentence_pl || row.sentence_target) w.push(row.sentence_pl || '', row.sentence_target || '');   // 🔒 #119
-          words.push(w);
-        }
+        if (!words.find(w => w[0] === row.word_pl)) words.push(_adWordArr(row));
       }
     });
   }
@@ -1988,10 +2000,13 @@ const DB = (() => {
   // ── Słówka ──────────────────────────────────────────────────
 
   // emoji (opcjonalne) — kolumna admin_words.emoji z migracji #73; bez niej zapis bez emoji.
+  const _hasWord = (bookId, unitKey, pl) => (BOOKS[bookId]?.units[unitKey]?.words || []).some(w => w[0] === pl);
   async function adminAddWord(bookId, unitKey, wordPl, wordTarget, emoji) {
+    // Dwa razy to samo polskie słowo w rozdziale: drugie i tak by się nie pokazało (_applyAdminData)
+    if (_hasWord(bookId, unitKey, wordPl)) throw new Error('„' + wordPl + '” już jest w tym rozdziale.');
     const row = {
       book_id: bookId, unit_key: unitKey, word_pl: wordPl, word_target: wordTarget,
-      original_pl: null, is_deleted: false, created_by: _userId, updated_at: new Date().toISOString()
+      original_pl: null, is_deleted: false, created_by: _userId, updated_at: _adStamp()
     };
     let { data, error } = await supabase.from('admin_words').insert(emoji ? Object.assign({ emoji }, row) : row).select().single();
     if (error && emoji && /emoji/i.test(error.message)) ({ data, error } = await supabase.from('admin_words').insert(row).select().single());
@@ -1999,19 +2014,50 @@ const DB = (() => {
     _adminWords.push(data);
     const words = BOOKS[bookId]?.units[unitKey]?.words;
     if (words && !words.find(w => w[0] === wordPl)) words.push(emoji ? [wordPl, wordTarget, emoji] : [wordPl, wordTarget]);
+    _adTouch();
   }
 
-  async function adminEditWord(bookId, unitKey, originalPl, newPl, newTarget) {
+  // 📋 Wklejona lista: rows = [{ pl, target, sentPl, sentEn }] → { added, skipped } (powtórki polskiego słowa pomijamy)
+  async function adminAddWords(bookId, unitKey, rows) {
+    const seen = new Set((BOOKS[bookId]?.units[unitKey]?.words || []).map(w => w[0]));
+    const list = (rows || []).filter(r => r && r.pl && r.target && !seen.has(r.pl) && seen.add(r.pl)).map(r => {
+      const o = { book_id: bookId, unit_key: unitKey, word_pl: r.pl, word_target: r.target, original_pl: null, is_deleted: false, created_by: _userId, updated_at: _adStamp() };
+      if (r.sentPl || r.sentEn) { o.sentence_pl = r.sentPl || ''; o.sentence_target = r.sentEn || ''; }
+      return o;
+    });
+    let added = 0;
+    for (const withSent of [false, true]) {   // osobno: PostgREST wymaga tych samych pól w całej paczce
+      const part = list.filter(o => ('sentence_pl' in o) === withSent);
+      for (let i = 0; i < part.length; i += 200) {
+        const { data, error } = await supabase.from('admin_words').insert(part.slice(i, i + 200)).select();
+        if (error) throw new Error((added ? 'Dodano ' + added + ', dalej błąd: ' : '') + error.message);
+        (data || []).forEach(d => _adminWords.push(d));
+        added += (data || []).length;
+      }
+    }
+    const words = BOOKS[bookId]?.units[unitKey]?.words;   // kolejność jak po wczytaniu z bazy
+    if (words) _adminWords.filter(w => list.some(o => o.word_pl === w.word_pl) && w.book_id === bookId && w.unit_key === unitKey && !w.original_pl && !w.is_deleted)
+      .sort((a, b) => Date.parse(a.updated_at) - Date.parse(b.updated_at)).forEach(r => { if (!words.some(w => w[0] === r.word_pl)) words.push(_adWordArr(r)); });
+    _adTouch();
+    return { added, skipped: (rows || []).length - list.length };
+  }
+
+  // emoji (opcjonalne): undefined = bez zmian; działa tylko dla słówek dodanych w bazie
+  async function adminEditWord(bookId, unitKey, originalPl, newPl, newTarget, emoji) {
+    if (newPl !== originalPl && _hasWord(bookId, unitKey, newPl)) throw new Error('„' + newPl + '” już jest w tym rozdziale.');
     const existing = _adminWords.find(w =>
       w.book_id === bookId && w.unit_key === unitKey &&
       (w.word_pl === originalPl || w.original_pl === originalPl) && !w.is_deleted
     );
     if (existing) {
-      const { error } = await supabase.from('admin_words').update({
-        word_pl: newPl, word_target: newTarget, is_deleted: false, updated_at: new Date().toISOString()
-      }).eq('id', existing.id);
+      const upd = { word_pl: newPl, word_target: newTarget, is_deleted: false };
+      // Słówko dodane w bazie: updated_at to jego miejsce w rozdziale — bez zmiany (wcześniej po edycji
+      // wędrowało na koniec, a z nim numery słówek, pod którymi zapisany jest postęp uczniów)
+      if (existing.original_pl) upd.updated_at = new Date().toISOString();
+      else if (emoji !== undefined) upd.emoji = emoji || null;
+      const { error } = await supabase.from('admin_words').update(upd).eq('id', existing.id);
       if (error) throw new Error(error.message);
-      existing.word_pl = newPl; existing.word_target = newTarget;
+      Object.assign(existing, upd);
     } else {
       const { data, error } = await supabase.from('admin_words').insert({
         book_id: bookId, unit_key: unitKey, word_pl: newPl, word_target: newTarget,
@@ -2022,8 +2068,35 @@ const DB = (() => {
     }
     // Zachowaj emoji i zdania przykładowe z data.js (elementy 2+) — wcześniej ginęły przy edycji
     const words = BOOKS[bookId]?.units[unitKey]?.words;
-    if (words) { const i = words.findIndex(w => w[0] === originalPl); if (i !== -1) words[i] = [newPl, newTarget, ...words[i].slice(2)]; }
+    if (words) { const i = words.findIndex(w => w[0] === originalPl); if (i !== -1) words[i] = existing && !existing.original_pl ? _adWordArr(existing) : [newPl, newTarget, ...words[i].slice(2)]; }
+    _adTouch();
     if (newPl !== originalPl) await moveWordData(bookId, unitKey, originalPl, newPl);
+  }
+
+  // Zdanie przykładowe słówka. Słówko dodane w bazie → przy samym słówku (admin_words, chronione #119 —
+  // prywatny podręcznik), słówko z data.js → word_sentences. Zdanie zapisane wcześniej w word_sentences
+  // ma pierwszeństwo przy wyświetlaniu, więc po przeniesieniu czyścimy tam tekst.
+  async function adminSetSentence(bookId, unitKey, wordPl, sentPl, sentEn) {
+    const old = _sentences[bookId + '__' + wordPl], row = _adOwnRow(bookId, unitKey, wordPl);
+    if (row) {
+      const upd = { sentence_pl: sentPl || null, sentence_target: sentEn || null };
+      const { error } = await supabase.from('admin_words').update(upd).eq('id', row.id);
+      if (!error) {
+        Object.assign(row, upd);
+        const words = BOOKS[bookId]?.units[unitKey]?.words, i = words ? words.findIndex(w => w[0] === wordPl) : -1;
+        if (i !== -1) words[i] = _adWordArr(row);
+        _adTouch();
+        if (old && (old.sentence_pl || old.sentence_target)) await saveSentence(bookId, wordPl, '', '', old.image_url || '');
+        return;
+      }
+      if (!/sentence_(pl|target)/i.test(error.message)) throw new Error(error.message);   // brak kolumn (#119) → word_sentences
+    }
+    await saveSentence(bookId, wordPl, sentPl || '', sentEn || '', (old && old.image_url) || '');
+  }
+  // Czy słówko dodano w bazie (edytor: emoji można zmienić) i jakie ma emoji
+  function adminWordInfo(bookId, unitKey, wordPl) {
+    const r = _adOwnRow(bookId, unitKey, wordPl);
+    return { own: !!r, emoji: (r && r.emoji) || '' };
   }
 
   // Pierwotne polskie słowo z data.js dla słówka poprawionego przez admina (admin_words.original_pl)
@@ -2101,6 +2174,7 @@ const DB = (() => {
     }
     const words = BOOKS[bookId]?.units[unitKey]?.words;
     if (words) { const i = words.findIndex(w => w[0] === wordPl); if (i !== -1) words.splice(i, 1); }
+    _adTouch();
   }
 
   // ── Podręczniki ──────────────────────────────────────────────
@@ -2207,6 +2281,7 @@ const DB = (() => {
       if (data.grade !== undefined) b.grade = (data.grade != null) ? data.grade : undefined;
       if (data.is_private !== undefined) { b._isPrivate = data.is_private === true; b.adminOnly = b._isPrivate ? true : undefined; }
     }
+    _adTouch();
     return data;
   }
 
@@ -2226,6 +2301,10 @@ const DB = (() => {
         throw new Error('Możesz usuwać tylko własne podręczniki.');
       }
     }
+    // Zdania i wskazówki najpierw: bez wiersza admin_books nie chroniłaby ich już #121 (a word_hints nie dałoby się usunąć)
+    if (_adminBooks.some(b => b.book_id === bookId)) {
+      for (const t of ['word_contexts', 'word_sentences', 'word_hints']) { try { await supabase.from(t).delete().eq('book_id', bookId); } catch (e) {} }
+    }
     // Usuń słówka i unity (jeśli istnieje cascade w DB to nadmiarowo, ale bezpieczniej)
     await supabase.from('admin_words').delete().eq('book_id', bookId);
     await supabase.from('admin_units').delete().eq('book_id', bookId);
@@ -2233,6 +2312,7 @@ const DB = (() => {
     if (error) throw new Error(error.message);
     _adminBooks = _adminBooks.filter(b => b.book_id !== bookId);
     delete BOOKS[bookId];
+    _adTouch();
   }
 
   // ── Rozdziały ────────────────────────────────────────────────
@@ -2241,13 +2321,42 @@ const DB = (() => {
     const { data, error } = await supabase.from('admin_units').insert({
       book_id: bookId, unit_key: unitKey, name,
       icon: icon || '📖', color: color || '#a29bfe',
-      created_by: _userId, updated_at: new Date().toISOString()
+      created_by: _userId, updated_at: _adStamp()
     }).select().single();
     if (error) throw new Error(error.message);
     _adminUnits.push(data);
+    _adTouch();
     if (BOOKS[bookId]) {
       BOOKS[bookId].units[unitKey] = { name, icon: icon || '📖', color: color || '#a29bfe', words: [], _isAdminUnit: true };
     }
+  }
+
+  // Nazwa / ikona / kolor rozdziału dodanego w bazie (updated_at = kolejność rozdziałów, bez zmiany)
+  async function adminEditUnit(bookId, unitKey, fields) {
+    const row = _adminUnits.find(u => u.book_id === bookId && u.unit_key === unitKey);
+    if (!row) throw new Error('To rozdział wbudowany — jego nazwy nie zmienisz w aplikacji.');
+    const upd = {};
+    ['name', 'icon', 'color'].forEach(k => { if (fields[k] !== undefined) upd[k] = fields[k]; });
+    const { data, error } = await supabase.from('admin_units').update(upd).eq('book_id', bookId).eq('unit_key', unitKey).select();
+    if (error) throw new Error(error.message);
+    if (!data || !data.length) throw new Error('Brak uprawnień do edycji tego rozdziału.');
+    Object.assign(row, upd);
+    const u = BOOKS[bookId] && BOOKS[bookId].units[unitKey];
+    if (u) Object.assign(u, upd);
+    _adTouch();
+  }
+  // Usuwa rozdział dodany w bazie razem z jego słówkami
+  async function adminDeleteUnit(bookId, unitKey) {
+    if (!_adminUnits.some(u => u.book_id === bookId && u.unit_key === unitKey)) throw new Error('To rozdział wbudowany — nie da się go usunąć w aplikacji.');
+    const w = await supabase.from('admin_words').delete().eq('book_id', bookId).eq('unit_key', unitKey).select('id');
+    if (w.error) throw new Error(w.error.message);
+    const { data, error } = await supabase.from('admin_units').delete().eq('book_id', bookId).eq('unit_key', unitKey).select('unit_key');
+    if (error) throw new Error(error.message);
+    if (!data || !data.length) throw new Error('Brak uprawnień do usunięcia tego rozdziału.');
+    _adminWords = _adminWords.filter(x => !(x.book_id === bookId && x.unit_key === unitKey));
+    _adminUnits = _adminUnits.filter(x => !(x.book_id === bookId && x.unit_key === unitKey));
+    if (BOOKS[bookId]) delete BOOKS[bookId].units[unitKey];
+    _adTouch();
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -2398,18 +2507,27 @@ const DB = (() => {
         book_id: bookId, word_pl: wordPl, ord: i,
         sentence_gap: String(c.gap || '').trim(), answer: String(c.answer || '').trim(),
         full_sentence: String(c.full || '').trim(), translation_pl: String(c.pl || '').trim(),
-        updated_by: _userId
+        created_by: _userId   // tabela nie ma kolumny updated_by — jej wysyłanie blokowało każdy zapis (do v1.335)
       }))
       .filter(c => c.sentence_gap && c.answer && c.full_sentence && c.translation_pl)
       .slice(0, 20);
-    // usuń stare, wstaw nowe
-    const { error: delErr } = await supabase.from('word_contexts').delete().eq('book_id', bookId).eq('word_pl', wordPl);
-    if (delErr) throw new Error(delErr.message);
+    // Najpierw nowe, potem kasowanie starych: nieudany zapis nie może zabrać zdań, które już były
+    const { data: old, error: oldErr } = await supabase.from('word_contexts').select('id').eq('book_id', bookId).eq('word_pl', wordPl);
+    if (oldErr) throw new Error(oldErr.message);
+    let fresh = [];
     if (clean.length) {
-      const { error: insErr } = await supabase.from('word_contexts').insert(clean);
-      if (insErr) throw new Error(insErr.message);
+      const { data, error: insErr } = await supabase.from('word_contexts').insert(clean).select('id');
+      if (insErr) throw new Error(/row-level security|42501/i.test((insErr.code || '') + ' ' + insErr.message) ? 'Zdania możesz zmieniać tylko we własnych podręcznikach.' : insErr.message);
+      fresh = (data || []).map(r => r.id);
     }
-    _contexts[bookId + '__' + wordPl] = clean.map((c, i) => ({ ord:i, gap:c.sentence_gap, answer:c.answer, full:c.full_sentence, pl:c.translation_pl }));
+    if (old && old.length) {
+      const { error: delErr } = await supabase.from('word_contexts').delete().in('id', old.map(r => r.id));
+      if (delErr) {   // stare zostały — cofnij nowe, żeby zdania się nie zdublowały
+        if (fresh.length) await supabase.from('word_contexts').delete().in('id', fresh);
+        throw new Error(delErr.message);
+      }
+    }
+    _contexts[bookId + '__' + wordPl] = clean.map((c, i) => ({ id: fresh[i] || null, ord:i, gap:c.sentence_gap, answer:c.answer, full:c.full_sentence, pl:c.translation_pl }));
     return _contexts[bookId + '__' + wordPl];
   }
 
@@ -7341,12 +7459,17 @@ const DB = (() => {
     // admin — treść
     loadAdminData,
     adminAddWord,
+    adminAddWords,
     adminEditWord,
+    adminSetSentence,
+    adminWordInfo,
     adminDeleteWord,
     adminAddBook,
     adminEditBook,
     adminDeleteBook,
     adminAddUnit,
+    adminEditUnit,
+    adminDeleteUnit,
     // admin — dostęp do podręczników
     getUserBooks,
     adminLoadUserBooks,

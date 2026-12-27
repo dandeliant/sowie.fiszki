@@ -178,6 +178,7 @@ with c(nr, plik, ok) as (values
   ('118', 'streak-freeze-calendar.sql',           pg_temp.tab('public.study_days') and pg_temp.fn('mark_study_day') and pg_temp.fn('class_study_grid') and pg_temp.trg('profiles_streak_guard')),
   ('119', 'private-admin-books.sql',              pg_temp.col('admin_books', 'is_private') and pg_temp.col('admin_words', 'sentence_pl')),
   ('120', 'word-lists.sql',                       pg_temp.tab('public.word_lists') and pg_temp.trg('word_lists_guard')),
+  ('121', 'private-book-content.sql',             pg_temp.pol('word_contexts', 'word_contexts_hidden_books') and pg_temp.pol('word_sentences', 'word_sentences_hidden_books')),
   ('x2', 'add-live-games.sql',                    pg_temp.fn('create_live_game')),
   ('x3', 'add-live-time-limit-and-score-rpc.sql', pg_temp.fn('update_live_player_score')),
   ('x4', 'fix-live-join-token.sql + fix-live-join-ambiguous.sql', pg_temp.fn('join_live_game')),

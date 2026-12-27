@@ -452,3 +452,17 @@ Obecnie **brak skrzynki na własnej domenie** — kontakt idzie na `sowie.fiszki
 - **Zapis tylko w przeglądarce:** `sf_dict_notes_<login>`, `sf_dict_hist_<login>`, `sf_dict_theme`; animacje — wspólny przełącznik `fiszki_card_anim`. Słownik nie daje XP i nie zmienia postępu słówek.
 - **Odnośniki:** nagłówek `app.html`, menu `home.html`, kafelek w `teacher.html`, `sitemap.xml`, `presence.js`; Polityka prywatności pkt 9.
 - **Testy (`.claude/sftest/`):** `node slownik-unit.js` (logika), `node dict-cdp.js dict-t.js <katalog zrzutów> 1280,860|390,800` (zachowanie), `dict-t2.js` (dostęp), `dict-many.js <szerokość>` (58 haseł: błędy i układ), `dict-sw.js` (offline), `slownik-near.js <słowa>` / `slownik-try.js <słowa>` (podgląd).
+
+## ✏️ Edytor podręcznika (SW v1.336)
+
+Adres `app.html#/bookedit/<id>` (ekran `sBookEdit`, `openBookEditor`). Wejście: przycisk **✏️ Edytuj podręcznik** na stronie podręcznika (`#bookEditBtn` w `sUnits`; przy podręczniku z data.js — „✏️ Edytuj słówka”). Admin edytuje każdy podręcznik, nauczyciel tylko własny (`canEditBookContent`); uczeń nie widzi przycisku, a adres przenosi go na stronę podręcznika. Własne podręczniki ucznia (`my_…`) mają osobny kreator (`#/mybook/…`).
+
+- **Karta podręcznika**: „⚙️ Nazwa, ikona, kategoria” (dawne okno `adminBookModal`), „🔓 Kto widzi” (`openAssignBookAccessModal`), znacznik 🔒 Prywatny, liczba rozdziałów i słówek.
+- **Rozdziały** (tylko w podręcznikach z bazy, `_isAdminUnit`): ➕ Nowy rozdział — klucz `unitN` nadaje się sam (`_aUnitNextKey`), ✏️ nazwa / ikona / kolor (`DB.adminEditUnit`), 🗑️ usuń razem ze słówkami (`DB.adminDeleteUnit`).
+- **Słówka**: szybkie dodawanie w ostatnim wierszu (Enter zapisuje, kursor wraca do pola), „➕ Słówko ze zdaniami”, „📋 Wklej listę” (`mbPasteDialog` z funkcją zwrotną → `DB.adminAddWords`; powtórki pomija), kliknięcie wiersza = edycja. Znaczniki: 💬 ma zdanie przykładowe, 🧩 n — liczba zdań z luką.
+- **Okno słówka** `beWordOpen(bookId, unitKey, pl | null, onDone)` jest wspólne z listą słówek rozdziału (`openAdminAddWord` / `openAdminEditWord`): słówko, tłumaczenie, emoji (tylko słówka dodane w bazie), wskazówka, zdanie przykładowe, do 20 zdań z luką, jeden przycisk „💾 Zapisz” i „Zapisz i dodaj następne”. Nauczyciel wpisuje całe zdanie, a lukę wybiera `beGuess` (także odmienione słowo: borrow → borrowed) i pokazuje podgląd; `beGap` wycina całe słowo. Własna luka zapisana wcześniej zostaje, dopóki nie zmieni się zdanie albo odpowiedź. Po błędzie w połowie zapisu okno zostaje otwarte, a ponowny zapis nie dodaje słówka drugi raz.
+- **Gdzie trafiają zdania**: słówko dodane w bazie → `admin_words.sentence_pl / _target` (chronione przez #119), słówko z data.js → `word_sentences`; zdania z luką → `word_contexts` (dla prywatnych podręczników chronione od #121).
+- **Kolejność**: słówka z bazy układa `updated_at`, więc edycja słówka dodanego w bazie go nie zmienia (wcześniej poprawione słówko spadało na koniec rozdziału i przesuwało postęp uczniów).
+- **Błąd zdań kontekstowych (27.09–27.12.2026)**: `saveContexts` wysyłał kolumnę `updated_by`, której `word_contexts` nie ma („Could not find the 'updated_by' column…”), a przed zapisem usuwał stare zdania. Teraz wysyła `created_by`, najpierw dodaje nowe wiersze, a dopiero potem usuwa stare.
+- Usunięcie podręcznika usuwa też jego zdania i wskazówki.
+- Testy: `bash .claude/sftest/be-run.sh <katalog>` (admin, lista, nauczyciel, uczeń równolegle; dane `be-pre.js`), zrzuty: `case=shots`.
