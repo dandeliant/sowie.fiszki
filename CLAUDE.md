@@ -49,7 +49,7 @@ Po dodaniu funkcji dopisz jej opis do właściwego pliku w `docs/` (nie do CLAUD
 ## 🗄️ Migracje SQL do Supabase
 
 - Ostatnia: **#125** (`class-homework-join-accounts.sql`). Pełna lista z opisami: `docs/MIGRACJE.md`.
-- Nowa migracja: sprawdź wolny numer na świeżym `origin/main`, plik idempotentny (`if not exists`, `create or replace`, `drop … if exists`), dopisz wiersz w `sprawdz-migracje.sql` i opis w `docs/MIGRACJE.md`, testuj na PGlite.
+- Nowa migracja: sprawdź wolny numer na świeżym `origin/main`, plik idempotentny (`if not exists`, `create or replace`, `drop … if exists`), dopisz wiersz w `sprawdz-migracje.sql` i opis w `docs/MIGRACJE.md`, testuj na PGlite. Wzór tabel w teście przepisuj z prawdziwych plików SQL i przed oddaniem sprawdź kolumny w bazie: `node .claude/sftest/sql-kolumny.mjs plik.sql` (tylko odczyt) — np. `unit_progress` ma `book_key`, nie `book_id` (#125 wywróciła się na tym u właściciela).
 - Kod klienta działa bez nowej migracji (fail-soft: `null` = brak migracji → UI chowa funkcję).
 - **Zawsze przypominaj użytkownikowi** o uruchomieniu nowej migracji w Supabase, kiedy tworzysz nową.
 

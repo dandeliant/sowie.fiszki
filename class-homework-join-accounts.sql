@@ -180,7 +180,7 @@ as $$
     select distinct lower(btrim(e.value ->> 'w')) as k
       from public.unit_progress p
       cross join lateral jsonb_each(case when jsonb_typeof(p.word_states) = 'object' then p.word_states else '{}'::jsonb end) e
-     where p.user_id = p_note.student_id and p.book_id = p_note.book_id
+     where p.user_id = p_note.student_id and p.book_key = p_note.book_id
        and jsonb_typeof(e.value) = 'object' and e.value ->> 'ignored' = 'true')
   select w.u, w.w, coalesce(t.at, case when i.k is not null then p_note.created_at end)
     from w left join t on t.k = w.k left join i on i.k = w.k
