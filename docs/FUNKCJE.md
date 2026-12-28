@@ -675,7 +675,7 @@ Lista `TOOLS` w `gen-seo.mjs` (14 stron: generator mówienia, Past Simple, stopn
 - **Lista dozwolonych źródeł** (`Content-Security-Policy-Report-Only` w vercel.json) na razie tylko zgłasza — wpisy „CSP: …” w „🩺 Błędy aplikacji”. Nowy zewnętrzny adres → dopisz go do tej listy.
 
 ## 📦 Słówka wydawnictw w osobnym pliku (`data-wyd.js`, SW v1.345)
-- **Po co:** 37 podręczników `access: 'school'` to ok. 70% wszystkich słówek, a widzą je tylko nauczyciele i osoby, którym je przydzielono. Od v1.345 są w `data-wyd.js`, więc gość i uczeń bez takiego podręcznika pobierają przy pierwszym wejściu ok. 0,5 MB słówek zamiast 1,4 MB. `data.js` ma teraz 1,8 MB (przedtem 5,8 MB), `data-wyd.js` 4 MB (przed kompresją).
+- **Po co:** 37 podręczników `access: 'school'` to ok. 70% wszystkich słówek, a widzą je tylko nauczyciele i osoby, którym je przydzielono. Od v1.345 są w `data-wyd.js`, więc gość i uczeń bez takiego podręcznika pobierają przy pierwszym wejściu ok. 0,64 MB słówek zamiast 1,86 MB (tyle wysyła serwer po kompresji). `data.js` ma teraz 1,8 MB (przedtem 5,8 MB), `data-wyd.js` 4 MB (przed kompresją).
 - **Kiedy się wczytuje:**
   - strony z `<script src="data.js">` (gry, wydruki, app.html) — koniec data.js dopisuje drugi skrypt od razu, gdy podręcznik wydawnictwa jest na liście tej osoby (`fiszki_book_access`) albo w adresie gry Live (`?live=…&book=…`) — `sfWydWant()`;
   - app.html — po wczytaniu profilu (`sfWydNeed()`): admin, nauczyciel, opiekun, uczeń z przydzielonym albo zaczętym podręcznikiem oraz każdy, komu admin odblokował go w „🔓 Dostęp”;
