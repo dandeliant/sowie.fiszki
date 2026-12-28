@@ -21,3 +21,16 @@ window.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, 
     detectSessionInUrl: false
   }
 });
+
+// Baza zwraca najwyżej 1000 wierszy na zapytanie i nie mówi, że to nie wszystko — zapytanie, które może
+// zwrócić więcej, idzie przez sfAllRows (kolejne porcje po 1000). q = funkcja, która za każdym razem buduje
+// zapytanie od nowa; kolejność musi być jednoznaczna (na końcu .order('id') albo cały klucz).
+async function sfAllRows(q) {
+  const out = [];
+  for (;;) {
+    const r = await q().range(out.length, out.length + 999);
+    if (r.error) return { data: null, error: r.error };
+    out.push(...(r.data || []));
+    if ((r.data || []).length < 1000) return { data: out, error: null };
+  }
+}

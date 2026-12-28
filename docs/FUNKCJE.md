@@ -687,3 +687,12 @@ Lista `TOOLS` w `gen-seo.mjs` (14 stron: generator mówienia, Past Simple, stopn
 - **Gra Live** (przy okazji): uczeń albo gość bez danego podręcznika dostaje go w grze na osobnej stronie — wcześniej `book-access.js` go usuwał i gra otwierała się bez wybranego podręcznika.
 - `sync-supabase-to-datajs.js` jest wyłączony — zapisałby sam obiekt `BOOKS` i skasował resztę data.js.
 - Testy: `wyd-t.js` (`me=guest|S1|T|P|A`, `pre=wyd-pre.js`, `case=none|my|prog|over|hw`, `fr=1` — strony gier w ramkach), `acc-t.js`, `sw-offline-test.js`.
+
+## 🔄 Słówka wpisane odwrotnie i ponad 1000 słówek w bazie (SW v1.346)
+- **Zgłoszenie z 28.12.2026:** podręcznik „Synonimy” pokazywał rozdziały bez słówek, a w „My English - DO” rozdział „Synonimy” (399 słówek) miał zamienione strony: najpierw angielskie, potem polskie.
+- **Ponad 1000 wierszy:** baza oddaje najwyżej 1000 wierszy na zapytanie i nie zgłasza błędu. Administrator widzi też podręczniki prywatne (1521 słówek), więc najnowsze wypadały. Pomaga `sfAllRows(q)` w `supabase-config.js`: pobiera porcje po 1000, a `q` buduje zapytanie od nowa. Używają go: słówka z bazy, zdania przykładowe i z luką, obrazki, `daily_xp_log` (statystyki i raporty klas), Kreator kart pracy, Słowniczek obrazkowy; Słownik ma własne `goAll`.
+- **Wykrywanie odwróconych (`sfSwapFind`)** porównuje obie strony ze słówkami podręczników danego języka: które słowa występują po polskiej stronie, a które po obcej. Na 57 tys. słówek z podręczników nie ma ani jednego fałszywego trafienia. Gdy pewnie odwrócona jest większość rozdziału (≥ 40%), dochodzą też słówka, których nie zna.
+- **Edytor podręcznika:** baner „X słówek wygląda na wpisane odwrotnie” → „🔄 Zamień strony” albo „Pokaż które”; w „☑️ Zaznacz kilka” jest ten sam przycisk dla zaznaczonych. Zapis: `DB.adminSwapWords` (jednym zapytaniem po 200, kolejność bez zmian, zdania przykładowe też zamieniane, gdy są odwrotnie). To samo polskie znaczenie dwa razy w rozdziale dostaje podpowiedź z pierwszych liter: „miły, przyjemny (en…)”.
+- **Postęp uczniów zostaje:** `sfAlignStates` poznaje podpis stanu po zamianie stron.
+- **📋 Wklej listę:** kolejność stron ustawia się sama; po ręcznym kliknięciu pola wyboru jest tylko ostrzeżenie.
+- Test: `sw-t.js` (`pre=sw-pre.js`, `case=admin|student`).

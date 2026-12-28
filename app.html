@@ -2956,6 +2956,11 @@ a.book-card.apx:focus-visible{outline:3px solid var(--accent);outline-offset:1px
 .be-pk[aria-checked=true] .be-cb::before{content:'✓'}
 .be-bar{position:sticky;bottom:0;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;background:var(--surface2);border-top:1.5px solid var(--border);border-radius:0 0 14px 14px;box-shadow:0 -8px 18px rgba(0,0,0,.22)}
 .be-bar b{font-size:.88rem;flex:1 1 130px}
+.be-swap{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0;padding:11px 13px;border-radius:12px;border:1.5px solid var(--accent);background:var(--surface2);font-size:.86rem;line-height:1.4}
+.be-swap>div:first-child{flex:1 1 230px;min-width:0}
+.be-swap small{display:block;margin-top:3px;color:var(--muted);font-size:.78rem;overflow-wrap:anywhere}
+.be-swb{display:flex;flex-wrap:wrap;gap:8px}
+.be-swb .btn-sm{min-height:40px}
 .be-bar .btn-sm{min-height:40px}
 .be-bar .btn-sm:disabled{opacity:.4;cursor:default}
 .be-bar i{flex:1 1 100%}
@@ -9234,7 +9239,7 @@ function sfAlignStates(b, u, states) {
   // 1) z podpisem: na swoim miejscu albo tam, gdzie jest to słówko teraz
   signed.forEach(i => {
     const st = states[i], w = words[i];
-    if (w && (w[0] === st.w || w[1] === st.e) && put(i, st, i)) return;
+    if (w && (w[0] === st.w || w[1] === st.e || (w[1] === st.w && st.e && String(w[0]).startsWith(st.e))) && put(i, st, i)) return;   // ostatnie: 🔄 zamienione strony
     let j = byPl.get(st.w);
     if (!(j >= 0)) j = byEn.get(st.e);
     if (j >= 0 && put(j, st, i)) return;
@@ -10936,16 +10941,22 @@ function mbPasteDialog(ui, cb) {
       + '<div class="modal-btns"><button class="btn-modal-cancel" type="button" id="mbPasteCancel">Anuluj</button><button class="btn-modal-save" type="button" id="mbPasteGo">Dodaj słówka</button></div></div>';
     document.body.appendChild(ov);
     const prev = () => {
-      const r = mbParseList(document.getElementById('mbPasteText').value, document.getElementById('mbPasteSwap').checked);
+      const cb = document.getElementById('mbPasteSwap'), txt = document.getElementById('mbPasteText').value;
+      let r = mbParseList(txt, cb.checked), note = '';
+      const lang = ov._cb ? (BOOKS[_beId] || {}).language : _mbCur && _mbCur.data.language, wrong = () => r.ok.length && sfSwapFind(r.ok.map(x => [x.p, x.t]), lang || 'en').length > r.ok.length / 2;
+      if (wrong()) {   // strony w odwrotnej kolejności: przełącz samo; po ręcznym kliknięciu tylko ostrzeż
+        if (!ov._man) { cb.checked = !cb.checked; r = mbParseList(txt, cb.checked); note = '🔄 Kolejność stron ustawiona automatycznie. '; }
+        else note = '<span style="color:var(--danger)">⚠️ Strony wyglądają na odwrócone — sprawdź przykład. </span>';
+      }
       const go = document.getElementById('mbPasteGo');
       document.getElementById('mbPastePrev').innerHTML = !r.ok.length && !r.bad.length ? ''
-        : '✅ Rozpoznane słówka: <b>' + r.ok.length + '</b>' + (r.ok.length ? ' — np. <b>' + escHtml(r.ok[0].t) + '</b> → ' + escHtml(r.ok[0].p) : '')
+        : note + '✅ Rozpoznane słówka: <b>' + r.ok.length + '</b>' + (r.ok.length ? ' — np. <b>' + escHtml(r.ok[0].t) + '</b> → ' + escHtml(r.ok[0].p) : '')
           + (r.bad.length ? '<br><span style="color:var(--danger)">⚠️ Bez tłumaczenia (' + r.bad.length + '): ' + escHtml(r.bad.slice(0, 3).join(' · ')) + (r.bad.length > 3 ? ' …' : '') + ' — dodaj „ - ” między słówkiem a tłumaczeniem.</span>' : '');
       go.textContent = r.ok.length ? 'Dodaj ' + r.ok.length + ' słówek' : 'Dodaj słówka';
       go.disabled = !r.ok.length;
     };
     document.getElementById('mbPasteText').addEventListener('input', prev);
-    document.getElementById('mbPasteSwap').addEventListener('change', prev);
+    document.getElementById('mbPasteSwap').addEventListener('change', () => { ov._man = true; prev(); });
     document.getElementById('mbPasteCancel').addEventListener('click', () => { ov.style.display = 'none'; });
     document.getElementById('mbPasteGo').addEventListener('click', () => {
       if (ov._cb) { const f = ov._cb; ov.style.display = 'none'; f(mbParseList(document.getElementById('mbPasteText').value, document.getElementById('mbPasteSwap').checked).ok); return; }
@@ -10965,7 +10976,7 @@ function mbPasteDialog(ui, cb) {
   }
   ov.dataset.u = String(ui); ov._cb = cb || null;
   document.getElementById('mbPasteText').value = '';
-  document.getElementById('mbPasteSwap').checked = false;
+  document.getElementById('mbPasteSwap').checked = ov._man = false;
   ov._prev();
   ov.style.display = 'flex';
   setTimeout(() => { try { document.getElementById('mbPasteText').focus(); } catch (e) {} }, 50);
@@ -21906,8 +21917,8 @@ function beUnitHtml(k) {
     + (own ? '<button type="button" class="mb-ibtn" data-be="editUnit" title="Nazwa, ikona i kolor rozdziału">✏️</button><button type="button" class="mb-ibtn danger" data-be="delUnit" title="Usuń rozdział">🗑️</button>' : '') + '</div>';
   if (sel) h += beSelHtml(u);
   else if (open) {
-    const many = '<button type="button" class="btn-sm" data-be="selOn" title="Zaznacz słówka, żeby je przenieść albo usunąć">☑️ Zaznacz kilka</button>';
-    h += '<div class="mb-words">' + (u.words.length > 12 ? '<div class="be-top">' + many + '</div>' : '') + u.words.map((w, i) => beRowHtml(w, i)).join('')
+    const many = '<button type="button" class="btn-sm" data-be="selOn" title="Zaznacz słówka, żeby je przenieść, usunąć albo zamienić strony">☑️ Zaznacz kilka</button>';
+    h += '<div class="mb-words">' + beSwapHtml(u) + (u.words.length > 12 ? '<div class="be-top">' + many + '</div>' : '') + u.words.map((w, i) => beRowHtml(w, i)).join('')
       + '<div class="be-new"><input class="mb-input" data-new="pl" maxlength="200" placeholder="nowe słówko po polsku" aria-label="Nowe słówko po polsku" autocomplete="off">'
       + '<input class="mb-input" data-new="t" maxlength="200" placeholder="' + _beLang(b) + '" aria-label="Tłumaczenie" autocomplete="off" spellcheck="false" autocapitalize="off">'
       + '<button type="button" class="mb-ibtn be-go" data-be="quick" title="Dodaj (Enter)">➕</button></div></div>'
@@ -21947,7 +21958,7 @@ function beSelHtml(u) {
       + '<span class="be-p">' + escHtml((w[2] && !isLikelySentence(w[2]) ? w[2] + ' ' : '') + w[0]) + '</span><span class="be-t">' + escHtml(w[1]) + '</span></button></div>').join('') + '</div>'
     + '<div class="be-bar"><b aria-live="polite"></b><button type="button" class="btn-sm" data-be="selAll">Wszystkie (' + n + ')</button>'
     + (last.length && last.length < n ? '<button type="button" class="btn-sm" data-be="selLast" title="Słówka z ostatnio wklejonej listy albo przeniesione razem">🕘 Ostatnio dodane (' + last.length + ')</button>' : '')
-    + '<i aria-hidden="true"></i><button type="button" class="btn-sm accent" data-be="selMove">📂 Przenieś</button><button type="button" class="btn-sm" data-be="selDel" style="border-color:var(--danger);color:var(--danger)">🗑️ Usuń</button><button type="button" class="btn-sm" data-be="selOff">Gotowe</button></div>';
+    + '<i aria-hidden="true"></i><button type="button" class="btn-sm accent" data-be="selMove">📂 Przenieś</button><button type="button" class="btn-sm" data-be="selSwap" title="Polskie i obce słówko zamienią się miejscami">🔄 Zamień strony</button><button type="button" class="btn-sm" data-be="selDel" style="border-color:var(--danger);color:var(--danger)">🗑️ Usuń</button><button type="button" class="btn-sm" data-be="selOff">Gotowe</button></div>';
 }
 function beSelPaint() {
   const el = _beSel && [...document.querySelectorAll('#beBox .be-unit')].find(x => x.dataset.unit === _beSel.k);
@@ -21955,7 +21966,7 @@ function beSelPaint() {
   const words = BOOKS[_beId].units[_beSel.k].words, n = _beSel.s.size;
   el.querySelectorAll('.be-row').forEach(r => r.firstElementChild.setAttribute('aria-checked', String(_beSel.s.has(words[+r.dataset.w][0]))));
   el.querySelector('.be-bar b').textContent = n ? 'Zaznaczono ' + n + ' z ' + words.length : 'Kliknij słówka, które chcesz zaznaczyć';
-  el.querySelectorAll('[data-be=selMove],[data-be=selDel]').forEach(x => { x.disabled = !n; });
+  el.querySelectorAll('[data-be=selMove],[data-be=selDel],[data-be=selSwap]').forEach(x => { x.disabled = !n; });
   el.querySelector('[data-be=selAll]').textContent = n === words.length ? 'Odznacz wszystkie' : 'Wszystkie (' + words.length + ')';
 }
 function beSelSet(k) {   // włącz w rozdziale k (null = wyłącz)
@@ -21982,6 +21993,66 @@ async function beSelDelete(btn) {
     if (_beSel) { const have = new Set(u.words.map(w => w[0])); _beSel.s = new Set(pls.filter(pl => have.has(pl))); _beSel.last = -1; }
     toast('❌ ' + err.message, 4000);
   }
+  beUnitRefresh(k); beSelPaint();
+}
+// ── 🔄 Słówka wpisane odwrotnie (SW v1.346) ──
+// Obce słowo w polu polskim i na odwrót: obie strony porównujemy ze słówkami podręczników tego języka
+// (które słowa występują po stronie polskiej, a które po obcej). Wynik > 0 — raczej odwrotnie, < 0 — dobrze, null — nie wiadomo.
+const _swV = {}, _swToks = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').split(/[^\p{L}'’]+/u).filter(x => x.length > 1);
+function _swVocab(lang) {
+  const key = lang + (typeof sfWydOn !== 'undefined' && sfWydOn ? '1' : '0');
+  if (_swV[key]) return _swV[key];
+  const v = _swV[key] = { p: new Map(), f: new Map() }, add = (m, s) => _swToks(s).forEach(x => m.set(x, (m.get(x) || 0) + 1));
+  Object.keys(BOOKS).forEach(id => {
+    const b = BOOKS[id]; if (!b || b._isAdminBook || b._isMyBook || (b.language || 'en') !== lang) return;
+    Object.keys(b.units || {}).forEach(k => (b.units[k].words || []).forEach(w => { add(v.p, w[0]); add(v.f, w[1]); }));
+  });
+  return v;
+}
+function _swScore(pl, fr, lang) {
+  const v = _swVocab(lang), side = s => {   // −1 = po polsku, 1 = w języku obcym
+    const t = _swToks(s); if (!t.length) return null;
+    let n = 0;
+    t.forEach(x => { const p = v.p.get(x) || 0, f = v.f.get(x) || 0; if (/[ąćęłńśźż]/.test(x)) n -= 1; else if (/[а-яё]/.test(x)) n += 1; else if (p + f) n += (f - p) / (f + p); });
+    return n / t.length;
+  }, a = side(pl), z = side(fr);
+  return a == null || z == null ? null : { d: a - z, sure: a - z > .75 && a >= 0 && z < 0 };
+}
+// words = [[polskie, obce], …] → numery wpisanych odwrotnie. Gdy odwrócona jest większość listy, dochodzą też mniej pewne.
+function sfSwapFind(words, lang) {
+  const s = words.map(w => _swScore(w[0], w[1], lang || 'en')), sure = s.filter(x => x && x.sure).length, many = sure >= 3 && sure >= words.length * .4;
+  return s.map((x, i) => x && (x.sure || (many && x.d >= 0)) ? i : -1).filter(i => i >= 0);
+}
+// Nowe pary po zamianie. To samo polskie znaczenie dwa razy w rozdziale → podpowiedź z pierwszych liter: „miły (en…)”.
+function sfSwapPairs(words, idx) {
+  const on = new Set(idx), key = s => String(s).trim().toLowerCase(), groups = new Map(), out = [];
+  const taken = new Set(words.filter((w, i) => !on.has(i)).map(w => key(w[0])));
+  idx.forEach(i => { const w = words[i], k = key(w[1]); (groups.get(k) || groups.set(k, []).get(k)).push(i); });
+  groups.forEach((a, k) => a.forEach(i => {
+    const pl = String(words[i][1]).trim(), target = String(words[i][0]).trim(), low = target.toLowerCase(), others = a.filter(j => j !== i).map(j => String(words[j][0]).trim().toLowerCase());
+    let n = 2; while (n < target.length && others.some(o => o.slice(0, n) === low.slice(0, n))) n++;
+    out.push({ i, pl: a.length > 1 || taken.has(k) ? pl + ' (' + (n < target.length ? target.slice(0, n).trim() + '…' : '…' + target.slice(-2)) + ')' : pl, target });
+  }));
+  return out.sort((a, b) => a.i - b.i);
+}
+// Baner w rozdziale: „X słówek wygląda na wpisane odwrotnie”
+function beSwapHtml(u) {
+  const f = sfSwapFind(u.words, (BOOKS[_beId] || {}).language || 'en'); if (!f.length) return '';
+  const w = u.words[f[0]], many = f.length > 1;
+  return '<div class="be-swap"><div>🔄 <b>' + (many ? _beWords(f.length) + ' wygląda' : 'Jedno słówko wygląda') + ' na wpisane odwrotnie</b> — po lewej ma być polskie znaczenie.<small>Teraz: ' + escHtml(w[0]) + ' → ' + escHtml(w[1]) + (many ? ' i podobne' : '') + '</small></div>'
+    + '<div class="be-swb"><button type="button" class="btn-sm accent" data-be="swapAll">🔄 Zamień strony</button><button type="button" class="btn-sm" data-be="swapShow">Pokaż które</button></div></div>';
+}
+async function beSwapGo(k, idx, btn) {   // idx — numery słówek w rozdziale
+  const u = BOOKS[_beId].units[k], pairs = sfSwapPairs(u.words, idx);
+  if (!pairs.length || sfNeedNet()) return;
+  if (!confirm('Zamienić strony: ' + _beWords(pairs.length) + ' w rozdziale „' + u.name + '”?\n\nPo zamianie będzie tak:\n' + pairs.slice(0, 6).map(p => p.pl + ' → ' + p.target).join('\n') + (pairs.length > 6 ? '\n… i jeszcze ' + (pairs.length - 6) : '') + '\n\nPostęp w nauce tych słówek zostaje.')) return;
+  btn.closest('.be-bar,.be-swap').querySelectorAll('button').forEach(x => { x.disabled = true; });
+  try {
+    const n = await DB.adminSwapWords(_beId, k, pairs.map(p => { const w = u.words[p.i], s = wordSentences(w, _beId), sw = _swScore(s.sentPl, s.sentEn, BOOKS[_beId].language || 'en');
+      return { old: w[0], pl: p.pl, target: p.target, sentPl: sw && sw.d > 0 ? s.sentEn : s.sentPl, sentEn: sw && sw.d > 0 ? s.sentPl : s.sentEn }; }));
+    _beSel = null; toast('✅ Zamieniono strony: ' + _beWords(n) + '.', 3500);
+    _wsRepairAll();   // własny postęp od razu; uczniom wyrówna się przy ich wejściu
+  } catch (err) { toast('❌ ' + err.message, 5000); }
   beUnitRefresh(k); beSelPaint();
 }
 let _beMoveBusy = false;
@@ -22065,6 +22136,9 @@ async function beQuickAdd(k) {
     }
     if (act === 'selMove') return beMoveOpen();
     if (act === 'selDel') return beSelDelete(btn);
+    if (act === 'selSwap') return beSwapGo(k, u.words.map((w, i) => _beSel.s.has(w[0]) ? i : -1).filter(i => i >= 0), btn);
+    if (act === 'swapAll') return beSwapGo(k, sfSwapFind(u.words, BOOKS[_beId].language || 'en'), btn);
+    if (act === 'swapShow') { const f = sfSwapFind(u.words, BOOKS[_beId].language || 'en'); beSelSet(k); _beSel.s = new Set(f.map(i => u.words[i][0])); return beSelPaint(); }
     if (act === 'pick') return beSelPick(+btn.closest('.be-row').dataset.w, e.shiftKey);
     if (act === 'toggle') { if (_beSel && _beSel.k === k) _beSel = null; _beOpen.has(k) ? _beOpen.delete(k) : _beOpen.add(k); return beUnitRefresh(k); }
     if (act === 'editUnit') return openAdminUnitModal(k);

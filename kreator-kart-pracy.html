@@ -204,7 +204,7 @@ async function loadMyBooks(userId){
 async function loadAdminBooks(){
   if(!SB) return;
   try{
-    const [rb, ru, rw] = await Promise.all([ SB.from('admin_books').select('*'), SB.from('admin_units').select('*'), SB.from('admin_words').select('*') ]);
+    const [rb, ru, rw] = await Promise.all([ SB.from('admin_books').select('*'), SB.from('admin_units').select('*'), sfAllRows(() => SB.from('admin_words').select('*').order('updated_at').order('id')) ]);
     (rb.data||[]).forEach(row=>{
       if(!BOOKS[row.book_id]) BOOKS[row.book_id] = { id:row.book_id, name:row.name, shortName:row.short_name||row.name, icon:row.icon||'📖',
         language:row.language||'en', schoolType:row.school_type||'courses', createdBy:row.created_by||null, units:{}, _isAdminBook:true };
@@ -277,7 +277,7 @@ async function onBook(preUnit){
   if(nt){ nt.hidden = !only; if(only) nt.querySelector('span').textContent = '💪 ' + only.t + ': ' + only.w.size + ' — karta używa tylko tych słówek.'; }
   sentMap = {}; imgMap = {};
   if(SB){
-    try{ const { data } = await SB.from('word_sentences').select('word_pl,sentence_pl,sentence_target').eq('book_id',curBook.id);
+    try{ const { data } = await sfAllRows(() => SB.from('word_sentences').select('word_pl,sentence_pl,sentence_target').eq('book_id',curBook.id).order('word_pl'));
       (data||[]).forEach(r=>{ sentMap[r.word_pl] = { pl:r.sentence_pl||'', en:r.sentence_target||'' }; }); }catch(e){}
     try{ const { data } = await SB.from('dictionary_words').select('unit_key,word_pl,image_url').eq('book_id',curBook.id);
       (data||[]).forEach(r=>{ if(r.image_url) imgMap[r.unit_key+'|'+r.word_pl] = r.image_url; }); }catch(e){}

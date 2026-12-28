@@ -34,15 +34,16 @@
     var c = jp(ls('sf_dict_db'), null); if (c && c.v === 1 && Date.now() - c.t < 432e5) return Promise.resolve(c);
     if (typeof SUPABASE_URL === 'undefined') { var g = jp(ls('fiszki_sb_cfg'), null); window.SF_SB = g; } else window.SF_SB = { u: SUPABASE_URL, k: SUPABASE_ANON_KEY };
     var go = function (q) { return fetch(SF_SB.u + '/rest/v1/' + q, { headers: { apikey: SF_SB.k, Authorization: 'Bearer ' + SF_SB.k } }).then(function (r) { if (!r.ok) throw 0; return r.json(); }); };
+    var goAll = function (q, a) { a = a || []; return go(q + '&limit=1000&offset=' + a.length).then(function (r) { a = a.concat(r); return r.length < 1000 ? a : goAll(q, a); }); };   // baza oddaje najwyżej 1000 wierszy naraz
     var load = SF_SB ? Promise.resolve() : fetch('/supabase-config.js').then(function (r) { return r.text(); }).then(function (t) { var u = /SUPABASE_URL\s*=\s*'([^']+)'/.exec(t), k = /SUPABASE_ANON_KEY\s*=\s*'([^']+)'/.exec(t); window.SF_SB = { u: u[1], k: k[1] }; });
     var all = load.then(function () {
       return Promise.all([
         go('admin_units?select=book_id,unit_key,name,icon&limit=1000'),
-        go('admin_words?select=book_id,unit_key,word_pl,word_target,original_pl,is_deleted,emoji&limit=3000'),
-        go('dictionary_words?select=book_id,unit_key,word_pl,image_url&image_url=not.is.null&limit=3000'),
+        goAll('admin_words?select=book_id,unit_key,word_pl,word_target,original_pl,is_deleted,emoji&order=updated_at,id'),
+        goAll('dictionary_words?select=book_id,unit_key,word_pl,image_url&image_url=not.is.null&order=book_id,unit_key,word_pl'),
         go('word_audio?select=book_id,unit_key,word_pl,audio_url_en,audio_url_sent_en&limit=2000'),
         go('book_access_overrides?select=book_id,visible_to_guest'),
-        go('word_sentences?select=book_id,word_pl,sentence_pl,sentence_target&updated_at=gt.2026-12-13&limit=1000')
+        goAll('word_sentences?select=book_id,word_pl,sentence_pl,sentence_target&updated_at=gt.2026-12-13&order=book_id,word_pl')
       ]);
     }).then(function (a) {
       var h = {}; a[4].forEach(function (x) { if (x.visible_to_guest === false) h[x.book_id] = 1; });

@@ -1309,8 +1309,8 @@ const DB = (() => {
       const from = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
       let rows = [];
       if (ids.length) {
-        let res = await supabase.from('daily_xp_log').select('user_id, day, xp, typed').in('user_id', ids).gte('day', from);
-        if (res.error) res = await supabase.from('daily_xp_log').select('user_id, day, xp').in('user_id', ids).gte('day', from);
+        let res = await sfAllRows(() => supabase.from('daily_xp_log').select('user_id, day, xp, typed').in('user_id', ids).gte('day', from).order('user_id').order('day'));
+        if (res.error) res = await sfAllRows(() => supabase.from('daily_xp_log').select('user_id, day, xp').in('user_id', ids).gte('day', from).order('user_id').order('day'));
         if (res.error) throw new Error(res.error.message);
         rows = res.data || [];
       }
@@ -1897,7 +1897,7 @@ const DB = (() => {
       const all = Promise.all([
         supabase.from('admin_books').select('*').order('updated_at'),
         supabase.from('admin_units').select('*').order('updated_at'),
-        supabase.from('admin_words').select('*').order('updated_at')
+        sfAllRows(() => supabase.from('admin_words').select('*').order('updated_at').order('id'))   // do v1.345 powyżej 1000 słówek znikały najnowsze
       ]);
       try {
         res = await _withTimeout(all, 12000);
@@ -2312,6 +2312,31 @@ const DB = (() => {
     return before - (u ? u.words.length : 0);
   }
 
+  // 🔄 Zamiana stron: polskie i obce słówko wpisane odwrotnie. rows = [{ old, pl, target, sentPl, sentEn }] (old — obecne pierwsze pole).
+  // updated_at bez zmian, bo to miejsce słówka w rozdziale; postęp uczniów zostaje (sfAlignStates poznaje zamienione podpisy).
+  async function adminSwapWords(bookId, unitKey, rows) {
+    const u = BOOKS[bookId]?.units[unitKey]; let n = 0;
+    if (!u) throw new Error('Nie ma takiego rozdziału.');
+    const own = [], rest = [];
+    rows.forEach(r => { const x = _adOwnRow(bookId, unitKey, r.old); if (x) own.push([x, r]); else rest.push(r); });
+    const put = r => { const i = u.words.findIndex(w => w[0] === r.old); if (i !== -1) u.words[i] = [r.pl, r.target, ...u.words[i].slice(2)]; n++; };
+    try {
+      for (let i = 0; i < own.length; i += 200) {
+        const part = own.slice(i, i + 200), full = part.map(([x, r]) => Object.assign({}, x, { word_pl: r.pl, word_target: r.target }, 'sentence_pl' in x ? { sentence_pl: r.sentPl || null, sentence_target: r.sentEn || null } : {}));
+        const { data, error } = await supabase.from('admin_words').upsert(full, { onConflict: 'id' }).select('id');
+        if (error) throw new Error(error.message);
+        if ((data || []).length < part.length) throw new Error('Nic się nie zmieniło w bazie. Odśwież stronę i spróbuj ponownie.');
+        part.forEach(([x, r], j) => {
+          put(r); Object.assign(x, full[j]);
+          const w = u.words.find(y => y[0] === r.pl); if (w) w.splice(0, w.length, ..._adWordArr(x));
+        });
+      }
+      for (const r of rest) { await adminEditWord(bookId, unitKey, r.old, r.pl, r.target); n++; }
+      for (const r of rows) await moveWordData(bookId, unitKey, r.old, r.pl);
+    } finally { _adTouch(); }
+    return n;
+  }
+
   // Przenosi słówka do innego rozdziału tego samego podręcznika (na koniec, w tej samej kolejności).
   // rows = [{ pl, target, emoji, sentPl, sentEn }] → { moved, skipped: [polskie słówka, które już tam są] }.
   // Najpierw kopia, potem usunięcie ze starego rozdziału; po błędzie kopie są wycofywane. Zdania z luką i wskazówki
@@ -2553,10 +2578,10 @@ const DB = (() => {
    * Wywołuj fire-and-forget przy wyborze podręcznika.
    */
   async function loadSentences(bookId) {
-    const { data, error } = await supabase
+    const { data, error } = await sfAllRows(() => supabase
       .from('word_sentences')
       .select('word_pl, sentence_pl, sentence_target, image_url')
-      .eq('book_id', bookId);
+      .eq('book_id', bookId).order('word_pl'));
     if (error) { console.warn('[DB] loadSentences:', error.message); return; }
     (data || []).forEach(row => {
       _sentences[bookId + '__' + row.word_pl] = {
@@ -2655,10 +2680,10 @@ const DB = (() => {
   async function loadContexts(bookId) {
     try {
       const [res, stat] = await Promise.all([
-        supabase.from('word_contexts')
+        sfAllRows(() => supabase.from('word_contexts')
           .select('id, word_pl, ord, sentence_gap, answer, full_sentence, translation_pl')
           .eq('book_id', bookId)
-          .order('word_pl').order('ord')
+          .order('word_pl').order('ord').order('id'))
           .then(r => r, e => ({ data: null, error: e })),
         _ctxStatic(bookId).catch(() => null)
       ]);
@@ -3533,10 +3558,10 @@ const DB = (() => {
     // DAU/WAU/MAU z daily_xp_log
     let xp = [];
     try {
-      const { data, error } = await supabase
+      const { data, error } = await sfAllRows(() => supabase
         .from('daily_xp_log')
         .select('user_id, day, xp, minutes')
-        .gte('day', day30);
+        .gte('day', day30).order('user_id').order('day'));
       if (!error) xp = data || [];
     } catch(e) { console.warn('[stats xp]', e); }
 
@@ -3549,9 +3574,9 @@ const DB = (() => {
     // Top podręczniki z user_books
     let topBooks = [];
     try {
-      const { data, error } = await supabase
+      const { data, error } = await sfAllRows(() => supabase
         .from('user_books')
-        .select('book_id');
+        .select('book_id').order('user_id').order('book_id'));
       if (!error && data) {
         const map = {};
         data.forEach(r => { map[r.book_id] = (map[r.book_id] || 0) + 1; });
@@ -3641,11 +3666,11 @@ const DB = (() => {
       const fromDate = new Date();
       fromDate.setDate(fromDate.getDate() - d);
       const fromStr = fromDate.toISOString().slice(0, 10);
-      let xpRes = await supabase
+      let xpRes = await sfAllRows(() => supabase
         .from('daily_xp_log')
         .select('user_id, day, xp, minutes')
         .in('user_id', userIds)
-        .gte('day', fromStr);
+        .gte('day', fromStr).order('user_id').order('day'));
       if (xpRes.error) {
         // fallback dla starego schematu bez minutes
         xpRes = await supabase
@@ -4447,8 +4472,8 @@ const DB = (() => {
       const todayStr = new Date().toISOString().slice(0, 10);
       const week = new Date(); week.setDate(week.getDate() - 6);
       const weekStr = week.toISOString().slice(0, 10);
-      const { data: xp } = await supabase
-        .from('daily_xp_log').select('user_id, day, xp').in('user_id', ids).gte('day', fromStr);
+      const { data: xp } = await sfAllRows(() => supabase
+        .from('daily_xp_log').select('user_id, day, xp').in('user_id', ids).gte('day', fromStr).order('user_id').order('day'));
       (xp || []).forEach(r => {
         const e = agg[r.user_id]; if (!e) return;
         const v = r.xp || 0;
@@ -6735,8 +6760,8 @@ const DB = (() => {
   async function loadDictImagesCache() {
     _dictImages = {};
     try {
-      const { data, error } = await supabase
-        .from('dictionary_words').select('book_id, word_pl, image_url');
+      const { data, error } = await sfAllRows(() => supabase
+        .from('dictionary_words').select('book_id, word_pl, image_url').order('book_id').order('unit_key').order('word_pl'));
       if (error) return; // migracja #57 nieuruchomiona — brak zdjec, graceful
       (data || []).forEach(r => {
         if (r.image_url) _dictImages[r.book_id + '|' + r.word_pl] = r.image_url;
@@ -7778,7 +7803,7 @@ const DB = (() => {
     // admin — treść
     loadAdminData,
     adminAddWord,
-    adminAddWords, adminDeleteWords, adminMoveWords, adminLastBatch, bookFileCheck, adminImportBook,
+    adminAddWords, adminDeleteWords, adminMoveWords, adminSwapWords, adminLastBatch, bookFileCheck, adminImportBook,
     adminEditWord,
     adminSetSentence,
     adminWordInfo,
