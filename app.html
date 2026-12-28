@@ -554,6 +554,19 @@ html.sf-dys .rd-text,html.sf-dys .rm-l b,html.sf-dys p,html.sf-dys li{line-heigh
 .unit-card.all-units{grid-column:1/-1;background:linear-gradient(135deg,var(--surface),#3a2d90);border-color:rgba(255,209,102,.28);}
 .unit-card.all-units:hover{border-color:var(--accent);}
 .unit-icon{font-size:1.75rem;}
+/* 🚀 Kurs od zera: następny rozdział i zwijane działy (kursGrid) */
+.kurs-next{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:var(--r);border:2px solid var(--accent2);background:var(--surface);color:var(--text);text-decoration:none;text-align:left;transition:transform .18s,box-shadow .18s;}
+.kurs-next:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.25);}
+.kn-i{font-size:2rem;line-height:1;}.kn-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}.kn-t b{font-size:1.02rem;line-height:1.25;}.kn-t small{font-size:.78rem;font-weight:700;color:var(--muted);}
+.kn-go{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--accent2);color:var(--on-accent);font-size:1rem;padding-left:3px;}
+.kurs-mod{grid-column:1/-1;border:1.5px solid var(--border);border-left:5px solid var(--mc);border-radius:14px;background:var(--surface);}
+.kurs-mod>summary{display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer;list-style:none;font-weight:800;font-size:.95rem;color:var(--text);min-height:48px;}
+.kurs-mod>summary::-webkit-details-marker{display:none;}
+.kurs-mod>summary:focus-visible,.kurs-next:focus-visible{outline:3px solid var(--accent2);outline-offset:2px;}
+.km-i{font-size:1.35rem;line-height:1;}.km-n{flex:1;min-width:0;line-height:1.3;}.km-c{font-size:.78rem;font-weight:700;color:var(--muted);white-space:nowrap;}.km-v{color:var(--muted);transition:transform .2s;}
+.kurs-mod[open] .km-v{transform:rotate(180deg);}
+.kurs-mod>.unit-grid{padding:2px 12px 12px;margin-bottom:0;}
+.kurs-card{grid-column:1/-1;border-color:var(--accent2);}
 .unit-name{font-size:.82rem;font-weight:800;color:var(--text);}
 .unit-count{font-size:.75rem;color:var(--muted);font-weight:600;}
 .unit-progress-bar{width:100%;height:5px;background:var(--surface2);border-radius:5px;overflow:hidden;margin-top:3px;}
@@ -4469,6 +4482,11 @@ html.sf-kb #sStudy.sf-focus .nm .nb-q{padding:0}
   <div class="unit-title" id="sSchoolTitle">Wybierz poziom 🌍</div>
   <div class="unit-subtitle">Wybierz poziom nauczania</div>
   <div class="book-grid" id="schoolGrid">
+    <a class="book-card kurs-card" data-st="kurs" href="app.html#/lang/en/kurs" style="text-decoration:none;color:inherit">
+      <div class="book-icon">🚀</div>
+      <div class="book-name">Kurs od zera</div>
+      <div class="book-desc" id="kursTileDesc">Od pierwszego słówka do poziomu zaawansowanego</div>
+    </a>
     <a class="book-card" data-st="primary" href="app.html#/lang/en/primary" style="text-decoration:none;color:inherit">
       <div class="book-icon">🎒</div>
       <div class="book-name">Szkoła Podstawowa</div>
@@ -10331,7 +10349,7 @@ let _navGrade = null;       // 1..8 | null
 // Typy szkoły, które nie mają podziału na klasy — przeskakują ekran sClass
 // i idą prosto do listy podręczników. 'other' zostaje dla wstecznej
 // kompatybilności (zestawy nauczycielskie z DB mogą mieć tę wartość).
-const _NO_GRADE_SCHOOL_TYPES = ['courses', 'grammar', 'secondary', 'other'];
+const _NO_GRADE_SCHOOL_TYPES = ['courses', 'grammar', 'secondary', 'other', 'kurs'];
 
 // Metadane języków — używane do dynamicznego budowania ekranu sSchool
 // (tytuł + linki) oraz tytułu w sBooks.
@@ -10361,7 +10379,9 @@ function updateSchoolScreen(){
   });
   // Kategorię pokazujemy tylko, gdy dany język ma w niej podręczniki (np. hiszpański i włoski nie mają jeszcze kursów).
   if (typeof BOOKS === 'undefined') return;
-  const has = new Set(Object.values(BOOKS).filter(b => b && !b.adminOnly && (b.language || 'en') === lang).map(b => b.schoolType));
+  const has = new Set(sfAllBooks().filter(b => b && !b.adminOnly && (b.language || 'en') === lang).map(b => b.schoolType));
+  const kd = document.getElementById('kursTileDesc'), kl = Object.keys(SF_KURS).map(sfKursInfo).filter(b => b.language === lang).map(b => b.level).sort();
+  if (kd && kl.length) kd.textContent = kl[0] + '–' + kl[kl.length - 1] + ' · od pierwszego słówka do poziomu ' + (kl.includes('C1') ? 'zaawansowanego' : 'wyższego średniego');
   document.querySelectorAll('#schoolGrid a.book-card').forEach(a => { a.style.display = has.has(a.getAttribute('data-st')) ? '' : 'none'; });
 }
 
@@ -10495,7 +10515,7 @@ window.setDailyGoal = function(n) {
 // ══════════════════════════════════════════════
 const sfShelf = (() => {
   const KEY = () => 'fiszki_shelf_' + (currentUser || 'guest');
-  const LV = [1, 2, 3, 4, 5, 6, 7, 8].map(g => ['primary', g, '🎒 Klasa ' + g]).concat([['secondary', null, '🎓 Liceum, technikum, branżowa'], ['courses', null, '💼 Uczę się dla siebie']]);
+  const LV = [1, 2, 3, 4, 5, 6, 7, 8].map(g => ['primary', g, '🎒 Klasa ' + g]).concat([['secondary', null, '🎓 Liceum, technikum, branżowa'], ['kurs', null, '🚀 Od zera, dla siebie'], ['courses', null, '💼 Kursy tematyczne']]);
   let edit = null;   // { l } — trwa wybór
   // flaga z kafelka języka (SVG) — Windows zamiast flag-emoji pokazuje litery
   const flag = l => { const s = document.querySelector('#langAll a[href$="/lang/' + l + '"] svg'); return '<span class="sh-flag" aria-hidden="true">' + (s ? s.outerHTML : _LANG_META[l].flag) + '</span>'; };
@@ -10506,7 +10526,7 @@ const sfShelf = (() => {
     return b && _LANG_META[b.language] && LV.some(x => x[0] === b.schoolType && (x[1] || null) === (b.grade || null)) ? { l: b.language, t: b.schoolType, g: b.grade || null, auto: 1 } : null;
   }
   const save = o => { try { localStorage.setItem(KEY(), JSON.stringify(o)); } catch(e) {} };
-  const books = o => Object.values(BOOKS).filter(b => b && !b.adminOnly && !b._isMyBook && (b.language || 'en') === o.l && b.schoolType === o.t && (!o.g || b.grade === o.g) && bookAllowedForMe(b));
+  const books = o => sfAllBooks().filter(b => b && !b.adminOnly && !b._isMyBook && (b.language || 'en') === o.l && b.schoolType === o.t && (!o.g || b.grade === o.g) && bookAllowedForMe(b));
   function render() {
     const box = document.getElementById('shelfBox'), all = document.getElementById('langAll'); if (!box) return;
     const o = get(), staff = isCurrentUserAdmin() || isCurrentUserTeacher() || isCurrentUserParent();
@@ -10514,13 +10534,13 @@ const sfShelf = (() => {
     if (edit || (!o && !staff)) {
       const l = edit && edit.l;
       box.innerHTML = '<section class="shelf-ask"><h2>' + (l ? flag(l) + _LANG_META[l].name + ' — w której jesteś klasie?' : 'Jakiego języka się uczysz?') + '</h2><div class="shelf-opts' + (l ? '' : ' lang') + '">'
-        + (l ? LV.filter(x => Object.values(BOOKS).some(b => b && !b.adminOnly && (b.language || 'en') === l && b.schoolType === x[0])).map(x => '<button type="button" data-lv="' + x[0] + '|' + (x[1] || '') + '">' + x[2] + '</button>').join('') : Object.keys(_LANG_META).map(k => '<button type="button" data-l="' + k + '">' + flag(k) + _LANG_META[k].name + '</button>').join(''))
+        + (l ? LV.filter(x => sfAllBooks().some(b => b && !b.adminOnly && (b.language || 'en') === l && b.schoolType === x[0])).map(x => '<button type="button" data-lv="' + x[0] + '|' + (x[1] || '') + '">' + x[2] + '</button>').join('') : Object.keys(_LANG_META).map(k => '<button type="button" data-l="' + k + '">' + flag(k) + _LANG_META[k].name + '</button>').join(''))
         + '</div><div class="shelf-foot">' + (l ? '<button type="button" class="btn-sm" data-back="1">← Inny język</button>' : '') + '<button type="button" class="btn-sm" data-skip="1">' + (o && !o.skip ? 'Anuluj' : 'Pokaż wszystko') + '</button></div></section>';
       all.hidden = true; return;
     }
     all.hidden = false;
     if (!o || o.skip) { box.innerHTML = o && o.skip && !staff ? '<div style="text-align:center;margin-bottom:14px"><button type="button" class="btn-sm" data-edit="1">📚 Ustaw swój język i klasę</button></div>' : ''; T('Wybierz język 🌍', 'Jakiego języka chcesz się uczyć?'); all.open = true; return; }
-    const bs = books(o), m = _LANG_META[o.l], href = 'app.html#/lang/' + o.l + '/' + o.t + (o.g ? '/' + o.g : ''), lv = o.g ? 'Klasa ' + o.g : o.t === 'secondary' ? 'szkoła ponadpodstawowa' : o.t === 'courses' ? 'kursy' : 'podręczniki';
+    const bs = books(o), m = _LANG_META[o.l], href = 'app.html#/lang/' + o.l + '/' + o.t + (o.g ? '/' + o.g : ''), lv = o.g ? 'Klasa ' + o.g : o.t === 'secondary' ? 'szkoła ponadpodstawowa' : o.t === 'courses' ? 'kursy' : o.t === 'kurs' ? 'kurs od zera' : 'podręczniki';
     box.innerHTML = '<div class="shelf-head"><h2>' + flag(o.l) + m.name + ' · ' + lv + '</h2><button type="button" class="btn-sm" data-edit="1">Zmień</button></div><div class="book-grid" id="shelfGrid"></div>'
       + '<div class="shelf-foot"><a class="btn-sm" href="' + href + '">' + (bs.length > 6 ? 'Wszystkie podręczniki (' + bs.length + ') →' : 'Cała półka →') + '</a></div>';
     const g = document.getElementById('shelfGrid'); bs.slice(0, 6).forEach(b => g.appendChild(bookTileEl(b)));
@@ -10567,7 +10587,7 @@ function renderAssignedBooksOnLang() {
   if (isGuest || isCurrentUserAdmin()) { section.style.display = 'none'; return; }
   const myBookIds = DB.getUserBooks();
   if (!Array.isArray(myBookIds) || !myBookIds.length) { section.style.display = 'none'; return; }
-  const myBooks = myBookIds.map(id => BOOKS[id]).filter(Boolean);
+  const myBooks = myBookIds.map(id => sfBookMeta(id)).filter(Boolean);   // 🚀 kurs jeszcze niewczytany — sam opis
   if (!myBooks.length) { section.style.display = 'none'; return; }
   grid.innerHTML = '';
   myBooks.sort((a, b) => a.name.localeCompare(b.name, 'pl')).forEach(book => grid.appendChild(bookTileEl(book)));
@@ -10589,6 +10609,7 @@ function bookTileEl(book) {
     <div class="book-icon">${book.icon || '📖'}</div>
     <div class="book-name">${book.name}</div>
     <div class="book-desc">${escHtml(sfDescHead(book))}</div>
+    ${book.schoolType === 'kurs' ? '<div class="book-part">' + escHtml(book.info) + '</div>' : ''}
     <div class="book-prog" style="color:${book.color}">${pct > 0 ? pct + '% opanowane' : 'Zacznij naukę!'}</div>
     <div class="book-bar-bg"><div class="book-bar-fill" style="width:${pct}%;background:${book.color}"></div></div>`;
   return d;
@@ -11310,13 +11331,13 @@ function _sfSaveBookAccess() {
     if (typeof BOOKS === 'undefined') return;
     const u = isGuest ? '__guest__' : (currentUser || '');
     if (!u) return;
-    const ids = Object.values(BOOKS).filter(b => b && b.id && b.units && !b._isMyBook && bookAllowedForMe(b)).map(b => b.id);
+    const ids = sfAllBooks().filter(b => b && b.id && b.units && !b._isMyBook && bookAllowedForMe(b)).map(b => b.id);
     if (sfWydNeed() && !sfWydOn) {   // 📦 słówka wydawnictw się nie wczytały (np. brak internetu) — nie wykreślaj ich z listy
       let p = null; try { p = JSON.parse(localStorage.getItem('fiszki_book_access') || 'null'); } catch (e) {}
       const my = DB.getUserBooks(), was = p && p.u === u && Array.isArray(p.ids) ? p.ids : [];
       SF_WYD.forEach(id => { if (was.includes(id) || (Array.isArray(my) && my.includes(id))) ids.push(id); });
     }
-    const rec = { u, all: !isGuest && isCurrentUserAdmin(), ids: ids.sort(), t: Date.now() };
+    const rec = { u, all: !isGuest && isCurrentUserAdmin(), ids: ids.sort(), k: sfKursNeed(), t: Date.now() };   // k — zaczęte 🚀 kursy: data.js wczytuje je od razu
     let same = false;
     try { const p = JSON.parse(localStorage.getItem('fiszki_book_access') || 'null'); same = !!p && JSON.stringify(Object.assign(p, { t: rec.t })) === JSON.stringify(rec); } catch (e) {}
     if (!same) localStorage.setItem('fiszki_book_access', JSON.stringify(rec));
@@ -11333,15 +11354,24 @@ function sfWydNeed() {
   if (isGuest) return false;
   return SF_WYD.some(id => Array.isArray(my) && my.includes(id)) || DB.getUnitProgressKeys().some(k => SF_WYD.includes(k.split('__')[0]));
 }
+// 🚀 Kurs od zera: słówka zaczętych poziomów są potrzebne od startu (powtórki, trudne słówka, statystyki); reszta po otwarciu
+function sfKursNeed() {
+  if (isGuest || typeof SF_KURS === 'undefined') return [];
+  const has = new Set(DB.getUnitProgressKeys().map(k => k.split('__')[0])), pr = DB.getBookPrefs ? DB.getBookPrefs() : null;
+  ((pr && pr.learning) || []).forEach(id => has.add(id));   // 📌 „Uczę się”
+  return Object.keys(SF_KURS).filter(id => has.has(id));
+}
+// Podręczniki, których słówka są potrzebne od startu, a jeszcze ich nie ma
+function sfPackMissing() { return (sfWydNeed() && !sfWydOn ? [SF_WYD[0]] : []).concat(sfKursNeed().filter(sfKursOff)); }
 // Zanim pokażemy coś z podręcznika (praca domowa, plan przed sprawdzianem, gra Live): ids = id podręczników
 async function sfWydFor(ids) {
-  try { if (typeof sfWydOff === 'function' && ids.some(sfWydOff)) await sfWyd(true); } catch (e) {}
+  try { if (typeof sfWydOff === 'function' && ids.some(sfWydOff)) await sfBooksLoad(ids, true); } catch (e) {}
 }
 // Otwarcie podręcznika, którego słówek jeszcze nie ma: true = pobieramy i potem robimy again()
 function sfWydWait(id, again) {
   if (typeof sfWydOff !== 'function' || !sfWydOff(id)) return false;
   const t = setTimeout(() => toast('⏳ Wczytuję słówka…', 2500), 400);
-  sfWyd(true).then(ok => { clearTimeout(t); if (ok) again(); else toast('🔌 Nie udało się wczytać słówek z tego podręcznika. Sprawdź internet i spróbuj jeszcze raz.', 4500); });
+  sfBooksLoad([id], true).then(ok => { clearTimeout(t); if (ok) again(); else toast('🔌 Nie udało się wczytać słówek z tego podręcznika. Sprawdź internet i spróbuj jeszcze raz.', 4500); });
   return true;
 }
 // Service Worker trzyma ten plik do pracy bez internetu tylko u osób, które go potrzebują (sw.js, WYD_MARK)
@@ -11353,16 +11383,17 @@ function _sfWydMark() {
   } catch (e) {}
 }
 // Słówka doszły już po starcie: poprawki z bazy, 📌 listy i lista dostępu także dla tych podręczników
-document.addEventListener('sf-wyd', () => {
+document.addEventListener('sf-wyd', e => {
+  const ids = (e.detail && e.detail.ids) || SF_WYD;
   if (!window._sfAdminDone) return;   // trwa start — zrobi to za chwilę DB.loadAdminData
-  try { DB.applyAdminTo(SF_WYD); _sfShiftsBuild(DB.getAdminShifts()); } catch (e) { console.warn('[wydawnictwa]', e.message); }
-  _ignCache = null; delete _dysW.en;
+  try { DB.applyAdminTo(ids); _sfShiftsBuild(DB.getAdminShifts()); } catch (e) { console.warn('[wydawnictwa]', e.message); }
+  _ignCache = null; ids.forEach(id => { if (BOOKS[id]) delete _dysW[BOOKS[id].language || 'en']; });
   try { sfl.apply(); } catch (e) {}
   _sfSaveBookAccess();
   const on = id => { const e = document.getElementById(id); return !!e && e.classList.contains('active'); };
   try { if (on('sBooks')) refreshBooks(); else if (on('sLang')) { sfToday.render(); if (window.renderStudentNotesBanner) window.renderStudentNotesBanner(true); } } catch (e) {}
 });
-window.addEventListener('online', () => { try { if (window._sfAdminDone && typeof sfWydOn !== 'undefined' && !sfWydOn && sfWydNeed()) sfWyd(true); } catch (e) {} });
+window.addEventListener('online', () => { try { if (window._sfAdminDone && typeof sfWydOn !== 'undefined') sfBooksLoad(sfPackMissing(), true); } catch (e) {} });
 // Po starcie aplikacji i po wczytaniu ustawień dostępu — lista gotowa także bez wchodzenia w podręczniki.
 document.addEventListener('sf-booted', _sfWydMark);
 document.addEventListener('sf-booted', () => { _sfSaveBookAccess(); setTimeout(_sfSaveBookAccess, 4000); });
@@ -11402,7 +11433,7 @@ function refreshBooks() {
       <a class="book-card" href="app.html#/lang/${l}" style="text-decoration:none;color:inherit">
         <div class="book-icon">${_LANG_META[l].flag}</div>
         <div class="book-name">${_LANG_META[l].name}</div>
-        <div class="book-desc">Szkoła podstawowa · średnia${l === 'es' || l === 'it' ? '' : ' · kursy'}</div>
+        <div class="book-desc">Kurs od zera · szkoła podstawowa · średnia</div>
       </a>`).join('') + `
       <a class="book-card" href="app.html#/apps" style="grid-column:1/-1;text-decoration:none;color:inherit">
         <div class="book-icon">🎮</div>
@@ -11425,6 +11456,9 @@ function refreshBooks() {
     if (_navSchoolType === 'courses') {
       titleEl.textContent = langPrefix + 'Kursy tematyczne 💼';
       subEl.textContent = 'Praktyczne słownictwo: praca, podróże, naturalne zwroty';
+    } else if (_navSchoolType === 'kurs') {
+      titleEl.textContent = langPrefix + 'Kurs od zera 🚀';
+      subEl.textContent = 'Od pierwszego słówka, krok po kroku. Wybierz poziom — na początek A1.';
     } else if (_navSchoolType === 'grammar') {
       titleEl.textContent = langPrefix + 'Gramatyka i dodatki 🔤';
       subEl.textContent = 'Powtórki gramatyczne i materiały pomocnicze';
@@ -11444,7 +11478,7 @@ function refreshBooks() {
     }
   }
   const myBooks = DB.getUserBooks(); // null=brak ograniczeń/admin, ['id1','id2']=dozwolone
-  const allBooks = Object.values(BOOKS);
+  const allBooks = sfAllBooks();   // z opisami niewczytanych 🚀 kursów (units: {})
   // Pokaż/ukryj przycisk "Poproś o dostęp" — tylko dla ucznia (zalogowanego non-staff)
   const reqBtn = document.getElementById('booksRequestBtn');
   if (reqBtn) {
@@ -11565,7 +11599,7 @@ function refreshBooks() {
       <div class="book-icon">${book.icon}</div>
       <div class="book-name">${book.name}</div>
       <div class="book-desc">${escHtml(sfDescHead(book))}</div>
-      ${book.partial ? '<div class="book-part">' + sfPartialTxt(book) + '</div>' : ''}
+      ${book.partial ? '<div class="book-part">' + sfPartialTxt(book) + '</div>' : book.schoolType === 'kurs' ? '<div class="book-part">' + escHtml(book.info) + '</div>' : ''}
       ${publisherInfo}
       ${aliasChip}
       <div class="book-prog" style="color:${book.color}">${pct > 0 ? pct + '% opanowane' : 'Zacznij naukę!'}</div>
@@ -11586,7 +11620,7 @@ function refreshBooks() {
       <div class="book-icon">${book.icon}</div>
       <div class="book-name">${book.name}</div>
       <div class="book-desc">${escHtml(sfDescHead(book))}</div>
-      ${book.partial ? '<div class="book-part">' + sfPartialTxt(book) + '</div>' : ''}
+      ${book.partial ? '<div class="book-part">' + sfPartialTxt(book) + '</div>' : book.schoolType === 'kurs' ? '<div class="book-part">' + escHtml(book.info) + '</div>' : ''}
       <div class="book-prog">⭐ Wykup, aby odblokować</div>`;
     const open = () => openBookPremiumModal(book);
     d.addEventListener('click', open);
@@ -11677,8 +11711,8 @@ function refreshGrid() {
     g.appendChild(a);
   });
 
-  const keys = [...Object.keys(book.units), 'all'];
-  keys.forEach(k => {
+  const keys = Object.keys(book.units);
+  const card = k => {
     const u = units[k];
     const total = u.words.length;
     const known = prog[k] ? prog[k].known : 0;
@@ -11691,8 +11725,10 @@ function refreshGrid() {
       <div class="unit-name">${u.name}</div>
       <div class="unit-count">${total} słówek${pct > 0 ? ' · ' + pct + '% znam' : ''}${prog[k] && prog[k].done ? ' · <span title="Rozdział zaliczony — zostaje zaliczony, nawet gdy po powtórkach część słówek wróci do nauki" style="color:var(--accent2);font-weight:800">✅ zaliczony</span>' : ''}</div>
       <div class="unit-progress-bar"><div class="unit-progress-fill" style="width:${pct}%;background:${u.color||'#a29bfe'}"></div></div>`;
-    g.appendChild(d);
-  });
+    return d;
+  };
+  if (keys.some(k => book.units[k].mod)) kursGrid(g, book, keys, prog, card); else keys.forEach(k => g.appendChild(card(k)));
+  g.appendChild(card('all'));
   // Kafelek "Dodaj rozdział" — admin lub nauczyciel-wlasciciel podrecznika.
   if (canEditBook(book)) {
     const d = document.createElement('div');
@@ -11709,6 +11745,40 @@ function refreshGrid() {
   }
 
   sfActs.render();   // 🎮 Gry i karty pracy
+}
+
+// 🚀 Kurs od zera (rozdziały z `mod`): „Następny rozdział” i zwijane działy z SF_KURS_MOD; otwarte działy pamięta urządzenie
+function kursGrid(g, book, keys, prog, card) {
+  const LS = 'fiszki_kurs_mod', of = {}, st = k => prog[k] || { known: 0, pct: 0 };
+  let open = {}; try { open = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch(e) {}
+  keys.forEach(k => { const m = book.units[k].mod || 'inne'; (of[m] = of[m] || []).push(k); });
+  const mods = Object.keys(SF_KURS_MOD).filter(m => of[m]).concat(Object.keys(of).filter(m => !SF_KURS_MOD[m]));
+  const order = mods.flatMap(m => of[m]), begun = order.some(k => st(k).known > 0), last = window.sfLastUnit ? window.sfLastUnit() : null;
+  // następny: ostatnio ćwiczony, dopóki nie jest zaliczony; potem pierwszy niezaliczony po nim
+  const at = last && last.bookId === book.id ? order.indexOf(last.unitKey) : -1;
+  const next = order.slice(Math.max(at, 0)).concat(order).find(k => !st(k).done);
+  if (next) {
+    const u = book.units[next], a = document.createElement('a');
+    a.className = 'kurs-next'; a.href = 'app.html#/book/' + book.id + '/' + next;
+    a.innerHTML = '<span class="kn-i" aria-hidden="true">' + u.icon + '</span><span class="kn-t"><small>' + (begun ? 'Ucz się dalej' : 'Zacznij tutaj') + '</small><b>' + escHtml(u.name) + '</b><small>rozdział ' + (order.indexOf(next) + 1) + ' z ' + order.length
+      + (st(next).pct ? ' · ' + st(next).pct + '% znam' : '') + '</small></span><span class="kn-go" aria-hidden="true">▶</span>';
+    g.appendChild(a);
+  }
+  const mine = Array.isArray(open[book.id]) ? open[book.id] : [next ? book.units[next].mod : mods[0]];
+  mods.forEach(m => {
+    const M = SF_KURS_MOD[m] || ['Pozostałe rozdziały', '📖', '#a29bfe'], done = of[m].filter(k => st(k).done).length, d = document.createElement('details');
+    d.className = 'kurs-mod'; d.open = mine.includes(m); d.style.setProperty('--mc', M[2]);
+    d.innerHTML = '<summary><span class="km-i" aria-hidden="true">' + M[1] + '</span><span class="km-n">' + escHtml(M[0]) + '</span><span class="km-c">' + (done ? '✅ ' + done + ' z ' : '') + of[m].length + ' ' + plural(of[m].length, 'rozdział', done ? 'rozdziałów' : 'rozdziały', 'rozdziałów') + '</span><span class="km-v" aria-hidden="true">▾</span></summary><div class="unit-grid"></div>';
+    const box = d.querySelector('.unit-grid'), fill = () => { if (!box.firstChild) of[m].forEach(k => box.appendChild(card(k))); };
+    if (d.open) fill();
+    d.addEventListener('toggle', () => {
+      if (d.open) fill();
+      let o = {}; try { o = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch(e) {}
+      o[book.id] = mods.filter((x, i) => g.querySelectorAll('.kurs-mod')[i].open);
+      try { localStorage.setItem(LS, JSON.stringify(o)); } catch(e) {}
+    });
+    g.appendChild(d);
+  });
 }
 
 // ══════════════════════════════════════════════
@@ -11785,7 +11855,7 @@ const sfActs = (() => {
         + (a.pr ? '<button type="button" class="sfa-p" data-act="' + id + '" data-pr="1"' + (a.prGate ? ' data-gate="1"' : '') + ' title="' + escHtml(a.n) + ' — do druku" aria-label="' + escHtml(a.n) + ' — do druku">🖨️</button>' : '') + '</div>';
     };
     box.innerHTML = '<label class="sfa-bar"><span>Gry i karty pracy — słówka z:</span><select id="sfaUnit">' + op('all')
-      + (lists.length ? '<optgroup label="📌 Moje listy">' + lists.map(op).join('') + '</optgroup><optgroup label="Rozdziały">' : '') + bk.map(op).join('') + (lists.length ? '</optgroup>' : '') + '</select></label><div id="sfaSpeak"></div>'
+      + (lists.length ? '<optgroup label="📌 Moje listy">' + lists.map(op).join('') + '</optgroup><optgroup label="Rozdziały">' : '') + (bk.some(k => units[k].mod) ? (lists.length ? '</optgroup>' : '') + Object.keys(SF_KURS_MOD).map(m => { const l = bk.filter(k => units[k].mod === m); return l.length ? '<optgroup label="' + SF_KURS_MOD[m][1] + ' ' + SF_KURS_MOD[m][0] + '">' + l.map(op).join('') + '</optgroup>' : ''; }).join('') : bk.map(op).join('') + (lists.length ? '</optgroup>' : '')) + '</select></label><div id="sfaSpeak"></div>'
       + SF_ACTS.map(g => { const open = o.o.includes(g.id);
         return '<section class="sfa-g' + (open ? ' on' : '') + '" data-g="' + g.id + '"><button type="button" class="sfa-h" aria-expanded="' + open + '" aria-controls="sfa-' + g.id + '"><span class="sfa-gi">' + g.ic + '</span><span class="sfa-ht"><b>' + g.t + '</b><span>'
           + g.a.map(a => escHtml(a.n.replace(/ 🔒| 🖨️| \(.*\)| — .*$/g, ''))).join(' · ') + '</span></span><span class="sfa-c">' + g.a.length + '</span><span class="sfa-v" aria-hidden="true">▾</span></button>'
@@ -12509,6 +12579,23 @@ function exitToBooks() {
   if (typeof showScreen === 'function') showScreen('sBooks');
 }
 
+// Długa lista („Wszystkie” w kursie to nawet 4 tysiące słówek): pierwsze wiersze od razu, reszta w tle.
+// Kod, który potrzebuje wszystkich wierszy → najpierw _wlFlush().
+const WL_FIRST = 300;
+let _wlLeft = null;   // { idx: numery słówek do dołożenia, row }
+function _wlAdd(n) {
+  const l = _wlLeft; if (!l) return;
+  const f = document.createDocumentFragment();
+  l.idx.splice(0, n).forEach(i => f.appendChild(l.row(i)));
+  document.getElementById('wlBody').appendChild(f);
+  if (!l.idx.length) _wlLeft = null;
+}
+function _wlFlush() { if (_wlLeft) _wlAdd(_wlLeft.idx.length); }
+function _wlRows(idx, row) {
+  const me = _wlLeft = { idx, row };
+  _wlAdd(WL_FIRST);
+  (function more() { if (_wlLeft === me) setTimeout(() => { if (_wlLeft === me) { _wlAdd(WL_FIRST); more(); } }, 40); })();
+}
 function openWordList(key) {
   // 📌 lista: ekran rozdziału źródłowego z samymi słówkami listy (numery słówek = rozdziału, więc postęp i nauka bez zmian)
   let _lst = sfl.isKey(key) ? sfl.get(key) : null;
@@ -12556,8 +12643,10 @@ function openWordList(key) {
 
   const body = document.getElementById('wlBody');
   body.innerHTML = '';
-  u.words.forEach(([pl, en], i) => {
-    if (_only && !_only.has(i)) return;   // 📌 tylko słówka listy
+  sentencesVisible = false;   // nowa lista — bez zdań
+  document.getElementById('btnToggleSentences').textContent = '💬 Zobacz zdania';
+  _wlRows(u.words.map((w, i) => i).filter(i => !_only || _only.has(i)), i => {   // 📌 tylko słówka listy
+    const [pl, en] = u.words[i];
     _nr++;
     const ignored = isWordIgnored(currentBookId, pl);   // 🙈 „znam to doskonale” — przekreślone, ↩️ przywraca
     const dot = ignored
@@ -12601,11 +12690,12 @@ function openWordList(key) {
       tr.querySelector('.btn-row-edit').addEventListener('click', () => openAdminEditWord(pl, en));
       tr.querySelector('.btn-row-del').addEventListener('click', () => adminDeleteWordConfirm(pl, en));
     }
-    body.appendChild(tr);
+    return tr;
   });
   // ☑️ zaznaczenie z poprzedniego wejścia (albo słówka listy w „✏️ Zmień słówka”)
   const _back = _wlEdit ? [..._lstIdx] : sfl.draftIdx(currentBookId, _wlView || key, u.words);
   if (_back.length) {
+    _wlFlush();
     const want = new Set(_back);
     body.querySelectorAll('.row-cb').forEach(cb => { if (want.has(+cb.dataset.idx)) { cb.checked = true; wlSelectedIndices.add(+cb.dataset.idx); cb.closest('tr').classList.add('row-selected'); } });
     if (!_wlEdit && wlSelectedIndices.size && !document.getElementById('sWordList').classList.contains('active'))
@@ -12659,7 +12749,7 @@ function startStudyFromList() {
 // Zapamiętaj zaznaczenie w tym rozdziale / liście (przypadkowe wyjście go nie kasuje)
 function _wlDraft() { if (!_wlEdit) sfl.saveDraft(currentBookId, _wlView || currentUnitKey, _wlSelWords()); }
 function wlUpdateSelBar() {
-  const n = wlSelectedIndices.size, total = document.querySelectorAll('#wlBody .row-cb').length;
+  const n = wlSelectedIndices.size, total = document.querySelectorAll('#wlBody .row-cb').length + (_wlLeft ? _wlLeft.idx.length : 0);
   const ec = document.getElementById('wlEditCount'); if (ec) ec.textContent = 'Zaznaczone: ' + n;
   const bar  = document.getElementById('wlSelBar');
   const count = document.getElementById('wlSelCount');
@@ -12674,6 +12764,7 @@ function wlUpdateSelBar() {
 }
 
 function wlToggleAll(checked) {
+  _wlFlush();
   wlSelectedIndices.clear();
   document.querySelectorAll('#wlBody .row-cb').forEach(cb => {
     cb.checked = checked;
@@ -19281,8 +19372,8 @@ function _acqSummaryHtml(acq, weekG, monthG, detailId) {
       + '<button class="btn-sm" style="font-size:.75rem" onclick="_acqShowDetails(\''+detailId+'\')">🔎 Szczegóły</button>'
     + '</div>'
     + '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">'
-      + '<div onclick="_acqShowWeekly(\''+detailId+'\')" title="Kliknij: szczegóły tygodni" style="flex:1;min-width:120px;text-align:center;background:var(--surface2);border-radius:10px;padding:7px 6px;cursor:pointer"><div style="font-size:1.4rem;font-weight:900;color:'+_acqGradeColor(weekG)+'">'+_acqGradeTxt(weekG)+'</div><div style="font-size:.75rem;color:var(--muted);font-weight:700">Ocena tygodniowa 🔎</div></div>'
-      + '<div onclick="_acqShowMonthly(\''+detailId+'\')" title="Kliknij: szczegóły miesięcy" style="flex:1;min-width:120px;text-align:center;background:var(--surface2);border-radius:10px;padding:7px 6px;cursor:pointer"><div style="font-size:1.4rem;font-weight:900;color:'+_acqGradeColor(monthG)+'">'+_acqGradeTxt(monthG)+'</div><div style="font-size:.75rem;color:var(--muted);font-weight:700">Ocena miesięczna 🔎</div></div>'
+      + '<div role="button" tabindex="0" onclick="_acqShowWeekly(\''+detailId+'\')" title="Kliknij: szczegóły tygodni" style="flex:1;min-width:120px;text-align:center;background:var(--surface2);border-radius:10px;padding:7px 6px;cursor:pointer"><div style="font-size:1.4rem;font-weight:900;color:'+_acqGradeColor(weekG)+'">'+_acqGradeTxt(weekG)+'</div><div style="font-size:.75rem;color:var(--muted);font-weight:700">Ocena tygodniowa 🔎</div></div>'
+      + '<div role="button" tabindex="0" onclick="_acqShowMonthly(\''+detailId+'\')" title="Kliknij: szczegóły miesięcy" style="flex:1;min-width:120px;text-align:center;background:var(--surface2);border-radius:10px;padding:7px 6px;cursor:pointer"><div style="font-size:1.4rem;font-weight:900;color:'+_acqGradeColor(monthG)+'">'+_acqGradeTxt(monthG)+'</div><div style="font-size:.75rem;color:var(--muted);font-weight:700">Ocena miesięczna 🔎</div></div>'
     + '</div>'
     + '<div style="font-size:.75rem;color:var(--muted);font-weight:600;margin-top:6px;text-align:center">Ocena sugerowana (1-6) — wystawiana za ostatni zakończony okres (tydzień kończy się w niedzielę o 23:59, miesiąc — ostatniego dnia). „–" = brak zakończonego okresu. Nauczyciel może stosować własne kryteria.</div></div>';
 }
@@ -19950,7 +20041,7 @@ function renderLearningBooks() {
 // ↑↓ wybór, Enter — otwiera podręcznik (#/book/id), Esc — czyści; „/” ustawia kursor w polu.
 const _BS_SCHOOL = {
   primary: 'Szkoła podstawowa', secondary: 'Szkoła ponadpodstawowa', courses: 'Kursy tematyczne',
-  grammar: 'Gramatyka i dodatki', other: 'Inne'
+  grammar: 'Gramatyka i dodatki', kurs: 'Kurs od zera', other: 'Inne'
 };
 let _bsActive = 0;
 function _bsNorm(s) {
@@ -20696,7 +20787,11 @@ function _ansClosest(u, c) {
   return best;
 }
 // 💬 Kursy rozmówek „… na co dzień” (phrases w data.js): karta = zdanie, „zdanie przykładowe” = kwestia rozmówcy
-function _phrBook(bId) { const b = BOOKS[bId || currentBookId]; return !!(b && b.phrases); }
+function _phrBook(bId) {
+  const b = BOOKS[bId || currentBookId]; if (!b) return false;
+  if (b.phrases) return true;
+  const w = b._phr && activeWords[curIdx]; return !!(w && b._phr.has(w[1]));   // 🚀 kurs od zera: rozmówki to tylko część rozdziałów (sfKursAdd)
+}
 // Porownuje wpisany tekst z poprawnym znak po znaku i zwraca HTML, w ktorym
 // litery zgodne sa zielone, a bledne/nadmiarowe — czerwone. Uzywane w trybach
 // z wpisywaniem przy 1. blednej probie ("podkresl konkretne literki").
@@ -21867,7 +21962,7 @@ window.deleteAdminBookFromModal = async function(){
 //  i usuwać tylko w podręcznikach z bazy; w podręcznikach z data.js — słówka i zdania.
 //  Okno słówka (beWordOpen) jest wspólne z listą słówek rozdziału (openAdminAddWord / openAdminEditWord).
 // ══════════════════════════════════════════════
-const BE_CAT = { primary: '🏫 Szkoła podstawowa', secondary: '🎓 Szkoły ponadpodstawowe', courses: '🎯 Kursy tematyczne', grammar: '📐 Gramatyka i dodatki' };
+const BE_CAT = { primary: '🏫 Szkoła podstawowa', secondary: '🎓 Szkoły ponadpodstawowe', courses: '🎯 Kursy tematyczne', grammar: '📐 Gramatyka i dodatki', kurs: '🚀 Kurs od zera' };
 let _beId = null, _beOpen = new Set();   // otwarty podręcznik i rozwinięte rozdziały
 const _beWords = n => n + '\u00a0' + plural(n, 'słówko', 'słówka', 'słówek');
 const _beOn = () => document.getElementById('sBookEdit').classList.contains('active');
@@ -22000,7 +22095,7 @@ async function beSelDelete(btn) {
 // (które słowa występują po stronie polskiej, a które po obcej). Wynik > 0 — raczej odwrotnie, < 0 — dobrze, null — nie wiadomo.
 const _swV = {}, _swToks = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').split(/[^\p{L}'’]+/u).filter(x => x.length > 1);
 function _swVocab(lang) {
-  const key = lang + (typeof sfWydOn !== 'undefined' && sfWydOn ? '1' : '0');
+  const key = lang + Object.keys(BOOKS).length;
   if (_swV[key]) return _swV[key];
   const v = _swV[key] = { p: new Map(), f: new Map() }, add = (m, s) => _swToks(s).forEach(x => m.set(x, (m.get(x) || 0) + 1));
   Object.keys(BOOKS).forEach(id => {
@@ -24626,29 +24721,20 @@ function toggleSentences() {
   const btn = document.getElementById('btnToggleSentences');
   btn.textContent = sentencesVisible ? '💬 Ukryj zdania' : '💬 Zobacz zdania';
 
-  const rows = document.querySelectorAll('#wlBody tr');
-  rows.forEach(tr => {
-    const existing = tr.querySelector('.wl-sent-row');
-    if (sentencesVisible) {
-      if (existing) { existing.style.display = ''; return; }
-      const plCell = tr.querySelector('.td-pl');
-      if (!plCell) return;
-      // Czyste PL z atrybutu data-pl (textContent zawiera emoji prefix → klucz w DB by sie nie zgadzal)
-      const pl = plCell.dataset.pl || plCell.textContent.trim();
-      const s = sentenceFor(currentBookId, pl);
-      if (!s || (!s.sentence_pl && !s.sentence_target)) return;
-
-      const sentRow = document.createElement('tr');
-      sentRow.className = 'wl-sent-row';
-      const colSpan = tr.children.length;
-      sentRow.innerHTML = '<td colspan="' + colSpan + '" style="padding:2px 8px 8px;font-size:.75rem;color:var(--muted);line-height:1.4;border-bottom:1px solid var(--border)">' +
-        (s.sentence_pl ? '<div>🇵🇱 ' + esc(s.sentence_pl) + '</div>' : '') +
-        (s.sentence_target ? '<div style="color:var(--accent2)">' + sfLangTxt('🇬🇧', getBookLang().slice(0, 2)) + ' ' + esc(s.sentence_target) + '</div>' : '') +
-        '</td>';
-      tr.after(sentRow);
-    } else {
-      if (existing) existing.style.display = 'none';
-    }
+  document.querySelectorAll('#wlBody .wl-sent-row').forEach(tr => tr.remove());
+  if (!sentencesVisible) return;
+  _wlFlush();
+  const words = ((getUnitsWithCustom(currentBookId) || {})[currentUnitKey] || {}).words || [];
+  document.querySelectorAll('#wlBody tr').forEach(tr => {
+    const cb = tr.querySelector('.row-cb'), w = cb && words[+cb.dataset.idx], s = w && wordSentences(w, currentBookId);
+    if (!s || (!s.sentPl && !s.sentEn)) return;
+    const sentRow = document.createElement('tr');
+    sentRow.className = 'wl-sent-row';
+    sentRow.innerHTML = '<td colspan="' + tr.children.length + '" style="padding:2px 8px 8px;font-size:.75rem;color:var(--muted);line-height:1.4;border-bottom:1px solid var(--border)">' +
+      (s.sentPl ? '<div>🇵🇱 ' + esc(s.sentPl) + '</div>' : '') +
+      (s.sentEn ? '<div style="color:var(--accent2)">' + sfLangTxt('🇬🇧', getBookLang().slice(0, 2)) + ' ' + esc(s.sentEn) + '</div>' : '') +
+      '</td>';
+    tr.after(sentRow);
   });
 }
 
@@ -32683,8 +32769,8 @@ window._planPromoNote = _planPromoNote;
 // 📚 Lista podręczników do zaznaczania: szukanie, język, klasa / kategoria, grupy; przydzielone na górze.
 // o = { books, on: Set(id), onToggle?(id, zaznaczony) → Promise (zapis od razu; błąd cofa zaznaczenie) }. Bez onToggle zapis zbiera zaznaczone pola.
 function sfBookPicker(host, o) {
-  const cat = b => b.schoolType === 'primary' && b.grade ? 'k' + b.grade : ({ secondary: 's', courses: 'c', grammar: 'g' }[b.schoolType] || 'o');
-  const CAT = { k1: 'Klasa 1', k2: 'Klasa 2', k3: 'Klasa 3', k4: 'Klasa 4', k5: 'Klasa 5', k6: 'Klasa 6', k7: 'Klasa 7', k8: 'Klasa 8', s: 'Szkoły ponadpodstawowe', c: 'Kursy tematyczne', g: 'Gramatyka i dodatki', o: 'Pozostałe' };
+  const cat = b => b.schoolType === 'primary' && b.grade ? 'k' + b.grade : ({ secondary: 's', kurs: 'z', courses: 'c', grammar: 'g' }[b.schoolType] || 'o');
+  const CAT = { k1: 'Klasa 1', k2: 'Klasa 2', k3: 'Klasa 3', k4: 'Klasa 4', k5: 'Klasa 5', k6: 'Klasa 6', k7: 'Klasa 7', k8: 'Klasa 8', s: 'Szkoły ponadpodstawowe', z: 'Kurs od zera', c: 'Kursy tematyczne', g: 'Gramatyka i dodatki', o: 'Pozostałe' };
   const langs = Object.keys(SF_LANGS), lang = b => SF_LANGS[b.language] ? b.language : 'en';
   const books = o.books.filter(b => b && b.id && !b._isMyBook);
   const hasL = langs.filter(l => books.some(b => lang(b) === l)), hasC = Object.keys(CAT).filter(c => books.some(b => cat(b) === c));
@@ -32797,14 +32883,14 @@ async function openAccessDetail(userId, username, returnTo) {
       // ── ADMIN: wszystkie podręczniki (zapis zbiera zaznaczone pola) ──
       const box = document.createElement('div');
       listEl.appendChild(box);
-      sfBookPicker(box, { books: Object.values(BOOKS), on: new Set(userBooks) });
+      sfBookPicker(box, { books: sfAllBooks(), on: new Set(userBooks) });
     } else {
       // ── NAUCZYCIEL: podręczniki, do których sam ma dostęp (+ już przydzielone uczniowi) ──
-      const mine = (window.currentUserAccessibleBooks ? window.currentUserAccessibleBooks() : Object.values(BOOKS)).filter(b => !b.adminOnly);
+      const mine = (window.currentUserAccessibleBooks ? window.currentUserAccessibleBooks() : Object.values(BOOKS)).concat(sfAllBooks().filter(b => sfKursOff(b.id) && bookAllowedForMe(b))).filter(b => !b.adminOnly);
       const ids = new Set(mine.map(b => b.id));
       const box = document.createElement('div');
       listEl.appendChild(box);
-      sfBookPicker(box, { books: mine.concat(userBooks.filter(id => !ids.has(id)).map(id => BOOKS[id] || { id, name: id, icon: '❔' })), on: new Set(userBooks) });
+      sfBookPicker(box, { books: mine.concat(userBooks.filter(id => !ids.has(id)).map(id => sfBookMeta(id) || { id, name: id, icon: '❔' })), on: new Set(userBooks) });
     }
   } catch(e) {
     listEl.innerHTML = `<div style="color:var(--danger);font-size:.8rem;padding:16px;font-weight:600">❌ ${esc(e.message)}</div>`;
@@ -35855,7 +35941,7 @@ function sfOfflineGate() {
 
   // 📦 podręczniki wydawnictw — zwykle już są (data.js dołożył je według listy z poprzedniego wejścia)
   let _wydBootP = null;
-  try { if (sfWydNeed() && !sfWydOn) _wydBootP = sfWyd(true); } catch(e) { console.warn('[BOOT] wydawnictwa:', e.message); }
+  try { const need = sfPackMissing(); if (need.length) _wydBootP = sfBooksLoad(need, true); } catch(e) { console.warn('[BOOT] wydawnictwa:', e.message); }
   // ✏️ własne podręczniki ucznia (#109) — kopia z urządzenia od razu, baza równolegle z danymi admina
   let _mbBootP = null;
   try { if (!isGuest && typeof myBooksBoot === 'function') _mbBootP = myBooksBoot(); } catch(e) { console.warn('[BOOT] myBooks:', e.message); }
@@ -35864,9 +35950,9 @@ function sfOfflineGate() {
   try { if (_wydBootP) await Promise.race([_wydBootP, new Promise(r => setTimeout(r, 15000))]); } catch(e) {}   // bardzo słaby zasięg: słówka dojdą później ('sf-wyd')
   try { await DB.loadAdminData(); window._sfAdminOk = true; } catch(e) { console.warn('[BOOT] loadAdminData:', e.message); }
   window._sfAdminDone = true;
-  if (sfWydNeed() && !sfWydOn) {   // 📦 nie wczytały się: reszta działa, próbujemy jeszcze raz
-    setTimeout(() => { if (!sfWydOn) toast('🔌 Słówka do podręczników szkolnych jeszcze się nie wczytały. Pojawią się, gdy wróci internet.', 5000); }, 1500);
-    setTimeout(() => sfWyd(true), 20000);
+  if (sfPackMissing().length) {   // 📦 nie wczytały się: reszta działa, próbujemy jeszcze raz
+    setTimeout(() => { if (sfPackMissing().length) toast('🔌 Słówka z części Twoich podręczników jeszcze się nie wczytały. Pojawią się, gdy wróci internet.', 5000); }, 1500);
+    setTimeout(() => sfBooksLoad(sfPackMissing(), true), 20000);
   }
   try { sfl.apply(); } catch(e) {}   // 📌 listy ze słówek podręczników z bazy
   // 🛟 usunięcia słówek przez admina (z datą) — przesunięcia dla starego, niepodpisanego postępu
@@ -36117,7 +36203,7 @@ function sfOfflineGate() {
         // Wszystkie języki (EN/FR/DE/RU) używają tego samego flow przez sSchool
         selectSchoolType(schoolType);
         const grade = parseInt(segs[3], 10);
-        const noGrade = ['courses','grammar','other'].includes(schoolType);
+        const noGrade = _NO_GRADE_SCHOOL_TYPES.includes(schoolType);
         if (!isNaN(grade) && !noGrade && typeof selectGrade === 'function') {
           selectGrade(grade);
         }
@@ -36133,9 +36219,11 @@ function sfOfflineGate() {
         _mbReady.then(() => { if (BOOKS[bookId]) routeFromHash(); else showScreen('sLang'); });
         return;
       }
-      if (bookId && sfWydWait(bookId, routeFromHash)) return;   // 📦 podręcznik wydawnictwa — najpierw słówka
-      if (!bookId || !BOOKS[bookId]) { showScreen(bookId && /^my_/.test(bookId) ? 'sLang' : 'sBooks'); return; }
-      const lock = bookLockReason(BOOKS[bookId]);
+      const kurs = bookId && sfKursOff(bookId) ? sfKursInfo(bookId) : null;   // 🚀 niewczytany kurs: najpierw dostęp, potem słówka
+      if (bookId && !(kurs && bookLockReason(kurs)) && sfWydWait(bookId, routeFromHash)) return;   // 📦 podręcznik wydawnictwa — najpierw słówka
+      const bk = kurs || BOOKS[bookId];
+      if (!bookId || !bk) { showScreen(bookId && /^my_/.test(bookId) ? 'sLang' : 'sBooks'); return; }
+      const lock = bookLockReason(bk);
       if (lock) {
         // gość: ustawienia dostępu wczytują się po starcie — sprawdź jeszcze raz, gdy będą
         if (isGuest && !window._sfAccessAsked && DB.loadBookAccessOverrides) {
@@ -36145,7 +36233,7 @@ function sfOfflineGate() {
         }
         history.replaceState(null, '', location.pathname + location.search);
         showScreen(isCurrentUserAdmin() || isCurrentUserTeacher() ? 'sBooks' : 'sLang');
-        if (lock === 'premium') openBookPremiumModal(BOOKS[bookId]);
+        if (lock === 'premium') openBookPremiumModal(bk);
         else toast(lock === 'login' ? '🔑 Zaloguj się, żeby otworzyć ten podręcznik. Bez logowania możesz uczyć się z Klas 1–8.'
           : '📚 Ten podręcznik przydziela nauczyciel — poproś o dostęp.', 5000);
         return;
@@ -41747,9 +41835,9 @@ function sfOfflineGate() {
     }
     const prev = new Set(Array.from(listEl.querySelectorAll('input[type="checkbox"]:checked')).map(c => c.value));
     const n = _bulkBooks.ids.length;
-    const myBooks = (typeof currentUserAccessibleBooks === 'function')
+    const myBooks = ((typeof currentUserAccessibleBooks === 'function')
       ? currentUserAccessibleBooks()
-      : Object.values(BOOKS);
+      : Object.values(BOOKS)).concat(sfAllBooks().filter(b => sfKursOff(b.id) && bookAllowedForMe(b)));   // 🚀 niewczytane kursy
     // Przydziały spoza listy (np. podręcznik, którego już nie ma) też pokazujemy —
     // inaczej „Zastąp całą listę” usuwałby je bez wiedzy admina.
     const known = new Set(myBooks.map(b => b.id));
@@ -42846,7 +42934,7 @@ function sfOfflineGate() {
       if (typeof toast==='function') toast('Dostępne tylko dla admina/nauczyciela.', 2400);
       return;
     }
-    const book = (typeof BOOKS !== 'undefined' && BOOKS[bookId]) ? BOOKS[bookId] : null;
+    const book = sfBookMeta(bookId) || null;
     if (!book) { if (typeof toast==='function') toast('Nie znaleziono podręcznika.', 2400); return; }
     _assignAccessState.bookId = bookId;
     _assignAccessState.mode = 'class';
@@ -44824,7 +44912,7 @@ function sfOfflineGate() {
       const box = document.createElement('div');
       listEl.appendChild(box);
       sfBookPicker(box, {
-        books: Object.values(BOOKS).filter(b => b && (assigned.has(b.id) || (!b.adminOnly && !b._isPrivate))), on: assigned,
+        books: sfAllBooks().filter(b => b && (assigned.has(b.id) || (!b.adminOnly && !b._isPrivate))), on: assigned,
         onToggle: (id, on) => on ? DB.parentAssignBookToChild(childId, id) : DB.parentUnassignBookFromChild(childId, id)
       });
     } catch(e) {

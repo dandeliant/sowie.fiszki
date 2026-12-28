@@ -5,7 +5,7 @@
 //  Słówko wstawione w środek rozdziału, usunięte albo przestawione przesuwa numery — postęp
 //  „trafia” do innego słowa (tak było 29.10 w Stay Brainy 4 i 8.11 w Destination C1&C2).
 //
-//  Uruchom PRZED commitem zmian w data.js:
+//  Uruchom PRZED commitem zmian w data.js, data-wyd.js i kurs/*.js:
 //      node sprawdz-kolejnosc-slowek.js            — porównanie z ostatnim commitem (HEAD)
 //      node sprawdz-kolejnosc-slowek.js --od <rev>  — z dowolną wersją (np. origin/main)
 //      node sprawdz-kolejnosc-slowek.js --dopisz    — dopisz wykryte przesunięcia do SF_SHIFTS w app.html
@@ -25,8 +25,10 @@ const WRITE = args.includes('--dopisz');
 const run = src => { const c = {}; vm.createContext(c); vm.runInContext(src + ';this.B=BOOKS;', c); return c.B; };
 const show = f => execSync('git show ' + FROM + ':' + f, { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
 let oldWyd = ''; try { oldWyd = show('data-wyd.js'); } catch (e) {}   // do v1.344 wszystko było w data.js
-const OLD = run(show('data.js') + '\n' + oldWyd);
-const NEW = run(fs.readFileSync(path.join(DIR, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(DIR, 'data-wyd.js'), 'utf8'));
+const KURS = fs.readdirSync(path.join(DIR, 'kurs')).filter(f => /\.js$/.test(f)).map(f => 'kurs/' + f);   // 🚀 kurs od zera
+const oldKurs = show('data.js').includes('function sfKursAdd') ? KURS.map(f => { try { return show(f); } catch (e) { return ''; } }).join('\n') : '';
+const OLD = run(show('data.js') + '\n' + oldWyd + '\n' + oldKurs);
+const NEW = run(fs.readFileSync(path.join(DIR, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(DIR, 'data-wyd.js'), 'utf8') + '\n' + KURS.map(f => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n'));
 const norm = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 // Dopasowanie stary → nowy numer: LCS na parach [PL, EN], potem po EN + zdaniu, EN + PL, PL, EN

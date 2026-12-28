@@ -115,6 +115,7 @@
     Object.keys(BOOKS).forEach(function (id) {
       var b = BOOKS[id]; if (!b || !b.units || (b.language || 'en') !== lang) return;
       if (opts.skip && opts.skip(b, id)) return;
+      if (b.schoolType === 'kurs') return;   // 🚀 kurs od zera: słówka z innych podręczników jeszcze raz (wczytany tylko u części osób)
       Object.keys(b.units).forEach(function (uk) {
         if (uk === 'all') return;
         var u = b.units[uk];

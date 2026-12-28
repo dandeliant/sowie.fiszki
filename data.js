@@ -1843,7 +1843,7 @@ const BOOKS = {
           ['dużo', 'much', 'Nie mam dziś dużo pracy domowej.', "I don't have much homework today."],
           ['jako, gdy, ponieważ', 'as', 'Moja mama pracuje jako pielęgniarka w szpitalu.', 'My mum works as a nurse at the hospital.'],
           ['znaczyć, średni, skąpy', 'mean', 'Co znaczy to angielskie słowo?', 'What does this English word mean?'],
-          ['ja', 'i', 'Moja siostra lubi herbatę, ale ja wolę gorącą czekoladę.', 'My sister likes tea, but I prefer hot chocolate.'],
+          ['ja', 'I', 'Moja siostra lubi herbatę, ale ja wolę gorącą czekoladę.', 'My sister likes tea, but I prefer hot chocolate.'],
           ['przed', 'before', 'Zawsze myj ręce przed jedzeniem.', 'Always wash your hands before you eat.'],
           ['jego', 'his', 'To jego rower.', 'This is his bike.'],
           ['ruszać, ruch', 'move', 'Nie ruszaj się, masz pszczołę na ręce!', "Don't move, there's a bee on your arm!"],
@@ -6327,6 +6327,13 @@ function getBookUnitsWithAll(bookId) {
 }
 
 // ─── 💬 KURSY „… NA CO DZIEŃ” — zdanie przykładowe = kwestia rozmówcy ───
+function _sfPhrSent(a, n) {   // używają jej też 🚀 kursy od zera (rozdziały z phrases)
+  a.forEach(function (w, i) {
+    if (w.length > 2) return;
+    var g = i - i % n, p = i % n ? a[g] : a[g + 1];
+    if (p) w.push(p[0], p[1]);
+  });
+}
 // Treść 4 kursów (everydayEn / Fr / De / Ru) jest zapisana raz: rozdział = [nazwa, ikona, kolor, karty], karta = [pl, en, fr, de, ru].
 // Rozdział takiego kursu (phrases: n) to grupy po n kart: pytanie (kwestia) + przykładowe odpowiedzi.
 // Zdanie przykładowe karty = kwestia rozmówcy (odpowiedź → pytanie, pytanie → 1. odpowiedź) — dopisywane niżej.
@@ -11032,14 +11039,7 @@ A volte negativo, per esempio quando inquinano l'ambiente.`;
   Object.keys(BOOKS).forEach(function (id) {
     var b = BOOKS[id], n = b && b.phrases;
     if (!n) return;
-    Object.keys(b.units).forEach(function (k) {
-      var a = b.units[k].words;
-      a.forEach(function (w, i) {
-        if (w.length > 2) return;
-        var g = i - i % n, p = i % n ? a[g] : a[g + 1];
-        if (p) w.push(p[0], p[1]);
-      });
-    });
+    Object.keys(b.units).forEach(function (k) { _sfPhrSent(b.units[k].words, n); });
   });
 })();
 // ─── KONIEC: KURSY „… NA CO DZIEŃ” ───
@@ -19376,6 +19376,7 @@ function sfGroupBooks(sel) {
 //   defaultAccess: true  — każdy, także bez logowania (Klasa 1–8)
 //   access: 'login'      — Free po zalogowaniu
 //   courses / grammar / other bez flagi — zalogowani z Premium (bez Premium kafelek z kłódką)
+//   schoolType 'kurs'    — 🚀 kurs od zera: A1 Free po zalogowaniu (access: 'login'), od A2 Premium
 //   access: 'school'     — słówka do podręczników wydawnictw: nauczyciel z Premium wszystkie, uczeń i opiekun po przydzieleniu
 //   adminOnly / prywatny i reszta (np. podręczniki nauczycieli) — tylko po przydzieleniu
 function bookDefaultAccess(b) {
@@ -19384,7 +19385,7 @@ function bookDefaultAccess(b) {
   if (b.access === 'school') { r.teacher = true; r.tier = 'premium'; return r; }
   if (b.defaultAccess === true) r.guest = r.student = r.teacher = r.parent = true;
   else if (b.access === 'login') r.student = r.teacher = r.parent = true;
-  else if (b.schoolType === 'courses' || b.schoolType === 'grammar' || b.schoolType === 'other') { r.student = r.teacher = r.parent = true; r.tier = 'premium'; }
+  else if (b.schoolType === 'courses' || b.schoolType === 'grammar' || b.schoolType === 'other' || b.schoolType === 'kurs') { r.student = r.teacher = r.parent = true; r.tier = 'premium'; }
   return r;
 }
 
@@ -19403,14 +19404,114 @@ var SF_WYD = [
   'together7', 'joinbugsteam1', 'brainy5', 'stayBrainy4', 'newpasswordb1plus', 'newpasswordb2', 'repetytoriumExpress', 'repetytoriumPearson', 'repetytoriumSP7',
   'repetytoriumSP8', 'destinationC1C2'
 ];
+// ─── 🚀 KURS OD ZERA (28.12.2026, SW v1.347) ───
+// Duży kurs każdego języka złożony ze słówek wszystkich podręczników: osobny „podręcznik” na każdy poziom, słówka w osobnym
+// pliku kurs/<język>-<poziom>.js. Tu tylko lista: [liczba rozdziałów, liczba słówek] — wpisuje ją „node sprawdz-kursy.js --zapisz”.
+// Pobieranie jak przy wydawnictwach (niżej): kurs zaczęty albo z adresu (?book=) — od razu za data.js; pozostałe dopiero po otwarciu.
+var SF_KURS = {
+  kursEnA1: [78, 1770],
+  kursEnA2: [108, 2850],
+  kursEnB1: [141, 4095],
+  kursEnB2: [108, 3358],
+  kursEnC1: [111, 3613],
+  kursFrA1: [55, 1320],
+  kursFrA2: [47, 1315],
+  kursFrB1: [37, 1076],
+  kursFrB2: [24, 687],
+  kursDeA1: [55, 1320],
+  kursDeA2: [47, 1316],
+  kursDeB1: [37, 1076],
+  kursDeB2: [24, 687],
+  kursRuA1: [55, 1314],
+  kursRuA2: [47, 1316],
+  kursRuB1: [37, 1075],
+  kursRuB2: [24, 687],
+  kursEsA1: [55, 1314],
+  kursEsA2: [47, 1284],
+  kursEsB1: [37, 1060],
+  kursEsB2: [24, 687],
+  kursItA1: [55, 1314],
+  kursItA2: [47, 1284],
+  kursItB1: [37, 1059],
+  kursItB2: [24, 687]
+};
+var SF_KURS_LV = {   // poziom: [nazwa, ikona, kolor, opis; {po} = po angielsku…]
+  A1: ['od zera', '🥚', '#06d6a0', 'Zaczynasz od pierwszego słówka? Świetnie trafiasz! 🌱\nPowitania, liczby, rodzina, dom i jedzenie. Po tym poziomie przedstawisz się {po}, zrobisz proste zakupy i zapytasz o drogę.'],
+  A2: ['podstawy', '🐣', '#fdcb6e', 'Pierwsze rozmowy bez stresu! 💬\nZakupy, podróże, zdrowie, szkoła i codzienne sprawy. Opowiesz {po}, co lubisz, co robisz i co się wydarzyło.'],
+  B1: ['poziom średni', '🐥', '#74b9ff', 'Mówisz i rozumiesz coraz więcej! 🚀\nPraca, media, uczucia i opinie. Poradzisz sobie {po} w podróży i porozmawiasz o tym, co Cię interesuje.'],
+  B2: ['poziom wyższy średni', '🦅', '#a29bfe', 'Swobodna rozmowa i trudniejsze teksty! 📰\nSpołeczeństwo, nauka, kultura i dokładniejsze słowa. Zrozumiesz artykuły i filmy i wyrazisz {po} swoje zdanie.'],
+  C1: ['poziom zaawansowany', '🦉', '#e17055', 'Język na poziomie mistrza! 🏆\nRzadsze słowa, idiomy i precyzyjne wyrażenia. Dla osób, które chcą mówić i pisać {po} naprawdę swobodnie.']
+};
+var SF_KURS_MOD = {   // działy — nagłówki na ekranie kursu (unit.mod)
+  start: ['Pierwsze kroki i liczby', '🌱', '#06d6a0'], czas: ['Czas, liczby i ilości', '⏰', '#06d6a0'], ludzie: ['Ludzie, uczucia i zdrowie', '👪', '#ff7675'], dom: ['Dom, jedzenie i ubrania', '🏠', '#fdcb6e'],
+  szkola: ['Szkoła, praca i technika', '🎒', '#74b9ff'], codz: ['Czynności i opisy', '🏃', '#a29bfe'], wolny: ['Czas wolny, sport i kultura', '⚽', '#fd79a8'],
+  miasto: ['Miasto, zakupy i podróże', '🏙️', '#55efc4'], przyr: ['Przyroda i zwierzęta', '🌳', '#00b894'], rozm: ['Rozmowa', '💬', '#0984e3'],
+  spol: ['Społeczeństwo i pojęcia', '🧠', '#e17055'], gram: ['Gramatyka i zwroty', '🧩', '#6c5ce7']
+};
+var _sfKursUrl = '/kurs/', _sfKursP = {}, _sfKursBad = {}, _sfKursI = {};
+function sfKursOff(id) { return SF_KURS.hasOwnProperty(id) && !Object.prototype.propertyIsEnumerable.call(BOOKS, id); }   // kurs, którego słówek jeszcze nie ma
+function sfKursFile(id) { return id.slice(4, 6).toLowerCase() + '-' + id.slice(6).toLowerCase() + '.js'; }   // kursEnA1 → en-a1.js
+function sfKursInfo(id) {   // opis kursu bez słówek (units: {}) — kafelki i sprawdzanie dostępu, zanim ktoś go otworzy
+  if (_sfKursI[id]) return _sfKursI[id];
+  var l = id.slice(4, 6).toLowerCase(), p = id.slice(6), L = SF_LANGS[l], v = SF_KURS_LV[p], n = SF_KURS[id], pl = function (x) { return x % 10 >= 2 && x % 10 <= 4 && (x % 100 < 12 || x % 100 > 14); };
+  var b = { id: id, language: l, lang: L[3], schoolType: 'kurs', level: p, name: L[0] + ' ' + p + ' — ' + v[0], shortName: L[0] + ' ' + p, icon: v[1], color: v[2],
+    description: v[3].replace('{po}', 'po ' + L[2] + 'u'), info: n[0] + (pl(n[0]) ? ' rozdziały' : ' rozdziałów') + ' · ' + n[1] + (pl(n[1]) ? ' słówka i zdania' : ' słówek i zdań'), units: {} };
+  if (p === 'A1') b.access = 'login';
+  return _sfKursI[id] = b;
+}
+function sfBookMeta(id) { return sfKursOff(id) ? sfKursInfo(id) : BOOKS[id]; }   // podręcznik albo opis niewczytanego kursu
+function sfAllBooks() { return Object.values(BOOKS).concat(Object.keys(SF_KURS).filter(sfKursOff).map(sfKursInfo)); }   // podręczniki i niewczytane kursy (units: {})
+function sfKursAdd(id, t) {   // woła ją plik kursu; format wierszy opisany na początku pliku
+  var b = {}, i = sfKursInfo(id), u = null, n = 0, k; for (k in i) b[k] = i[k];
+  b.units = {};
+  t.split(/\r?\n/).forEach(function (x) {
+    if (!x) return;
+    var p = x.split('|');
+    if (x.charAt(0) === '#') {
+      var m = p[2].split('*'); u = b.units['unit' + (++n)] = { name: p[0].slice(1), icon: p[1], color: SF_KURS_MOD[m[0]][2], mod: m[0], words: [] };
+      if (m[1]) { u.phrases = +m[1]; b._phr = b._phr || new Set(); }
+      return;
+    }
+    var w = [p[0], p[1]]; if (p[4]) w.push(p[4]); if (p[2]) w.push(p[2], p[3]);
+    u.words.push(w); if (u.phrases) b._phr.add(p[1]);
+  });
+  for (k in b.units) if (b.units[k].phrases) _sfPhrSent(b.units[k].words, b.units[k].phrases);
+  delete BOOKS[id]; BOOKS[id] = b;
+  if (typeof document !== 'undefined' && typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('sf-wyd', { detail: { ids: [id] } }));
+}
+function sfKurs(id, now) {   // → Promise<true, gdy słówka kursu są już w BOOKS>
+  if (!sfKursOff(id)) return Promise.resolve(true);
+  if (typeof document === 'undefined' || (!now && Date.now() - (_sfKursBad[id] || 0) < 20000)) return Promise.resolve(false);
+  if (!_sfKursP[id]) _sfKursP[id] = new Promise(function (ok) {
+    var s = document.createElement('script'); if (now) s.fetchPriority = 'high'; s.src = _sfKursUrl + sfKursFile(id);   // wysoki priorytet: ktoś na te słówka czeka
+    s.onload = function () { _sfKursP[id] = null; ok(!sfKursOff(id)); };
+    s.onerror = function () { s.remove(); _sfKursP[id] = null; _sfKursBad[id] = Date.now(); ok(false); };
+    document.head.appendChild(s);
+  });
+  return _sfKursP[id];
+}
+function sfKursWant() {   // kursy zaczęte przez tę osobę (lista z app.html) i kurs z adresu ?book=
+  var r = [], q = '', a = null, u = '';
+  try {
+    q = new URLSearchParams(location.search).get('book') || ''; a = JSON.parse(localStorage.getItem('fiszki_book_access') || 'null');
+    u = sessionStorage.getItem('fiszki_user') || localStorage.getItem('fiszki_user_persist') || '';
+  } catch (e) {}
+  if (a && u && a.u === u && Array.isArray(a.k)) r = a.k.slice();
+  if (q && r.indexOf(q) < 0) r.push(q);
+  return r.filter(function (id) { return SF_KURS.hasOwnProperty(id) && sfKursOff(id); });
+}
+Object.keys(SF_KURS).forEach(function (id) {
+  Object.defineProperty(BOOKS, id, { configurable: true, enumerable: false, get: function () { sfKurs(id); return undefined; }, set: function () {} });
+});
+
 var sfWydOn = false;   // true ustawia data-wyd.js
 var _sfWydUrl = '/data-wyd.js', _sfWydP = null, _sfWydBad = 0;
-function sfWydOff(id) { return !sfWydOn && SF_WYD.indexOf(id) >= 0; }   // podręcznik wydawnictwa jeszcze nie wczytany
+function sfWydOff(id) { return (!sfWydOn && SF_WYD.indexOf(id) >= 0) || sfKursOff(id); }   // słówek tego podręcznika jeszcze nie ma (wydawnictwa, 🚀 kursy)
 function sfWyd(now) {   // → Promise<true, gdy słówka są już w BOOKS>; po nieudanej próbie kolejna najwcześniej za 20 s (chyba że now)
   if (sfWydOn) return Promise.resolve(true);
   if (typeof document === 'undefined' || (!now && Date.now() - _sfWydBad < 20000)) return Promise.resolve(false);
   if (!_sfWydP) _sfWydP = new Promise(function (ok) {
-    var s = document.createElement('script'); s.src = _sfWydUrl;
+    var s = document.createElement('script'); if (now) s.fetchPriority = 'high'; s.src = _sfWydUrl;
     s.onload = function () { ok(sfWydOn); };
     s.onerror = function () { s.remove(); _sfWydP = null; _sfWydBad = Date.now(); ok(false); };
     document.head.appendChild(s);
@@ -19426,6 +19527,16 @@ function sfWydWant() {
     return (a.all === true && u !== '__guest__') || (Array.isArray(a.ids) && a.ids.some(function (id) { return SF_WYD.indexOf(id) >= 0; }));
   } catch (e) { return false; }
 }
+function sfBooksLoad(ids, now) {   // słówka tych podręczników (wydawnictwa, kursy) → Promise<true, gdy wszystkie już są>
+  var p = ids.filter(sfKursOff).map(function (id) { return sfKurs(id, now); });
+  if (!sfWydOn && ids.some(function (id) { return SF_WYD.indexOf(id) >= 0; })) p.push(sfWyd(now));
+  return Promise.all(p).then(function (r) { return r.every(Boolean); });
+}
+function sfBooksWant() {   // strona, która wczytuje data.js skryptem: potem „await sfBooksWant()”
+  var p = sfKursWant().map(function (id) { return sfKurs(id); });
+  if (sfWydWant()) p.push(sfWyd());
+  return Promise.all(p);
+}
 SF_WYD.forEach(function (id) {
   Object.defineProperty(BOOKS, id, { configurable: true, enumerable: false, get: function () { sfWyd(); return undefined; }, set: function () {} });
 });
@@ -19433,5 +19544,8 @@ SF_WYD.forEach(function (id) {
   var cs = typeof document !== 'undefined' && document.currentScript;
   if (!cs || !cs.src) return;
   _sfWydUrl = cs.src.replace(/data\.js(?=[?#]|$)[\s\S]*$/, 'data-wyd.js');
-  if (!cs.async && !cs.defer && document.readyState === 'loading' && sfWydWant()) document.write('<script src="' + _sfWydUrl + '"></scr' + 'ipt>');
+  _sfKursUrl = cs.src.replace(/data\.js(?=[?#]|$)[\s\S]*$/, 'kurs/');
+  if (cs.async || cs.defer || document.readyState !== 'loading') return;
+  if (sfWydWant()) document.write('<script src="' + _sfWydUrl + '"></scr' + 'ipt>');
+  sfKursWant().forEach(function (id) { document.write('<script src="' + _sfKursUrl + sfKursFile(id) + '"></scr' + 'ipt>'); });
 })();

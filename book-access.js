@@ -72,6 +72,9 @@
     } catch (e) {}
   }
 
+  // 🚀 kursy od zera (data.js, SF_KURS), które ta osoba może otworzyć, ale ich słówek jeszcze nie ma — dopisywane do list wyboru niżej
+  window.sfKursMore = typeof SF_KURS === 'undefined' || !mine || login === '__guest__' ? [] : Object.keys(SF_KURS).filter(function (id) { return sfKursOff(id) && (acc.all === true || (Array.isArray(acc.ids) && acc.ids.indexOf(id) >= 0)); });
+
   // ── 2. tylko podręczniki tej osoby ──
   if (mine && acc.all === true && login !== '__guest__') return;   // admin — wszystko
   var ids = {};
@@ -89,7 +92,7 @@
     delete BOOKS[id];
   });
   // 📦 podręczniki wydawnictw spoza listy: zwykły brak, bez dociągania data-wyd.js w tle (to robi tylko app.html)
-  if (typeof sfWydOff === 'function') SF_WYD.forEach(function (id) { if (sfWydOff(id)) delete BOOKS[id]; });
+  if (typeof sfWydOff === 'function') SF_WYD.concat(typeof SF_KURS === 'undefined' ? [] : Object.keys(SF_KURS)).forEach(function (id) { if (sfWydOff(id)) delete BOOKS[id]; });
 })();
 
 (function () {
@@ -114,12 +117,36 @@
     var gRun = function () {
       gDue = false;
       var all = document.querySelectorAll('select');
-      for (var i = 0; i < all.length; i++) { try { sfGroupBooks(all[i]); var b = BOOKS[gVal.call(all[i])]; if (b) sfLangUi(document, b.language || 'en'); } catch (e) {} }
+      for (var i = 0; i < all.length; i++) { if (window.sfKursMore && sfKursMore.indexOf(gVal.call(all[i])) >= 0) continue; try { sfGroupBooks(all[i]); var b = BOOKS[gVal.call(all[i])]; if (b) sfLangUi(document, b.language || 'en'); } catch (e) {} }
     };
     var gLater = function () { if (!gDue) { gDue = true; setTimeout(gRun, 0); } };
     new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (ms[i].target && ms[i].target.nodeName === 'SELECT') { gLater(); return; } }).observe(document, { childList: true, subtree: true });
     document.addEventListener('change', gLater, true);
     document.addEventListener('DOMContentLoaded', gLater);
+  }
+
+  // ── 🚀 kursy od zera w polu podręcznika: ich słówka są w osobnych plikach, więc wybór otwiera stronę z ?book= (data.js wczyta wtedy ten kurs) ──
+  if (window.sfKursMore && sfKursMore.length && page !== 'words') {
+    var kDue = false, kVal = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').get;
+    var kRun = function () {
+      kDue = false;
+      [].forEach.call(document.querySelectorAll('select'), function (s) {
+        if (s.querySelector('[data-kurs]')) return;
+        var n = 0; for (var i = 0; i < s.options.length && n < 5; i++) { var v = s.options[i].value; if (v && v !== 'all' && sfKursMore.indexOf(v) < 0 && BOOKS[v]) n++; }
+        if (n < 5) return;
+        var g = document.createElement('optgroup'); g.label = '🚀 Kursy od zera'; g.setAttribute('data-kurs', '1');
+        sfKursMore.forEach(function (id) { var b = sfKursInfo(id), o = document.createElement('option'); o.value = id; o.textContent = b.icon + ' ' + b.name; g.appendChild(o); });
+        var cur = s.selectedIndex; s.appendChild(g); if (cur >= 0) s.selectedIndex = cur;
+      });
+    };
+    var kLater = function () { if (!kDue) { kDue = true; setTimeout(kRun, 60); } };   // po ułożeniu listy w grupy językowe
+    new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (ms[i].target && ms[i].target.nodeName === 'SELECT') { kLater(); return; } }).observe(document, { childList: true, subtree: true });
+    document.addEventListener('DOMContentLoaded', kLater);
+    document.addEventListener('change', function (e) {
+      var s = e.target, id = s && s.nodeName === 'SELECT' ? kVal.call(s) : ''; if (!id || sfKursMore.indexOf(id) < 0) return;
+      e.stopImmediatePropagation();
+      var u = new URL(location.href); u.searchParams.set('book', id); u.searchParams.delete('unit'); location.href = u.href;
+    }, true);
   }
 
   window.sfApplyLists = function () {};

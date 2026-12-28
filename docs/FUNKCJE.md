@@ -696,3 +696,21 @@ Lista `TOOLS` w `gen-seo.mjs` (14 stron: generator mówienia, Past Simple, stopn
 - **Postęp uczniów zostaje:** `sfAlignStates` poznaje podpis stanu po zamianie stron.
 - **📋 Wklej listę:** kolejność stron ustawia się sama; po ręcznym kliknięciu pola wyboru jest tylko ostrzeżenie.
 - Test: `sw-t.js` (`pre=sw-pre.js`, `case=admin|student`).
+
+## 🚀 Kurs od zera (`kurs/`, SW v1.347)
+
+Duży kurs każdego języka dla osób zaczynających od zera, złożony ze słówek **wszystkich podręczników** tego języka (data.js i data-wyd.js, bez powtórek), ułożonych tematycznie i według trudności. Każdy poziom to osobny „podręcznik” (`schoolType: 'kurs'`), kafelek „🚀 Kurs od zera” jest pierwszy na ekranie poziomów języka.
+
+| Język | Poziomy | Rozdziały | Karty |
+|---|---|---|---|
+| angielski | A1, A2, B1, B2, C1 | 546 | ok. 15 700 |
+| francuski, niemiecki, rosyjski, hiszpański, włoski | A1, A2, B1, B2 | po 163 | po ok. 4 400 |
+
+- **Dostęp (decyzja właściciela z 28.12.2026):** A1 — każdy zalogowany (`access: 'login'`), wyższe poziomy — Premium. Gość widzi prośbę o zalogowanie.
+- **Pliki:** `kurs/<język>-<poziom>.js`, format wiersza na początku pliku. Lista i liczby: `SF_KURS` w data.js (wpisuje je `node sprawdz-kursy.js --zapisz`), opisy poziomów `SF_KURS_LV`, działy `SF_KURS_MOD`. Nowe słówka tylko na końcu rozdziału, nowe rozdziały tylko na końcu pliku (postęp jest pod numerem). Po zmianie: `node sprawdz-kursy.js --zapisz` i `node sprawdz-kolejnosc-slowek.js`.
+- **Wczytywanie:** słówka kursu dochodzą dopiero po otwarciu (`sfKurs(id)`), a kurs już zaczęty — od razu (`sfKursNeed()`). Niewczytany kurs nie jest widoczny w `Object.keys(BOOKS)`; opis bez słówek daje `sfBookMeta(id)`, a wszystkie podręczniki razem z kursami — `sfAllBooks()`. Miejsce, które bierze id podręcznika z bazy albo z adresu → `await sfWydFor([id])` / `sfWydWait(id, ponów)` (działa też dla kursów). Strony poza aplikacją: `book-access.js` dodaje w polu wyboru dział „🚀 Kursy od zera”, a wybór kursu przeładowuje stronę z `?book=`.
+- **Ekran kursu:** kafelek „Zacznij tutaj / Ucz się dalej”, rozdziały w zwijanych działach (`kursGrid`, stan w `fiszki_kurs_mod`). Rozmówki w kursie (`rozm*4`) mają zasady kursów „… na co dzień” (`_phrBook` sprawdza kartę przez `b._phr`).
+- **Skąd treść:** około 1 375 słówek w każdym z 5 języków poza angielskim dopisano na podstawie angielskich, a druga, niezależna korekta poprawiła 209 kart. Tych tłumaczeń nie czytał native speaker.
+- **Długie listy słówek** (np. „Wszystkie” w kursie C1 — 3 613) rysują się partiami po 300 (`WL_FIRST`, `_wlAdd`). Przy okazji naprawione: „Ukryj zdania” na liście słówek naprawdę je ukrywa.
+- **Test na start** proponuje dorosłym także poziom kursu. Słownik pomija kursy (te same słówka ma z podręczników).
+- Testy: `kurs-t.js` (`part=1…4`), `kursg-t.js` (gry na osobnych stronach).

@@ -37,7 +37,7 @@
     refreshing = true;
     if (hard) {
       // jak Ctrl+Shift+R: świeże pliki z serwera, z pominięciem pamięci przeglądarki
-      const urls = CORE.concat([location.pathname], window.sfWydOn === true ? ['data-wyd.js'] : []);   // 📦 słówka wydawnictw — kto ich używa
+      const urls = CORE.concat([location.pathname], window.sfWydOn === true ? ['data-wyd.js'] : [], window.SF_KURS && window.sfKursOff ? Object.keys(SF_KURS).filter(id => !sfKursOff(id)).map(id => 'kurs/' + sfKursFile(id)) : []);   // 📦 słówka wydawnictw — kto ich używa
       try {
         await Promise.race([
           Promise.all(urls.map(u => fetch(u, { cache: 'reload', credentials: 'same-origin' }).catch(() => null))),

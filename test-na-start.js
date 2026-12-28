@@ -186,6 +186,9 @@
   function kl(l, k) { return { id: 'klasa' + k + SUF[l], name: 'Klasa ' + k, sub: ROMAN.kl[k], icon: '🎒' }; }
   function st(l, k) { return { id: 'start' + SUF[l].concat(l === 'en' ? 'En' : '') + k, name: LNAME[l] + ' od podstaw — część ' + k, sub: ROMAN.st[k], icon: ['', '🌱', '🌿', '🌳', '🏔️'][k] }; }
   function course(id, name, sub, icon) { return { id: id, name: name, sub: sub, icon: icon, premium: true }; }
+  // 🚀 kurs od zera (kurs/*.js): A1 za darmo po zalogowaniu, dalej Premium; C1 tylko angielski
+  var KN = { A1: ['od zera', 'powitania, liczby, rodzina, dom i proste rozmowy, krok po kroku', '🥚'], A2: ['podstawy', 'codzienne sprawy, zakupy, podróże i czas przeszły', '🐣'], B1: ['poziom średni', 'praca, zdrowie, media i dłuższe rozmowy', '🐥'], B2: ['poziom wyższy średni', 'dokładniejsze słowa na trudniejsze tematy', '🦅'], C1: ['poziom zaawansowany', 'rzadsze słowa, idiomy i precyzyjne wyrażenia', '🦉'] };
+  function kurs(l, p) { return { id: 'kurs' + (SUF[l] || 'En') + p, name: LNAME[l] + ' ' + p + ' — ' + KN[p][0], sub: KN[p][1], icon: KN[p][2], premium: p !== 'A1', login: true }; }
   function daily(l) { return SUF[l] || l === 'en' ? course('everyday' + (SUF[l] || 'En'), LNAME[l] + ' na co dzień', 'codzienne pytania i odpowiedzi, od łatwych do trudnych', '🗨️') : null; }
 
   /** L (poziom), l, adult → { main, alt, altWhy, cefr } */
@@ -206,16 +209,14 @@
     }
     r.cefr = L < 1.3 ? 'początek' : L < 2.5 ? 'A1' : L < 4.5 ? 'A1+' : L < 6.5 ? 'A2' : L < 8.3 ? 'A2+ / B1' : L < 9.2 ? 'B1' : L < 9.8 ? 'B1+' : 'B2';
     if (l === 'en' && L >= 9.2) {
-      r.top = true; r.main = course('wordFormation', 'Słowotwórstwo', 'rodziny wyrazów: z jednego słowa zrobisz cztery', '🧱');
+      r.top = true; r.main = kurs(l, L < 9.8 ? 'B2' : 'C1');
       r.alt = course('businessEnglish', 'Business English', 'spotkania, e-maile i negocjacje', '💼'); r.altWhy = 'Jeśli angielski jest Ci potrzebny w pracy.'; r.free = st(l, 4); return r;
     }
     if (l === 'en' && L >= 8.3) {
-      r.top = true; r.main = daily(l); r.alt = course('phrasalVerbs', 'Phrasal Verbs', 'czasowniki frazowe z filmów i zwykłych rozmów', '🧩'); r.altWhy = 'Krótki kurs, 30 najczęstszych czasowników.'; r.free = st(l, 4); return r;
+      r.top = true; r.main = kurs(l, 'B1'); r.alt = course('phrasalVerbs', 'Phrasal Verbs', 'czasowniki frazowe z filmów i zwykłych rozmów', '🧩'); r.altWhy = 'Krótki kurs, 30 najczęstszych czasowników.'; r.free = st(l, 4); return r;
     }
     var s = (L + 0.5) / 2; k = clamp(Math.round(s), 1, 4); d = s - k; r.main = st(l, k);
-    if (k === 4 && d > 0.15 && hasDaily) { r.alt = daily(l); r.altWhy = 'Jeśli wolisz ćwiczyć całe rozmowy.'; }
-    else if (k === 1 || (d > 0 && k < 4)) { r.alt = st(l, k + 1); r.altWhy = 'Jeśli część ' + k + ' okaże się za łatwa.'; }
-    else { r.alt = st(l, k - 1); r.altWhy = 'Na spokojniejszy początek i powtórkę.'; }
+    r.alt = kurs(l, L < 3.5 ? 'A1' : L < 8.3 ? 'A2' : 'B1'); r.altWhy = 'Jeśli wolisz jeden długi kurs, który prowadzi od pierwszych słówek do trudnych tekstów.';
     return r;
   }
   function why(L, r, adult) {
@@ -241,7 +242,7 @@
 
   function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { s.remove(); no(new Error(src)); }; document.head.appendChild(s); }); }
   function data() {
-    if (!dataP) dataP = script('/data.js').then(function () { return typeof sfWydWant === 'function' && sfWydWant() ? sfWyd() : null; }).then(function () { return script('/book-access.js'); }).then(function () { return script('/distractors.js'); }).catch(function (e) { dataP = null; throw e; });
+    if (!dataP) dataP = script('/data.js').then(function () { return typeof sfBooksWant === 'function' ? sfBooksWant() : null; }).then(function () { return script('/book-access.js'); }).then(function () { return script('/distractors.js'); }).catch(function (e) { dataP = null; throw e; });
     return dataP;
   }
   function wrongs(ans, field, w, prompt) {
@@ -288,7 +289,7 @@
 
   function link(x) { return x.url ? x.url : '/app?gosc=1#/book/' + x.id; }
   // czy osoba może otworzyć podręcznik: ogólnodostępne zawsze, kursy Premium — gdy są na jej liście (book-access.js zostawia w BOOKS tylko dostępne)
-  function has(x) { return !x.premium || (logged() && typeof BOOKS !== 'undefined' && !!BOOKS[x.id]); }
+  function has(x) { return !(x.premium || x.login) || (logged() && typeof BOOKS !== 'undefined' && ((window.sfKursMore || []).indexOf(x.id) >= 0 || !!BOOKS[x.id])); }
   function premNote(x) {
     if (x.e8) return '<p class="tn-pr">E8 English to osobna aplikacja: 7 dni za darmo, potem 5 pytań dziennie bez opłat albo płatny plan.</p>';
     if (!x.premium || has(x)) return '';
@@ -296,7 +297,7 @@
   }
   function btn(x, cls, txt) {
     if (x.url) return '<a class="bt ' + cls + '" href="' + x.url + '">' + txt + '</a>';
-    if (x.premium && !has(x) && !logged()) return '<a class="bt ' + cls + '" href="/login#rejestracja">Załóż darmowe konto</a>';
+    if ((x.premium || x.login) && !has(x) && !logged()) return '<a class="bt ' + cls + '" href="/login#rejestracja">Załóż darmowe konto</a>';
     return '<a class="bt ' + cls + '" data-gosc href="' + link(x) + '">' + txt + '</a>';
   }
   function finish() {
