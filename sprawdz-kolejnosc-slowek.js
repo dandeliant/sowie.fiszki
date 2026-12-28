@@ -23,8 +23,10 @@ const FROM = args.includes('--od') ? args[args.indexOf('--od') + 1] : 'HEAD';
 const WRITE = args.includes('--dopisz');
 
 const run = src => { const c = {}; vm.createContext(c); vm.runInContext(src + ';this.B=BOOKS;', c); return c.B; };
-const OLD = run(execSync('git show ' + FROM + ':data.js', { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 28 }));
-const NEW = run(fs.readFileSync(path.join(DIR, 'data.js'), 'utf8'));
+const show = f => execSync('git show ' + FROM + ':' + f, { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
+let oldWyd = ''; try { oldWyd = show('data-wyd.js'); } catch (e) {}   // do v1.344 wszystko było w data.js
+const OLD = run(show('data.js') + '\n' + oldWyd);
+const NEW = run(fs.readFileSync(path.join(DIR, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(DIR, 'data-wyd.js'), 'utf8'));
 const norm = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 // Dopasowanie stary → nowy numer: LCS na parach [PL, EN], potem po EN + zdaniu, EN + PL, PL, EN

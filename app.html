@@ -11300,13 +11300,60 @@ function _sfSaveBookAccess() {
     const u = isGuest ? '__guest__' : (currentUser || '');
     if (!u) return;
     const ids = Object.values(BOOKS).filter(b => b && b.id && b.units && !b._isMyBook && bookAllowedForMe(b)).map(b => b.id);
+    if (sfWydNeed() && !sfWydOn) {   // 📦 słówka wydawnictw się nie wczytały (np. brak internetu) — nie wykreślaj ich z listy
+      let p = null; try { p = JSON.parse(localStorage.getItem('fiszki_book_access') || 'null'); } catch (e) {}
+      const my = DB.getUserBooks(), was = p && p.u === u && Array.isArray(p.ids) ? p.ids : [];
+      SF_WYD.forEach(id => { if (was.includes(id) || (Array.isArray(my) && my.includes(id))) ids.push(id); });
+    }
     const rec = { u, all: !isGuest && isCurrentUserAdmin(), ids: ids.sort(), t: Date.now() };
     let same = false;
     try { const p = JSON.parse(localStorage.getItem('fiszki_book_access') || 'null'); same = !!p && JSON.stringify(Object.assign(p, { t: rec.t })) === JSON.stringify(rec); } catch (e) {}
     if (!same) localStorage.setItem('fiszki_book_access', JSON.stringify(rec));
   } catch (e) {}
 }
+// 📦 SŁÓWKA DO PODRĘCZNIKÓW WYDAWNICTW (data-wyd.js, v1.345) — osobny plik, opis przy SF_WYD w data.js.
+// Od startu potrzebuje ich admin, nauczyciel, opiekun oraz osoba, która ma taki podręcznik przydzielony, zaczęty
+// albo widoczny przez „🔓 Dostęp”. Pozostali pobierają plik dopiero, gdy sięgną po taki podręcznik.
+function sfWydNeed() {
+  if (typeof sfWydOff !== 'function') return false;   // starszy data.js z pamięci — ma wszystko w środku
+  if (!isGuest && (isCurrentUserAdmin() || isCurrentUserTeacher() || isCurrentUserParent())) return true;
+  const ov = DB.getBookAccessOverrides ? DB.getBookAccessOverrides() : {}, my = isGuest ? null : DB.getUserBooks();
+  if (SF_WYD.some(id => ov[id] && (isGuest ? ov[id].visible_to_guest : ov[id].visible_to_student))) return true;
+  if (isGuest) return false;
+  return SF_WYD.some(id => Array.isArray(my) && my.includes(id)) || DB.getUnitProgressKeys().some(k => SF_WYD.includes(k.split('__')[0]));
+}
+// Zanim pokażemy coś z podręcznika (praca domowa, plan przed sprawdzianem, gra Live): ids = id podręczników
+async function sfWydFor(ids) {
+  try { if (typeof sfWydOff === 'function' && ids.some(sfWydOff)) await sfWyd(true); } catch (e) {}
+}
+// Otwarcie podręcznika, którego słówek jeszcze nie ma: true = pobieramy i potem robimy again()
+function sfWydWait(id, again) {
+  if (typeof sfWydOff !== 'function' || !sfWydOff(id)) return false;
+  const t = setTimeout(() => toast('⏳ Wczytuję słówka…', 2500), 400);
+  sfWyd(true).then(ok => { clearTimeout(t); if (ok) again(); else toast('🔌 Nie udało się wczytać słówek z tego podręcznika. Sprawdź internet i spróbuj jeszcze raz.', 4500); });
+  return true;
+}
+// Service Worker trzyma ten plik do pracy bez internetu tylko u osób, które go potrzebują (sw.js, WYD_MARK)
+function _sfWydMark() {
+  try {
+    if (typeof sfWydOff !== 'function' || !window.caches) return;
+    const need = sfWydNeed();
+    caches.open('sf-data-v1').then(c => need ? c.put('/_wyd', new Response('1')) : c.delete('/_wyd')).catch(() => {});
+  } catch (e) {}
+}
+// Słówka doszły już po starcie: poprawki z bazy, 📌 listy i lista dostępu także dla tych podręczników
+document.addEventListener('sf-wyd', () => {
+  if (!window._sfAdminDone) return;   // trwa start — zrobi to za chwilę DB.loadAdminData
+  try { DB.applyAdminTo(SF_WYD); _sfShiftsBuild(DB.getAdminShifts()); } catch (e) { console.warn('[wydawnictwa]', e.message); }
+  _ignCache = null; delete _dysW.en;
+  try { sfl.apply(); } catch (e) {}
+  _sfSaveBookAccess();
+  const on = id => { const e = document.getElementById(id); return !!e && e.classList.contains('active'); };
+  try { if (on('sBooks')) refreshBooks(); else if (on('sLang')) { sfToday.render(); if (window.renderStudentNotesBanner) window.renderStudentNotesBanner(true); } } catch (e) {}
+});
+window.addEventListener('online', () => { try { if (window._sfAdminDone && typeof sfWydOn !== 'undefined' && !sfWydOn && sfWydNeed()) sfWyd(true); } catch (e) {} });
 // Po starcie aplikacji i po wczytaniu ustawień dostępu — lista gotowa także bez wchodzenia w podręczniki.
+document.addEventListener('sf-booted', _sfWydMark);
 document.addEventListener('sf-booted', () => { _sfSaveBookAccess(); setTimeout(_sfSaveBookAccess, 4000); });
 
 function refreshBooks() {
@@ -31202,6 +31249,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof DB === 'undefined') return;
   if (typeof DB.loadBookAccessOverrides === 'function') {
     DB.loadBookAccessOverrides().then(() => {
+      if (isGuest && sfWydNeed()) sfWyd();   // 📦 admin pokazał gościom podręcznik wydawnictwa
       _sfSaveBookAccess();   // 🔒 book-access.js
       const sBooks = document.getElementById('sBooks');
       if (sBooks && sBooks.classList.contains('active') && typeof refreshBooks === 'function') {
@@ -35731,12 +35779,21 @@ function sfOfflineGate() {
     } catch(e) { console.warn('[BOOT] activity cleanup:', e.message); }
   }
 
+  // 📦 podręczniki wydawnictw — zwykle już są (data.js dołożył je według listy z poprzedniego wejścia)
+  let _wydBootP = null;
+  try { if (sfWydNeed() && !sfWydOn) _wydBootP = sfWyd(true); } catch(e) { console.warn('[BOOT] wydawnictwa:', e.message); }
   // ✏️ własne podręczniki ucznia (#109) — kopia z urządzenia od razu, baza równolegle z danymi admina
   let _mbBootP = null;
   try { if (!isGuest && typeof myBooksBoot === 'function') _mbBootP = myBooksBoot(); } catch(e) { console.warn('[BOOT] myBooks:', e.message); }
   try { sfl.boot(); } catch(e) { console.warn('[BOOT] listy:', e.message); }   // 📌 Moje listy (#120) — kopia od razu, konto w tle
   // Wczytaj dane admina (nowe podręczniki, rozdziały, słówka) — dla wszystkich użytkowników
+  try { if (_wydBootP) await Promise.race([_wydBootP, new Promise(r => setTimeout(r, 15000))]); } catch(e) {}   // bardzo słaby zasięg: słówka dojdą później ('sf-wyd')
   try { await DB.loadAdminData(); window._sfAdminOk = true; } catch(e) { console.warn('[BOOT] loadAdminData:', e.message); }
+  window._sfAdminDone = true;
+  if (sfWydNeed() && !sfWydOn) {   // 📦 nie wczytały się: reszta działa, próbujemy jeszcze raz
+    setTimeout(() => { if (!sfWydOn) toast('🔌 Słówka do podręczników szkolnych jeszcze się nie wczytały. Pojawią się, gdy wróci internet.', 5000); }, 1500);
+    setTimeout(() => sfWyd(true), 20000);
+  }
   try { sfl.apply(); } catch(e) {}   // 📌 listy ze słówek podręczników z bazy
   // 🛟 usunięcia słówek przez admina (z datą) — przesunięcia dla starego, niepodpisanego postępu
   try { if (window._sfAdminOk && DB.getAdminShifts) _sfShiftsBuild(DB.getAdminShifts()); } catch(e) {}
@@ -35874,6 +35931,7 @@ function sfOfflineGate() {
     const game = p2.get('game');
     const bookP = p2.get('book');
     const unitP = p2.get('unit');
+    if (game && bookP) await sfWydFor([bookP]);
     if (game && ['jump','bridge','butterfly','memory','hangman'].includes(game) && bookP && BOOKS[bookP] && unitP) {
       // Wyczysc URL
       window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
@@ -36001,6 +36059,7 @@ function sfOfflineGate() {
         _mbReady.then(() => { if (BOOKS[bookId]) routeFromHash(); else showScreen('sLang'); });
         return;
       }
+      if (bookId && sfWydWait(bookId, routeFromHash)) return;   // 📦 podręcznik wydawnictwa — najpierw słówka
       if (!bookId || !BOOKS[bookId]) { showScreen(bookId && /^my_/.test(bookId) ? 'sLang' : 'sBooks'); return; }
       const lock = bookLockReason(BOOKS[bookId]);
       if (lock) {
@@ -40257,6 +40316,7 @@ function sfOfflineGate() {
     msg.textContent = '⏳ Dołączanie…';
     try {
       const r = await DB.joinLiveGame(pin, nick);
+      await sfWydFor([r.bookId]);   // 📦 gra z podręcznika wydawnictwa
       _liveGame = { id: r.gameId, pin: pin, bookId: r.bookId, unitKey: r.unitKey, gameType: r.gameType, status: 'waiting' };
       _livePlayer = { id: r.playerId, nickname: nick, clientToken: r.clientToken };
       _liveIsHost = false;
@@ -41257,6 +41317,7 @@ function sfOfflineGate() {
       if (!g || !g.expires_at || new Date(g.expires_at).getTime() < Date.now()) { drop(); return false; }
       const players = await DB.getLiveGamePlayers(g.id);
       if (!players.some(p => p.id === saved.player.id)) { drop(); return false; }
+      await sfWydFor([g.book_id]);
       const gameType = g.game_type || saved.game.gameType || 'quiz';
       // Uczeń sam wyszedł z trwającej mini-gry — nie wciągamy go z powrotem
       if (g.status === 'playing' && gameType !== 'quiz') return false;
@@ -47851,6 +47912,7 @@ function sfOfflineGate() {
     _snBannerAt = Date.now();
     let notes;
     try { notes = await DB.loadMyStudentNotes(); } catch(e) { return; }
+    await sfWydFor((notes || []).map(n => n.book_id));   // 📦 praca domowa z podręcznika wydawnictwa
     window._snMyNotes = notes || [];
     window._snMyNotes.forEach(n => { _snCache[n.id] = n; });
     _snRenderBanner();
@@ -47891,6 +47953,7 @@ function sfOfflineGate() {
   };
   async function _hwStart(n){
     closeGenericModal(); _hmwClose(true);
+    if (sfWydWait(n.book_id, () => _hwStart(n))) return;
     const b = BOOKS[n.book_id];
     if (!b) { toast('Nie ma już tego podręcznika. Powiedz o tym nauczycielowi.', 3600); return; }
     const lock = typeof bookLockReason === 'function' ? bookLockReason(b) : '';
@@ -47950,6 +48013,7 @@ function sfOfflineGate() {
   }, t));
   window.snGoTo = function(id){
     const n = _snCache[id];
+    if (n && sfWydWait(n.book_id, () => window.snGoTo(id))) return;
     if (!n || typeof BOOKS === 'undefined' || !BOOKS[n.book_id]) return;
     closeGenericModal();
     try {
@@ -48019,6 +48083,7 @@ function sfOfflineGate() {
     if (!n) return;
     if (!n.task_kind) { snGoTo(id); return; }
     if (n.task_kind === 'words') { _hwStart(n); return; }
+    if (sfWydWait(n.book_id, () => window.hmwStart(id))) return;
     closeGenericModal();
     _hmwClose(true);
     if (typeof window.aiOpenTask !== 'function') { toast('Odśwież stronę, aby otworzyć zadanie.', 3000); return; }
@@ -52588,6 +52653,7 @@ window.sfExam = (function () {
     sync = true;
     for (const p of list.filter(x => x.dirty)) await push(p);
     const rows = await DB.loadExamPlans(); if (!Array.isArray(rows)) { sync = null; return; }
+    await sfWydFor(rows.map(r => r.book_id));
     const loc = list.filter(x => x.dirty || mine.has(x.id));   // plan zapisany w trakcie pobierania listy nie znika
     list = loc.concat(rows.filter(r => !loc.some(x => x.id === r.id))); keep(); sfToday.render();
   }

@@ -241,7 +241,7 @@
 
   function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { s.remove(); no(new Error(src)); }; document.head.appendChild(s); }); }
   function data() {
-    if (!dataP) dataP = script('/data.js').then(function () { return script('/book-access.js'); }).then(function () { return script('/distractors.js'); }).catch(function (e) { dataP = null; throw e; });
+    if (!dataP) dataP = script('/data.js').then(function () { return typeof sfWydWant === 'function' && sfWydWant() ? sfWyd() : null; }).then(function () { return script('/book-access.js'); }).then(function () { return script('/distractors.js'); }).catch(function (e) { dataP = null; throw e; });
     return dataP;
   }
   function wrongs(ans, field, w, prompt) {

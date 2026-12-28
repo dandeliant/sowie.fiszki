@@ -128,7 +128,7 @@ ${FOOT}
 
 // ── dane ──
 const ctx = { console, window: {}, localStorage: { getItem() { return null; }, setItem() {} } }; vm.createContext(ctx);
-const { BOOKS, bookDefaultAccess, SF_LANGS } = vm.runInContext(read('data.js') + '\n;({ BOOKS, bookDefaultAccess, SF_LANGS })', ctx, { filename: 'data.js' });
+const { BOOKS, bookDefaultAccess, SF_LANGS } = vm.runInContext(read('data.js') + '\n' + read('data-wyd.js') + '\n;({ BOOKS, bookDefaultAccess, SF_LANGS })', ctx, { filename: 'data.js' });
 const require = createRequire(import.meta.url); require('./slownik-emoji.js');
 const EMO = globalThis.SF_DICT_EMOJI, SfDict = require('./slownik-core.js');
 const ew = {}, ectx = vm.createContext({ window: ew, console });

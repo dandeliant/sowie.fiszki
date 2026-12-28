@@ -58,7 +58,7 @@
       if (login && ad && ad.own === login) o.admin = ad; else { o.guest = true; o.admin = { u: d.u, w: d.w }; }
       o.media = { img: d.img || [], aud: d.aud || [] }; o.sent = d.sent || [];
       var fall = function () {   // bez Workera (stara przeglądarka) — to samo w głównym wątku
-        var a = ['/data.js', '/slownik-emoji.js', '/slownik-core.js', '/distractors.js'], n = function () {
+        var a = ['/data.js', '/data-wyd.js', '/slownik-emoji.js', '/slownik-core.js', '/distractors.js'], n = function () {
           var s = a.shift(); if (!s) { o.emoji = window.SF_DICT_EMOJI; o.wrongs = window.generateDistractors; api = window.SfDict.engine(window.BOOKS || BOOKS, o); stats = api.stats(L); readyFn(); return; }
           var e = document.createElement('script'); e.src = s; e.onload = n; e.onerror = fail; document.head.appendChild(e);
         }; n();

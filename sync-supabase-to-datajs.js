@@ -284,6 +284,10 @@ function getBookUnitsWithAll(bookId) {
 
 // ─── Main ────────────────────────────────────────────────────
 async function main() {
+  // Od SW v1.345 słówka są w dwóch plikach (data.js, data-wyd.js), a data.js ma też funkcje i podręczniki składane w kodzie.
+  // Ten skrypt zapisałby sam obiekt BOOKS i skasował resztę — poprawki z bazy i tak dokłada aplikacja przy starcie.
+  console.log('⛔ Skrypt wyłączony: nie zna nowego układu plików (data.js + data-wyd.js). Poprawki z bazy działają w aplikacji bez niego.');
+  if (!process.argv.includes('--mimo-to')) return;
   console.log('🦉 sync-supabase-to-datajs.js');
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 

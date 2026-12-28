@@ -1,12 +1,21 @@
-// ✍️ Sprawdza treści podręczników (data.js) przed publikacją: brakujące ogonki, brak kropki na końcu zdania,
+// ✍️ Sprawdza treści podręczników (data.js, data-wyd.js) przed publikacją: brakujące ogonki, brak kropki na końcu zdania,
 // podwójne spacje, powtórzone słówka i słowa. Uruchom:  node sprawdz-tresci.js  (wynik 1 = znaleziono błędy)
 //   node sprawdz-tresci.js klasa4      – tylko jeden podręcznik
 //   node sprawdz-tresci.js --wszystko  – także uwagi, które zwykle są w porządku
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const ctx = { window: {}, console }; vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(__dirname, 'data.js'), 'utf8') + ';this.__B = BOOKS;', ctx);
+const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+vm.runInContext(read('data.js') + ';this.__P = Object.keys(BOOKS); this.__S = SF_WYD.slice();\n' + read('data-wyd.js') + ';this.__B = BOOKS;', ctx);
 const B = ctx.__B, args = process.argv.slice(2), all = args.includes('--wszystko'), only = args.find(a => !a.startsWith('--'));
 const err = [], note = [];
+// 📦 podręczniki wydawnictw: słówka w data-wyd.js, id na liście SF_WYD w data.js — jedno i drugie musi się zgadzać
+ctx.__S.forEach(id => { if (!B[id]) err.push('SF_WYD: ' + id + ' nie ma słówek w data-wyd.js'); });
+Object.keys(B).forEach(id => {
+  const s = B[id].access === 'school', p = ctx.__P.includes(id), l = ctx.__S.includes(id);
+  if (s && p) err.push(id + ": access: 'school' — przenieś podręcznik z data.js do data-wyd.js i dopisz id do SF_WYD");
+  if (!p && !l) err.push(id + ': jest w data-wyd.js, a brakuje go na liście SF_WYD w data.js');
+  if (l && !s) err.push(id + ": jest na liście SF_WYD, a nie ma access: 'school'");
+});
 // Znane powtórki — zostają, bo usunięcie słówka przesunęłoby zapisany postęp uczniów
 const KNOWN = ['superheroes2 · Unit 1 · nr 44 ', 'goldExperienceA2 · Szkoła · nr 49 '];
 const SENT = /[.!?…]["”»)]*(?: \([^)]+\))?$/, PL = /[ąćęłńóśźż]/i;

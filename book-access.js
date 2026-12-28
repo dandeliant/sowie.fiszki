@@ -27,10 +27,11 @@
   // teksty z bazy trafiają na strony jako HTML — bez < > " (ta sama zasada co _admTxt / _admCol w db.js)
   var tx = function (s, d) { return String(s == null || s === '' ? d : s).replace(/[<>]/g, '').replace(/"/g, '”'); };
   var co = function (c) { return /^#[0-9a-f]{3,8}$/i.test(String(c || '').trim()) ? String(c).trim() : '#a29bfe'; };
+  var off = function (id) { return typeof sfWydOff === 'function' && sfWydOff(id); };   // 📦 data-wyd.js niewczytany = tej osobie niepotrzebny
   if (login && login !== '__guest__' && ad && ad.own === login && Array.isArray(ad.b) && Array.isArray(ad.u) && Array.isArray(ad.w)) {
     try {
       ad.b.forEach(function (row) {
-        if (!row || !row.book_id || BOOKS[row.book_id]) return;
+        if (!row || !row.book_id || off(row.book_id) || BOOKS[row.book_id]) return;
         BOOKS[row.book_id] = {
           id: row.book_id, name: tx(row.name, row.book_id), shortName: tx(row.short_name || row.name, row.book_id),
           icon: tx(row.icon, '📖'), color: co(row.color),
@@ -46,12 +47,12 @@
         };
       });
       ad.u.forEach(function (row) {
-        var b = row && BOOKS[row.book_id];
+        var b = row && !off(row.book_id) && BOOKS[row.book_id];
         if (!b || !b.units || b.units[row.unit_key]) return;
         b.units[row.unit_key] = { name: tx(row.name, row.unit_key), icon: tx(row.icon, '📖'), color: co(row.color), words: [], _isAdminUnit: true };
       });
       ad.w.forEach(function (row) {
-        var b = row && BOOKS[row.book_id];
+        var b = row && !off(row.book_id) && BOOKS[row.book_id];
         var unit = b && b.units && b.units[row.unit_key];
         if (!unit || !Array.isArray(unit.words)) return;
         var words = unit.words, i;
@@ -75,6 +76,11 @@
   if (mine && acc.all === true && login !== '__guest__') return;   // admin — wszystko
   var ids = {};
   if (mine && Array.isArray(acc.ids)) acc.ids.forEach(function (id) { ids[id] = true; });
+  // 🎮 gra Live: uczeń albo gość dostaje podręcznik, z którego gra klasa, także gdy nie ma go na swojej liście
+  try {
+    var lq = new URLSearchParams(location.search), lb = lq.get('live') && lq.get('book'), l0 = lb && BOOKS[lb];
+    if (l0 && !l0.adminOnly) ids[lb] = true;
+  } catch (e) {}
   Object.keys(BOOKS).forEach(function (id) {
     var b = BOOKS[id];
     if (!b || b._isMyBook) return;                                   // ✏️ własny podręcznik ucznia
@@ -82,6 +88,8 @@
     if (!mine && b.defaultAccess === true && !b.adminOnly) return;   // bez listy: tylko publiczne
     delete BOOKS[id];
   });
+  // 📦 podręczniki wydawnictw spoza listy: zwykły brak, bez dociągania data-wyd.js w tle (to robi tylko app.html)
+  if (typeof sfWydOff === 'function') SF_WYD.forEach(function (id) { if (sfWydOff(id)) delete BOOKS[id]; });
 })();
 
 (function () {

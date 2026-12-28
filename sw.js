@@ -5,7 +5,7 @@
 //  cache-first dla fontow i CDN. Nowy SW czeka na zgode klienta
 //  (postMessage SKIP_WAITING) — pokaz banera "Nowa wersja dostepna".
 // ═══════════════════════════════════════════════════════
-const CACHE_NAME = 'sowie-fiszki-v1.344';
+const CACHE_NAME = 'sowie-fiszki-v1.345';
 // 📶 Dane do nauki offline (zdania z luką contexts/*.json) — osobna pamięć, która zostaje po aktualizacji
 // wersji (activate kasuje tylko stare „sowie-fiszki-…”). Zawsze najpierw sieć, kopia tylko bez internetu.
 const DATA_CACHE = 'sf-data-v1';
@@ -41,6 +41,9 @@ const PRECACHE_ASSETS = [
   './fonts/playfair-display-latin-9322c4ff.woff2',
   './fonts/playfair-display-latin-ext-5a79e119.woff2'
 ];
+// 📦 Słówka do podręczników wydawnictw (v1.345): w kopii tylko u osób, które ich potrzebują — app.html zostawia znak WYD_MARK
+// w DATA_CACHE (_sfWydMark). Do v1.344 były w data.js, więc przy przejściu z tamtych wersji dostaje je każdy.
+const WYD_FILE = './data-wyd.js', WYD_MARK = '/_wyd';
 const KEEP_MAX = 60;   // tyle otwieranych wcześniej stron i plików przechodzi do nowej wersji
 
 // Instalacja — pre-cache zasobow. NIE robimy skipWaiting:
@@ -51,8 +54,10 @@ self.addEventListener('install', event => {
     const put = u => cache.add(u).catch(err => console.warn('[SW] Nie mozna zakeszowac:', u, err));
     // Każdy plik osobno — brak jednego (np. usunięta strona) nie kasuje całej kopii offline
     await Promise.all(PRECACHE_ASSETS.map(put));
+    const olds = (await caches.keys()).filter(k => k.startsWith('sowie-fiszki-') && k !== CACHE_NAME), num = k => { const m = /-v(\d+)\.(\d+)$/.exec(k); return m ? +m[1] * 1000 + +m[2] : 0; };
+    if ((olds.length && olds.every(k => num(k) < 1345)) || (await (await caches.open(DATA_CACHE)).match(WYD_MARK))) await put(WYD_FILE);
     // Gry i strony, z których ta osoba już korzystała: świeża kopia także w nowej wersji
-    const have = new Set(PRECACHE_ASSETS.map(u => new URL(u, self.location).href)), more = new Set();
+    const have = new Set(PRECACHE_ASSETS.concat(WYD_FILE).map(u => new URL(u, self.location).href)), more = new Set();
     // Do v1.343 każdy miał w kopii wszystkie 100 plików, więc nie widać, z czego naprawdę korzystał — tamtych nie przenosimy
     const old = k => { const m = /-v(\d+)\.(\d+)$/.exec(k); return !!m && +m[1] === 1 && +m[2] < 344; };
     for (const n of (await caches.keys()).filter(k => k.startsWith('sowie-fiszki-') && k !== CACHE_NAME && !old(k)))

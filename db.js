@@ -1941,12 +1941,14 @@ const DB = (() => {
   // bez < > " i tylko poprawny kolor (ta sama zasada w book-access.js).
   const _admTxt = (s, d) => String(s == null || s === '' ? d : s).replace(/[<>]/g, '').replace(/"/g, '”');
   const _admCol = c => /^#[0-9a-f]{3,8}$/i.test(String(c || '').trim()) ? String(c).trim() : '#a29bfe';
-  function _applyAdminData() {
-    _adminDeletes = [];
+  //  only — id podręczników, które doszły po starcie (📦 data-wyd.js); bez only pomijamy te, których słówek jeszcze nie ma
+  function _applyAdminData(only) {
+    const take = row => !!row && (only ? only.includes(row.book_id) : !(typeof sfWydOff === 'function' && sfWydOff(row.book_id)));
+    _adminDeletes = only ? _adminDeletes.filter(d => !only.includes(d.b)) : [];
     // 1. Nowe podręczniki → dodaj do BOOKS (z meta-danymi: language, schoolType, grade)
     //    Migracja #29 wprowadza kolumny school_type/language/grade.
     //    Fallback dla starych wierszy bez tych kolumn: courses + en.
-    _adminBooks.forEach(row => {
+    _adminBooks.filter(take).forEach(row => {
       if (!BOOKS[row.book_id]) {
         BOOKS[row.book_id] = {
           id: row.book_id, name: _admTxt(row.name, row.book_id), shortName: _admTxt(row.short_name || row.name, row.book_id),
@@ -1969,7 +1971,7 @@ const DB = (() => {
     });
 
     // 2. Nowe rozdziały → dodaj do BOOKS[bookId].units
-    _adminUnits.forEach(row => {
+    _adminUnits.filter(take).forEach(row => {
       if (!BOOKS[row.book_id]) return;
       if (!BOOKS[row.book_id].units[row.unit_key]) {
         BOOKS[row.book_id].units[row.unit_key] = {
@@ -1980,7 +1982,7 @@ const DB = (() => {
     });
 
     // 3. Zmiany słówek (nowe / edycje / usunięcia)
-    _adminWords.forEach(row => {
+    _adminWords.filter(take).forEach(row => {
       if (!BOOKS[row.book_id]) return;
       const unit = BOOKS[row.book_id].units[row.unit_key];
       if (!unit) return;
@@ -7714,6 +7716,7 @@ const DB = (() => {
     getUnitProgressKeys,
     setStateAligner,
     getAdminShifts,
+    applyAdminTo: ids => _applyAdminData(ids),   // 📦 słówka z data-wyd.js doszły po starcie
     hasMergeSave: () => _hasMergeSave,
     getReviewQueue,
     getDueForecast,

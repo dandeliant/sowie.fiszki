@@ -6,9 +6,9 @@ let api = null;
 self.onmessage = e => {
   const m = e.data || {};
   try {
-    if (m.load) { importScripts('/data.js', '/slownik-emoji.js', '/slownik-core.js', '/distractors.js'); return; }
+    if (m.load) { importScripts('/data.js', '/data-wyd.js', '/slownik-emoji.js', '/slownik-core.js', '/distractors.js'); return; }
     if (m.init) {
-      if (!self.SfDict) importScripts('/data.js', '/slownik-emoji.js', '/slownik-core.js', '/distractors.js');
+      if (!self.SfDict) importScripts('/data.js', '/data-wyd.js', '/slownik-emoji.js', '/slownik-core.js', '/distractors.js');
       const o = m.init; o.emoji = self.SF_DICT_EMOJI; o.wrongs = self.generateDistractors;
       api = SfDict.engine(BOOKS, o);
       self.postMessage({ ready: api.stats(m.lang || 'en') });

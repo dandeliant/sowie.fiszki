@@ -673,3 +673,17 @@ Lista `TOOLS` w `gen-seo.mjs` (14 stron: generator mówienia, Past Simple, stopn
 - **`PRECACHE_ASSETS`** — tylko to, co potrzebne do nauki. Gry i strony zapisują się po pierwszym otwarciu; przy instalacji nowej wersji pobieramy na nowo te, które ta osoba już miała (`KEEP_MAX`). Nowy plik potrzebny w nauce → dopisz do listy; gra → nie.
 - Test: `node .claude/sftest/sw-offline-test.js`.
 - **Lista dozwolonych źródeł** (`Content-Security-Policy-Report-Only` w vercel.json) na razie tylko zgłasza — wpisy „CSP: …” w „🩺 Błędy aplikacji”. Nowy zewnętrzny adres → dopisz go do tej listy.
+
+## 📦 Słówka wydawnictw w osobnym pliku (`data-wyd.js`, SW v1.345)
+- **Po co:** 37 podręczników `access: 'school'` to ok. 70% wszystkich słówek, a widzą je tylko nauczyciele i osoby, którym je przydzielono. Od v1.345 są w `data-wyd.js`, więc gość i uczeń bez takiego podręcznika pobierają przy pierwszym wejściu ok. 0,5 MB słówek zamiast 1,4 MB. `data.js` ma teraz 1,8 MB (przedtem 5,8 MB), `data-wyd.js` 4 MB (przed kompresją).
+- **Kiedy się wczytuje:**
+  - strony z `<script src="data.js">` (gry, wydruki, app.html) — koniec data.js dopisuje drugi skrypt od razu, gdy podręcznik wydawnictwa jest na liście tej osoby (`fiszki_book_access`) albo w adresie gry Live (`?live=…&book=…`) — `sfWydWant()`;
+  - app.html — po wczytaniu profilu (`sfWydNeed()`): admin, nauczyciel, opiekun, uczeń z przydzielonym albo zaczętym podręcznikiem oraz każdy, komu admin odblokował go w „🔓 Dostęp”;
+  - w pozostałych przypadkach na żądanie: `BOOKS['brainy6']` zwraca `undefined` i samo zaczyna pobieranie (właściwość niewyliczalna, `Object.keys(BOOKS)` jej nie widzi). Link do podręcznika, praca domowa, plan przed sprawdzianem i gra Live czekają na słówka (`sfWydWait`, `sfWydFor`).
+- **Słówka doszły po starcie** → zdarzenie `sf-wyd`: `DB.applyAdminTo(SF_WYD)` dokłada poprawki z bazy, potem przesunięcia postępu, 📌 listy i lista dostępu. Dopóki słówek nie ma, `_applyAdminData` i `book-access.js` pomijają te podręczniki, a postęp ucznia nie jest ruszany.
+- **Bez internetu:** app.html zostawia w pamięci `sf-data-v1` znak `/_wyd`; sw.js przy instalacji nowej wersji pobiera `data-wyd.js` tylko z tym znakiem (i raz każdemu przy przejściu z wersji do v1.344). Gdy pliku brakuje, aplikacja działa dalej, mówi o tym i próbuje ponownie po powrocie sieci.
+- **Strony zawsze z oboma plikami:** słownik (`slownik-worker.js`), The World of Bugs, Grammar City w trybie słówek, `gen-seo.mjs`, `sprawdz-kolejnosc-slowek.js`, `sprawdz-tresci.js`.
+- **Nowy podręcznik wydawnictwa:** słówka do `data-wyd.js` (`access: 'school'`), id do `SF_WYD` w data.js; niezgodność zgłosi `node sprawdz-tresci.js`. Kolejność na listach: `FIRST` w data-wyd.js, nowe na końcu.
+- **Gra Live** (przy okazji): uczeń albo gość bez danego podręcznika dostaje go w grze na osobnej stronie — wcześniej `book-access.js` go usuwał i gra otwierała się bez wybranego podręcznika.
+- `sync-supabase-to-datajs.js` jest wyłączony — zapisałby sam obiekt `BOOKS` i skasował resztę data.js.
+- Testy: `wyd-t.js` (`me=guest|S1|T|P|A`, `pre=wyd-pre.js`, `case=none|my|prog|over|hw`, `fr=1` — strony gier w ramkach), `acc-t.js`, `sw-offline-test.js`.
