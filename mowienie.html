@@ -434,8 +434,9 @@
 <h2 style="margin:0 0 6px;font:800 18px/1.35 Nunito,system-ui,sans-serif;color:#2b2547">Generator mówienia po angielsku — 46 tematów z obrazkami</h2><p style="margin:0 0 8px">Kliknij „Losuj”, zobacz obrazek i powiedz zdanie według wzoru. Lektor przeczyta je na głos, a mikrofon podpowie, czy wszystko było zrozumiałe. Działa bez konta, w pojedynkę, w parach i na tablicy.</p>
 <p style="margin:0"><a href="/slowka">Słówka dla klas 1–8</a> · <a href="/generatory">Więcej gier i generatorów</a></p></section>
 <!-- /OPIS -->
+<script src="gry-jezyki/wspolne.js" data-nopack></script>
 <script src="mowienie-core.js"></script>
-<script src="mowienie-data.js"></script>
+<script>document.write((window.SFL ? ['data.js', 'book-access.js', 'gry-jezyki/mowienie.js'] : ['mowienie-data.js']).map(s => '<script src="' + s + '"><\/script>').join(''));</script>
 <script src="mowienie-rysunki.js"></script>
 <script>
 'use strict';
@@ -443,15 +444,16 @@
 //  🗣️ Generator mówienia — strona. Treść: mowienie-data.js, logika bez DOM: mowienie-core.js.
 //  Adresy: mowienie.html?t=<temat>[&s=<nr zestawu od 0>][&book=<id>&unit=<unitN>]
 //  (book + unit → „Powrót” do rozdziału i tematy tego rozdziału na górze listy — mapa SF_SPEAK_UNITS).
+//  🌍 &lang=fr|de|ru|es|it: tematy z podręczników tego języka (gry-jezyki/mowienie.js) zamiast mowienie-data.js.
 //  Punkty: window.SF_GAME (game-stats.js) rosną TYLKO za zdanie powiedziane do mikrofonu i rozpoznane, każde zdanie raz.
 // ═══════════════════════════════════════════════════════════════
-const { GROUPS, TOPICS } = window.SF_SPEAK, C = window.SF_SPEAK_CORE;
+const { GROUPS, TOPICS } = window.SF_SPEAK, C = window.SF_SPEAK_CORE, SX = window.SFL || null, PO = SX ? SX.po : 'po angielsku', LNG = SX ? SX.l : 'en';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 window.SF_GAME = { score: 0, correct: 0 };
 
-const LS = 'fiszki_mow_v1';
+const LS = 'fiszki_mow_v1' + (SX ? '_' + SX.l : '');
 let cfg = { cap: 'en', frame: 1, pl: 1, who: 'auto', rate: 'n', time: 0, n: 6, recent: [] };
 try { const c = JSON.parse(lsGet(LS) || '{}'); Object.keys(cfg).forEach(k => { if (c && c[k] !== undefined && typeof c[k] === typeof cfg[k]) cfg[k] = c[k]; }); } catch (e) {}
 if (!Array.isArray(cfg.recent)) cfg.recent = [];
@@ -475,6 +477,7 @@ const VOICES = { 'uk-female-google': ['Google UK English Female'], 'uk-male': ['
 const FEM = ['Google UK English Female', 'Microsoft Sonia', 'Microsoft Libby', 'Microsoft Maisie', 'Microsoft Hazel', 'Microsoft Susan'], MAL = ['Google UK English Male', 'Microsoft Ryan', 'Microsoft Thomas', 'Microsoft George'];
 function voice(role) {
   let vs = []; try { vs = speechSynthesis.getVoices() || []; } catch (e) {}
+  if (SX) { const a = SX.voice(); return role !== 'B' ? a : vs.find(v => v !== a && (v.lang || '').toLowerCase().startsWith(SX.l)) || a; }
   let pref = ''; try { pref = (JSON.parse(lsGet('fiszki_voice_pref') || '{}') || {}).voice || ''; } catch (e) {}
   const mine = VOICES[pref] || FEM, find = L => { for (const m of L) { const v = vs.find(x => x.name && x.name.includes(m)); if (v) return v; } return null; };
   const gb = vs.filter(v => /^en[-_]GB/i.test(v.lang || ''));
@@ -490,8 +493,8 @@ function speak(text, role, then) {
   const end = () => { if (my === ttsN && then) { const f = then; then = null; f(); } };
   if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) return setTimeout(end, 200);
   try {
-    const u = new SpeechSynthesisUtterance(String(text).replace(/…/g, ', ').replace(/\b([A-Z])-(?=[A-Z]\b)/g, '$1, ').replace(/@/g, ' at ').replace(/\.(?=com\b)/g, ' dot ').replace(/\s+,/g, ','));
-    const v = voice(role); if (v) u.voice = v; u.lang = v ? v.lang : 'en-GB';
+    const u = new SpeechSynthesisUtterance(SX ? String(text).replace(/…/g, ', ') : String(text).replace(/…/g, ', ').replace(/\b([A-Z])-(?=[A-Z]\b)/g, '$1, ').replace(/@/g, ' at ').replace(/\.(?=com\b)/g, ' dot ').replace(/\s+,/g, ','));
+    const v = voice(role); if (v) u.voice = v; u.lang = SX ? SX.bcp : v ? v.lang : 'en-GB';
     let r = 0.88; try { r = { slow: .7, normal: .88, fast: 1 }[(JSON.parse(lsGet('fiszki_voice_pref') || '{}') || {}).rate] || .88; } catch (e) {}
     u.rate = cfg.rate === 's' ? .62 : r; if (role === 'B' && v && v === voice('A')) u.pitch = .82;
     u.onend = end; u.onerror = end;
@@ -518,14 +521,14 @@ function index() {      // tytuły, opisy i wszystkie słowa z list — „apple
   IDX = TOPICS.map(t => { const w = new Set(); t.sets.forEach(s => Object.keys(s.pick).forEach(k => s.pick[k].forEach(x => { if (x.en && x.en.length < 40) w.add(x.en); if (x.pl && x.pl.length < 40) w.add(x.pl); }))); return { t, a: norm([t.t, t.en, t.d, t.sets.map(s => s.n).join(' ')].join(' ')), w: norm([...w].join(' | ')) }; });
   return IDX;
 }
-const tpHtml = t => `<a class="tp" href="?t=${t.id}" data-t="${t.id}"><span class="ic" aria-hidden="true">${t.i}</span><span><b>${esc(t.t)}</b><small>${esc(t.en)}</small></span></a>`;
+const tpHtml = t => `<a class="tp" href="${SX ? esc(url(t.id, 0)) : '?t=' + t.id}" data-t="${t.id}"><span class="ic" aria-hidden="true">${t.i}</span><span><b>${esc(t.t)}</b><small>${esc(t.en)}</small></span></a>`;
 function renderList() {
   const q = norm($('q').value.trim()), byId = id => TOPICS.find(t => t.id === id);
   let h = '';
   if (q) {
     const re = new RegExp('(^|[^a-z])' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     const L = index().filter(x => !fLv || x.t.lv === fLv).map(x => ({ t: x.t, s: re.test(x.a) ? 2 : x.a.includes(q) ? 1.5 : re.test(x.w) ? 1 : 0 })).filter(x => x.s).sort((a, b) => b.s - a.s);
-    h = L.length ? `<section class="grp"><h2>Znalezione: ${L.length}</h2><div class="topics">${L.map(x => tpHtml(x.t)).join('')}</div></section>` : '<p class="none">Nie ma takiego tematu. Spróbuj innego słowa, np. „jedzenie”, „weather” albo „pies”.</p>';
+    h = L.length ? `<section class="grp"><h2>Znalezione: ${L.length}</h2><div class="topics">${L.map(x => tpHtml(x.t)).join('')}</div></section>` : '<p class="none">Nie ma takiego tematu. Spróbuj innego słowa, np. „jedzenie”' + (SX ? '' : ', „weather”') + ' albo „pies”.</p>';
   } else {
     const M = (window.SF_SPEAK_UNITS || {})[BOOK], u = M && (M[UNIT] || (!UNIT || UNIT === 'all' ? [...new Set(Object.keys(M).flatMap(k => M[k]))] : [])) || [];
     if (u.length) h += `<section class="grp"><h2><i>📗</i> Do tego ${UNIT && UNIT !== 'all' ? 'rozdziału' : 'podręcznika'}</h2><div class="topics">${u.map(byId).filter(Boolean).map(tpHtml).join('')}</div></section>`;
@@ -543,7 +546,7 @@ $('bRnd').addEventListener('click', () => { const L = TOPICS.filter(t => !fLv ||
 
 // ═══ Otwarcie tematu ═══
 function url(id, s) {
-  const p = new URLSearchParams(); if (id) p.set('t', id); if (id && s) p.set('s', s); if (BOOK) p.set('book', BOOK); if (UNIT) p.set('unit', UNIT);
+  const p = new URLSearchParams(); if (SX) p.set('lang', SX.l); if (id) p.set('t', id); if (id && s) p.set('s', s); if (BOOK) p.set('book', BOOK); if (UNIT) p.set('unit', UNIT);
   const q = p.toString(); return location.pathname + (q ? '?' + q : '');
 }
 function openTopic(id, si, push) {
@@ -552,7 +555,7 @@ function openTopic(id, si, push) {
   S.t = t; S.si = si >= 0 && si < t.sets.length ? si : si === -1 ? -1 : 0; S.hist = []; S.board = null; S.bi = -1; S.card = null;
   cfg.recent = [id].concat(cfg.recent.filter(x => x !== id)).slice(0, 8); save();
   if (push) history.pushState({ t: id }, '', url(id, S.si)); else history.replaceState({ t: id }, '', url(id, S.si));
-  document.title = t.t + ' — Generator mówienia';
+  document.title = t.t + ' — Generator mówienia' + (SX ? ' ' + PO : '');
   $('vHome').hidden = true; $('vTopic').hidden = false; $('bTopics').hidden = false;
   $('tName').innerHTML = `<i aria-hidden="true">${t.i}</i> <span>${esc(t.t)}</span>`;
   $('more').innerHTML = (t.more || []).length ? 'Więcej do tego tematu: ' + t.more.map(m => `<a href="${esc(m[0])}">${esc(m[1])}</a>`).join(' · ') : '';
@@ -565,7 +568,7 @@ function openTopic(id, si, push) {
 function home(push) {
   micStop(); ttsStop(); stopClock(); lesson(false); S.t = null;
   if (push) history.pushState({}, '', url('', 0));
-  document.title = 'Generator mówienia — Sowie Fiszki';
+  document.title = 'Generator mówienia' + (SX ? ' ' + PO : '') + ' — Sowie Fiszki';
   $('vTopic').hidden = true; $('vHome').hidden = false; $('bTopics').hidden = true; renderList(); window.scrollTo(0, 0);
 }
 window.addEventListener('popstate', () => { const p = new URLSearchParams(location.search), t = p.get('t'); if (t) openTopic(t, +(p.get('s') || 0), 0); else home(0); });
@@ -616,7 +619,7 @@ $('tiles').addEventListener('click', e => {
 
 function owlSays(i) { // którą kwestię mówi sowa (tylko solo, rozmowa)
   const L = S.card.lines; if (S.mode === 'pair' || L.length < 2 || !L[i].w) return false;
-  const w = cfg.who === 'auto' ? (L.length > 4 ? 'b' : 'all') : cfg.who; return w === 'b' ? L[i].w === 'A' : w === 'a' ? L[i].w === 'B' : false;
+  const w = cfg.who === 'auto' ? S.card.set.who || (L.length > 4 ? 'b' : 'all') : cfg.who; return w === 'b' ? L[i].w === 'A' : w === 'a' ? L[i].w === 'B' : false;
 }
 function load(card, roll) {
   micStop(); S.card = card; S.li = 0; S.st = card.lines.map(() => ({ done: '', shown: 0, tries: 0, res: null, tool: '' }));
@@ -666,11 +669,11 @@ function rowHtml(i) {
   const who = l.w || S.mode === 'pair' ? `<span class="who ${owl ? 'o' : r}"${owl ? ' title="Mówi sowa"' : ''}>${owl ? '🦉' : r}</span>` : '';
   let h = '';
   if (cfg.frame && f && !(se && !on)) h += `<div class="frame">${gaps(f)}</div>`;
-  if (se) h += `<div class="sent" lang="en">${se}</div>`;
-  if (s.done || s.shown) (l.or || []).forEach(o => { if (on) h += `<div class="or" lang="en">albo: ${esc(o)}</div>`; });
+  if (se) h += `<div class="sent" lang="${LNG}">${se}</div>`;
+  if (s.done || s.shown) (l.or || []).forEach(o => { if (on) h += `<div class="or" lang="${LNG}">albo: ${esc(o)}</div>`; });
   if (on && cfg.pl && l.pl) h += `<div class="pl">${sfFlags('🇵🇱')} ${esc(l.pl)}</div>`;
-  if (!h) h = '<div class="frame">Powiedz całe zdanie po angielsku.</div>';
-  if (on && s.tool === 'type') h += `<form class="typ" id="typ"><input id="typI" type="text" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Napisz zdanie po angielsku" placeholder="Napisz zdanie…"><button class="btn pri">Sprawdź</button></form>`;
+  if (!h) h = `<div class="frame">${SX ? 'Powiedz to' : 'Powiedz całe zdanie'} ${PO}.</div>`;
+  if (on && s.tool === 'type') h += `<form class="typ" id="typ"><input id="typI" type="text" lang="${LNG}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Napisz zdanie ${PO}" placeholder="Napisz zdanie…"><button class="btn pri">Sprawdź</button></form>`;
   if (on && s.tool === 'build') h += `<div class="bank out" id="bOut" aria-label="Twoje zdanie"></div><div class="bank" id="bIn" aria-label="Słowa"></div>`;
   if (on && !s.done && !owl && (S.mode === 'pair' || S.noMic || s.shown || s.tries > 1)) h += `<div class="self"><span>${S.mode === 'pair' ? `Osoba ${r === 'A' ? 'B' : 'A'}: jak poszło?` : 'Jak poszło?'}</span><button type="button" class="btn" data-self="1">👍 Dobrze</button><button type="button" class="btn" data-self="0">🔁 Jeszcze raz</button></div>`;
   const mark = s.done ? '<span class="ic" aria-label="gotowe">✅</span>' : '';
@@ -688,7 +691,7 @@ function renderTalk() {
 function paintCtl() {
   const s = S.st[S.li], all = S.st.every((x, i) => x.done || owlSays(i)), owl = owlSays(S.li) && !s.done;
   $('bShow').setAttribute('aria-pressed', String(!!s.shown)); $('showT').textContent = s.shown ? 'Ukryj zdanie' : 'Pokaż zdanie';
-  $('bFrame').setAttribute('aria-pressed', String(!!cfg.frame)); $('frameT').textContent = cfg.frame ? 'Ukryj wzór' : 'Pokaż wzór';
+  $('bFrame').setAttribute('aria-pressed', String(!!cfg.frame)); $('frameT').textContent = cfg.frame ? 'Ukryj wzór' : 'Pokaż wzór'; $('bFrame').hidden = !!SX;
   $('bType').setAttribute('aria-pressed', String(s.tool === 'type')); $('bBuild').setAttribute('aria-pressed', String(s.tool === 'build'));
   $('bPrev').disabled = !S.hist.length; $('bPrev').hidden = S.mode === 'board'; $('bNext').classList.toggle('go', all);
   $('nextT').textContent = S.mode === 'board' ? 'Do planszy' : all ? 'Dalej' : 'Losuj'; $('bNext').querySelector('i').textContent = S.mode === 'board' ? '▦' : '🎲';
@@ -711,9 +714,9 @@ function tool(k) { const s = S.st[S.li]; micStop(); s.tool = s.tool === k ? '' :
 
 // 🧩 układanie zdania z rozsypanych słów
 function buildInit() {
-  const W = S.card.lines[S.li].t.split(/\s+/), ix = W.map((_, i) => i), out = []; const s = S.st[S.li];
+  const W = SX ? SX.speak2.words(S.card.lines[S.li].t) : S.card.lines[S.li].t.split(/\s+/), ix = W.map((_, i) => i), out = []; const s = S.st[S.li];
   if (W.length > 1) { let k = 0; do { for (let i = ix.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [ix[i], ix[j]] = [ix[j], ix[i]]; } } while (k++ < 6 && ix.every((x, i) => W[x] === W[i])); }
-  const clean = w => { const z = w.replace(/^[“"]|[.,!?…"”]+$/g, '') || w; return /^(I|I'm|I've|I'd|I'll)$/.test(z) || S.card.lines[S.li].soft && S.card.lines[S.li].soft.includes(z.replace(/'s$/, '')) || !/^[A-Z][a-z']*$/.test(z) || w !== W[0] ? z : z.toLowerCase(); };
+  const clean = w => { if (SX) return SX.speak2.clean(w, w === W[0]); const z = w.replace(/^[“"]|[.,!?…"”]+$/g, '') || w; return /^(I|I'm|I've|I'd|I'll)$/.test(z) || S.card.lines[S.li].soft && S.card.lines[S.li].soft.includes(z.replace(/'s$/, '')) || !/^[A-Z][a-z']*$/.test(z) || w !== W[0] ? z : z.toLowerCase(); };
   const draw = () => {
     $('bOut').innerHTML = out.map((i, k) => `<button type="button" data-k="${k}">${esc(clean(W[i]))}</button>`).join('') || '<span class="pl">Klikaj słowa po kolei.</span>';
     $('bIn').innerHTML = ix.map(i => (out.includes(i) ? '' : `<button type="button" data-i="${i}">${esc(clean(W[i]))}</button>`)).join('');
@@ -728,7 +731,7 @@ function judge(heard, how) {
   const i = S.li, l = S.card.lines[i], s = S.st[i], r = C.check(l, heard, how !== 'mic'), H = Array.isArray(heard) ? heard[0] : heard;
   if (how === 'mic' && r.empty) return bub('Nic nie słychać. Kliknij 🎤 i powiedz zdanie trochę głośniej.', 'mid');
   s.res = r; s.heard = r.heard || H;
-  if (how === 'build' && r.verdict !== 'ok') { s.res = null; renderTalk(); return bub('Jeszcze nie ta kolejność. Popatrz na wzór i spróbuj jeszcze raz.', 'mid'); }
+  if (how === 'build' && r.verdict !== 'ok') { s.res = null; renderTalk(); return bub('Jeszcze nie ta kolejność. ' + (SX ? 'Posłuchaj 🔊' : 'Popatrz na wzór') + ' i spróbuj jeszcze raz.', 'mid'); }
   if (r.verdict === 'ok') return done(how);
   s.tries++; S.row = how === 'mic' ? 0 : S.row; if (s.tries > 1) s.shown = 1;
   renderTalk(); if (how === 'type' && $('typI')) $('typI').value = H;
@@ -786,8 +789,8 @@ function micGo() {
   ttsStop(); stopClock();
   const s = S.st[S.li]; if (s.res && !s.done) s.res = null; if (s.done) { s.done = ''; s.res = null; s.shown = 0; } s.tool = ''; renderTalk();
   const my = ++recN, long = l.t.split(/\s+/).length > 11; let got = [], err = '', quiet = 0;
-  const r = rec = new SR(); r.lang = 'en-GB'; r.continuous = long; r.interimResults = false; r.maxAlternatives = 5;
-  r.onstart = () => { if (my !== recN) return; if (S.noMic) { S.noMic = ''; renderTalk(); } micPaint(true); bub('<b>Słucham…</b> Powiedz całe zdanie po angielsku.'); };
+  const r = rec = new SR(); r.lang = SX ? SX.bcp : 'en-GB'; r.continuous = long; r.interimResults = false; r.maxAlternatives = 5;
+  r.onstart = () => { if (my !== recN) return; if (S.noMic) { S.noMic = ''; renderTalk(); } micPaint(true); bub(`<b>Słucham…</b> ${SX ? 'Mów' : 'Powiedz całe zdanie'} ${PO}.`); };
   r.onresult = e => {
     if (my !== recN) return;
     got = []; for (let i = 0; i < e.results.length; i++) { const R = e.results[i]; got.push(Array.from({ length: R.length }, (_, k) => (R[k].transcript || '').trim()).filter(Boolean)); }
@@ -857,8 +860,9 @@ function modal(id, on) {
 document.querySelectorAll('.htp-modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) modal(m.id, false); }));
 $('bHow').addEventListener('click', () => modal('mHow', true));
 $('bCfg').addEventListener('click', () => { renderCfg(); modal('mCfg', true); });
-const CFG = [['cap', 'Podpisy pod obrazkami', [['en', '🇬🇧 Po angielsku'], ['pl', '🇵🇱 Po polsku'], ['no', 'Bez podpisów']]], ['frame', 'Wzór zdania', [[1, 'Pokaż'], [0, 'Ukryj']]], ['pl', 'Zdanie po polsku', [[1, 'Pokaż'], [0, 'Ukryj']]],
+const CFG = [['cap', 'Podpisy pod obrazkami', [['en', SX ? SX.flag + ' ' + PO[0].toUpperCase() + PO.slice(1) : '🇬🇧 Po angielsku'], ['pl', '🇵🇱 Po polsku'], ['no', 'Bez podpisów']]], ['frame', 'Wzór zdania', [[1, 'Pokaż'], [0, 'Ukryj']]], ['pl', 'Zdanie po polsku', [[1, 'Pokaż'], [0, 'Ukryj']]],
   ['who', 'W rozmowie (Solo)', [['auto', 'Automatycznie'], ['all', 'Mówię wszystko'], ['b', 'Sowa pyta, ja odpowiadam'], ['a', 'Ja pytam, sowa odpowiada']]], ['rate', 'Lektor', [['n', 'Zwykłe tempo'], ['s', '🐢 Powoli']]], ['time', 'Czas na odpowiedź', [[0, 'Bez limitu'], [10, '10 s'], [20, '20 s'], [30, '30 s']]]];
+if (SX) CFG.splice(1, 1);      // zdania z podręczników nie mają wzoru
 const optsHtml = (L, v, k) => L.map(([a, n]) => `<button type="button" class="btn" data-k="${k}" data-v="${esc(a)}" aria-pressed="${a === v}">${sfFlags(esc(n))}</button>`).join('');
 function renderCfg() { $('cfgBody').innerHTML = CFG.map(([k, n, L]) => `<div class="fld"><span>${esc(n)}</span><div class="opts" role="group" aria-label="${esc(n)}">${optsHtml(L, cfg[k], k)}</div></div>`).join(''); }
 $('cfgBody').addEventListener('click', e => {
@@ -869,7 +873,7 @@ $('cfgBody').addEventListener('click', e => {
 
 // ═══ Druk ═══
 const pr = { kind: 'cards', n: 8, set: 'one', sent: 'key' };
-const PRO = [['kind', 'Co wydrukować', [['cards', '✂️ Karty do wycięcia'], ['work', '📝 Karta pracy']]], ['set', 'Zdania z', [['one', 'tego zestawu'], ['all', 'całego tematu']]], ['n', 'Ile', [[8, '8'], [16, '16'], [24, '24'], [32, '32']]], ['sent', 'Zdania po angielsku', [['key', 'Na osobnej kartce'], ['card', 'Na kartach'], ['no', 'Bez zdań']]]];
+const PRO = [['kind', 'Co wydrukować', [['cards', '✂️ Karty do wycięcia'], ['work', '📝 Karta pracy']]], ['set', 'Zdania z', [['one', 'tego zestawu'], ['all', 'całego tematu']]], ['n', 'Ile', [[8, '8'], [16, '16'], [24, '24'], [32, '32']]], ['sent', 'Zdania ' + PO, [['key', 'Na osobnej kartce'], ['card', 'Na kartach'], ['no', 'Bez zdań']]]];
 function renderPr() {
   const w = pr.kind === 'work';
   $('prBody').innerHTML = PRO.map(([k, n, L]) => { if (k === 'n' && w) L = [[8, '8 zadań'], [12, '12 zadań'], [16, '16 zadań']]; if (k === 'n' && !w) L = L.map(([a]) => [a, a + ' kart']); if (k === 'sent' && w) L = [['key', 'Klucz na osobnej kartce'], ['no', 'Bez klucza']]; if (k === 'set' && S.t.sets.length < 2) return ''; if (!L.some(x => x[0] === pr[k])) pr[k] = L[0][0]; return `<div class="fld"><span>${esc(n)}</span><div class="opts" role="group" aria-label="${esc(n)}">${optsHtml(L, pr[k], k)}</div></div>`; }).join('');
@@ -903,10 +907,17 @@ document.addEventListener('keydown', e => {
   if ((e.key === ' ' || e.key === 'Enter') && e.target.closest('button,a')) return;      // zwykłe kliknięcie przycisku
   const board = S.mode === 'board' && S.bi < 0, k = e.key.toLowerCase();
   if (k === ' ') { e.preventDefault(); return board ? newBoard() : $('bNext').click(); } if (board) return;
-  if (k === 'enter') { e.preventDefault(); $('bShow').click(); } else if (k === 'l') hear(); else if (k === 'm') micGo(); else if (k === 'w') $('bFrame').click();
+  if (k === 'enter') { e.preventDefault(); $('bShow').click(); } else if (k === 'l') hear(); else if (k === 'm') micGo(); else if (k === 'w' && !SX) $('bFrame').click();
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { micStop(); ttsStop(); } });
 
+if (SX) {
+  SX.ui({ '#vHome h1': '🗣️ Generator mówienia ' + sfFlags(SX.flag), '.lead': 'Wybierz rozdział, powiedz słowo albo całe zdanie ' + PO + ' i sprawdź mikrofonem, czy wyszło.',
+    '#mHow li:nth-child(2)': 'Popatrz na obrazek i <b>powiedz na głos</b> słowo albo całe zdanie. Polskie tłumaczenie jest pod spodem. W rozmówkach sowa pyta, a ty odpowiadasz.',
+    '#mHow li:nth-child(3)': 'Kliknij 🎤 <b>Powiedz</b> i mów. Sowa podświetli słowa: zielone — dobrze, pomarańczowe — popraw końcówkę' + (SX.l === 'ru' ? '' : ' albo rodzajnik') + ', czerwone — inne słowo.',
+    '#mHow .p2:nth-of-type(2)': 'Klawisze: spacja — losuj, Enter — pokaż zdanie, L — posłuchaj, M — mikrofon.' });
+  $('q').placeholder = 'Szukaj, np. pogoda, rodzina'; document.title = 'Generator mówienia ' + PO + ' — Sowie Fiszki';
+}
 window.MOW = { S, cfg, load, judge, buildPrint, pr, next, openTopic };      // do testów
 { const t = P.get('t'); if (t && TOPICS.some(x => x.id === t)) openTopic(t, P.has('s') ? parseInt(P.get('s'), 10) || 0 : 0, 0); else { if (t) history.replaceState({}, '', url('', 0)); renderList(); } }
 </script>

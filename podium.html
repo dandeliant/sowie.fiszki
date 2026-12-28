@@ -74,13 +74,15 @@
 <h2 style="margin:0 0 6px;font:800 18px/1.35 Nunito,system-ui,sans-serif;color:#2b2547">Stopniowanie przymiotników po angielsku — gra „Podium”</h2><p style="margin:0 0 8px">Krótkie przymiotniki dostają końcówki -er i -est (tall, taller, the tallest), a długie słowa more i the most. W grze składasz formę z klocków i od razu widzisz, kto stoi najwyżej.</p>
 <p style="margin:0"><a href="/egzaminy/temat/stopniowanie">Stopniowanie — zasady</a> · <a href="/generatory">Więcej gier i generatorów</a></p></section>
 <!-- /OPIS -->
+<script src="gry-jezyki/wspolne.js"></script>
 <script src="gramatyka-gry.js"></script>
 <script>
 (function(){
 'use strict';
+const PK=window.SFL&&SFL.pack&&SFL.pack.podium;      // 🌍 ?lang=…: konkurencje i klocki z gry-jezyki/<język>.js
 /* ── konkurencje: [poziom, co mierzymy, 3 zawodników [emoji, nazwa, wynik, słupek 0–100], 2 zdania [przymiotnik, zdanie, tłumaczenie, kto wygrywa]]
    {c} stopień wyższy + than · {s} the + najwyższy · {a} as … as · {l} less … than · {t} the least … · {m} much + wyższy + than · {k} a lot + wyższy + than ── */
-const K=[
+let K=[
  [1,'🏎️ prędkość',[['🚲','the bike','20 km/h',12],['🚌','the bus','60 km/h',42],['🚄','the train','200 km/h',100]],['fast','The bus is {c} the bike.','Autobus jest szybszy od roweru.',1],['fast','The train is {s} of the three.','Pociąg jest najszybszy z tej trójki.',2]],
  [1,'📏 wzrost',[['🐑','the sheep','1 m',16],['🐘','the elephant','3 m',60],['🦒','the giraffe','5 m',100]],['tall','The elephant is {c} the sheep.','Słoń jest wyższy od owcy.',1],['tall','The giraffe is {s} animal here.','Żyrafa jest tu najwyższym zwierzęciem.',2]],
  [1,'🎂 wiek',[['👧','Ola','8 lat',12],['👦','Max','12 lat',26],['👴','Grandpa','70 lat',100]],['old','Max is {c} Ola.','Max jest starszy od Oli.',1],['old','Grandpa is {s} person in the family.','Dziadek jest najstarszą osobą w rodzinie.',2]],
@@ -204,9 +206,15 @@ function why(B,got){
 }
 
 /* ── zadania ── */
-const T=[];K.forEach((c,i)=>[3,4].forEach(j=>{const [adj,s,pl,win]=c[j],g=s.match(/\{(\w)\}/)[1];T.push({id:'k'+i+(j-3),i,j:j-3,lvl:c[0],what:c[1],who:c[2],adj,s,g,pl,win})}));
-P.forEach((p,i)=>T.push({id:'p'+i,pod:1,lvl:p[0],top:p[1],who:p[2],cl:p[3],pl:p[4]}));
-const full=t=>t.pod?t.cl.join(' '):t.s.replace(/\{\w\}/,join(bricks(t.adj,t.g,t.lvl).ok));
+const T=[];
+if(PK){
+  K=PK.K;K.forEach((c,i)=>[4,7].forEach((a,j)=>{const m=c[a].match(/\{([^~}]*)~([^}]*)\}/);T.push({id:'k'+i+j,i,j,lvl:c[0],what:c[1],who:c[2],s:c[a].replace(/\{[^}]*\}/,'{c}'),g:'c',pl:c[a+1],win:c[a+2],ok:m[1].split('/'),x:m[2].split('/'),line:'<b>'+GG.esc(c[3])+'</b>',w:c[10]})}));
+  PK.P.forEach((p,i)=>T.push({id:'p'+i,pod:1,lvl:p[0],top:p[1],who:p[2],cl:p[3],pl:p[4]}));
+}else{K.forEach((c,i)=>[3,4].forEach(j=>{const [adj,s,pl,win]=c[j],g=s.match(/\{(\w)\}/)[1];T.push({id:'k'+i+(j-3),i,j:j-3,lvl:c[0],what:c[1],who:c[2],adj,s,g,pl,win})}));
+P.forEach((p,i)=>T.push({id:'p'+i,pod:1,lvl:p[0],top:p[1],who:p[2],cl:p[3],pl:p[4]}))}
+const brk=t=>t.ok?{ok:t.ok,all:GG.shuffle([...t.ok,...t.x]),I:{line:t.line},g:'c'}:bricks(t.adj,t.g,t.lvl);
+const whyL=(t,L)=>[L.slice().sort().join()===t.ok.slice().sort().join()?`Masz dobre klocki, ale w innej kolejności: <b>${GG.esc(join(t.ok))}</b>.`:t.w];
+const full=t=>t.pod?t.cl.join(' '):t.s.replace(/\{\w\}/,join(brk(t).ok));
 
 /* ── ekran ── */
 const $=id=>document.getElementById(id),esc=GG.esc;
@@ -215,7 +223,7 @@ const crown='<i aria-hidden="true">👑</i>';
 function show(t,rep,i){
   cur=t;lock=false;$('work').innerHTML='';
   if(t.pod)return showPod(t);
-  B=bricks(t.adj,t.g,t.lvl);got=[];order=GG.shuffle([0,1,2]);
+  B=brk(t);got=[];order=GG.shuffle([0,1,2]);
   $('what').textContent=t.what;
   $('cols').innerHTML=order.map(k=>{const w=t.who[k];return `<div class="ct" data-k="${k}"><div class="em"><span>${w[0]}</span>${crown}</div><div class="col" style="height:0"><span class="val">${esc(w[2])}</span><span class="nm">${esc(w[1])}</span></div></div>`}).join('');
   const fit=()=>{const h=$('stad').clientHeight,em=document.querySelector('.ct .em').offsetHeight,mx=Math.max(60,h-em-34),mn=50;$('cols').querySelectorAll('.ct').forEach(e=>{e.lastChild.style.height=Math.round(mn+(mx-mn)*t.who[+e.dataset.k][3]/100)+'px'})};requestAnimationFrame(fit);
@@ -225,7 +233,8 @@ function show(t,rep,i){
   $('build').onclick=e=>{const b=e.target.closest('.bk');if(!b||lock)return;got=got.filter(n=>n!==+b.dataset.n);GG.sfx('tap');paint()};
   $('chk').onclick=check;paint();
 }
-const kind=x=>x[0]==='+'?'end':/^(more|most|less|least|much|a lot)$/.test(x)?'big':/^(than|then|the|as|so)$/.test(x)?'fn':'';
+const BIG={fr:/^(plus|moins|aussi|beaucoup|bien)$/,de:/^(mehr|weniger|viel|genauso|so|am)$/,ru:/^(сам(ый|ая|ое|ые)|более|менее|намного|гораздо|так(ой|ая|ое|ие)?)( же)?$/,es:/^(más|menos|mucho|tan)$/,it:/^(più|meno|molto|così|tanto)$/},FN={fr:/^(que|qu’|de|le|la|les|du|des|très|si)$/,de:/^(als|wie|der|die|das|von|sehr)$/,ru:/^(чем|как|от|из|,)$/,es:/^(que|como|de|el|la|los|las|muy)$/,it:/^(di|che|come|quanto|del|della|dei|il|lo|la|i|gli|le|l’|molto)$/};
+const kind=x=>x[0]==='+'?'end':PK?(BIG[SFL.l].test(x)?'big':FN[SFL.l].test(x)?'fn':''):/^(more|most|less|least|much|a lot)$/.test(x)?'big':/^(than|then|the|as|so)$/.test(x)?'fn':'';
 function paint(){
   const L=got.map(n=>B.all[n]);
   $('build').innerHTML=got.map(n=>`<button type="button" class="bk ${kind(B.all[n])}" data-n="${n}" aria-label="Zdejmij klocek ${esc(B.all[n].replace('+',''))}">${esc(B.all[n].replace('+',''))}</button>`).join('');
@@ -238,9 +247,9 @@ function check(){
   if(lock||!run)return;const L=got.map(n=>B.all[n]),w=join(B.ok);
   if(join(L)===w){
     lock=true;$('build').classList.add('ok');document.querySelector('.gap').classList.add('ok');$('chk').disabled=true;win(cur.win);if(cur.g==='a'&&!/n’t/.test(cur.s)){cur.who.forEach((x,k)=>{if(x[2]===cur.who[cur.win][2])win(k)})}
-    note1();run.right({en:esc(cur.s).replace(/\{\w\}/,'<u>'+w+'</u>'),say:full(cur),pl:cur.pl,note:cur.g==='a'?'<b>as … as</b> = tak … jak':/[lt]/.test(cur.g)?'<b>less</b> = mniej, <b>the least</b> = najmniej':B.I.line,delay:750});
+    note1();run.right({en:esc(cur.s).replace(/\{\w\}/,'<u>'+w+'</u>'),say:full(cur),pl:cur.pl,note:cur.ok?cur.line+'<br>'+cur.w:cur.g==='a'?'<b>as … as</b> = tak … jak':/[lt]/.test(cur.g)?'<b>less</b> = mniej, <b>the least</b> = najmniej':B.I.line,delay:750});
   }else{
-    const m=why(B,L);if(run.bad>=1&&!m.join().includes(w))m.push(`Poprawnie: <b>${w}</b>.`);
+    const m=cur.ok?whyL(cur,L):why(B,L);if(run.bad>=1&&!m.join().includes(w))m.push(`Poprawnie: <b>${w}</b>.`);
     run.wrong(m.map(x=>'<p class="ex">'+x+'</p>').join(''));
   }
 }
@@ -271,8 +280,8 @@ const medal=n=>n>=3?'🥇':n===2?'🥈':'🥉';
 const cab=m=>{const x=m.med||{};return `<div class="cab">Twoje medale: 🥇<b>${x['🥇']||0}</b>🥈<b>${x['🥈']||0}</b>🥉<b>${x['🥉']||0}</b></div>`};
 
 GG.init({
-  id:'podium',icon:'🏆',title:'Podium',sub:'Stopniowanie przymiotników — złóż formę z klocków i ustaw zawodników na podium.',
-  levels:[{id:'1',icon:'🥉',n:'Krótkie słowa',d:'fast → faster → the fastest'},{id:'2',icon:'🥈',n:'Krótkie, długie i nieregularne',d:'bigger, happier, more popular, better'},{id:'3',icon:'🥇',n:'Tak… jak, mniej, najmniej',d:'as tall as, less popular, the least'}],
+  pack:PK,id:'podium',icon:'🏆',title:'Podium',sub:'Stopniowanie przymiotników — złóż formę z klocków i ustaw zawodników na podium.',
+  levels:[{id:'1',icon:'🥉',n:PK?'Proste przymiotniki':'Krótkie słowa',d:'fast → faster → the fastest'},{id:'2',icon:'🥈',n:PK?'Trudniejsze i nieregularne':'Krótkie, długie i nieregularne',d:'bigger, happier, more popular, better'},{id:'3',icon:'🥇',n:'Tak… jak, mniej, najmniej',d:'as tall as, less popular, the least'}],
   rule:`<p>⚖️ <b>Dwie rzeczy</b> → stopień wyższy + <b>than</b>: <i>A bus is faster than a bike.</i></p><p>🥇 <b>Jedna z całej grupy</b> → <b>the</b> + stopień najwyższy: <i>The train is the fastest.</i></p>
     <p>🔹 Krótkie słowa: <b>-er / -est</b> (<i>tall → taller</i>). Czasem litera się podwaja (<i>big → bigger</i>), a <b>-y</b> zmienia się w <b>-i</b> (<i>happy → happier</i>).</p><p>🔸 Długie słowa: <b>more / the most</b> (<i>more expensive</i>).</p><p>⭐ Nieregularne: <i>good → better → the best</i>, <i>bad → worse → the worst</i>.</p><p>🟰 Tak samo: <b>as … as</b> — <i>Zoe is as tall as Adam.</i></p>`,
   how:['Wybierz poziom. W rundzie są <b>4 konkurencje</b>, a w każdej 3 zadania.','Zawodnicy stoją na słupkach. Im wyższy słupek, tym wyższy wynik.','Stukaj <b>klocki po kolei</b> i złóż brakujące słowa. Klocek z ułożonego rzędu zdejmujesz stuknięciem.','W trzecim zadaniu przeczytaj zdania i <b>ustaw podium</b>: stuknij najpierw tego, kto zajmuje 1. miejsce, potem 2. i 3.','Po złej odpowiedzi zobaczysz krótkie wyjaśnienie i poprawiasz.','Za każdą konkurencję dostajesz <b>medal</b>. Zadania z błędem wracają na końcu.'],

@@ -455,12 +455,15 @@
 <div id="toast"></div>
 <div id="print"></div>
 
+<script src="gry-jezyki/wspolne.js" data-nopack></script>
+<script>if(window.SFL)document.write('<script src="data.js"><\/script>');</script>
 <script>
 /* =========================================================
    Word Builder — single-file vocabulary trainer
    ========================================================= */
 
 const $ = id => document.getElementById(id);
+const S = window.SFL, WB = 'wb_text' + (S ? '_' + S.l : '');   // 🌍 ?lang=fr|de|ru|es|it — lektor i przykłady w innym języku
 
 /* ---- State ---- */
 let mode = 'practice';
@@ -496,6 +499,7 @@ function getV(){
 }
 function spk(text, opts={}){
   if(!('speechSynthesis' in window) || !text) return;
+  if(S){ S.speak(text, opts.rate ?? parseFloat(rate.value)); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   const v = getV();
@@ -523,8 +527,21 @@ const SAMPLES = {
   "Present Simple":"She always drinks coffee in the morning. He never watches television at night. They usually play tennis on Sundays. We sometimes go to the cinema.",
   "Have you ever…?":"Have you ever been to London? Have you ever eaten sushi? Have you ever ridden a horse? Have you ever seen a shooting star in the night sky?"
 };
+// Inne języki: przykład = 5 losowych zdań z rozdziału podręcznika Klasa 1–8 (drugi klik losuje inne)
+const SMP = [[1,4],[2,6],[3,3],[3,7],[4,3],[5,4],[6,6],[6,8]];
+function langSamples(box){
+  const B=typeof BOOKS!=='undefined'?BOOKS:{}, X=S.l[0].toUpperCase()+S.l[1];
+  SMP.forEach(([k,n])=>{
+    const u=((B['klasa'+k+X]||{}).units||{})['unit'+n]; if(!u) return;
+    const all=[...new Set(u.words.map(w=>w[w.length-1]).filter(s=>/[.!?]$/.test(s)))]; if(all.length<5) return;
+    const c=document.createElement('button'); c.className='chip'; c.textContent=u.icon+' '+u.name;
+    c.onclick=()=>{ const a=[...all]; shuffle(a); input.value=a.slice(0,5).join(' '); flash('Wczytano 5 zdań. Kliknij jeszcze raz, a wylosujesz inne.'); };
+    box.appendChild(c);
+  });
+}
 function buildSamples(){
   const box=$('samples');
+  if(S){ langSamples(box); return; }
   Object.keys(SAMPLES).forEach(name=>{
     const c=document.createElement('button');
     c.className='chip'; c.textContent=name;
@@ -605,7 +622,7 @@ function generate(){
     input.classList.add('shake'); setTimeout(()=>input.classList.remove('shake'),450);
     flash('Najpierw wpisz jakiś tekst.'); return;
   }
-  store.set('wb_text',input.value);
+  store.set(WB,input.value);
   tokenize(text);
   if(!wordRefs.length){ flash('Brak słów do ukrycia.'); return; }
 
@@ -686,7 +703,8 @@ function onBlankClick(el){
 
 function submitGap(el,idx,value){
   const word=segments[idx].text;
-  const ok = normalize(value)===segments[idx].answer && value.trim()!=='';
+  const ok = value.trim()!=='' && (normalize(value)===segments[idx].answer || (!!S && S.flat(value)===S.flat(word)));
+  if(ok && S && normalize(value)!==segments[idx].answer) flash('Dobrze! Pamiętaj o pisowni: '+word);   // é, ü, ñ… bez znaków też zaliczamy
   el.innerHTML=''; el.textContent=word;
   el.className='word '+(ok?'correct':'incorrect');
   el.dataset.idx=idx;
@@ -851,13 +869,19 @@ document.addEventListener('keydown',e=>{
 
 /* init */
 (function init(){
+  if(S){
+    document.title='Word Builder '+S.po+' — Sowie Fiszki';
+    S.ui({'.brand h1':'Word&nbsp;Builder '+S.flagH, '.htp-box ol li:nth-child(1)':'Wpisz albo wklej tekst '+S.po+' (lub kliknij temat pod polem — wczyta się <b>5 losowych zdań</b> z podręcznika).',
+      '.htp-box ol li:nth-child(4)':'Kliknij dowolne słowo w tekście, by usłyszeć jego wymowę. <b>Spacja</b> = przeczytaj cały tekst.'});
+    input.placeholder='Wpisz lub wklej tekst '+S.po+'…';
+  }
   buildSamples();
   $('modeHint').textContent=MODE_HINTS.practice;
   autoSpeakOn=true; $('autoSpeak').classList.add('on');
   pct.dispatchEvent(new Event('input'));
   rate.dispatchEvent(new Event('input'));
   if(store.get('wb_theme','dark')==='light'){ $('themeToggle').click(); }
-  const saved=store.get('wb_text',''); if(saved) input.value=saved;
+  const saved=store.get(WB,''); if(saved) input.value=saved;
 })();
 
 /* ========= "JAK GRAC?" MODAL ========= */

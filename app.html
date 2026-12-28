@@ -2860,6 +2860,12 @@ html.hol-calm .hol-egg, body.sf-focus-on .hol-egg{display:none;}
 .apx-lbl{font-size:.8rem;font-weight:800;color:var(--muted);margin:0 2px 8px;}
 .apx-rec{margin-bottom:14px;}
 .apx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;}
+.apx-langs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+@media(min-width:720px){.apx-langs{grid-template-columns:repeat(6,1fr);}}
+.apx-lang{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 4px 10px;background:var(--surface);border:1.5px solid var(--border);border-radius:14px;text-decoration:none;color:var(--text);transition:border-color .15s,transform .15s;}
+.apx-lang:hover{border-color:var(--accent);transform:translateY(-2px);} .apx-lang:focus-visible{outline:3px solid var(--accent);outline-offset:1px;}
+.apx-lf{font-size:1.9rem;line-height:1.15;} .apx-lf .sh-flag{margin:0;} .apx .book-name .sh-flag{margin:0 0 0 5px;} .apx .book-name .sh-flag svg{width:21px;height:14px;border-radius:3px;} .apx-lf .sh-flag svg{width:42px;height:28px;} .book-icon .sh-flag{margin:0;} .book-icon .sh-flag svg{width:54px;height:36px;border-radius:7px;} .apx-lang b{font-size:.88rem;font-weight:800;} .apx-lang small{font-size:.75rem;font-weight:700;color:var(--muted);}
+.apx-none a{color:var(--accent);}
 .apx-none{padding:26px 16px;text-align:center;font-size:.92rem;font-weight:700;color:var(--muted);}
 a.book-card.apx{flex-direction:row;align-items:flex-start;gap:12px;padding:12px;border-width:1.5px;border-radius:12px;background:var(--surface2);text-align:left;text-decoration:none;color:var(--text);min-height:72px;}
 .apx-rec a.book-card.apx{background:var(--surface);}
@@ -4442,7 +4448,7 @@ html.sf-kb #sStudy.sf-focus .nm .nb-q{padding:0}
     <a class="book-card" href="app.html#/apps" style="width:100%;cursor:pointer;text-decoration:none;color:inherit">
       <div class="book-icon">🎮</div>
       <div class="book-name">Gry i aplikacje</div>
-      <div class="book-desc">Losowanki do mówienia, wyścigi, gramatyka i inne przydatne aplikacje</div>
+      <div class="book-desc">Mówienie, gramatyka i gry w 6 językach, wyścigi i narzędzia na lekcję</div>
     </a>
   </div>
 </div>
@@ -4511,6 +4517,11 @@ html.sf-kb #sStudy.sf-focus .nm .nb-q{padding:0}
       <div class="book-icon">📖</div>
       <div class="book-name">Pozostałe podręczniki</div>
       <div class="book-desc">Listy na egzamin i inne materiały</div>
+    </a>
+    <a class="book-card kurs-card" id="schoolTileApps" href="app.html#/apps/en" style="text-decoration:none;color:inherit">
+      <div class="book-icon">🎮</div>
+      <div class="book-name">Gry, mówienie i generatory</div>
+      <div class="book-desc">Gramatyka, mówienie, liczby i gry ze słówkami</div>
     </a>
   </div>
   <div style="margin-top:12px"><button class="btn-sm" onclick="showScreen('sLang')">← Wróć</button></div>
@@ -10366,12 +10377,19 @@ function getLangMeta(lang){
   return _LANG_META[lang] || { name: 'Język', flag: '🌍' };
 }
 
+// Flaga języka jako rysunek z ekranu wyboru języka — Windows zamiast emoji flagi pokazuje litery „GB”.
+function sfLangFlag(l){
+  const s = document.querySelector('#langAll a[href$="/lang/' + l + '"] svg');
+  return '<span class="sh-flag" aria-hidden="true">' + (s ? s.outerHTML : getLangMeta(l).flag) + '</span>';
+}
+
 // Aktualizuje sSchool dla aktualnego _navLanguage — tytuł + href-y kafelków.
 function updateSchoolScreen(){
   const lang = _navLanguage || 'en';
   const m = getLangMeta(lang);
   const titleEl = document.getElementById('sSchoolTitle');
-  if (titleEl) titleEl.textContent = m.name + ' ' + m.flag;
+  if (titleEl) titleEl.innerHTML = sfLangFlag(lang) + escHtml(m.name);
+  document.getElementById('schoolTileApps').setAttribute('href', 'app.html#/apps/' + (SF_LANGS[lang] ? lang : 'en'));
   // Linki kafelków: data-st='primary'/'secondary'/'courses'/'grammar'
   document.querySelectorAll('#schoolGrid a.book-card').forEach(a => {
     const st = a.getAttribute('data-st');
@@ -10382,7 +10400,7 @@ function updateSchoolScreen(){
   const has = new Set(sfAllBooks().filter(b => b && !b.adminOnly && (b.language || 'en') === lang).map(b => b.schoolType));
   const kd = document.getElementById('kursTileDesc'), kl = Object.keys(SF_KURS).map(sfKursInfo).filter(b => b.language === lang).map(b => b.level).sort();
   if (kd && kl.length) kd.textContent = kl[0] + '–' + kl[kl.length - 1] + ' · od pierwszego słówka do poziomu ' + (kl.includes('C1') ? 'zaawansowanego' : 'wyższego średniego');
-  document.querySelectorAll('#schoolGrid a.book-card').forEach(a => { a.style.display = has.has(a.getAttribute('data-st')) ? '' : 'none'; });
+  document.querySelectorAll('#schoolGrid a[data-st]').forEach(a => { a.style.display = has.has(a.getAttribute('data-st')) ? '' : 'none'; });
 }
 
 function selectLanguage(lang) {
@@ -10445,6 +10463,7 @@ function navBackFromBooks() {
 }
 
 function navBackFromApps() {
+  if (sfApps.lang) { location.hash = '#/lang/' + sfApps.lang; return; }   // folder języka → ekran poziomów tego języka
   // Z sApps wracamy do panelu głównego: admin/nauczyciel → sBooks, pozostali → sLang
   const isStaff = isCurrentUserAdmin() || isCurrentUserTeacher();
   showScreen(isStaff ? 'sBooks' : 'sLang');
@@ -10518,7 +10537,7 @@ const sfShelf = (() => {
   const LV = [1, 2, 3, 4, 5, 6, 7, 8].map(g => ['primary', g, '🎒 Klasa ' + g]).concat([['secondary', null, '🎓 Liceum, technikum, branżowa'], ['kurs', null, '🚀 Od zera, dla siebie'], ['courses', null, '💼 Kursy tematyczne']]);
   let edit = null;   // { l } — trwa wybór
   // flaga z kafelka języka (SVG) — Windows zamiast flag-emoji pokazuje litery
-  const flag = l => { const s = document.querySelector('#langAll a[href$="/lang/' + l + '"] svg'); return '<span class="sh-flag" aria-hidden="true">' + (s ? s.outerHTML : _LANG_META[l].flag) + '</span>'; };
+  const flag = sfLangFlag;
   function get() {
     let o = null; try { o = JSON.parse(localStorage.getItem(KEY()) || 'null'); } catch(e) {}
     if (o && (o.skip || _LANG_META[o.l])) return o;
@@ -11431,14 +11450,14 @@ function refreshBooks() {
     // Języki z _LANG_META — te same co na ekranie startowym (sLang).
     g.innerHTML = Object.keys(_LANG_META).map(l => `
       <a class="book-card" href="app.html#/lang/${l}" style="text-decoration:none;color:inherit">
-        <div class="book-icon">${_LANG_META[l].flag}</div>
+        <div class="book-icon">${sfLangFlag(l)}</div>
         <div class="book-name">${_LANG_META[l].name}</div>
         <div class="book-desc">Kurs od zera · szkoła podstawowa · średnia</div>
       </a>`).join('') + `
       <a class="book-card" href="app.html#/apps" style="grid-column:1/-1;text-decoration:none;color:inherit">
         <div class="book-icon">🎮</div>
         <div class="book-name">Gry i aplikacje</div>
-        <div class="book-desc">Losowanki do mówienia, wyścigi, gramatyka i inne przydatne aplikacje</div>
+        <div class="book-desc">Mówienie, gramatyka i gry w 6 językach, wyścigi i narzędzia na lekcję</div>
       </a>`;
     return;
   }
@@ -11839,7 +11858,7 @@ const sfActs = (() => {
   const keys = () => { const b = BOOKS[currentBookId]; return b ? ['all', ...sfl.playKeys(currentBookId).filter(k => k !== WL_SEL), ...Object.keys(b.units || {})] : []; };
   const unit = () => { const k = st().u[currentBookId]; return keys().includes(k) ? k : 'all'; };
   // Ostatnio otwarty rozdział = domyślny wybór przy grach
-  function note(bookId, key) { if (!key || key === WL_SEL || key === '__hard__') return; const o = st(); o.u[bookId] = key; save(o); }
+  function note(bookId, key) { if (!key || key === WL_SEL || key === '__hard__') return; const o = st(); delete o.u[bookId]; o.u[bookId] = key; save(o); }   // ostatni na końcu — stąd bierze podręcznik folder „Gry…”
   function render() {
     const box = document.getElementById('sfActs'); if (!box) return;
     if (isGuest) {
@@ -11865,10 +11884,21 @@ const sfActs = (() => {
   // 🗣️ „Mówienie do tego rozdziału”: tematy z Generatora mówienia pasujące do rozdziału (mowienie-map.js, wczytywany raz)
   let spk = null;
   const speakMap = () => window.SF_SPEAK_MAP ? Promise.resolve() : (spk = spk || new Promise(r => { const s = document.createElement('script'); s.src = 'mowienie-map.js'; s.onload = s.onerror = () => r(); document.head.appendChild(s); }));
+  // inne języki: te same id tematów, które tworzy gry-jezyki/mowienie.js (Klasa 1–8 i „… na co dzień”)
+  window.sfSpeakOf = bId => {
+    const b = BOOKS[bId] || {}, l = b.language || 'en', M = window.SF_SPEAK_MAP; if (l === 'en') return { u: M && M.u[bId], t: M ? M.t : {}, l };
+    const k = /^klasa([1-8])(Fr|De|Ru|Es|It)$/.exec(bId), ev = /^everyday(Fr|De|Ru|Es|It)$/.test(bId), u = {}, t = {}; if (!k && !ev) return { u: null, t, l };
+    Object.keys(b.units || {}).forEach(x => {
+      const un = b.units[x], m = ev ? /^(.+?): (.+?)(?: (\d+))?$/.exec(un.name) : /^unit(\d+)$/.exec(x); if (!m) return;
+      const id = ev ? 'r-' + (m[1] + ' ' + m[2]).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : 'k' + k[1] + 'u' + m[1];
+      u[x] = [id]; t[id] = (un.icon || '🗣️') + ' ' + (ev ? m[2] : un.name);
+    });
+    return { u, t, l };
+  };
+  window.sfSpeakUrl = (bId, u, id) => { const l = (BOOKS[bId] || {}).language || 'en'; return 'mowienie.html?' + (l === 'en' ? '' : 'lang=' + l + '&') + 't=' + encodeURIComponent(id) + '&book=' + encodeURIComponent(bId) + '&unit=' + encodeURIComponent(u); };
   async function speak() {
-    const lang = (BOOKS[currentBookId] || {}).language || 'en'; if (lang !== 'en' || isGuest) return;
-    await speakMap();
-    const h = document.getElementById('sfaSpeak'), M = window.SF_SPEAK_MAP, m = M && M.u[currentBookId]; if (!h) return; h.innerHTML = ''; if (!m) return;
+    if (isGuest) return; if (((BOOKS[currentBookId] || {}).language || 'en') === 'en') await speakMap();
+    const h = document.getElementById('sfaSpeak'), M = sfSpeakOf(currentBookId), m = M.u; if (!h) return; h.innerHTML = ''; if (!m) return;
     const u = unit(), k = sfl.isKey(u) ? '' : u, ids = k && k !== 'all' ? (m[k] || []) : [...new Set(Object.keys(m).flatMap(x => m[x]))]; if (!ids.length) return;
     const from = id => k && k !== 'all' ? k : Object.keys(m).find(x => m[x].includes(id));
     h.innerHTML = '<details class="sfa-spk"' + (k && k !== 'all' ? ' open' : '') + '><summary>🗣️ ' + (k && k !== 'all' ? 'Mówienie do tego rozdziału' : 'Mówienie do tego podręcznika') + ' <span>' + ids.length + '</span></summary><div>'
@@ -11903,7 +11933,7 @@ const sfActs = (() => {
   }
   document.addEventListener('click', e => {
     const s = e.target.closest && e.target.closest('[data-spk]');
-    if (s) { if (!e.defaultPrevented) location.href = 'mowienie.html?t=' + encodeURIComponent(s.dataset.spk) + '&book=' + encodeURIComponent(currentBookId) + '&unit=' + encodeURIComponent(s.dataset.u); return; }
+    if (s) { if (!e.defaultPrevented) location.href = sfSpeakUrl(currentBookId, s.dataset.u, s.dataset.spk); return; }
     if (e.target.closest && e.target.closest('#sfActs')) click(e);
   });
   document.addEventListener('change', e => { if (e.target.id === 'sfaUnit') { note(currentBookId, e.target.value); speak(); } });
@@ -11959,64 +11989,87 @@ const sfNav = (() => {
 })();
 
 // ══════════════════════════════════════════════
-//  🧩 GRY I APLIKACJE (ekran „Inne”, #sApps) — działy, szukanie, ostatnio używane (SW v1.344)
-//  Nowa gra = jeden wiersz w SF_APPS: [adres, emoji, nazwa, opis, { own, staff, admin, kw }]
+//  🧩 GRY I APLIKACJE (#sApps) — SW v1.344, od v1.347 osobny folder w każdym języku
+//  #/apps         — „🎮 Gry i aplikacje”: 6 języków + narzędzia, które nie zależą od języka (g: 1)
+//  #/apps/<język> — „🎮 Gry, mówienie i generatory” danego języka (kafelek na ekranie poziomów)
+//  Nowa gra = jeden wiersz w SF_APPS: [adres, emoji, nazwa, opis, { l, q, x, g, own, free, staff, admin, kw }]
+//    l — języki, w których folderach jest gra ('en fr de…'; domyślnie tylko angielski, '' = w żadnym); SF_ALL = wszystkie 6;
+//    q — dopisek do adresu w folderze: 'lang' = ?lang=<język>, 'book' = ?book=<ostatnio otwarty podręcznik języka albo Klasa 1>;
+//    x — { <język>: [nazwa, opis] } — inna nazwa / opis w danym języku ({po} w opisie = „po francusku”…);
+//    g: 1 — także na ekranie ogólnym; free: 1 — bez Premium (gra ze słówkami, taka jak na ekranie podręcznika);
 //    own: 1 — bez kłódki Premium i bez blokady „najpierw ✏️ Wpisz” (strona ma własną bramkę); staff: 1 — nauczyciel, opiekun, admin;
 //    admin: 1 — tylko administrator; kw — dodatkowe słowa do wyszukiwania (dawna nazwa, klasa, podręcznik).
 //  Kłódki zakłada applyAppsLock, blokadę dnia — przechwytywany klik w a.book-card.
 // ══════════════════════════════════════════════
+const SF_ALL = 'en fr de ru es it', SF_NOT_EN = 'fr de ru es it';
 const SF_APPS = [
   { id: 'learn', ic: '📘', t: 'Nauka i egzaminy', note: 'Większe narzędzia do nauki — z własnym postępem.', a: [
     ['/E8English', '🎯', 'E8 English — egzamin ósmoklasisty', '15 minut dziennie · trening dobrany do Twoich braków · symulacje arkusza · zeszyt błędów · prognoza wyniku · 7 dni E8 Premium gratis', { own: 1, kw: 'E8 English — trener egzaminu ósmoklasisty' }],
     ['egzamin-trening.html', '✍️', 'Trening przed egzaminem', 'E-mail i blog ze wzorami · matura ustna z lektorem i nagrywaniem · słowotwórstwo', { own: 1, kw: 'e8 matura egzamin e-mail blog forum ustna mówienie słowotwórstwo word formation pisanie writing' }],
     ['/egzaminy', '🎓', 'Egzaminy — gramatyka', '110 tematów · 906 zadań z wyjaśnieniem · E8 i matura · powtórka błędów', { own: 1, kw: 'egzaminy e8 matura gramatyka teoria ćwiczenia czasy' }],
-    ['actomind.html', '🎭', 'ActoMind — rola na pamięć', 'Teatr szkolny, przedstawienie, występ · czytanie, słuchanie, próba z wirtualnym partnerem · 🛡️ tylko admin', { own: 1, admin: 1, kw: 'ActoMind — naucz się roli na pamięć' }],
-    ['1000-slowek.html', '🔤', '1000 słówek PL ⇄ EN', 'Quiz najczęstszych słówek · oba kierunki · lektor UK'],
-    ['luzne_fiszki_powtorkowe.html', '🎴', 'Luźne fiszki powtórkowe', 'Losowe fiszki z dowolnego podręcznika i rozdziału · PL ↔ obcy · lektor'],
-    ['/slownik-obrazkowy', '📖', 'Słowniczek obrazkowy', 'Flip-book z każdego podręcznika · obrazki · wymowa · QR · druk PDF']
+    ['actomind.html', '🎭', 'ActoMind — rola na pamięć', 'Teatr szkolny, przedstawienie, występ · czytanie, słuchanie, próba z wirtualnym partnerem · 🛡️ tylko admin', { own: 1, admin: 1, kw: 'ActoMind — naucz się roli na pamięć', l: '', g: 1 }],
+    ['1000-slowek.html', '🔤', '1000 słówek: szybki quiz', 'Najczęstsze słówka · polski ⇄ angielski · lektor UK', { l: SF_ALL, q: 'lang', kw: 'PL EN quiz najczęstsze',
+      x: { '*': ['Szybki quiz ze słówek', 'Słówka z klas 1–8 · oba kierunki · lektor · bez pisania'] } }],
+    ['luzne_fiszki_powtorkowe.html', '🎴', 'Luźne fiszki powtórkowe', 'Losowe fiszki z dowolnego podręcznika i rozdziału · PL ↔ obcy · lektor', { l: SF_ALL, q: 'book', g: 1 }],
+    ['/slownik-obrazkowy', '📖', 'Słowniczek obrazkowy', 'Flip-book z każdego podręcznika · obrazki · wymowa · QR · druk PDF', { l: SF_ALL, q: 'book', g: 1 }]
   ] },
   { id: 'speak', ic: '🗣️', t: 'Mówienie', note: 'Losuj temat i mów całym zdaniem. Lektor przeczyta wzór.', a: [
-    ['mowienie.html', '🗣️', 'Generator mówienia', '46 tematów w jednym miejscu · losuj obrazki i powiedz zdanie, mikrofon sprawdzi · we dwoje · na lekcję · druk kart', { kw: 'speaking losowanka mówienie About me Where are you from nationality Do you like jedzenie food pogoda weather ubrania miasto town zakupy shops zwierzęta animals daily routine plaża zdrowie matter restauracja restaurant have got to be modals can could have to must how often present simple continuous perfect some any a lot of there is there are too enough zaimki pronouns at in on how many liczby lata years urodziny birthday wiek Tiger Bugs Team Brainy Together Steps Plus' }],
+    ['mowienie.html', '🗣️', 'Generator mówienia', '46 tematów w jednym miejscu · losuj obrazki i powiedz zdanie, mikrofon sprawdzi · we dwoje · na lekcję · druk kart', { kw: 'speaking losowanka mówienie About me Where are you from nationality Do you like jedzenie food pogoda weather ubrania miasto town zakupy shops zwierzęta animals daily routine plaża zdrowie matter restauracja restaurant have got to be modals can could have to must how often present simple continuous perfect some any a lot of there is there are too enough zaimki pronouns at in on how many liczby lata years urodziny birthday wiek Tiger Bugs Team Brainy Together Steps Plus', l: SF_ALL, q: 'lang', x: { '*': ['Generator mówienia', 'Losuj pytanie albo obrazek i mów {po} · wzory odpowiedzi · lektor · mikrofon · we dwoje'] } }],
     ['has_he_got_a_pet.html', '🐾', 'Has he / she got a pet?', 'Has got · zwierzaki · Steps Plus', { kw: 'Has he/she got a pet?' }],
-    ['have_you_ever.html', '🗣️', 'Have you ever…?', 'Poćwicz Present Perfect', { kw: 'Speaking Game — Have you ever?' }]
+    ['have_you_ever.html', '🗣️', 'Have you ever…?', 'Poćwicz Present Perfect', { kw: 'Speaking Game — Have you ever?' }],
+    ['emoji_random.html', '🎲', 'Losowarka emoji', '9 losowych emoji bez podpisów · opisuj {po}, układaj historie', { l: SF_ALL, g: 1, kw: 'Losowarka Emoji' }]
   ] },
   { id: 'gram', ic: '🧠', t: 'Gramatyka', note: 'Czasy, czasowniki, przyimki i zaimki — z losowaniem zdań.', a: [
-    ['wehikul-czasu.html', '🕰️', 'Wehikuł czasu — Past Simple', 'Ustaw czasownik i pociągnij dźwignię · 8 epok · 80 zdań · 3 poziomy · lektor', { kw: 'past simple czas przeszły klasa 5 6 7 8' }],
-    ['podium.html', '🏆', 'Podium — stopniowanie', 'Buduj z klocków: bigger than, the best · ustaw zawodników na podium · 3 poziomy · lektor', { kw: 'stopniowanie przymiotników comparative superlative klasa 5 6 7 8' }],
-    ['reakcja-lancuchowa.html', '💥', 'Reakcja łańcuchowa — If…, will…', 'Pierwszy tryb warunkowy · przewracaj domino i odkryj finał historii · 3 poziomy · lektor', { kw: 'first conditional tryb warunkowy unless klasa 6 7 8' }],
-    ['fabryka-zdan.html', '🏭', 'Fabryka zdań — strona bierna', 'Is made, was built… · zdejmuj słowa z taśmy i pakuj zdania · 3 poziomy · lektor', { kw: 'passive voice strona bierna klasa 7 8' }],
-    ['to_be_balloons.html', '🎈', 'Balony: am / is / are', 'Gra · strzelaj w balony z am/is/are · słowo wskakuje w lukę · lektor', { kw: 'Balonowe TO BE' }],
+    ['wehikul-czasu.html', '🕰️', 'Wehikuł czasu — Past Simple', 'Ustaw czasownik i pociągnij dźwignię · 8 epok · 80 zdań · 3 poziomy · lektor', { kw: 'past simple czas przeszły klasa 5 6 7 8', l: SF_ALL, q: 'lang', x: { fr: ['Wehikuł czasu — passé composé', 'Ustaw formę czasownika i pociągnij dźwignię · 8 epok · 72 zdania · 3 poziomy · lektor'], de: ['Wehikuł czasu — Perfekt', 'Ustaw formę czasownika i pociągnij dźwignię · 8 epok · 72 zdania · 3 poziomy · lektor'], ru: ['Wehikuł czasu — czas przeszły', 'Ustaw formę czasownika i pociągnij dźwignię · 8 epok · 72 zdania · 3 poziomy · lektor'], es: ['Wehikuł czasu — pretérito indefinido', 'Ustaw formę czasownika i pociągnij dźwignię · 8 epok · 72 zdania · 3 poziomy · lektor'], it: ['Wehikuł czasu — passato prossimo', 'Ustaw formę czasownika i pociągnij dźwignię · 8 epok · 72 zdania · 3 poziomy · lektor'] } }],
+    ['podium.html', '🏆', 'Podium — stopniowanie', 'Buduj z klocków: bigger than, the best · ustaw zawodników na podium · 3 poziomy · lektor', { kw: 'stopniowanie przymiotników comparative superlative klasa 5 6 7 8', l: SF_ALL, q: 'lang', x: { '*': ['Podium — stopniowanie', 'Większy, największy, tak samo duży · buduj z klocków i ustaw zawodników na podium · lektor'] } }],
+    ['reakcja-lancuchowa.html', '💥', 'Reakcja łańcuchowa — If…, will…', 'Pierwszy tryb warunkowy · przewracaj domino i odkryj finał historii · 3 poziomy · lektor', { kw: 'first conditional tryb warunkowy unless klasa 6 7 8', l: SF_ALL, q: 'lang', x: { fr: ['Reakcja łańcuchowa — si…', '„Jeśli…, to…” · przewracaj domino i odkryj finał historii · 3 poziomy · lektor'], de: ['Reakcja łańcuchowa — wenn…', '„Jeśli…, to…” · przewracaj domino i odkryj finał historii · 3 poziomy · lektor'], ru: ['Reakcja łańcuchowa — если…', '„Jeśli…, to…” · przewracaj domino i odkryj finał historii · 3 poziomy · lektor'], es: ['Reakcja łańcuchowa — si…', '„Jeśli…, to…” · przewracaj domino i odkryj finał historii · 3 poziomy · lektor'], it: ['Reakcja łańcuchowa — se…', '„Jeśli…, to…” · przewracaj domino i odkryj finał historii · 3 poziomy · lektor'] } }],
+    ['fabryka-zdan.html', '🏭', 'Fabryka zdań — strona bierna', 'Is made, was built… · zdejmuj słowa z taśmy i pakuj zdania · 3 poziomy · lektor', { kw: 'passive voice strona bierna klasa 7 8', l: SF_ALL, q: 'lang', x: { '*': ['Fabryka zdań — strona bierna', '„Ser robi się z mleka”, „Zamek został zbudowany…” · zdejmuj słowa z taśmy i pakuj zdania · lektor'] } }],
+    ['to_be_balloons.html', '🎈', 'Balony: am / is / are', 'Gra · strzelaj w balony z am/is/are · słowo wskakuje w lukę · lektor', { kw: 'Balonowe TO BE', l: 'en fr de es it', q: 'lang', x: { fr: ['Balony: être', 'Odmiana „być” · strzelaj w balony z dobrą formą · słowo wskakuje w lukę · lektor'], de: ['Balony: sein', 'Odmiana „być” · strzelaj w balony z dobrą formą · słowo wskakuje w lukę · lektor'], es: ['Balony: ser i estar', 'Odmiana „być” · strzelaj w balony z dobrą formą · słowo wskakuje w lukę · lektor'], it: ['Balony: essere', 'Odmiana „być” · strzelaj w balony z dobrą formą · słowo wskakuje w lukę · lektor'] } }],
     ['whose-this-that.html', '🧥', 'Whose jacket is this?', 'Losowanka z obrazkiem: this/that/these/those (blisko 🤲 · daleko 👉) + my, your, his, her… · Mów / Ułóż / Wpisz · karta pracy · lektor'],
     ['at-in-on-generator.html', '⏰', 'at / in / on — czas', 'Ćwicz · naucz się · drukuj karty pracy', { kw: 'Przyimki czasu: at/in/on' }],
-    ['prepositions-3d.html', '📦', 'Przyimki miejsca 3D', 'in · on · under · behind… na obracanym pudełku 3D']
+    ['prepositions-3d.html', '📦', 'Przyimki miejsca 3D', 'in · on · under · behind… na obracanym pudełku 3D', { l: SF_ALL, q: 'lang', x: { '*': ['Przyimki miejsca 3D', 'W, na, pod, obok, za, przed — {po}, na obracanym pudełku 3D'] } }],
+    ['odmiana.html', '📓', 'Odmiana czasowników', 'Czas teraźniejszy · tabelki · wybieranie i wpisywanie · karty do druku · lektor', { l: SF_NOT_EN, q: 'lang', kw: 'koniugacja niemiecki hiszpański francuski włoski rosyjski' }],
+    ['rodzajniki.html', '🏘️', 'Miasteczko rodzajników', 'der, die, das · el, la · le, la · il, lo, la · słówka z Twoich podręczników · podpowiedzi · lektor', { l: 'fr de es it', q: 'lang', kw: 'niemiecki hiszpański francuski włoski rodzajnik artykuł' }]
   ] },
-  { id: 'lang', ic: '🌍', t: 'Języki i wymowa', note: 'Rodzajniki, odmiana, litery i wymowa.', a: [
+  { id: 'lang', ic: '👂', t: 'Wymowa i czytanie', note: 'Jak brzmią litery i słowa.', a: [
     ['wymowa.html', '👂', 'Ucho i akcent — wymowa angielska', 'Ship czy sheep? 127 par słów · jak ułożyć usta · gdzie pada akcent · lektor UK', { kw: 'minimal pairs akcent wymowa pronunciation' }],
-    ['rodzajniki.html', '🏘️', 'Miasteczko rodzajników', 'der, die, das · el, la · le, la · il, lo, la · słówka z Twoich podręczników · podpowiedzi · lektor', { kw: 'niemiecki hiszpański francuski włoski rodzajnik artykuł' }],
-    ['odmiana.html', '📓', 'Odmiana czasowników', 'Czas teraźniejszy w 5 językach · tabelki · wybieranie i wpisywanie · karty do druku · lektor', { kw: 'koniugacja niemiecki hiszpański francuski włoski rosyjski' }],
-    ['alfabet.html', '🪆', 'Rosyjskie litery i zasady czytania', '33 litery · pisanie po śladzie · ćwiczenia · zasady czytania: francuski, niemiecki, hiszpański, włoski · druk', { kw: 'cyrylica alfabet rosyjski czytanie wymowa' }]
+    ['alfabet.html', '📖', 'Zasady czytania', 'Jak czytać litery i ich połączenia · przykłady z lektorem · karta do druku', { l: SF_NOT_EN, q: 'lang', kw: 'cyrylica alfabet rosyjski czytanie wymowa',
+      x: { ru: ['Rosyjskie litery', '33 litery · pisanie po śladzie · ćwiczenia z literami-pułapkami · druk'] } }]
   ] },
-  { id: 'num', ic: '🔢', t: 'Liczby, czas i ceny', note: 'Liczby, daty, godziny i ceny po angielsku.', a: [
-    ['learn-to-tell-the-time.html', '🕐', 'Która godzina?', 'Odczyt zegara po angielsku + lektor'],
-    ['how-much-price.html', '🏷️', 'Ile kosztuje klucz? — ceny', 'Sklepik z metkami: How much is/are…? — It\'s/They\'re twenty pounds fifty · £ $ € · Mów / Ułóż / Wpisz / Słuchaj · karta pracy', { kw: 'How much is the key?' }]
+  { id: 'num', ic: '🔢', t: 'Liczby, czas i ceny', note: 'Godziny i ceny — takie, jak mówi się je na co dzień.', a: [
+    ['learn-to-tell-the-time.html', '🕐', 'Która godzina?', 'Odczyt zegara {po} · wybieranie i wpisywanie · lektor', { l: SF_ALL, q: 'lang', kw: 'zegar godziny' }],
+    ['how-much-price.html', '🏷️', 'Ile kosztuje klucz? — ceny', 'Sklepik z metkami: How much is/are…? — It\'s/They\'re twenty pounds fifty · £ $ € · Mów / Ułóż / Wpisz / Słuchaj · karta pracy', { kw: 'How much is the key? ceny liczby', l: SF_ALL, q: 'lang', x: { '*': ['Ile kosztuje klucz? — liczby i ceny', 'Sklepik z metkami · pytanie o cenę i liczby {po} · Mów / Ułóż / Wpisz / Słuchaj · karta pracy'] } }]
   ] },
+  { id: 'words', ic: '🎴', t: 'Gry ze słówkami z podręczników', note: 'Na starcie wybierasz podręcznik i rozdział. Te same gry są też na ekranie każdego podręcznika.', a: [
+    ['memory.html', '🎴', 'Memory', 'Znajdź pary: słówko i tłumaczenie'], ['hangman.html', '🚀', 'Wisielec', 'Odgadnij słówko litera po literze'],
+    ['match_up.html', '🔗', 'Połącz pary', 'Przeciągnij słówka do tłumaczeń'], ['word_battleship.html', '⚓', 'Statki słów', 'Bitwa morska: słówko i dobre pole'],
+    ['fishing.html', '🎣', 'Łowienie słówek', 'Złap rybę z dobrą odpowiedzią'], ['balony.html', '🎈', 'Łapacz balonów', 'Przebij balon z tłumaczeniem'],
+    ['whackamole.html', '🔨', 'Grzmotek', 'Stuknij kreta z dobrym słówkiem'], ['bee_hive.html', '🐝', 'Miodzio', 'Zbieraj miód za dobre odpowiedzi'],
+    ['feed_monster.html', '🍽️', 'Głodomorek', 'Nakarm potwora właściwym słówkiem'], ['skoczek.html', '🏝️', 'Skoczek', 'Skacz po wyspach z tłumaczeniami'],
+    ['most.html', '🌉', 'Most', 'Przejdź po deskach z dobrymi słówkami'], ['motyle.html', '🦋', 'Łap motyle', 'Złap motyla z tłumaczeniem'],
+    ['alien_invasion.html', '🛸', 'Inwazja obcych', 'Zestrzel statek z dobrą odpowiedzią'], ['dino_dig.html', '🦕', 'Wykopaliska', 'Odkop dinozaura, znając słówka'],
+    ['crossing.html', '🚦', 'Przejście', 'Przeprowadź sowę przez ulicę'], ['super_guy.html', '👾', 'Labirynt', 'Uciekaj i zbieraj dobre słówka'],
+    ['word_rocket.html', '🚀', 'Rakieta', 'Leć na Księżyc, tłumacząc słówka'], ['word_wheel.html', '🎰', 'Słówkoło', 'Koło fortuny ze słówkami'],
+    ['domino.html', '🎲', 'Domino', 'Dokładaj kostki: słówko do tłumaczenia'], ['bingo.html', '🎱', 'Bingo', 'Posłuchaj słówka i zaznacz pole'],
+    ['karty-do-gry.html', '🎯', 'Karty do gry', 'Znajdź wspólny obrazek jako pierwsza osoba'], ['gra-planszowa.html', '🏁', 'Gra planszowa', 'Rzuć kostką i odpowiedz na polu'],
+    ['labirynt.html', '🧩', 'Labirynt słowny', 'Przejdź labirynt po literach słówka'], ['waz.html', '🐍', 'Wąż wyrazowy', 'Podziel węża na słówka']
+  ].map(a => [...a, { l: SF_ALL, q: 'book', free: 1 }]) },
   { id: 'race', ic: '🏎️', t: 'Wyścigi i światy 3D', note: 'Gry w trójwymiarowym świecie — słówka wybierasz na starcie.', a: [
-    ['wyscigi.html', '🏁', 'Wyścigi słówek — 9 światów', 'Auto, kosmos, rafa, kopalnia, snowboard, kanion, neon, smok, dron · wybierz świat i słówka · rekordy', { kw: 'Wyścig słówek Kosmiczny Podwodny Zjazd w kopalni Zjazd na snowboardzie Lot w kanionie Neonowy Cyber-Biegacz Smoczy Jeździec Dron strażak samochód' }],
+    ['wyscigi.html', '🏁', 'Wyścigi słówek — 9 światów', 'Auto, kosmos, rafa, kopalnia, snowboard, kanion, neon, smok, dron · wybierz świat i słówka · rekordy', { l: SF_ALL, q: 'book', g: 1, kw: 'Wyścig słówek Kosmiczny Podwodny Zjazd w kopalni Zjazd na snowboardzie Lot w kanionie Neonowy Cyber-Biegacz Smoczy Jeździec Dron strażak samochód' }],
     ['grammar-city/', '🏙️', 'Grammar City 3D', 'Otwarte miasto 3D · misje = quizy z gramatyki (A1–B2) · WASD/telefon'],
     ['world-of-bugs/', '🐞', 'The World of Bugs 3D', 'Świat 3D z biedronką Betty · misje = Unity Bugs Team · zwierzęta i komary']
   ] },
-  { id: 'puz', ic: '🧩', t: 'Łamigłówki i gry ze słówkami', note: 'Krótkie gry na kilka minut.', a: [
+  { id: 'puz', ic: '🧩', t: 'Zabawy na kilka minut', note: 'Krótkie gry z gotowymi słówkami.', a: [
     ['pizza_chef.html', '🍕', 'Pizza Chef', 'Mistrz pizzy · 2 min · listening + zamówienia'],
-    ['christmas-match.html', '🎄', 'Święta: dopasuj obrazki', 'Dopasuj angielskie słowa świąteczne do obrazków', { kw: 'Christmas Match' }],
-    ['emoji_grid.html', '🔤', 'Tablica słówek z emoji', 'Słówka EN+PL · 8 kategorii · quiz · ulubione · eksport PNG', { kw: 'Emoji Vocabulary Grid' }],
-    ['word_builder.html', '📝', 'Word Builder — tekst z lukami', 'Ćwiczenie · Quiz · Dyktando · karty pracy do druku', { kw: 'Word Builder' }],
-    ['board-game.html', '🎲', 'Gra planszowa', 'Przygodowa gra w kości · 2–5 graczy · boty', { kw: 'Gra planszowa — Board game' }]
+    ['christmas-match.html', '🎄', 'Święta: dopasuj obrazki', 'Słowa na Boże Narodzenie {po} · stuknij słowo i obrazek · lektor', { l: SF_ALL, q: 'lang', kw: 'Christmas Match' }],
+    ['emoji_grid.html', '🔤', 'Tablica słówek z emoji', '191 słówek z obrazkami · 8 kategorii · quiz · ulubione · obrazek do wydruku', { l: SF_ALL, q: 'lang', kw: 'Emoji Vocabulary Grid' }],
+    ['word_builder.html', '📝', 'Word Builder — tekst z lukami', 'Wklej własny tekst: ćwiczenie, quiz, dyktando · karty pracy do druku', { l: SF_ALL, q: 'lang', kw: 'Word Builder' }],
+    ['board-game.html', '🎲', 'Gra planszowa', 'Przygodowa gra w kości · 2–5 graczy · boty', { l: '', g: 1, kw: 'Gra planszowa — Board game' }]
   ] },
   { id: 'less', ic: '👩‍🏫', t: 'Na lekcję', note: 'Przydaje się przy tablicy i w grupie.', a: [
-    ['/Pomocnik-Nauczyciela', '🧰', 'Pomocnik Nauczyciela', 'Zabawy i gry na lekcje języków · zwroty na lekcji · pytania do rozmów · losowanie uczniów, koło fortuny, tablica wyników, miernik hałasu · plan lekcji do druku', { own: 1, staff: 1 }],
-    ['/Test-Skaner', '📷', 'Test Skaner', 'Kreator testów (także z AI, wersje A i B) · karty odpowiedzi z kodem QR · sprawdzanie testów aparatem telefonu · wyniki do Excela', { own: 1, staff: 1 }],
-    ['kostka.html', '🎲', 'Kostka do gry', 'Wirtualna kostka 3D · 1-3 kostki · gry planszowe i losowanie'],
-    ['emoji_random.html', '🎲', 'Losowarka emoji', '9 losowych emoji bez podpisów · opisuj po angielsku', { kw: 'Losowarka Emoji' }]
+    ['/Pomocnik-Nauczyciela', '🧰', 'Pomocnik Nauczyciela', 'Zabawy i gry na lekcje języków · zwroty na lekcji · pytania do rozmów · losowanie uczniów, koło fortuny, tablica wyników, miernik hałasu · plan lekcji do druku', { own: 1, staff: 1, l: '', g: 1 }],
+    ['/Test-Skaner', '📷', 'Test Skaner', 'Kreator testów (także z AI, wersje A i B) · karty odpowiedzi z kodem QR · sprawdzanie testów aparatem telefonu · wyniki do Excela', { own: 1, staff: 1, l: '', g: 1 }],
+    ['kostka.html', '🎲', 'Kostka do gry', 'Wirtualna kostka 3D · 1-3 kostki · gry planszowe i losowanie', { l: '', g: 1 }]
   ] }
 ];
 const sfApps = (() => {
@@ -12025,24 +12078,50 @@ const sfApps = (() => {
   const save = o => { try { localStorage.setItem(LS(), JSON.stringify(o)); } catch (e) {} };
   const fold = s => String(s || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const can = a => { const f = a[4] || {}; return f.admin ? !isGuest && isCurrentUserAdmin() : f.staff ? !isGuest && (isCurrentUserTeacher() || isCurrentUserAdmin() || isCurrentUserParent()) : true; };
-  const groups = () => SF_APPS.map(g => ({ g, a: g.a.filter(can) })).filter(x => x.a.length);
-  const tile = a => { const f = a[4] || {};
-    return '<a href="' + escHtml(a[0]) + '" class="book-card apx"' + (f.own ? ' data-own-gate="1"' : '') + ' data-h="' + escHtml(a[0]) + '"><span class="apx-i" aria-hidden="true">' + a[1] + '</span><span class="apx-t"><b class="book-name">' + escHtml(a[2]) + '</b><span>' + escHtml(a[3]) + '</span></span></a>'; };
-  let q = '';
+  let q = '', L = '', next = '';   // L — język otwartego folderu ('' = ekran ogólny)
+  const o4 = a => a[4] || {}, langs = a => { const l = o4(a).l; return l == null ? ['en'] : l.split(' ').filter(Boolean); };
+  const groups = l => SF_APPS.map(g => ({ g, a: g.a.filter(a => can(a) && (l ? langs(a).includes(l) : o4(a).g)) })).filter(x => x.a.length);
+  const book = l => {   // podręcznik do gry: ostatnio otwarty w tym języku, a gdy go nie ma — Klasa 1
+    const ok = id => { const b = BOOKS[id]; return b && (b.language || 'en') === l && bookAllowedForMe(b); };
+    let u = []; try { u = Object.keys(JSON.parse(localStorage.getItem('fiszki_acts') || '{}').u || {}).reverse(); } catch (e) {}
+    return u.find(ok) || 'klasa1' + (l === 'en' ? '' : l[0].toUpperCase() + l[1]);
+  };
+  const href = (a, l) => { const k = l && o4(a).q; return a[0] + (k === 'book' ? '?book=' + encodeURIComponent(book(l)) : k === 'lang' && l !== 'en' ? '?lang=' + l : ''); };
+  const text = (a, l) => { const x = l && l !== 'en' && o4(a).x, t = (x && (x[l] || x['*'])) || [a[2], a[3]]; return [t[0], t[1].replace(/\{po\}/g, l ? 'po ' + SF_LANGS[l][2] + 'u' : 'w obcym języku')]; };
+  const key = (a, l) => a[0] + (l && o4(a).q ? '@' + l : '');
+  const tile = (a, l, flag) => { const f = o4(a), t = text(a, l);
+    return '<a href="' + escHtml(href(a, l)) + '" class="book-card apx"' + (f.own ? ' data-own-gate="1"' : '') + (f.free && !isGuest ? ' data-free="1"' : '') + ' data-h="' + escHtml(key(a, l)) + '"><span class="apx-i" aria-hidden="true">' + a[1] + '</span><span class="apx-t"><b class="book-name">' + escHtml(t[0]) + (flag && l ? ' ' + sfLangFlag(l) : '') + '</b><span>' + escHtml(t[1]) + '</span></span></a>'; };
+  const chips = () => '<div class="apx-langs">' + Object.keys(SF_LANGS).map(l => { const n = groups(l).reduce((s, x) => s + x.a.length, 0);
+    return '<a class="apx-lang" href="app.html#/apps/' + l + '"><span class="apx-lf" aria-hidden="true">' + sfLangFlag(l) + '</span><b>' + SF_LANGS[l][0] + '</b><small>' + n + ' ' + (n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'gry' : 'gier') + '</small></a>'; }).join('') + '</div>';
+  function find(k) {   // zapisany klucz „ostatnio używane” → [gra, język]
+    const [h, l] = String(k).split('@'), a = SF_APPS.flatMap(g => g.a).find(x => x[0] === h && can(x)); if (!a) return null;
+    const ls = langs(a); return l ? (ls.includes(l) ? [a, l] : null) : [a, ls.length === 1 && !o4(a).g ? ls[0] : ''];
+  }
   function render() {
     const box = document.getElementById('sAppsGrid'); if (!box) return;
-    const gs = groups(), o = st(), all = gs.flatMap(x => x.a), words = fold(q).split(/\s+/).filter(Boolean);
+    const N = SF_LANGS[L], tt = document.querySelector('#sApps > .unit-title'), gs = groups(L), o = st(), words = fold(q).split(/\s+/).filter(Boolean);
+    const tx = tt.querySelector('.apx-h') || (() => { [...tt.childNodes].filter(n => n.nodeType === 3).forEach(n => n.remove()); const s = document.createElement('span'); s.className = 'apx-h'; tt.prepend(s); return s; })();
+    tx.innerHTML = N ? sfLangFlag(L) + 'Gry, mówienie i generatory' : '🎮 Gry i aplikacje';
+    document.getElementById('sAppsSubtitle').textContent = N ? 'Język ' + N[2] + 'i' : 'Wybierz język albo narzędzie dla każdego języka';
     let h = '';
     if (words.length) {
-      const hit = gs.flatMap(x => x.a.filter(a => { const t = fold([a[2], a[3], (a[4] || {}).kw, x.g.t].join(' ')); return words.every(w => t.includes(w)); }));
-      h = hit.length ? '<div class="apx-grid">' + hit.map(tile).join('') + '</div>' : '<div class="apx-none">Nie ma takiej gry. Wpisz np. „liczby”, „zwierzęta”, „klasa 6” albo „past”.</div>';
+      const wl = Object.keys(SF_LANGS).find(l => words.some(w => w.length > 3 && fold(SF_LANGS[l][0]).startsWith(w.slice(0, 5))));   // „niemiecki zegar” → wersja niemiecka
+      const hit = [], put = (x, l) => { const t = text(x.a, l), s = fold([t[0], t[1], x.a[2], o4(x.a).kw, x.g.t, l && SF_LANGS[l][0]].join(' ')); if (words.every(w => s.includes(w))) hit.push([x.a, l]); };
+      SF_APPS.forEach(g => g.a.filter(can).forEach(a => { const ls = langs(a);
+        if (L) { if (ls.includes(L)) put({ a, g }, L); return; }
+        if (o4(a).g) { put({ a, g }, ''); return; }
+        const n = hit.length; (ls.includes(wl) ? [wl] : ls).forEach(l => { if (hit.length === n) put({ a, g }, l); }); }));   // na ekranie ogólnym każda gra raz: w pierwszym pasującym języku
+      h = hit.length ? '<div class="apx-grid">' + hit.map(x => tile(x[0], x[1], !L)).join('') + '</div>'
+        : '<div class="apx-none">Nie ma takiej gry' + (N ? ' w tym języku. <a href="app.html#/apps">Zobacz inne języki</a>' : '. Wpisz np. „liczby”, „zwierzęta”, „klasa 6” albo „past”.') + '</div>';
     } else {
-      const rec = o.r.map(x => all.find(a => a[0] === x)).filter(Boolean).slice(0, 4);
-      h = (rec.length ? '<div class="apx-rec"><div class="apx-lbl">🕘 Ostatnio używane</div><div class="apx-grid">' + rec.map(tile).join('') + '</div></div>' : '')
-        + gs.map(({ g, a }) => { const open = o.o.includes(g.id);
+      const rec = o.r.map(find).filter(x => x && (!L || x[1] === L)).slice(0, 4);
+      h = (L ? '' : chips())
+        + (rec.length ? '<div class="apx-rec"><div class="apx-lbl">🕘 Ostatnio używane</div><div class="apx-grid">' + rec.map(x => tile(x[0], x[1], !L)).join('') + '</div></div>' : '')
+        + (L ? gs.map(({ g, a }) => { const open = o.o.includes(g.id);
           return '<section class="sfa-g' + (open ? ' on' : '') + '" data-g="' + g.id + '"><button type="button" class="sfa-h" aria-expanded="' + open + '" aria-controls="apx-' + g.id + '"><span class="sfa-gi" aria-hidden="true">' + g.ic + '</span><span class="sfa-ht"><b>' + g.t + '</b><span>'
-            + a.map(x => escHtml(x[2])).join(' · ') + '</span></span><span class="sfa-c">' + a.length + '</span><span class="sfa-v" aria-hidden="true">▾</span></button>'
-            + '<div class="sfa-b" id="apx-' + g.id + '"' + (open ? '' : ' hidden') + '><p>' + g.note + '</p><div class="apx-grid">' + a.map(tile).join('') + '</div></div></section>'; }).join('');
+            + a.map(x => escHtml(text(x, L)[0])).join(' · ') + '</span></span><span class="sfa-c">' + a.length + '</span><span class="sfa-v" aria-hidden="true">▾</span></button>'
+            + '<div class="sfa-b" id="apx-' + g.id + '"' + (open ? '' : ' hidden') + '><p>' + g.note + '</p><div class="apx-grid">' + a.map(x => tile(x, L)).join('') + '</div></div></section>'; }).join('')
+          : '<div class="apx-lbl" style="margin-top:4px">🧰 W każdym języku i na lekcję</div><div class="apx-grid">' + gs.flatMap(x => x.a).map(a => tile(a, '')).join('') + '</div>');
     }
     box.innerHTML = h;
     if (typeof applyAppsLock === 'function') applyAppsLock();
@@ -12055,7 +12134,8 @@ const sfApps = (() => {
     if (a && !a.dataset.locked && !e.defaultPrevented) { const o = st(); o.r = [a.dataset.h, ...o.r.filter(x => x !== a.dataset.h)].slice(0, 6); save(o); }
   });
   document.addEventListener('input', e => { if (e.target.id === 'appsQ') { q = e.target.value; render(); } });
-  return { render, open(id) { const o = st(); if (!o.o.includes(id)) { o.o.push(id); save(o); } }, reset() { q = ''; const i = document.getElementById('appsQ'); if (i) i.value = ''; } };
+  return { render, open(id) { const o = st(); if (!o.o.includes(id)) { o.o.push(id); save(o); } }, get lang() { return L; }, count: l => groups(l).reduce((s, x) => s + x.a.length, 0),
+    go(l) { next = SF_LANGS[l] ? l : ''; showScreen('sApps'); }, reset() { L = next; next = ''; q = ''; const i = document.getElementById('appsQ'); if (i) i.value = ''; } };
 })();
 
 // ══════════════════════════════════════════════
@@ -21647,7 +21727,7 @@ document.addEventListener('click', e => {
   if (!hit) {
     const a = t.closest('#sApps a.book-card');
     // INNE: gość / bez Premium ma tam własną kłódkę; linki do podręczników (app.html#…) zostają
-    if (a && !a.dataset.ownGate && !/^app\.html/.test(a.getAttribute('href') || '') && hasPremiumAccess()) { hit = true; apps = true; label = 'INNE · ' + txt(a.querySelector('.book-name, .book-title, h3, strong') || a); }
+    if (a && !a.dataset.ownGate && !/^app\.html/.test(a.getAttribute('href') || '') && (hasPremiumAccess() || a.dataset.free)) { hit = true; apps = true; label = 'INNE · ' + txt(a.querySelector('.book-name, .book-title, h3, strong') || a); }
   }
   if (!hit) return;
   if (gamesUnlocked()) { _act('game', { v: label, b: apps ? undefined : currentBookId }); return; }   // 📜
@@ -36173,7 +36253,8 @@ function sfOfflineGate() {
   //    #/lang/en/secondary             → sBooks (sredna)
   //    #/lang/en/other                 → sBooks (inne)
   //    #/lang/en/primary/5             → sBooks (klasa 5 SP)
-  //    #/apps                          → sApps
+  //    #/apps                          → sApps (języki + narzędzia)
+  //    #/apps/fr                       → sApps (gry, mówienie i generatory języka)
   //    #/stats   #/wyniki              → sStats (Wyniki)
   //    #/book/{bookId}                 → sUnits
   //    #/book/{bookId}/{unitKey}       → sWordList (unit lub 'all')
@@ -36191,7 +36272,7 @@ function sfOfflineGate() {
       return;
     }
     const head = segs[0];
-    if (head === 'apps') { showScreen('sApps'); return; }
+    if (head === 'apps') { sfApps.go(segs[1] || ''); return; }
     if (head === 'stats' || head === 'wyniki') { showScreen('sStats'); return; }
     if (head === 'lang') {
       const lang = segs[1];
@@ -44514,7 +44595,7 @@ function sfOfflineGate() {
     const locked = !hasPremiumAccess();
     notice.style.display = locked ? '' : 'none';
     // Kafelki tylko dla nauczyciela / admina wybiera sfApps (staff, admin w SF_APPS)
-    grid.querySelectorAll('a.book-card:not([data-own-gate])').forEach(tile => {   // 🎭 ActoMind ma własną bramkę
+    grid.querySelectorAll('a.book-card:not([data-own-gate]):not([data-free])').forEach(tile => {   // 🎭 ActoMind ma własną bramkę; data-free — gry ze słówkami bez Premium
       // Wyczysc poprzedni stan
       tile.removeAttribute('data-locked');
       const existingLock = tile.querySelector('.apps-lock-badge');
@@ -44544,7 +44625,7 @@ function sfOfflineGate() {
   window.showAppsLock = function(){
     openPremiumLockModal({
       title: '🔒 Gry Premium',
-      text: 'Gry w sekcji „Inne" są dostępne dla kont Premium (uczeń, nauczyciel, opiekun).\n\nPoproś rodzica, opiekuna lub nauczyciela o wykupienie lub przydzielenie pakietu Premium.',
+      text: 'Ta gra jest dostępna dla kont Premium (uczeń, nauczyciel, opiekun).\n\nPoproś rodzica, opiekuna lub nauczyciela o wykupienie lub przydzielenie pakietu Premium.',
       showMessageBtn: !isGuest
     });
   };
@@ -53069,9 +53150,9 @@ window.sfLesson = (function () {
   async function make(only) {
     const words = getUnitsWithCustom(cur.b)[cur.u].words, P = cur.p || (cur.p = {}), old = i => P[i] && P[i][0];
     const put = (i, list) => { if (only !== undefined && only !== i) return; const c = pick(list.filter(x => x[0] !== old(i))) || list[0]; P[i] = [c[0], fill(c[1], words), c[2], c[3]]; };
-    const M = window.SF_SPEAK_MAP, ids = (M && M.u[cur.b] && M.u[cur.b][cur.u]) || [];
+    const M = sfSpeakOf(cur.b), ids = (M.u && M.u[cur.u]) || [];
     put(0, WARM); put(1, NEW);
-    put(2, ids.length ? ids.map(id => [String(M.t[id]).replace(/^\S+\s/, ''), 'Losujcie obrazki na tablicy i mówcie całym zdaniem. Najpierw wzór z lektorem, potem w parach.', () => { location.href = 'mowienie.html?t=' + encodeURIComponent(id) + '&book=' + encodeURIComponent(cur.b) + '&unit=' + encodeURIComponent(cur.u); }]).concat(TALK.slice(0, 1)) : TALK);
+    put(2, ids.length ? ids.map(id => [String(M.t[id]).replace(/^\S+\s/, ''), M.l === 'en' ? 'Losujcie obrazki na tablicy i mówcie całym zdaniem. Najpierw wzór z lektorem, potem w parach.' : 'Losujcie karty na tablicy i mówcie na głos: najpierw razem z lektorem, potem w parach.', () => { location.href = sfSpeakUrl(cur.b, cur.u, id); }]).concat(TALK.slice(0, 1)) : TALK);
     put(3, GAMES); put(4, END);
   }
   const STEP = [['Rozgrzewka', 5], ['Słówka', 12], ['Mówienie', 10], ['Gra', 12], ['Na koniec', 6]];

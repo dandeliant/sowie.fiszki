@@ -63,13 +63,15 @@ input.gap{width:clamp(136px,40vw,190px);text-align:center;font-size:17px;border-
 <h2 style="margin:0 0 6px;font:800 18px/1.35 Nunito,system-ui,sans-serif;color:#2b2547">Pierwszy tryb warunkowy — gra „Reakcja łańcuchowa”</h2><p style="margin:0 0 8px">W pierwszym trybie warunkowym po if stoi Present Simple, a w drugiej części will. Każde dobre zdanie przewraca następny klocek i prowadzi do końca zabawnej historii.</p>
 <p style="margin:0"><a href="/egzaminy/temat/okresy-warunkowe">Tryby warunkowe — zasady</a> · <a href="/generatory">Więcej gier i generatorów</a></p></section>
 <!-- /OPIS -->
+<script src="gry-jezyki/wspolne.js"></script>
 <script src="gramatyka-gry.js"></script>
 <script>
 (function(){
 'use strict';
+const PK=window.SFL&&SFL.pack&&SFL.pack.reakcja;      // 🌍 ?lang=…: historie z gry-jezyki/<język>.js (na każdym poziomie płytki, bez wpisywania)
 /* ── historie: skutek jednego zdania jest warunkiem następnego. {forma|forma podstawowa}
    linia: emoji | zdanie z dwiema lukami | tłumaczenie (część z will / won’t to zawsze skutek) ── */
-const ST=[
+let ST=[
 {l:1,t:'🐈 Kot i mleko',f:'😻',fn:'Kot ma dziś święto!',x:`🐈|If the cat {jumps|jump} onto the table, it {will knock|knock} over the glass.|Jeśli kot wskoczy na stół, przewróci szklankę.
 🥛|If the glass {falls|fall}, the milk {will spill|spill}.|Jeśli szklanka upadnie, mleko się rozleje.
 💦|If the milk {spills|spill}, the floor {will be|be} wet.|Jeśli mleko się rozleje, podłoga będzie mokra.
@@ -163,7 +165,11 @@ const ST=[
 😂|If the audience {laughs|laugh}, Leo {will feel|feel} more relaxed.|Jeśli publiczność się zaśmieje, Leo się rozluźni.
 🎭|We {will do|do} the show again if people {like|like} it.|Zagramy przedstawienie jeszcze raz, jeśli ludziom się spodoba.`}
 ];
-const D=[];ST.forEach((s,i)=>s.x.split('\n').forEach((l,k)=>{const [e,q,pl]=l.split('|').length>3?(()=>{const a=l.indexOf('|'),b=l.lastIndexOf('|');return[l.slice(0,a),l.slice(a+1,b),l.slice(b+1)]})():l.split('|');
+const D=[];
+if(PK){ST=PK.S.map(([l,t,f,fn])=>({l,t,f,fn}));PK.S.forEach((s,i)=>s[4].forEach(([e,q,pl],k)=>{      // „¦” = skutek stoi pierwszy
+  const x=q.replace(/~/g,'|'),r=x.includes('¦'),m=r?x.split(/ *¦ */):x.match(/^(.*?, )(.*)$/).slice(1),g=[...x.matchAll(/\{([^|}]+)\|([^}]+)\}/g)].map((z,n)=>({f:z[1],o:[z[1],...z[2].split('|')],res:r?n===0:n===1}));
+  D.push({id:'s'+i+'_'+k,s:i,k,e,q:x.replace(/ *¦ */,' '),pl,g,l:s[0],P:m.map(y=>y.trim())})}))}
+else ST.forEach((s,i)=>s.x.split('\n').forEach((l,k)=>{const [e,q,pl]=l.split('|').length>3?(()=>{const a=l.indexOf('|'),b=l.lastIndexOf('|');return[l.slice(0,a),l.slice(a+1,b),l.slice(b+1)]})():l.split('|');
   const g=[...q.matchAll(/\{([^|}]+)\|([^}]+)\}/g)].map(m=>({f:m[1],b:m[2].replace(/^not /,''),neg:/^not /.test(m[2]),res:/^(will|won’t)/.test(m[1]),at:m.index}));
   D.push({id:'s'+i+'_'+k,s:i,k,e,q,pl,g,l:s.l,un:/unless/i.test(q)})}));
 
@@ -173,14 +179,16 @@ const subj=(t,g)=>t.q.slice(0,g.at).replace(/^.*(?:, |[Ii]f |[Uu]nless )/,'').re
 const many=s=>/^(we|you|they|i)$/i.test(s)||/(people|children)$/i.test(s)||(/s$/.test(s)&&!/(us|ss)$/.test(s));
 const pres=(g,s)=>{const m=many(s);return g.neg?(g.b==='be'?(m?'aren’t':'isn’t'):(m?'don’t ':'doesn’t ')+g.b):g.b==='be'?(m?'are':'is'):m?g.b:third(g.b)};
 function tiles(t,i){                     // poprawna forma + typowe błędy
+  if(t.g[i].o)return t.g[i].o;
   const g=t.g[i],s=subj(t,g),m=many(s),P=pres(g,s);
   const o=g.res?(g.neg?[P,g.b==='be'?'won’t is':'won’t '+third(g.b)]:[P,g.b==='be'?(m?'will are':'will is'):'will '+third(g.b)])
     :g.neg?[(g.b==='be'?'won’t be':'won’t '+g.b),g.b==='be'?(m?'isn’t':'aren’t'):(m?'doesn’t ':'don’t ')+g.b]:['will '+g.b,g.b==='be'?(m?'is':'are'):m?third(g.b):g.b];
   return [g.f,...o];
 }
 const canon=s=>s.toLowerCase().replace(/[’`´]/g,"'").replace(/[.,!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^'?ll /,'will ').replace(/\bwo?n'?t\b/,'will not').replace(/\b(do|does|is|are)n'?t\b/,'$1 not');
-const same=(a,b)=>canon(a)===canon(b);
+const same=(a,b)=>PK?a===b:canon(a)===canon(b);
 function why(t,i,v){
+  if(PK)return PK.W[t.g[i].res?'r':'c']+` Pasuje: <b>${GG.esc(t.g[i].f)}</b>.`;
   const g=t.g[i],s=subj(t,g),B=x=>'<b>'+GG.esc(x)+'</b>',c=canon(v),un=t.un,IF=un?'unless':'if';
   if(!g.res){
     if(/\bwill\b/.test(c))return `Po ${B(IF)} nie stawiamy <i>will</i>, choć po polsku jest czas przyszły. Warunek mówimy w Present Simple: ${B(s+' '+g.f)}.`;
@@ -197,8 +205,10 @@ const plain=t=>t.q.replace(/\{([^|}]+)\|[^}]+\}/g,'$1');
 
 /* ── ekran ── */
 const $=id=>document.getElementById(id),esc=GG.esc;
+const IFW=PK?{fr:/^(sauf si|sauf s’|si|s’)(?![a-zà-ÿ])/i,de:/^(außer wenn|es sei denn|wenn|falls)(?![a-zäöüß])/i,ru:/^(если)(?![а-яё])/i,es:/^(a menos que|a no ser que|si)(?![a-zà-ÿ])/i,it:/^(a meno che|se)(?![a-zà-ÿ])/i}[SFL.l]:/^(If|Unless|if|unless)\b/,typed=()=>lvl===3&&!PK;
 let run=null,cur=null,lvl=1,on=[],val=[],lock=false,tag='';
 const parts=t=>{                         // dwie połówki zdania w kolejności
+  if(t.P)return t.P;
   const m=t.q.match(/^(.*?, )(.*)$/)||t.q.match(/^(.*?)((?:if|unless) .*)$/);return[m[1].trim(),m[2].trim()];
 };
 function board(list,i,fin,title){
@@ -208,16 +218,16 @@ function board(list,i,fin,title){
   const f=$('fin');f.textContent='?';f.className='fin';f.dataset.f=fin;
 }
 async function show(t,rep,i){
-  cur=t;lock=false;const S=ST[t.s];
+  cur=t;lock=true;const S=ST[t.s];
   if(rep)board(run.q,i,'🎯','Powtórka');
   else{const L=D.filter(x=>x.s===t.s);if(tag&&tag!==L.map(x=>x.id).join()){$('table').classList.add('chg');await GG.wait(300);$('table').classList.remove('chg')}if(!run)return;board(L,t.k,S.f,S.t)}
-  on=lvl===1?[t.one]:[0,1];val=t.g.map((g,n)=>on.includes(n)?'':g.f);
-  let n=0;$('big').innerHTML=parts(t).map(p=>{const c=/^(if|unless)\b/i.test(p);
-    const h=esc(p).replace(/^(If|Unless|if|unless)\b/,'<span class="if">$1</span>').replace(/\{([^|}]+)\|([^}]+)\}/g,(m,f,b)=>{const j=n++;if(!on.includes(j))return f;
-      return lvl===3?`<input class="gap" data-g="${j}" type="text" placeholder="(${b.replace('not ','not / ')})" aria-label="Wpisz formę: ${b}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="${j?'done':'next'}">`:`<button type="button" class="gap" data-g="${j}">&nbsp;</button>`});
+  lock=false;on=lvl===1?[t.one]:[0,1];val=t.g.map((g,n)=>on.includes(n)?'':g.f);
+  let n=0;$('big').innerHTML=parts(t).map(p=>{const c=IFW.test(p)||/^(if|unless)\b/i.test(p);
+    const h=esc(p).replace(IFW,'<span class="if">$1</span>').replace(/\{([^|}]+)\|([^}]+)\}/g,(m,f,b)=>{const j=n++;if(!on.includes(j))return f;
+      return typed()?`<input class="gap" data-g="${j}" type="text" placeholder="(${b.replace('not ','not / ')})" aria-label="Wpisz formę: ${b}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="${j?'done':'next'}">`:`<button type="button" class="gap" data-g="${j}">&nbsp;</button>`});
     return `<div class="half ${c?'c':'r'}"><small>${c?'WARUNEK':'SKUTEK'}</small><span>${h}</span></div>`}).join('');
   $('pl').textContent=t.pl;
-  if(lvl===3){
+  if(typed()){
     $('work').innerHTML='';const I=[...document.querySelectorAll('input.gap')];
     I.forEach((x,j)=>{x.oninput=()=>{val[+x.dataset.g]=x.value;x.classList.remove('bad');sync()};x.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(j<I.length-1&&!I[j+1].value)I[j+1].focus();else if(!$('chk').disabled)check()}}});
     if(matchMedia('(pointer:fine)').matches)I[0].focus({preventScroll:true});
@@ -230,7 +240,7 @@ async function show(t,rep,i){
   $('work').insertAdjacentHTML('beforeend','<div class="chk"><button class="gg-btn" type="button" id="chk">👉 Pchnij domino</button></div>');$('chk').onclick=check;sync();
 }
 function sync(){
-  if(lvl<3){
+  if(!typed()){
     const nx=on.find(x=>!val[x]);
     document.querySelectorAll('button.gap').forEach(b=>{const j=+b.dataset.g;b.innerHTML=val[j]?esc(val[j]):'&nbsp;';b.className='gap'+(val[j]?' full':j===nx?' next':'')});
     document.querySelectorAll('.tl').forEach(b=>b.classList.toggle('used',on.some(j=>val[j]===b.textContent)));
@@ -252,15 +262,15 @@ function check(){
   if(last)setTimeout(()=>{if(!run)return;D1[i].className='dm down';f.textContent=f.dataset.f;f.classList.add('hit');GG.sfx('win');if(!run.rep){GG.confetti(70);GG.float(ST[t.s].fn,f);const m=GG.mem();m.fin=[...new Set([...(m.fin||[]),t.s])];GG.keep()}},GG.calm?20:380);
   run.right({en:esc(t.q).replace(/\{([^|}]+)\|[^}]+\}/g,'<u>$1</u>'),say:plain(t),pl:t.pl,note:t.un?'<b>unless</b> = jeśli nie':'',delay:last?1500:620});
 }
-function retry(){if(!cur)return;on.forEach(j=>{const e=document.querySelector(`[data-g="${j}"]`);if(!e)return;if(e.classList.contains('bad')&&lvl<3)val[j]='';if(lvl<3)return;e.classList.remove('ok')});sync();if(lvl===3){const e=document.querySelector('input.gap.bad');if(e&&matchMedia('(pointer:fine)').matches){e.focus();e.select()}}}
+function retry(){if(!cur)return;on.forEach(j=>{const e=document.querySelector(`[data-g="${j}"]`);if(!e)return;if(e.classList.contains('bad')&&!typed())val[j]='';if(!typed())return;e.classList.remove('ok')});sync();if(typed()){const e=document.querySelector('input.gap.bad');if(e&&matchMedia('(pointer:fine)').matches){e.focus();e.select()}}}
 const album=m=>{const s=m.fin||[];return `<div class="album"><p>🎬 Zakończone historie: ${s.length} z ${ST.length}</p>${ST.map((x,i)=>`<span class="${s.includes(i)?'':'no'}" title="${esc(x.t.replace(/^\S+ /,''))}">${s.includes(i)?x.f:'❔'}</span>`).join('')}</div>`};
 
 GG.init({
-  id:'chain',icon:'💥',title:'Reakcja łańcuchowa',sub:'Pierwszy tryb warunkowy — jedno zdanie popycha następne, jak kostki domina.',
-  levels:[{id:'1',icon:'🟢',n:'Jedna luka',d:'If the cat jumps, it will…'},{id:'2',icon:'🟡',n:'Dwie luki i przeczenia',d:'don’t / doesn’t i won’t'},{id:'3',icon:'🔴',n:'Wpisywanie',d:'cała forma z klawiatury, także unless'}],
+  pack:PK,id:'chain',icon:'💥',title:'Reakcja łańcuchowa',sub:'Pierwszy tryb warunkowy — jedno zdanie popycha następne, jak kostki domina.',
+  levels:[{id:'1',icon:'🟢',n:'Jedna luka',d:'If the cat jumps, it will…'},{id:'2',icon:'🟡',n:'Dwie luki i przeczenia',d:'don’t / doesn’t i won’t'},{id:'3',icon:'🔴',n:PK?'Długie zdania':'Wpisywanie',d:'cała forma z klawiatury, także unless'}],
   rule:`<p>Tak mówimy o czymś, co <b>naprawdę może się wydarzyć</b>, i o skutku.</p><p>1️⃣ Warunek: <b>if</b> + Present Simple — <i>If it rains,</i></p><p>2️⃣ Skutek: <b>will / won’t</b> + forma podstawowa — <i>we will stay at home.</i></p>
     <p>⚠️ Po <b>if</b> nie ma <i>will</i>, choć po polsku mówimy „jeśli <b>będzie</b> padać”.</p><p>🔄 Można zamienić części miejscami, wtedy znika przecinek: <i>We will stay at home if it rains.</i></p><p>🚫 <b>unless</b> = jeśli nie: <i>Unless you hurry, you will be late.</i></p>`,
-  how:['Wybierz poziom. W rundzie są <b>2 historie po 6 zdań</b>.','Każde zdanie ma dwie połówki: <b>warunek</b> i <b>skutek</b>.','Wstaw brakujące formy: stuknij płytkę albo — na trzecim poziomie — wpisz ją z klawiatury. Płytkę z luki zdejmiesz stuknięciem.','Naciśnij <b>„Pchnij domino”</b>. Dobra odpowiedź przewraca kostkę, a skutek staje się warunkiem następnego zdania.','Po złej odpowiedzi kostka tylko się zachwieje, a Ty zobaczysz wyjaśnienie.','Ostatnia kostka odkrywa <b>finał historii</b>. Zdania z błędem wracają na końcu rundy.'],
+  how:['Wybierz poziom. W rundzie są <b>2 historie po 6 zdań</b>.','Każde zdanie ma dwie połówki: <b>warunek</b> i <b>skutek</b>.',PK?'Wstaw brakujące formy: stuknij płytkę. Płytkę z luki zdejmiesz stuknięciem.':'Wstaw brakujące formy: stuknij płytkę albo — na trzecim poziomie — wpisz ją z klawiatury. Płytkę z luki zdejmiesz stuknięciem.','Naciśnij <b>„Pchnij domino”</b>. Dobra odpowiedź przewraca kostkę, a skutek staje się warunkiem następnego zdania.','Po złej odpowiedzi kostka tylko się zachwieje, a Ty zobaczysz wyjaśnienie.','Ostatnia kostka odkrywa <b>finał historii</b>. Zdania z błędem wracają na końcu rundy.'],
   extra:album,leave(){run=null;tag=''},
   start(l){
     lvl=+l.id;tag='';const S=GG.deck(ST.map((s,i)=>({id:'h'+i,i,l:s.l})).filter(s=>s.l===lvl),2,'h'+lvl),tasks=[];

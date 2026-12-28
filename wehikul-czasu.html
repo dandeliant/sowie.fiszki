@@ -44,7 +44,7 @@
 .mach{display:flex;justify-content:center;gap:10px;padding:12px;border-radius:22px;background:linear-gradient(180deg,#c88a43,#8a5522);border:3px solid #5b3512;box-shadow:inset 0 2px 0 #ffdf9a88,0 10px 24px #0006}
 .reel{position:relative;flex:1;max-width:250px;height:132px;border-radius:14px;overflow:hidden;background:#fffdf6;border:3px solid #5b3512;touch-action:none;box-shadow:inset 0 16px 18px -8px #0006,inset 0 -16px 18px -8px #0006}
 .reel .trk{position:absolute;left:0;right:0;top:0;pointer-events:none}
-.reel span{display:flex;align-items:center;justify-content:center;height:44px;font-weight:900;font-size:19px;color:#a79a86;white-space:nowrap} .reel span.on{color:#2b1d4a;font-size:23px}
+.reel .trk span{transition:none!important} .reel span{display:flex;align-items:center;justify-content:center;height:44px;font-weight:900;font-size:19px;color:#a79a86;white-space:nowrap} .reel span.on{color:#2b1d4a;font-size:23px}
 .reel button{position:absolute;left:0;right:0;height:44px;border:0;background:none;padding:0;font-size:15px;color:#8a5522;text-align:right;padding-right:9px} .reel .up{top:0} .reel .dn{bottom:0}
 .reel .win{position:absolute;left:0;right:0;top:44px;height:44px;border-block:2.5px solid #d1861f;background:#ffcf6b33;pointer-events:none}
 .reel.ok .win{background:#2fbf7144;border-color:#2fbf71}
@@ -77,10 +77,12 @@
 <h2 style="margin:0 0 6px;font:800 18px/1.35 Nunito,system-ui,sans-serif;color:#2b2547">Past Simple — gra „Wehikuł czasu” z czasownikami</h2><p style="margin:0 0 8px">Wpisz albo wybierz formę czasownika w przeszłości, pociągnij dźwignię i zobacz, dokąd trafisz. Ćwiczysz czasowniki regularne (visited) i nieregularne (went), pytania z did i przeczenia z didn’t.</p>
 <p style="margin:0"><a href="/egzaminy/temat/past-simple">Past Simple — zasady</a> · <a href="/czasowniki-nieregularne">Czasowniki nieregularne</a> · <a href="/generatory">Więcej gier i generatorów</a></p></section>
 <!-- /OPIS -->
+<script src="gry-jezyki/wspolne.js"></script>
 <script src="gramatyka-gry.js"></script>
 <script>
 (function(){
 'use strict';
+const PK=window.SFL&&SFL.pack&&SFL.pack.wehikul;      // 🌍 ?lang=…: zdania z gry-jezyki/<język>.js
 /* ── epoki: widok w oknie, rok, pamiątka ── */
 const T=(x,y,s,e)=>`<text x="${x}" y="${y}" font-size="${s}" text-anchor="middle">${e}</text>`;
 const sv=(sky1,sky2,b)=>`<svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky1}"/><stop offset="1" stop-color="${sky2}"/></linearGradient></defs><rect width="400" height="200" fill="url(#sk)"/>${b}</svg>`;
@@ -97,7 +99,7 @@ const ERA=[
 
 /* ── zdania: [epoka, rodzaj, zdanie z {lukami}, czasownik, 2. forma, 3. forma, tłumaczenie]
    rodzaj: a = twierdzące, n/N = przeczenie, q/Q = pytanie (wielka litera: he / she / it), b/B = was / were ── */
-const D=`0|a|We {landed} in a hot, green jungle.|land|landed||Wylądowaliśmy w gorącej, zielonej dżungli.
+let D=`0|a|We {landed} in a hot, green jungle.|land|landed||Wylądowaliśmy w gorącej, zielonej dżungli.
 0|a|A hungry T. rex {ran} after us!|run|ran|run|Gonił nas głodny tyranozaur!
 0|a|Leo {dropped} his sandwich and a small dinosaur ate it.|drop|dropped||Leo upuścił kanapkę i zjadł ją mały dinozaur.
 0|a|We {found} a nest with five eggs.|find|found|found|Znaleźliśmy gniazdo z pięcioma jajami.
@@ -178,6 +180,7 @@ const D=`0|a|We {landed} in a hot, green jungle.|land|landed||Wylądowaliśmy w 
 7|b|Computers {were} big and slow.|be|were||Komputery były duże i wolne.
 7|B|Grandma's TV {was} as heavy as a fridge.|be|was||Telewizor babci był ciężki jak lodówka.`
 .split('\n').map((l,i)=>{const [e,k,s,b,p,p3,pl]=l.split('|');return{id:'w'+i,e:+e,k,s,b,p,p3,pl}});
+if(PK)D=PK.d.map(([e,k,s,pl,w],i)=>({id:'w'+i,e,k,pl,w,s:s.replace(/\{([^~}]*)[^}]*\}/g,'{$1}'),R:[...s.matchAll(/\{([^}]*)\}/g)].map(m=>m[1].split('~'))}));
 
 /* ── opcje na bębnach i wyjaśnienia ── */
 const VOW='aeiou', CVC=['drop','stop','step'];
@@ -191,6 +194,7 @@ function misspelt(b){                                       // typowy błąd w p
 }
 const uniq=a=>[...new Set(a)];
 function reels(t){
+  if(t.R)return t.R.map(o=>({a:o[0],o}));
   const cap=/^\{D/.test(t.s), C=x=>cap?x[0].toUpperCase()+x.slice(1):x, sg=/[NQB]/.test(t.k);
   if(t.k==='a'){const w=reg(t)?[misspelt(t.b),t.b,ing(t.b)]:[plainEd(t.b)===t.p?ing(t.b):(t.b==='have'?'haved':plainEd(t.b)),t.b!==t.p?t.b:third(t.b),t.p3&&t.p3!==t.p&&t.p3!==t.b?t.p3:third(t.b)];return[{a:t.p,o:uniq([t.p,...w])}]}
   if(/b/i.test(t.k))return[{a:t.p,o:['was','were',t.p==='was'?'is':'are','did']}];
@@ -198,6 +202,7 @@ function reels(t){
   return[A,{a:t.b,o:uniq([t.b,t.p,third(t.b),ing(t.b)])}];
 }
 function why(t,R){
+  if(t.R)return '<p class="ex">'+t.w+'</p>';
   const v=x=>'<b>'+x+'</b>', bad=x=>'<s>'+x+'</s>', out=[];
   if(t.k==='a'){const c=R[0].v;
     if(c===t.b)out.push(`To już się wydarzyło, więc potrzebna jest forma przeszła: ${v(t.b+' → '+t.p)}.`);
@@ -231,7 +236,11 @@ function spinTo(r,d){
   if(!GG.calm)r.trk.animate([{transform:`translateY(${d*r.h}px)`},{transform:'none'}],{duration:170,easing:'cubic-bezier(.2,.8,.3,1)'});
   document.querySelector(`[data-g="${R.indexOf(r)}"]`).textContent=r.v;
 }
-function paintReel(r){const n=r.o.length,g=k=>GG.esc(r.o[(r.i+k+n)%n]);r.trk.innerHTML=`<span>${g(-1)}</span><span class="on">${g(0)}</span><span>${g(1)}</span>`;r.el.setAttribute('aria-valuetext',r.v)}
+function paintReel(r){const n=r.o.length,g=k=>GG.esc(r.o[(r.i+k+n)%n]);r.trk.innerHTML=`<span>${g(-1)}</span><span class="on">${g(0)}</span><span>${g(1)}</span>`;fitReel(r);r.el.setAttribute('aria-valuetext',r.v)}
+/* długie formy (hergerannt, nous sommes cachés) mieszczą się na bębnie: jedna wielkość dla całego bębna */
+function fitReel(r){if(!r.fs){const s=r.trk.children[1],w=r.el.clientWidth-14,b=parseFloat(getComputedStyle(s).fontSize);r.fs=b;s.style.width='max-content';for(const o of r.o){s.textContent=o;const x=s.offsetWidth;if(x>w)r.fs=Math.min(r.fs,b*w/x)}s.style.width='';s.textContent=r.o[r.i];r.fs=Math.max(13,Math.floor(r.fs*10)/10);r.cut=r.fs<b;r.mx=r.o.reduce((m,o)=>{s.textContent=o;s.style.width='max-content';return Math.max(m,s.offsetWidth/b)},0);s.style.width='';s.textContent=r.o[r.i]}
+  // sąsiednie formy: miejsce na strzałkę ▲ ▼ po prawej
+  [...r.trk.children].forEach((s,i)=>{if(i===1){if(r.cut)s.style.fontSize=r.fs+'px';return}const c=parseFloat(getComputedStyle(s).fontSize),w=r.el.clientWidth,f=Math.min(c,r.fs);if(r.mx*f>w-52){s.style.paddingRight='22px';s.style.fontSize=Math.max(11,Math.min(f,(w-30)/r.mx))+'px'}})}
 function buildReels(){
   const m=$('mach');m.innerHTML='';
   R.forEach((r,k)=>{
@@ -247,6 +256,7 @@ function buildReels(){
     el.addEventListener('keydown',e=>{const d=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;if(d){e.preventDefault();spinTo(r,d)}});
   });
   const l=document.createElement('button');l.type='button';l.className='lever';l.id='lever';l.setAttribute('aria-label','Pociągnij dźwignię — sprawdź');l.innerHTML='<i></i><b>START</b>';l.onclick=pull;m.appendChild(l);
+  R.forEach(r=>{r.fs=0;paintReel(r)});      // dopiero teraz bębny mają swoją szerokość
 }
 async function pull(){
   if(busy||!run)return;busy=true;const l=$('lever');l.classList.add('down');GG.sfx('clack');await W(260);
@@ -259,7 +269,7 @@ async function pull(){
     run.wrong(why(cur,R)+(run.bad>=1?`<p class="ex">Poprawnie: <b>${R.map(r=>GG.esc(r.a)).join(' … ')}</b></p>`:''));
   }
 }
-const note=t=>t.k==='a'&&!reg(t)?`<b>${t.b} – ${t.p} – ${t.p3}</b>`:t.k==='a'?`<b>${t.b} → ${t.p}</b> (regularny)`:'';
+const note=t=>t.R?t.w:t.k==='a'&&!reg(t)?`<b>${t.b} – ${t.p} – ${t.p3}</b>`:t.k==='a'?`<b>${t.b} → ${t.p}</b> (regularny)`:'';
 const fmt=y=>y<-1e6?(-y/1e6).toFixed(1).replace('.',',')+' mln lat temu':y<0?Math.round(-y).toLocaleString('pl-PL')+(y<-9999?' lat temu':' p.n.e.'):String(Math.round(y));
 async function travel(to){
   const s=$('scene'),E=ERA[to],from=era<0?2026:ERA[era].y;
@@ -286,7 +296,7 @@ function souvenir(E){
 const album=m=>{const s=m.souv||[];return `<div class="album"><p>🎒 Pamiątki z podróży: ${s.length} z ${ERA.length}</p>${ERA.map(e=>`<span class="${s.includes(e.id)?'':'no'}" title="${s.includes(e.id)?e.sn+' ('+e.n+')':'Jeszcze nie odwiedzono'}">${e.s}</span>`).join('')}</div>`};
 
 GG.init({
-  id:'timemachine',icon:'🕰️',title:'Wehikuł czasu',sub:'Past Simple — ustaw bębny, pociągnij dźwignię i podróżuj w przeszłość.',
+  pack:PK,id:'timemachine',icon:'🕰️',title:'Wehikuł czasu',sub:'Past Simple — ustaw bębny, pociągnij dźwignię i podróżuj w przeszłość.',
   levels:[{id:'a',icon:'🟢',n:'Co się wydarzyło?',d:'zdania twierdzące: played, went, built'},{id:'n',icon:'🟡',n:'Pytania i przeczenia',d:'did i didn’t + forma podstawowa'},{id:'m',icon:'🔴',n:'Wszystko razem',d:'dochodzi was / were'}],
   rule:`<p><b>Past Simple</b> mówi o tym, co wydarzyło się i skończyło w przeszłości.</p><p>✅ Zdanie: czasownik w 2. formie — regularny z <b>-ed</b> (<i>play → played</i>), nieregularny z tabelki (<i>go → went</i>).</p>
     <p>❌ Przeczenie: <b>didn’t</b> + forma podstawowa — <i>I didn’t go.</i></p><p>❓ Pytanie: <b>Did</b> + osoba + forma podstawowa — <i>Did you go?</i></p><p>⭐ <b>was</b> (I, he, she, it) i <b>were</b> (you, we, they) nie potrzebują <i>did</i>: <i>It was cold.</i></p>`,

@@ -396,9 +396,24 @@
 <h2 style="margin:0 0 6px;font:800 18px/1.35 Nunito,system-ui,sans-serif;color:#2b2547">Która godzina po angielsku? Zegar do nauki z lektorem</h2><p style="margin:0 0 8px">Half past three to 3:30, a quarter to four to 3:45. Przesuwaj wskazówki, słuchaj lektora i sprawdź się w quizie.</p>
 <p style="margin:0"><a href="/slowka">Słówka dla klas 1–8</a> · <a href="/generatory">Więcej gier i generatorów</a></p></section>
 <!-- /OPIS -->
+<script src="gry-jezyki/wspolne.js" data-nopack></script>
 <script>
 (function () {
     "use strict";
+
+    // 🌍 ?lang=fr|de|ru|es|it — godziny w innym języku (gry-jezyki/wspolne.js), napisy po polsku
+    const S = window.SFL;
+    if (S) {
+        document.title = "Która godzina? " + S.po + " — Sowie Fiszki";
+        S.ui({ "header h1": "🕐 Która godzina? " + S.flagH, "header p": "Odczytaj zegar " + S.po + " i posłuchaj, jak to brzmi", "#listenButton": "🔊 Posłuchaj <kbd>L</kbd>",
+            "main .help": "Klawisze: <kbd>1</kbd>–<kbd>4</kbd> odpowiedź · <kbd>L</kbd> posłuchaj · <kbd>H</kbd> podpowiedź · <kbd>Enter</kbd> następna",
+            "#htpModal ol": "<li>Zobacz <strong>zegar</strong> i podaj godzinę " + S.po + ".</li><li><strong>Wybieranie</strong>: wskaż dobre zdanie, np. „" + S.time(5, 15)[0] + "” <strong>Wpisywanie</strong>: napisz je samodzielnie — każda poprawna wersja jest zaliczana, także bez akcentów.</li><li><strong>🔊 Posłuchaj</strong> czyta godzinę na głos.</li><li><strong>💡 Podpowiedź</strong> przypomina regułę, a <strong>Pokaż odpowiedź</strong> — całe zdanie.</li><li>W <strong>⚙️ Ustawieniach</strong> zmienisz rodzaj zegara, poziom, co ile minut losować, zakres godzin i sposób odpowiadania.</li>" });
+        S.swap(document.body, { "⚙️ Settings": "⚙️ Ustawienia", "↺ Reset": "↺ Wyzeruj", "Display:": "Zegar:", "Analog": "Wskazówki", "Digital": "Cyfrowy", "Both": "Oba", "Format:": "Zapis:", "12-hour": "12 godzin", "24-hour": "24 godziny", "Difficulty:": "Poziom:", "Easy": "Łatwy", "Medium": "Średni", "Hard": "Trudny", "Interval:": "Co ile:", "1 hr": "1 godz.", "Time range:": "Zakres godzin:", "From": "Od", "to": "do", "Answer mode:": "Odpowiadanie:", "Multiple Choice": "Wybieranie", "Typing": "Wpisywanie", "Timer:": "Na czas:", "Off": "Nie",
+            "Time left:": "Zostało:", "Check Answer": "Sprawdź", "💡 Hint": "💡 Podpowiedź", "Show Answer": "Pokaż odpowiedź", "Next Time ▶": "Następna ▶", "Correct": "Dobrze", "Attempts": "Odpowiedzi", "Accuracy": "Trafność", "Streak": "Z rzędu", "Best": "Rekord" });
+        document.getElementById("userInput").placeholder = "Wpisz godzinę, np. " + S.time(5, 15)[0];
+    }
+    const T = S ? { ok: "✅ Dobrze! ", no: "❌ Nie tym razem. Dobra odpowiedź: ", show: "👀 Odpowiedź: ", up: "⏰ Koniec czasu! Odpowiedź: ", empty: "Najpierw wpisz odpowiedź.", range: "⚠️ Zły zakres — godzina „od” musi być wcześniejsza niż „do”.", round: "w tej rundzie", light: "☀️ Jasny", dark: "🌙 Ciemny", on: "🔊 Lektor: tak", off: "🔇 Lektor: nie", reset: "Wyzerować wyniki?" }
+        : { ok: "✅ Correct! ", no: "❌ Not quite. The answer is: ", show: "👀 The answer is: ", up: "⏰ Time's up! The answer is: ", empty: "Please type your answer first.", range: "⚠️ Invalid time range — set 'From' earlier than 'to'.", round: "this round", light: "☀️ Light", dark: "🌙 Dark", on: "🔊 Voice: On", off: "🔇 Voice: Off", reset: "Reset all progress and stats?" };
 
     /* ---------- Number-to-words ---------- */
     const HOURS = ["twelve","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"];
@@ -408,7 +423,8 @@
         if (MIN_WORDS[m]) return MIN_WORDS[m];
         return m + (m === 1 ? " minute" : " minutes");
     }
-    function timeToExpression(hour12, minute) {
+    function timeToExpression(hour12, minute, hour24) {
+        if (S) return S.time(hour12, minute, hour24)[0];
         const h = hour12;
         if (minute === 0) return `It's ${HOURS[h]} o'clock.`;
         if (minute === 30) return `It's half past ${HOURS[h]}.`;
@@ -421,8 +437,8 @@
     const ROUND_SIZE = 20;
     const DIFF_INTERVAL = { easy: 15, medium: 5, hard: 1 };
     const store = {
-        load() { try { return JSON.parse(localStorage.getItem("ttt2") || "{}"); } catch { return {}; } },
-        save(s) { try { localStorage.setItem("ttt2", JSON.stringify(s)); } catch {} }
+        load() { try { return JSON.parse(localStorage.getItem("ttt2" + (S ? "_" + S.l : "")) || "{}"); } catch { return {}; } },
+        save(s) { try { localStorage.setItem("ttt2" + (S ? "_" + S.l : ""), JSON.stringify(s)); } catch {} }
     };
     const saved = store.load();
 
@@ -507,7 +523,8 @@
     function displayDigital(hour24, minute) {
         const mm = minute < 10 ? "0" + minute : "" + minute;
         let text, ampm = "";
-        if (state.format === "12") {
+        if (state.format === "12" && S) text = (hour24 % 12 || 12) + ":" + mm;   // bez AM / PM
+        else if (state.format === "12") {
             text = (hour24 % 12 || 12) + ":" + mm;
             ampm = hour24 < 12 ? "AM" : "PM";
         } else {
@@ -544,6 +561,7 @@
     if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
     function speak(text) {
         if (!state.tts || !("speechSynthesis" in window)) return;
+        if (S) { S.speak(text); return; }
         speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(text);
         if (voice) u.voice = voice;
@@ -568,7 +586,7 @@
         const maxStep = state.interval >= 60 ? 60 : state.interval;
         const slots = Math.floor(60 / maxStep);
         const m = (Math.floor(Math.random() * slots) * maxStep) % 60;
-        return timeToExpression(h, m);
+        return timeToExpression(h, m, state.hour24 < 12 ? h % 12 : h % 12 + 12);
     }
 
     /* ---------- Choices / typing ---------- */
@@ -597,7 +615,7 @@
         els.typingWrap.style.display = mc ? "none" : "block";
         els.check.style.display = mc ? "none" : "inline-block";
         if (mc) { renderChoices(); }
-        else { els.userInput.value = ""; els.userInput.disabled = false; els.check.disabled = false; setTimeout(() => els.userInput.focus(), 0); }
+        else { els.userInput.value = ""; els.userInput.disabled = false; els.check.disabled = false; if (matchMedia("(hover: hover)").matches) setTimeout(() => els.userInput.focus(), 0); }
     }
 
     /* ---------- Round flow ---------- */
@@ -606,11 +624,11 @@
         const t = randomTime();
         if (!t) {
             els.feedback.className = "feedback wrong";
-            els.feedback.textContent = "⚠️ Invalid time range — set 'From' earlier than 'to'.";
+            els.feedback.textContent = T.range;
             return;
         }
         state.hour24 = t.hour24; state.minute = t.minute;
-        state.expression = timeToExpression(t.hour24 % 12 || 12, t.minute);
+        state.expression = timeToExpression(t.hour24 % 12 || 12, t.minute, t.hour24);
         state.answered = false; state.userAnswer = "";
 
         renderClock();
@@ -657,12 +675,12 @@
         score(isCorrect);
         if (isCorrect) {
             els.feedback.className = "feedback correct";
-            els.feedback.textContent = "✅ Correct! " + state.expression;
+            els.feedback.textContent = T.ok + state.expression;
             celebrate();
             lockAnswers(null);
         } else {
             els.feedback.className = "feedback wrong";
-            els.feedback.textContent = "❌ Not quite. The answer is: " + state.expression;
+            els.feedback.textContent = T.no + state.expression;
             lockAnswers(btn);
         }
     }
@@ -675,19 +693,19 @@
         const val = els.userInput.value.trim();
         if (!val) {
             els.feedback.className = "feedback wrong";
-            els.feedback.textContent = "Please type your answer first.";
+            els.feedback.textContent = T.empty;
             return;
         }
         clearTimer();
-        const isCorrect = normalize(val) === normalize(state.expression);
+        const isCorrect = S ? S.same(val, S.time(state.hour24 % 12 || 12, state.minute, state.hour24)) : normalize(val) === normalize(state.expression);
         score(isCorrect);
         if (isCorrect) {
             els.feedback.className = "feedback correct";
-            els.feedback.textContent = "✅ Correct! " + state.expression;
+            els.feedback.textContent = T.ok + state.expression;
             celebrate();
         } else {
             els.feedback.className = "feedback wrong";
-            els.feedback.textContent = "❌ Not quite. The answer is: " + state.expression;
+            els.feedback.textContent = T.no + state.expression;
         }
         lockAnswers(null);
     }
@@ -697,7 +715,7 @@
         clearTimer();
         score(false);
         els.feedback.className = "feedback neutral";
-        els.feedback.textContent = "👀 The answer is: " + state.expression;
+        els.feedback.textContent = T.show + state.expression;
         lockAnswers(null);
     }
 
@@ -705,13 +723,14 @@
         if (state.answered) return;
         score(false);
         els.feedback.className = "feedback wrong";
-        els.feedback.textContent = "⏰ Time's up! The answer is: " + state.expression;
+        els.feedback.textContent = T.up + state.expression;
         lockAnswers(null);
     }
 
     /* ---------- Hint ---------- */
     function showHint() {
         const m = state.minute;
+        if (S) { els.hint.innerHTML = "💡 " + S.timeTip(m); return; }
         let h;
         if (m === 0) h = "It's exactly on the hour — use \"o'clock\".";
         else if (m === 15) h = "It's quarter past the hour.";
@@ -752,7 +771,7 @@
         const inRound = state.roundCount % ROUND_SIZE;
         const shown = inRound === 0 && state.roundCount > 0 ? ROUND_SIZE : inRound;
         els.progress.style.width = (shown / ROUND_SIZE * 100) + "%";
-        els.progressText.textContent = `${shown}/${ROUND_SIZE} this round`;
+        els.progressText.textContent = `${shown}/${ROUND_SIZE} ${T.round}`;
     }
 
     /* ---------- Confetti & bubbles ---------- */
@@ -838,16 +857,16 @@
     /* ---------- Chips ---------- */
     function applyTheme() {
         document.documentElement.setAttribute("data-theme", state.theme === "dark" ? "dark" : "");
-        els.themeChip.textContent = state.theme === "dark" ? "☀️ Light" : "🌙 Dark";
+        els.themeChip.textContent = state.theme === "dark" ? T.light : T.dark;
     }
     function applyTtsChip() {
         els.ttsChip.classList.toggle("active", state.tts);
-        els.ttsChip.textContent = state.tts ? "🔊 Voice: On" : "🔇 Voice: Off";
+        els.ttsChip.textContent = state.tts ? T.on : T.off;
     }
     els.ttsChip.addEventListener("click", () => { state.tts = !state.tts; if (!state.tts) speechSynthesis.cancel(); applyTtsChip(); persist(); });
     els.themeChip.addEventListener("click", () => { state.theme = state.theme === "dark" ? "light" : "dark"; applyTheme(); persist(); });
     els.resetChip.addEventListener("click", () => {
-        if (!confirm("Reset all progress and stats?")) return;
+        if (!confirm(T.reset)) return;
         Object.assign(state, { roundCount: 0, correct: 0, attempts: 0, streak: 0, best: 0 });
         updateStats(); persist(); nextQuestion();
     });

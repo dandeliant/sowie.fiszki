@@ -7,12 +7,15 @@
 //  GG.run(tasks, { show(task, repeat), end(stats) → HTML dopisany do podsumowania })
 //    run.wrong(html)                — zła odpowiedź: wyjaśnienie, zadanie zostaje na ekranie
 //    run.right({ en, pl, note, delay }) — dobra: następne zadanie (samo albo „Dalej”)
+//  🌍 ?lang=fr|de|ru|es|it: treść z gry-jezyki/<język>.js — gra podaje cfg.pack = SFL.pack.<gra> ({ T, R, L }), a moduł bierze z niej
+//  podtytuł, zasadę i opisy poziomów; lektor mówi w tym języku, a gwiazdki i postęp są osobne dla każdego języka.
 //  Punkty: 10 za dobrą odpowiedź za 1. razem (od serii 5 — 15), 5 w powtórce błędów.
 //  window.SF_GAME.correct rośnie tylko za 1. razem — z niego game-stats.js liczy XP (z hamulcem tempa).
 // ═══════════════════════════════════════════════════════════════
 (function () {
   'use strict';
   window.SF_GAME = { score: 0, correct: 0 };
+  const SL = window.SFL || null;
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // animacje: ten sam wybór co „🎬 Animacje” w fiszkach (localStorage fiszki_card_anim), a bez wyboru — ustawienie systemu
@@ -32,7 +35,7 @@
   let login = ''; try { login = sessionStorage.getItem('fiszki_user') || localStorage.getItem('fiszki_user_persist') || ''; } catch (e) {}
   if (!login || login === '__guest__') login = 'guest';
   let C = null, mem = {};
-  const key = () => 'fiszki_gg_' + C.id + '_' + login;
+  const key = () => 'fiszki_gg_' + C.id + (SL ? '-' + SL.l : '') + '_' + login;
   const load = () => { try { mem = JSON.parse(localStorage.getItem(key()) || '{}') || {}; } catch (e) { mem = {}; } };
   const keep = () => { try { localStorage.setItem(key(), JSON.stringify(mem)); } catch (e) {} };
   const flag = (k, v) => { try { if (v === undefined) return localStorage.getItem('fiszki_gg_' + k) !== '0'; localStorage.setItem('fiszki_gg_' + k, v ? '1' : '0'); } catch (e) { return true; } };
@@ -46,6 +49,7 @@
   let talking = false, talkT = null;
   function voice() {
     let p = null; try { p = JSON.parse(localStorage.getItem('fiszki_voice_pref') || 'null'); } catch (e) {}
+    if (SL) return { v: SL.voice(), r: RATE[p && p.rate] || RATE.normal };
     let vs = []; try { vs = SS.getVoices() || []; } catch (e) {}
     let v = null;
     for (const m of (EN[p && p.voice] || EN['uk-female-google'])) { v = vs.find(x => x.name && x.name.includes(m)); if (v) break; }
@@ -57,7 +61,7 @@
     hush();
     try {
       const u = new SpeechSynthesisUtterance(String(t)), x = voice();
-      if (x.v) u.voice = x.v; u.lang = x.v ? x.v.lang : 'en-GB'; u.rate = x.r;
+      if (x.v) u.voice = x.v; u.lang = SL ? SL.bcp : x.v ? x.v.lang : 'en-GB'; u.rate = x.r;
       talking = true; u.onend = u.onerror = () => { talking = false; clearTimeout(talkT); };
       talkT = setTimeout(() => { talking = false; }, 1500 + String(t).length * 110);   // gdy przeglądarka nie zgłosi końca
       SS.speak(u);
@@ -121,6 +125,10 @@
   let root, menu, game, end, sheet, lvl = null, R = null;
   function init(cfg) {
     C = cfg; load();
+    if (SL && C.pack) {
+      const K = C.pack; C.sub = '<b>' + esc(K.T[0]) + '</b><br>' + esc(K.T[1]); C.rule = K.R.map(x => '<p>' + x + '</p>').join(''); C.levels.forEach(l => { if (K.L[l.id]) l.d = K.L[l.id]; });
+      document.title = C.title + ' ' + SL.po + ' — Sowie Fiszki';
+    }
     game = $('#game'); root = document.createElement('div'); root.className = 'gg'; game.parentNode.insertBefore(root, game);
     root.innerHTML = `<header class="gg-top"><a href="app.html" class="back-link" aria-label="Powrót do Sowie Fiszki"><span class="lg">← Powrót do Sowie Fiszki</span><span class="sh">← Powrót</span></a><span class="gg-sp"></span>
       <button class="gg-ic" id="ggVoice" type="button" title="Lektor" aria-label="Lektor">🔊</button><button class="gg-ic" id="ggSfx" type="button" title="Dźwięki gry" aria-label="Dźwięki gry">🎵</button>

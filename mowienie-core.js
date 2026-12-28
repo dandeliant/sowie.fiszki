@@ -3,6 +3,7 @@
 //  • losowanie kart i wyliczanie wszystkich połączeń zestawu
 //  • porównanie wypowiedzianego albo wpisanego zdania ze wzorem
 //  Treść: mowienie-data.js · strona: mowienie.html
+//  Zasady porównywania są angielskie; inne języki podają własne przez setLang({ canon, same, strict, end, ART }) — gry-jezyki/mowienie.js.
 // ═══════════════════════════════════════════════════════════════
 (function (root) {
   'use strict';
@@ -89,6 +90,9 @@
   const SND = {}; SOUND.forEach((g, i) => g.forEach(w => { SND[w] = i; }));
   const ART = { a: 1, an: 1, the: 1, some: 0 };
 
+  let LX = null;      // zasady innego języka (setLang); null = angielski
+  const artOf = c => !!(LX ? LX.ART : ART)[c];
+
   const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
 
   // Zamiana jednego „wyrazu z ekranu” na wyrazy do porównania
@@ -131,6 +135,7 @@
 
   // Tekst → [{ c: wyraz ujednolicony, i: numer wyrazu na ekranie, j: ostatni wyraz na ekranie }]; liczby słowne → cyfry
   function canon(text) {
+    if (LX) return LX.canon(text);
     const words = String(text || '').trim().split(/\s+/).filter(Boolean), raw = [];
     words.forEach((w, i) => expand(w).forEach(c => raw.push({ c, i, j: i })));
     // liczby
@@ -201,11 +206,11 @@
   }
   // koszt dopasowania wyrazu wzoru t do usłyszanego h: [koszt, stan]
   function pairCost(t, h, soft, typed) {
-    if (same(t.c, h.c) && !(typed && t.c !== h.c && !t.c.startsWith("'") && !h.c.startsWith("'"))) return [0, 'ok'];
+    if (LX ? (typed ? t.c === h.c : LX.same(t, h)) : same(t.c, h.c) && !(typed && t.c !== h.c && !t.c.startsWith("'") && !h.c.startsWith("'"))) return [0, 'ok'];
     if (soft) return [.15, 'ok'];
     if (isNum(t.c) || isNum(h.c)) return [1.6, 'bad'];
-    if (endingDiff(t.c, h.c) && !STRICT.has(t.c)) return [.45, 'end'];
-    if (STRICT.has(t.c) || t.c.startsWith("'")) return [1.35, 'bad'];
+    if (LX ? LX.end(t.c, h.c) && !LX.strict(t.c) : endingDiff(t.c, h.c) && !STRICT.has(t.c)) return [.45, 'end'];
+    if ((LX ? LX.strict(t.c) : STRICT.has(t.c)) || t.c.startsWith("'")) return [1.35, 'bad'];
     const L = Math.max(t.c.length, h.c.length), d = lev(t.c, h.c);
     if (L >= 4 && (1 - d / L) >= (L >= 7 ? .62 : .7) || (L === 3 && d === 1 && t.c[0] === h.c[0])) return [.5, 'near'];
     return [1.7, 'bad'];
@@ -225,8 +230,8 @@
         continue;
       }
       if (i < m && j < n) { const [c, s] = pairCost(T[i], H[j], soft[i], typed); go(i + 1, j + 1, c, s); }
-      if (i < m) go(i + 1, j, ART[T[i].c] ? .7 : 1, ART[T[i].c] ? 'art' : 'bad');
-      if (j < n) go(i, j + 1, ART[H[j].c] ? .3 : .45, 'extra');
+      if (i < m) go(i + 1, j, artOf(T[i].c) ? .7 : 1, artOf(T[i].c) ? 'art' : 'bad');
+      if (j < n) go(i, j + 1, artOf(H[j].c) ? .3 : .45, 'extra');
       // pisownia łączna i rozdzielna: ice cream / icecream, T-shirt / tshirt, skateboard / skate board
       if (i < m && j + 1 < n && T[i].c === H[j].c + H[j + 1].c) go(i + 1, j + 2, 0, 'ok');
       if (i + 1 < m && j < n && T[i].c + T[i + 1].c === H[j].c) go(i + 2, j + 1, 0, 'ok2');
@@ -255,19 +260,19 @@
     const words = T.words.map(w => ({ w, s: '' })), rank = { '': 0, ok: 1, free: 1, near: 2, end: 3, art: 4, bad: 5 };
     const tips = [];
     T.toks.forEach((t, k) => {
-      const s = R.st[k], wt = ART[t.c] ? .5 : 1; tot += wt; sum += wt * W[s];
+      const s = R.st[k], wt = artOf(t.c) ? .5 : 1; tot += wt; sum += wt * W[s];
       if (s === 'bad') bad++; else if (s === 'near') near++; else if (s === 'end') { end++; } else if (s === 'art') art++;
       for (let q = t.i; q <= t.j; q++) if (rank[s] > rank[words[q].s]) { words[q].s = s; words[q].got = R.got[k]; }
       if (s === 'end') tips.push({ k: 'end', want: T.words[t.i].replace(/[.,!?]+$/, ''), got: R.got[k] });
       if (s === 'art') tips.push({ k: 'art', want: t.c });
     });
     words.forEach(w => { if (!w.s) w.s = 'ok'; });
-    const extra = R.extra.filter(x => !ART[x]).length;
+    const extra = R.extra.filter(x => !artOf(x)).length;
     let score = tot ? sum / tot : 0; score = Math.max(0, score - Math.min(.3, extra * .06));
     const n = T.toks.length;
     let verdict;
     if (opt.typed) verdict = bad + near + end + art + R.extra.length === 0 ? 'ok' : score >= .55 ? 'almost' : 'no';
-    else verdict = !bad && !end && near <= Math.ceil(n / 5) && art <= 1 && extra <= Math.max(1, Math.floor(n / 3)) ? 'ok' : score >= .55 ? 'almost' : 'no';
+    else verdict = !bad && !end && near <= Math.ceil(n / 5) && art <= (LX && (n < 4 || R.extra.some(artOf)) ? 0 : 1) && extra <= Math.max(1, Math.floor(n / 3)) ? 'ok' : score >= .55 ? 'almost' : 'no';
     return { verdict, score, words, tips, extra: R.extra, target: targetText, heard: heardText };
   }
 
@@ -315,7 +320,7 @@
     return best;
   }
 
-  const API = { keysOf, sizeOf, toLines, toTiles, makeCard, cardKey, combos, drawer, canon, expand, compareOne, compareSpell, check, lev };
+  const API = { setLang(x) { LX = x; }, keysOf, sizeOf, toLines, toTiles, makeCard, cardKey, combos, drawer, canon, expand, compareOne, compareSpell, check, lev };
   root.SF_SPEAK_CORE = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

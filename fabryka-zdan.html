@@ -32,6 +32,7 @@
 /* zdanie w pudełku */
 .lab{margin:10px 0 8px;background:linear-gradient(180deg,#fff6e0,#f6e2b8);color:#33230a;border:3px solid #a8742f;border-radius:16px;padding:9px 12px 10px;text-align:center;box-shadow:0 6px 0 #8c5c22,0 12px 18px #0005;position:relative}
 #en{font-size:clamp(18px,4.9vw,26px);font-weight:900;line-height:1.75;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px 7px} #pl{font-size:15px;color:#6b5228;line-height:1.35;margin-top:4px}
+.nb{display:inline-flex;align-items:center;gap:2px;max-width:100%}
 .sl{display:inline-block;min-width:58px;min-height:36px;line-height:32px;border:2.5px dashed #b98a43;border-radius:9px;background:#fffdf5;padding:0 9px;color:#b98a43} .sl.nx{border-color:#1d6fd1;box-shadow:0 0 0 3px #1d6fd12e;background:#eaf4ff} .sl.full{border:2.5px solid #22a35c;background:#dcf7e6;color:#0d6b38}
 .stamp{position:absolute;right:8px;top:-12px;background:#22a35c;color:#fff;font-size:13px;font-weight:900;border-radius:8px;padding:2px 10px;transform:rotate(5deg);animation:ggPop .4s}
 /* taśmy */
@@ -70,10 +71,12 @@
 <h2 style="margin:0 0 6px;font:800 18px/1.35 Nunito,system-ui,sans-serif;color:#2b2547">Strona bierna po angielsku — gra „Fabryka zdań”</h2><p style="margin:0 0 8px">Stronę bierną tworzysz z odmienionego be i trzeciej formy czasownika: Chocolate is made from cocoa. W fabryce wybierasz słowa z taśmy we właściwej kolejności.</p>
 <p style="margin:0"><a href="/egzaminy/temat/strona-bierna">Strona bierna — zasady</a> · <a href="/generatory">Więcej gier i generatorów</a></p></section>
 <!-- /OPIS -->
+<script src="gry-jezyki/wspolne.js"></script>
 <script src="gramatyka-gry.js"></script>
 <script>
 (function(){
 'use strict';
+const PK=window.SFL&&SFL.pack&&SFL.pack.fabryka;      // 🌍 ?lang=…: zdania z gry-jezyki/<język>.js
 /* ── zdania: [dobre słowo|wadliwe|wadliwe] — nawiasy to miejsca do zapełnienia; dalej tłumaczenie i 3 formy czasownika ── */
 const L1=`🧀|Cheese [is|are|has] [made|make|making] from milk.|Ser robi się z mleka.|make – made – made
 🧈|Butter [is|are|does] [made|make|makes] from cream.|Masło robi się ze śmietany.|make – made – made
@@ -148,7 +151,9 @@ const L3=`🧀|[This cheese] [is|are] [made|makes] [in Italy].|Ten ser robi się
 🏥|[This hospital] [was|were] [opened|open] [in 1999].|Ten szpital otwarto w 1999 roku.|open – opened – opened
 🥣|[The soup] [is|are] [served|serve] [with|by] [fresh bread].|Zupę podaje się ze świeżym chlebem.|serve – served – served`;
 const BE=/^(is|are|was|were)(n’t)?$/i,BV=/^(is|are|was|were)(n’t)? /i;
-const D=[];[L1,L2,L3].forEach((x,l)=>x.split('\n').forEach((r,i)=>{
+const D=[],slots=q=>{const s=[];q.replace(/\[([^\]]+)\]/g,(a,b,at)=>{const o=b.split('|');s.push({ok:o[0],bad:o.slice(1),at})});return s};
+if(PK)PK.d.forEach(([l,e,x,pl,v,w],i)=>{const q=x.replace(/~/g,'|');D.push({id:'f'+l+'_'+i,l,e,q,pl,v,w,s:slots(q)})});
+else [L1,L2,L3].forEach((x,l)=>x.split('\n').forEach((r,i)=>{
   const m=r.match(/^([^|]+)\|(.*?[.?])\|([^|]+)\|([^|]+)$/),q=m[2],s=[];q.replace(/\[([^\]]+)\]/g,(a,b,at)=>{const o=b.split('|');s.push({ok:o[0],bad:o.slice(1),at})});
   D.push({id:'f'+(l+1)+'_'+i,l:l+1,e:m[1],q,pl:m[3],v:m[4],s,act:!s.some(k=>BE.test(k.ok)||BV.test(k.ok))})}));
 const plain=t=>t.q.replace(/\[([^|\]]+)[^\]]*\]/g,'$1');
@@ -159,10 +164,12 @@ function subj(t){                         // o kim / o czym jest zdanie
   return b;
 }
 function hint(t,i){
+  if(PK)return i===0&&/^\[/.test(t.q)?'Zacznij od słów pisanych wielką literą.':t.s[i].bad.length?'Popatrz na słowa obok pustego miejsca i na tłumaczenie.':'Teraz pora na osobę, rzecz, miejsce albo czas.';
   const k=kind(t,i);
   return k==='be'?'Teraz pora na odmianę <b>be</b>: is, are, was albo were.':k==='v3'?'Teraz pora na <b>3. formę</b> czasownika.':k==='by'?'Teraz pora na krótkie słowo: przez kogo albo czym?':k==='bv'?'Teraz pora na czynność: <b>be + 3. forma</b>.':k==='av'?'Teraz pora na czynność.':i===0?'Zacznij od słów pisanych wielką literą.':'Teraz pora na osobę, rzecz, miejsce albo czas.';
 }
 function why(t,i,w){
+  if(PK)return t.s.slice(i+1).some(s=>s.ok===w)?`<b>${GG.esc(w)}</b> przyda się za chwilę. ${hint(t,i)}`:t.w;
   const B=x=>'<b>'+GG.esc(x)+'</b>',S=x=>'<s>'+GG.esc(x)+'</s>',e=t.s[i].ok,k=kind(t,i),S0=subj(t),f=t.v.split(' – '),lw=w.toLowerCase(),le=e.toLowerCase();
   if(!t.s[i].bad.includes(w)){
     if(t.s.slice(i+1).some(s=>s.ok===w))return `${B(w)} przyda się za chwilę. ${hint(t,i)}`;
@@ -195,8 +202,12 @@ let run=null,cur=null,pos=0,lock=true,items=[],raf=0,hold=false,off=[0,0],last=0
 const belts=[...document.querySelectorAll('.belt')];
 function label(){
   const n=pos;let i=0;const L=cur.q.split(/(\[[^\]]+\])/).filter(x=>x.trim());
-  $('en').innerHTML=L.map((x,j)=>{if(x[0]!=='['){const p=/^[.?!,]/.test(x.trim());return `<span${p?' style="margin-left:-5px"':''}>${esc(x.trim())}</span>`}
-    const k=i++,c=k<n?'full':k===n?'nx':'';return `<span class="sl ${c}" data-s="${k}">${k<n?esc(cur.s[k].ok):'&nbsp;'}</span>`}).join('');
+  // kropka, przecinek i „¿” trzymają się swojej luki — nie zostają same w nowej linii
+  const P=[];L.forEach((x,j)=>{
+    if(x[0]==='['){const k=i++,c=k<n?'full':k===n?'nx':'',h=`<span class="sl ${c}" data-s="${k}">${k<n?esc(cur.s[k].ok):'&nbsp;'}</span>`,o=P[P.length-1];if(o&&o.open){o.h+=h;o.open=0}else P.push({h,sl:1});return}
+    let y=x.trim();const m=y.match(/^ ?[.?!,…:;]+/),o=P[P.length-1];if(m&&o){o.h+=esc(m[0]);y=y.slice(m[0].length).trim()}
+    if(y){const z=y.match(/^(.*?)\s*([¿¡«(’])$/);if(z&&z[1])P.push({h:esc(z[1])});P.push(z?{h:esc(z[2]),open:1}:{h:esc(y)})}});
+  $('en').innerHTML=P.map(p=>`<span class="nb">${p.h}</span>`).join('');
 }
 async function show(t,rep,i){
   cur=t;pos=0;lock=false;hold=false;lvl=t.l;
@@ -233,13 +244,13 @@ function done(){
   setTimeout(()=>{if(run)$('pack').className='pack go'},GG.calm?0:320);
   setTimeout(()=>{if(!run)return;if(!load.includes(t.e)){load.push(t.e);$('load').innerHTML=load.map(x=>'<span>'+x+'</span>').join('')}},GG.calm?0:1150);
   if(!run.rep){const m=GG.mem();m.sent=(m.sent||0)+1;GG.keep()}
-  let h='';h=esc(t.q).replace(/\[([^|\]]+)[^\]]*\]/g,(a,b)=>/^(is|are|was|were)/i.test(b)||t.s.some((s,i)=>s.ok===b&&/^(v3|bv|av)$/.test(kind(t,i)))?'<u>'+b+'</u>':b);
-  run.right({en:h,say:plain(t),pl:t.pl,note:'<b>'+t.v+'</b>'+(t.act?' (tu strona czynna)':''),delay:900});
+  let h='';h=esc(t.q).replace(/\[([^|\]]+)[^\]]*\]/g,(a,b)=>PK?(/\|/.test(a)?'<u>'+b+'</u>':b):/^(is|are|was|were)/i.test(b)||t.s.some((s,i)=>s.ok===b&&/^(v3|bv|av)$/.test(kind(t,i)))?'<u>'+b+'</u>':b);
+  run.right({en:h,say:plain(t),pl:t.pl,note:'<b>'+t.v+'</b>'+(PK?'<br>'+t.w:t.act?' (tu strona czynna)':''),delay:900});
 }
 const cnt=m=>`<div class="cnt">🚚 Wysłane paczki: <b>${m.sent||0}</b></div>`;
 
 GG.init({
-  id:'factory',icon:'🏭',title:'Fabryka zdań',sub:'Strona bierna — zbieraj słowa z taśmy i pakuj gotowe zdania.',
+  pack:PK,id:'factory',icon:'🏭',title:'Fabryka zdań',sub:'Strona bierna — zbieraj słowa z taśmy i pakuj gotowe zdania.',
   levels:[{id:'1',icon:'🟢',n:'Jak to się robi?',d:'is / are + 3. forma: Cheese is made…'},{id:'2',icon:'🟡',n:'Kto to zrobił i kiedy?',d:'was / were, pytania i przeczenia'},{id:'3',icon:'🔴',n:'Całe zdanie z taśmy',d:'szyk, by / with, strona czynna i bierna'}],
   rule:`<p><b>Strony biernej</b> używamy, gdy ważniejsze jest to, <b>co się dzieje z rzeczą</b>, niż to, kto to robi.</p><p>🔧 <b>be + 3. forma czasownika</b></p><p>☀️ Teraz i zwykle: <b>is / are</b> — <i>Cheese is made from milk.</i> (Ser robi się z mleka.)</p><p>🕰️ W przeszłości: <b>was / were</b> — <i>The pyramids were built by the Egyptians.</i></p>
     <p>❓ Pytanie: <b>be</b> idzie na początek — <i>When was it built?</i> ❌ Przeczenie: <i>It wasn’t built here.</i> Bez <i>do</i> i <i>did</i>.</p><p>👤 <b>by</b> = przez kogo, <b>with</b> = czym.</p>`,

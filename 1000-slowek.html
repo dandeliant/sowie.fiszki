@@ -413,6 +413,7 @@
     </div>
   </div>
 
+  <script src="gry-jezyki/wspolne.js" data-nopack></script>
   <script src="data.js"></script>
   <script src="book-access.js"></script>
   <script src="distractors.js"></script>
@@ -421,7 +422,9 @@
     /* ====== DATA ======
        Słówka z kursu „1000 najczęstszych słówek” (top1000En w data.js + poprawki z bazy — book-access.js).
        Kurs jest w Premium: gdy ta osoba nie ma do niego dostępu, gramy słówkami z Klasy 1–8 (są dla każdego). */
-    const COURSE = 'top1000En';
+    // 🌍 ?lang=fr|de|ru|es|it — ten sam quiz na słówkach z klas 1–8 innego języka.
+    const S = window.SFL, XX = S ? S.l.toUpperCase() : 'EN', LS = S ? 'quiz_' + S.l : 'pl_en';
+    const COURSE = S ? '' : 'top1000En';
     const allBooks = (typeof BOOKS !== 'undefined' && BOOKS) ? BOOKS : {};
     const hasCourse = !!allBooks[COURSE];
     let words = [];        // [polski, angielski, …] — wybrany zakres
@@ -440,7 +443,7 @@
       SOURCES.push({ id: 'all', name: '🌍 Wszystkie', get: () => wordsOf(COURSE) });
       Object.keys(allBooks[COURSE].units).forEach(k => SOURCES.push({ id: k, name: allBooks[COURSE].units[k].name, group: 'Po sto słówek', get: () => wordsOf(COURSE, k) }));
     } else {
-      const classes = [1, 2, 3, 4, 5, 6, 7, 8].map(n => 'klasa' + n).filter(id => allBooks[id]);
+      const classes = [1, 2, 3, 4, 5, 6, 7, 8].map(n => 'klasa' + n + (S ? XX[0] + S.l[1] : '')).filter(id => allBooks[id]);
       if (classes.length) {
         const every = () => { let out = []; classes.forEach(id => { out = out.concat(wordsOf(id)); }); return out; };
         SOURCES.push({ id: 'all', name: '🌍 Klasa 1–8 razem', get: every });
@@ -452,7 +455,7 @@
     const state = {
       score: 0,
       streak: 0,
-      best: Number(localStorage.getItem('pl_en_best') || 0),
+      best: Number(localStorage.getItem(LS + '_best') || 0),
       answered: 0,
       correct: 0,
       direction: 'PL_EN',   // or 'EN_PL'
@@ -478,7 +481,7 @@
       return String(word).replace(/\([^)]*\)/g, ' ').replace(/\s*\/\s*/g, ', ').replace(/…/g, ' ').replace(/\s+/g, ' ').trim();
     }
     // Przepisywanie: zalicza całą odpowiedź, odpowiedź bez dopisku w nawiasie i każde z kilku znaczeń.
-    const norm = t => String(t).toLowerCase().replace(/[’`´]/g, "'").replace(/[.!?…]+$/g, '').replace(/\s+/g, ' ').trim();
+    const norm = t => S ? S.flat(t) : String(t).toLowerCase().replace(/[’`´]/g, "'").replace(/[.!?…]+$/g, '').replace(/\s+/g, ' ').trim();
     function accepted(answer) {
       const set = new Set([norm(answer)]);
       const bare = String(answer).replace(/\([^)]*\)/g, ' ');
@@ -504,6 +507,7 @@
       if (!window.speechSynthesis || !text) return;
       const clean = cleanForSpeech(text);
       if (!clean) return;
+      if (S) { S.speak(clean, .95); return; }
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(clean);
       u.lang = 'en-GB';
@@ -598,7 +602,7 @@
       const q = state.current;
       $('question').textContent = q.prompt;
       $('prompt-label').textContent = state.direction === 'PL_EN'
-        ? 'Wybierz poprawne tłumaczenie angielskie:'
+        ? (S ? 'Jak to powiedzieć ' + S.po + '?' : 'Wybierz poprawne tłumaczenie angielskie:')
         : 'Wybierz poprawne tłumaczenie polskie:';
 
       // The speaker on the prompt only makes sense for English prompts.
@@ -703,7 +707,7 @@
       if (selected === correct) $('next-row').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       if (state.score > state.best) {
         state.best = state.score;
-        localStorage.setItem('pl_en_best', String(state.best));
+        localStorage.setItem(LS + '_best', String(state.best));
       }
       renderStats();
     }
@@ -748,7 +752,7 @@
     /* ====== CONTROLS ====== */
     $('dir-btn').addEventListener('click', () => {
       state.direction = state.direction === 'PL_EN' ? 'EN_PL' : 'PL_EN';
-      $('dir-label').textContent = state.direction === 'PL_EN' ? 'PL → EN' : 'EN → PL';
+      $('dir-label').textContent = state.direction === 'PL_EN' ? 'PL → ' + XX : XX + ' → PL';
       newRound();
     });
 
@@ -800,7 +804,7 @@
       words = src.get();
       if (!words.length) words = SOURCES[0].get();
       $('source').value = src.id;
-      try { localStorage.setItem('pl_en_source', src.id); } catch (e) {}
+      try { localStorage.setItem(LS + '_source', src.id); } catch (e) {}
     }
     function buildSources() {
       const sel = $('source'); let g = null;
@@ -817,7 +821,7 @@
         $('game-container').style.display = 'none';
         note.textContent = '😕 Nie udało się wczytać słówek. Sprawdź internet i odśwież stronę.';
         note.style.display = 'block';
-      } else if (!hasCourse) {
+      } else if (!hasCourse && !S) {
         note.innerHTML = '🦉 Grasz słówkami z <b>Klasy 1–8</b> — są dla każdego. Kurs „1000 najczęstszych słówek” jest w pakiecie Premium. <a href="app.html">Otwórz Sowie Fiszki</a>';
         note.style.display = 'block';
       }
@@ -825,11 +829,16 @@
 
     /* ====== INIT ====== */
     function init() {
+      if (S) {
+        document.title = 'Szybki quiz ze słówek ' + S.po + ' — Sowie Fiszki';
+        S.ui({ 'body > h1': 'Szybki quiz ze słówek ' + S.flagH, '#dir-label': 'PL → ' + XX, '.htp-box h3': 'ℹ️ Jak grać? — Szybki quiz', 'footer': '© 2026 Sowie Fiszki · słówka z klas 1–8',
+          '.htp-box ol li:nth-child(1)': 'W polu <b>📚 Słówka</b> wybierasz wszystkie słówka albo jedną klasę.', '.htp-box ol li:nth-child(3)': 'Przyciskiem <b>🔄 PL → ' + XX + ' / ' + XX + ' → PL</b> zmieniasz kierunek tłumaczenia.', '.htp-box ol li:nth-child(4)': '<b>🔊</b> czyta słowo ' + S.po + '. <b>Auto-czytanie</b> i <b>Dźwięki</b> możesz włączyć albo wyłączyć.' });
+      }
       renderStats();
       buildSources();
       if (!SOURCES.length) return;
       widePool = SOURCES[0].get();
-      let saved = ''; try { saved = localStorage.getItem('pl_en_source') || ''; } catch (e) {}
+      let saved = ''; try { saved = localStorage.getItem(LS + '_source') || ''; } catch (e) {}
       pickSource(saved);
       newRound();
     }

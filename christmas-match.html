@@ -638,9 +638,10 @@
     </div>
 </div>
 
+<script src="gry-jezyki/wspolne.js"></script>
 <script>
 /* ── Data ─────────────────────────────────── */
-const vocabulary = [
+let vocabulary = [
     { id:'angel',           word:'Angel',            ipa:'/ˈeɪndʒəl/',         icon:'👼' },
     { id:'baubles',         word:'Baubles',          ipa:'/ˈbɔːbəlz/',         icon:'🔴' },
     { id:'bell',            word:'Bell',             ipa:'/bɛl/',              icon:'🔔' },
@@ -653,11 +654,26 @@ const vocabulary = [
     { id:'wreath',          word:'Wreath',           ipa:'/riːθ/',             icon:'🏵️' }
 ];
 
+/* 🌍 ?lang=fr|de|ru|es|it — słowa z gry-jezyki/<język>.js (swieta: { id: [słowo, po polsku] }) */
+const S = window.SFL, LX = S && S.pack && S.pack.swieta;
+if (LX) {
+    vocabulary = vocabulary.filter(v => LX[v.id]).map(v => ({ ...v, word: LX[v.id][0], ipa: LX[v.id][1] }));
+    document.title = 'Świąteczne pary ' + S.po + ' — Sowie Fiszki';
+    S.ui({ '.page-wrap header h1': '🎄 Świąteczne pary ' + S.flagH, '.page-wrap header p': 'Dopasuj słowa do obrazków — ' + S.po, '#htp-modal h2': '🎄 Jak grać w świąteczne pary?', '#htp-modal li:nth-child(1)': 'W <strong>Banku Słów</strong> masz świąteczne słówka ' + S.po + '. Po stuknięciu usłyszysz, jak brzmią.', '#htp-modal li:nth-child(2)': 'Stuknij słowo (np. <em>' + vocabulary[0].word + '</em>) — zostanie podświetlone.' });
+}
+function sayWord(w){
+    if (!('speechSynthesis' in window)) return;
+    if (S) { S.speak(w); return; }
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(w), v = speechSynthesis.getVoices().find(x => /en[-_]GB/i.test(x.lang)); if (v) u.voice = v; u.lang = 'en-GB'; u.rate = .9; speechSynthesis.speak(u);
+}
+
 /* ── State ────────────────────────────────── */
 let selectedWordId = null;
 let matches = {};
 const MAX_ATTEMPTS = 3;
-let attemptsUsed = parseInt(localStorage.getItem('christmasQuizAttempts')) || 0;
+// 3 próby na dzień, osobno dla każdego języka (do 28.12.2026 licznik nigdy się nie zerował)
+const ATT_KEY = 'christmasQuizAttempts' + (LX ? '_' + S.l : ''), TODAY = new Date().toLocaleDateString('sv');
+let attemptsUsed = 0; try { const a = JSON.parse(localStorage.getItem(ATT_KEY)); if (a && a.d === TODAY) attemptsUsed = a.n || 0; } catch (e) {}
 
 /* ── Snow / Star Canvas ───────────────────── */
 (function(){
@@ -734,13 +750,13 @@ function updateAttemptsDisplay(){
     if(attemptsUsed >= MAX_ATTEMPTS){
         const cb = document.getElementById('check-btn');
         cb.disabled = true;
-        cb.textContent = "Brak prób";
+        cb.textContent = "Wróć jutro — na dziś brak prób";
         document.getElementById('reset-btn').disabled = true;
     }
 }
 
 function updateProgress(){
-    document.getElementById('progress-badge').textContent = `${Object.keys(matches).length}/10`;
+    document.getElementById('progress-badge').textContent = `${Object.keys(matches).length}/${vocabulary.length}`;
 }
 
 /* ── Init ─────────────────────────────────── */
@@ -797,6 +813,7 @@ function selectWord(id){
     if(selectedWordId === id){ selectedWordId = null; return; }
     selectedWordId = id;
     chip.classList.add('selected');
+    sayWord(vocabulary.find(v => v.id === id).word);
 }
 
 /* ── Zone click ────────────────────────────── */
@@ -831,7 +848,7 @@ const credited = new Set();
 function checkAnswers(){
     if(attemptsUsed >= MAX_ATTEMPTS) return;
     attemptsUsed++;
-    localStorage.setItem('christmasQuizAttempts', attemptsUsed);
+    localStorage.setItem(ATT_KEY, JSON.stringify({ d: TODAY, n: attemptsUsed }));
     updateAttemptsDisplay();
 
     let correct = 0;
@@ -864,7 +881,7 @@ function checkAnswers(){
     if(attemptsUsed >= MAX_ATTEMPTS){
         tryBtn.style.display = 'none';
         goMsg.style.display  = 'block';
-        warn.textContent     = "Wykorzystałeś wszystkie próby.";
+        warn.textContent     = "Na dziś to wszystkie próby — wróć jutro.";
     } else {
         tryBtn.style.display = '';
         goMsg.style.display  = 'none';
