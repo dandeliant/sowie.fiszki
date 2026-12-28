@@ -6,7 +6,7 @@
 <title>Kreator kart pracy · Sowie Fiszki</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/icon.svg">
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<link href="/fonts/nunito_playfair-display.css" rel="stylesheet">
 <style>
   :root{
     --blue:#2f7bef; --blue-d:#1f5fd0; --ink:#1e2a44; --muted:#6b7a99; --line:#dce7fb;
@@ -124,6 +124,7 @@
     <select id="book" onchange="onBook()"></select>
     <div class="lbl">📖 Rozdziały</div>
     <div class="chips" id="units"></div>
+    <div id="onlyNote" hidden style="margin-top:8px;font-size:.82rem;font-weight:700;line-height:1.45;padding:8px 10px;border-radius:10px;background:rgba(6,214,160,.12)"><span></span> <button type="button" class="btn-sm" onclick="only=null;onBook()" style="cursor:pointer">Cały rozdział</button></div>
     <div class="lbl">✏️ Tytuł karty</div>
     <input type="text" id="title" maxlength="80" oninput="titleTouched=true;render()">
     <div class="lbl">🧱 Zadania (bloki)</div>
@@ -144,7 +145,7 @@
   <div id="sheets"></div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/lib/supabase.js"></script>
 <script src="supabase-config.js" onerror="window.__noSB=1"></script>
 <script src="data.js"></script>
 <script src="book-access.js"></script>
@@ -241,6 +242,7 @@ async function init(){
   }
   await startApp();
 }
+let only = null;   // 💪 „Karta pracy” z trudnych słówek klasy (app.html, sfClass.hard) — tylko te słówka, z całego podręcznika
 async function startApp(){
   accessOverrides = await loadAccessOverrides();
   await loadAdminBooks();
@@ -249,6 +251,7 @@ async function startApp(){
   document.getElementById('app').style.display='';
   const books = Object.values(BOOKS).filter(b=>b && b.units && canSeeBook(b)).sort((a,b)=>(a.name||'').localeCompare(b.name||'','pl'));
   const p = new URLSearchParams(location.search);
+  if (p.get('words')) { try { const o = JSON.parse(localStorage.getItem('fiszki_kkp_words') || 'null'); if (o && Date.now() - o.at < 86400000 && o.book === p.get('book')) only = { t: String(o.title || 'Wybrane słówka'), w: new Set(o.words.map(x => String(x).trim().toLowerCase())), b: o.book }; } catch(e) {} }
   const want = p.get('book') || cfg.book;
   const sel = document.getElementById('book');
   sel.innerHTML = books.map(b=>`<option value="${esc(b.id)}">${esc(b.name||b.id)}</option>`).join('');
@@ -264,9 +267,14 @@ async function onBook(preUnit){
   if(!curBook) return;
   saveCfg();
   const keys = Object.keys(curBook.units||{}).filter(k=>k!=='all' && (curBook.units[k].words||[]).length);
+  if(only && only.b!==curBook.id) only = null;
+  const seenO = new Set(), onlyU = only ? keys.filter(k=>{ let n=0; curBook.units[k].words.forEach(w=>{ const x=String(w[0]||'').trim().toLowerCase(); if(only.w.has(x) && !seenO.has(x)){ seenO.add(x); n++; } }); return n; }) : null;
   const pre = (typeof preUnit==='string' && keys.includes(preUnit)) ? preUnit : keys[0];
   document.getElementById('units').innerHTML = keys.map(k=>{ const u=curBook.units[k];
-    return `<label class="chip${k===pre?' on':''}"><input type="checkbox" value="${esc(k)}"${k===pre?' checked':''} onchange="this.parentNode.classList.toggle('on',this.checked);titleTouched=false;buildEntries();render()"> ${esc(u.icon||'')} ${esc(u.name||k)}</label>`; }).join('');
+    const on = onlyU ? onlyU.includes(k) : k===pre;
+    return `<label class="chip${on?' on':''}"><input type="checkbox" value="${esc(k)}"${on?' checked':''} onchange="this.parentNode.classList.toggle('on',this.checked);titleTouched=false;buildEntries();render()"> ${esc(u.icon||'')} ${esc(u.name||k)}</label>`; }).join('');
+  const nt = document.getElementById('onlyNote');
+  if(nt){ nt.hidden = !only; if(only) nt.querySelector('span').textContent = '💪 ' + only.t + ': ' + only.w.size + ' — karta używa tylko tych słówek.'; }
   sentMap = {}; imgMap = {};
   if(SB){
     try{ const { data } = await SB.from('word_sentences').select('word_pl,sentence_pl,sentence_target').eq('book_id',curBook.id);
@@ -281,8 +289,10 @@ async function onBook(preUnit){
 function selUnits(){ return [...document.querySelectorAll('#units input:checked')].map(x=>x.value); }
 function buildEntries(){
   entriesAll = [];
+  const seenW = new Set();
   selUnits().forEach(k=>{
     (curBook.units[k].words||[]).forEach(w=>{
+      if(only){ const x=String(w[0]||'').trim().toLowerCase(); if(!only.w.has(x) || seenW.has(x)) return; seenW.add(x); }
       const pl=String(w[0]||'').trim(), en=String(w[1]||'').trim();
       if(!pl || !en || /\.\.\.|…/.test(en)) return;
       const emoji = (w[2] && isEmoji(w[2])) ? w[2] : (w[4] && isEmoji(w[4]) ? w[4] : '');
@@ -440,6 +450,7 @@ function blockHtml(nr, title, pts, body){
 
 /* ---------- render ---------- */
 function defaultTitle(){
+  if(only) return only.t;
   const ks = selUnits();
   const u = ks.length===1 ? (curBook.units[ks[0]].name||ks[0]) : (curBook.shortName||curBook.name);
   return 'Karta pracy — ' + u;

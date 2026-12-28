@@ -221,7 +221,7 @@
           ${q.audioId ? this.audioHTML(q) : ''}
           <div class="q-card" id="q-host">${Q.render(q)}</div>
           <div id="fb-host" style="margin-top:16px"></div>
-          <div class="trainer-actions">
+          <div class="trainer-actions"${q.type === 'match' || q.type === 'cloze' ? ' style="position:static"' : ''}>
             ${conf ? `<div class="stack sm" id="conf-host" style="margin-bottom:12px">
               <span class="tiny muted">Jak pewnie się czujesz? (opcjonalnie)</span>
               <div class="confidence">
@@ -250,7 +250,7 @@
       if (!p) return '';
       return `<details class="disclosure" open style="margin-bottom:12px">
         <summary>📖 ${esc(p.title)} <span class="tiny muted">(${p.words} słów)</span></summary>
-        <div class="passage small" style="margin-top:10px">${esc(p.text)}</div></details>`;
+        <div class="passage small" style="margin-top:10px">${Q.passageHTML(p.text)}</div></details>`;
     },
     audioHTML(q) {
       const a = E.audio(q.audioId);
@@ -323,8 +323,9 @@
       const s = this.session;
       if (s.retries >= 3 || s.boss) return;
       const used = new Set(s.items.map((i) => i.questionId));
-      const alt = E.pickQuestion(q.primarySkillId, { used, difficulty: Math.max(1, (q.difficulty || 2) - 1) })
-        || E.pickQuestion(S.get(q.primarySkillId) && S.get(q.primarySkillId).parentId || q.primarySkillId, { used, difficulty: q.difficulty || 2 });
+      const seen = E.seenMap(st());
+      const alt = E.pickQuestion(q.primarySkillId, { used, seen, difficulty: Math.max(1, (q.difficulty || 2) - 1) })
+        || E.pickQuestion(S.get(q.primarySkillId) && S.get(q.primarySkillId).parentId || q.primarySkillId, { used, seen, difficulty: q.difficulty || 2 });
       if (!alt) return;
       s.retries++;
       s.items.splice(Math.min(s.index + 2, s.items.length), 0, { questionId: alt.id, question: alt, reason: 'review', targetSkillId: q.primarySkillId });

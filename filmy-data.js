@@ -73,7 +73,7 @@
 .sfv-btn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 4px 14px rgba(0,0,0,.55));transition:transform .2s}
 .sfv-play:hover .sfv-btn,.sfv-play:focus-visible .sfv-btn{transform:translate(-50%,-50%) scale(1.12)}
 .sfv-play:focus-visible{outline:3px solid #ffd166;outline-offset:-3px}
-.sfv-note{font-size:.72rem;color:#9b8ec4;font-weight:600;margin-top:8px;text-align:center;line-height:1.4}
+.sfv-note{font-size:.84rem;color:#c9bff0;font-weight:600;margin-top:8px;text-align:center;line-height:1.4}
 `;
   function injectCss() {
     if (document.getElementById('sfv-css')) return;

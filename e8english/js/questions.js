@@ -27,6 +27,19 @@
     return `<div class="q-context">${esc(q.context).replace(/^([A-Z][A-Za-z ]{0,18}):/gm, '<b>$1:</b>')}</div>`;
   }
 
+  /** Tekst do czytania: {1} w tekście to miejsce na zdanie — pokazujemy „(1) ______”. */
+  function passageHTML(text) {
+    return esc(text || '').replace(/\{(\d+)\}/g, '<b style="white-space:nowrap">($1) ______</b>');
+  }
+  /** Luki z całymi zdaniami: lista zdań A–D nad zadaniem, w lukach same litery (jak w arkuszu). */
+  function sentenceBank(q) {
+    const g = q.gaps || [];
+    if (!g.length || !g.every((x) => Array.isArray(x.options))) return null;
+    const first = g[0].options;
+    if (!first.some((o) => o.length > 24) || !g.every((x) => x.options.join('|') === first.join('|'))) return null;
+    return first;
+  }
+
   /* ------------------------------- render ------------------------------- */
   function render(q, opts) {
     const o = opts || {};
@@ -78,19 +91,22 @@
       }
       case 'cloze': {
         // tekst z ponumerowanymi lukami — jak zadania „uzupełnij luki” w arkuszu
+        const bank = sentenceBank(q);
         const html = esc(q.text || '').replace(/\{(\d+)\}/g, (m2, num) => {
           const i = +num - 1;
           const g = (q.gaps || [])[i];
           if (!g) return m2;
           if (g.options) {
-            return `<select class="input-line" data-gap-idx="${i}" style="display:inline-block;width:auto;min-width:120px;padding:5px 10px;margin:2px 3px" aria-label="Luka ${num}">
+            return `<select class="input-line" data-gap-idx="${i}" style="display:inline-block;width:auto;min-width:${bank ? 88 : 120}px;max-width:100%;padding:5px 10px;margin:2px 3px" aria-label="Luka ${num}">
               <option value="">— ${num} —</option>
-              ${g.options.map((op, oi) => `<option value="${oi}">${esc(op)}</option>`).join('')}</select>`;
+              ${g.options.map((op, oi) => `<option value="${oi}">${bank ? KEYS[oi] : esc(op)}</option>`).join('')}</select>`;
           }
           return `<input class="input-line" data-gap-idx="${i}" type="text" autocomplete="off" spellcheck="false"
             style="display:inline-block;width:auto;max-width:170px;padding:5px 10px;margin:2px 3px" placeholder="${num}${g.hintWord ? ' (' + esc(g.hintWord) + ')' : ''}" aria-label="Luka ${num}">`;
         });
-        body = `<div class="q-context" style="border-left-color:var(--mint-500);line-height:2.2">${html}</div>
+        body = `${bank ? `<ul class="stack sm" style="margin-bottom:12px">${bank.map((op, oi) => `<li class="row" style="gap:10px;align-items:flex-start">
+            <b style="color:var(--brand-600)">${KEYS[oi]}.</b><span>${esc(op)}</span></li>`).join('')}</ul>` : ''}
+          <div class="q-context" style="border-left-color:var(--mint-500);line-height:2.2">${html}</div>
           <p class="tiny muted">Każda luka jest punktowana osobno.</p>`;
         break;
       }
@@ -220,7 +236,7 @@
   Controller.prototype._paintMatch = function () {
     const root = this.root, map = this.matchMap, q = this.q;
     const leftText = (i) => (q.answerMap ? q.lefts[i] : q.pairs[i].l);
-    const rightText = (i) => (q.answerMap ? q.rightOptions[i] : (i >= 0 ? q.pairs[i].r : '—'));
+    const rightText = (i) => (q.answerMap ? q.rightOptions[i] : (i >= 0 ? q.pairs[i].r : (q.extraOptions || [])[-1 - i] || '—'));
     U.$$('[data-left]', root).forEach((b) => {
       const i = +b.getAttribute('data-left');
       b.classList.remove('picked');
@@ -248,6 +264,17 @@
     const btn = U.$(`[data-opt="${i}"]`, this.root);
     if (btn) btn.click();
   };
+  /** Przywraca dobieranie albo luki (powrót do zadania w trybie egzaminacyjnym). */
+  Controller.prototype.restoreMap = function (prev) {
+    if (!prev || typeof prev !== 'object' || Array.isArray(prev)) return;
+    this.response = Object.assign({}, prev);
+    if (this.q.type === 'match') { this.matchMap = this.response; this._paintMatch(); }
+    else U.$$('[data-gap-idx]', this.root).forEach((el) => {
+      const v = this.response[+el.getAttribute('data-gap-idx')];
+      if (v != null) el.value = String(v);
+    });
+    this.onChange(this.isReady());
+  };
   Controller.prototype.focusFirst = function () {
     const inp = U.$('[data-input]', this.root) || U.$('[data-gap-idx]', this.root);
     if (inp && inp.tagName !== 'SELECT') inp.focus();
@@ -272,6 +299,7 @@
     U.$$('[data-token]', root).forEach((t) => { t.disabled = true; });
     if (q.type === 'cloze') {
       const resp = this.response || {};
+      const bank = sentenceBank(q);
       U.$$('[data-gap-idx]', root).forEach((el) => {
         const i = +el.getAttribute('data-gap-idx');
         const g = (q.gaps || [])[i];
@@ -279,7 +307,7 @@
         const okGap = g && (g.options ? resp[i] === g.answer : global.E8.engine.textMatches(resp[i], g.accepted));
         el.classList.add(okGap ? 'correct' : 'wrong');
         if (!okGap && g) {
-          const good = g.options ? g.options[g.answer] : (g.accepted || [])[0];
+          const good = g.options ? (bank ? KEYS[g.answer] : g.options[g.answer]) : (g.accepted || [])[0];
           const tag = document.createElement('span');
           tag.className = 'chip good';
           tag.style.cssText = 'margin-left:4px;font-size:.7rem';
@@ -348,5 +376,5 @@
     </div>`;
   }
 
-  global.E8.q = { render, Controller, feedback, theoryFor, theoryHTML, seededShuffle };
+  global.E8.q = { render, Controller, feedback, theoryFor, theoryHTML, seededShuffle, passageHTML };
 })(typeof window !== 'undefined' ? window : globalThis);

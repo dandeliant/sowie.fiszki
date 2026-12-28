@@ -5,118 +5,65 @@
 //  cache-first dla fontow i CDN. Nowy SW czeka na zgode klienta
 //  (postMessage SKIP_WAITING) — pokaz banera "Nowa wersja dostepna".
 // ═══════════════════════════════════════════════════════
-const CACHE_NAME = 'sowie-fiszki-v1.343';
+const CACHE_NAME = 'sowie-fiszki-v1.344';
 // 📶 Dane do nauki offline (zdania z luką contexts/*.json) — osobna pamięć, która zostaje po aktualizacji
 // wersji (activate kasuje tylko stare „sowie-fiszki-…”). Zawsze najpierw sieć, kopia tylko bez internetu.
 const DATA_CACHE = 'sf-data-v1';
 
+// Na start tylko to, co potrzebne do nauki bez internetu (v1.344; wcześniej 100 plików z grami i stronami).
+// Gra albo strona otwarta choć raz zapisuje się sama, a przy instalacji nowej wersji pobiera się na nowo (KEEP_MAX).
 const PRECACHE_ASSETS = [
-  './',
-  './home.html',
   './index.html',
-  './faq.html',
-  './filmy.html',
-  './filmy-data.js',
-  './aktualnosci.html',
-  './sklep.html',
-  './regulamin.html',
-  './polityka.html',
   './app.html',
-  './teacher.html',
-  './words.html',
-  './egzaminy.html',
-  './egzaminy-data.js',
-  './1000-slowek.html',
-  './slownik.html',
-  './slownik.js',
-  './slownik-worker.js',
-  './slownik-core.js',
-  './slownik-emoji.js',
-  './slownik-obrazkowy.html',
-  './kreator-kart-pracy.html',
-  './car-racer.html',
-  './space-racer.html',
-  './underwater-racer.html',
-  './mine-racer.html',
-  './snowboard-racer.html',
-  './wingsuit-racer.html',
-  './glitch-runner.html',
-  './dragon-rider.html',
-  './fire-drone.html',
-  './halloween-quiz.html',
-  './niepodlegla-quiz.html',
-  './swieta-quiz.html',
-  './nowy-rok-quiz.html',
-  './swieto-quiz.html',
-  './present-simple-continuous.html',
-  './how-often.html',
-  './be-have-got.html',
-  './there-is-food.html',
-  './object-pronouns.html',
-  './whose-this-that.html',
-  './how-much-price.html',
-  './modals.html',
-  './do-you-like-food.html',
-  './countries_nationalities.html',
-  './introduce_yourself.html',
-  './at_in_on.html',
-  './world-of-bugs/index.html',
-  './world-of-bugs/game.js',
-  './world-of-bugs/wob-world.js',
-  './world-of-bugs/wob-animals.js',
-  './penpal/index.html',
-  './penpal/admin.html',
-  './penpal/assets/style.css',
-  './penpal/assets/common.js',
-  './penpal/assets/matcher.js',
-  './penpal/assets/editor.js',
-  './penpal/assets/form.js',
-  './penpal/assets/admin.js',
-  './notesownik/',
-  './notesownik/index.html',
-  './notesownik/styles.css',
-  './notesownik/script.js',
-  './notesownik/notesownik-cloud.js',
-  './notesownik/icon.svg',
-  './sowiemysli/',
-  './sowiemysli/index.html',
-  './sowiemysli/sowiemysli-cloud.js',
   './data.js',
   './book-access.js',   // 🔒 podręczniki tej osoby na stronach poza aplikacją
   './db.js',
-  './distractors.js',
   './supabase-config.js',
+  './lib/supabase.js',
+  './distractors.js',
   './consent.js',
   './game-stats.js',
   './trace-pad.js',   // ✍️ Po śladzie — tryb nauki w app.html (v1.282); zapas dla alfabetów bez wzorców pióra
   './pen-trace.js',   // ✍️ Po śladzie — litery z MyTracingFont i wzorzec pióra (v1.327)
+  './MyTracingFont.ttf',
+  './potrafie.js',    // ✅ „Potrafię…” po rozdziale
   './presence.js',
   './sw-update.js',
   './ai-chat.js',
   './manifest.json',
   './icon.svg',
-  './icon-maskable.svg',
-  './apple-touch-icon.png',
   './icon-192.png',
-  './icon-512.png',
-  './icon-maskable-512.png',
   './badge-96.png',
-  './og-image.svg',
-  './MyTracingFont.ttf',
-  'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Playfair+Display:wght@700&display=swap',
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'
+  './fonts/nunito_playfair-display.css',
+  './fonts/caveat_courier-prime_kalam_nunito_pangolin_playfair-display_shantell-sans.css',
+  './fonts/nunito-latin-ff573f56.woff2',
+  './fonts/nunito-latin-ext-9abf3bd2.woff2',
+  './fonts/playfair-display-latin-9322c4ff.woff2',
+  './fonts/playfair-display-latin-ext-5a79e119.woff2'
 ];
+const KEEP_MAX = 60;   // tyle otwieranych wcześniej stron i plików przechodzi do nowej wersji
 
 // Instalacja — pre-cache zasobow. NIE robimy skipWaiting:
 // chcemy, zeby klient zobaczyl banner i kliknal OK.
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache =>
-      cache.addAll(PRECACHE_ASSETS).catch(err =>
-        console.warn('[SW] Nie mozna zakeszowac wszystkich zasobow:', err)
-      )
-    )
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const put = u => cache.add(u).catch(err => console.warn('[SW] Nie mozna zakeszowac:', u, err));
+    // Każdy plik osobno — brak jednego (np. usunięta strona) nie kasuje całej kopii offline
+    await Promise.all(PRECACHE_ASSETS.map(put));
+    // Gry i strony, z których ta osoba już korzystała: świeża kopia także w nowej wersji
+    const have = new Set(PRECACHE_ASSETS.map(u => new URL(u, self.location).href)), more = new Set();
+    // Do v1.343 każdy miał w kopii wszystkie 100 plików, więc nie widać, z czego naprawdę korzystał — tamtych nie przenosimy
+    const old = k => { const m = /-v(\d+)\.(\d+)$/.exec(k); return !!m && +m[1] === 1 && +m[2] < 344; };
+    for (const n of (await caches.keys()).filter(k => k.startsWith('sowie-fiszki-') && k !== CACHE_NAME && !old(k)))
+      for (const r of await (await caches.open(n)).keys()) {
+        const u = new URL(r.url); if (u.origin !== self.location.origin || /\.(png|jpe?g|webp|svg)$/i.test(u.pathname)) continue;
+        if (/\.html$|\/$/.test(u.pathname)) u.search = '';   // jedna kopia strony, bez ?book=…&unit=…
+        if (!have.has(u.href)) more.add(u.href);
+      }
+    const l = [...more].slice(-KEEP_MAX);
+    for (let i = 0; i < l.length; i += 6) await Promise.all(l.slice(i, i + 6).map(put));
+  })());
 });
 
 // Aktywacja — usun stare cache, przejmij kontrole nad otwartymi kartami.
@@ -248,6 +195,38 @@ async function offlineMatch(req) {
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) return caches.match('./index.html');
 }
 
+// 🐌 Słaby zasięg (v1.344): gdy mamy kopię, na sieć czekamy najwyżej SLOW_MS (na cały plik, nie tylko początek).
+// Potem otwieramy kopię, a pobieranie trwa dalej w tle. Po takim wejściu przez minutę kolejne pliki idą od razu z kopii —
+// wszystkie z tej samej wersji. Tylko pamięć bieżącej wersji (CACHE_NAME), nigdy czekającej nowej.
+const SLOW_MS = 3000;
+let slowUntil = 0;
+async function copyOf(req) {
+  const c = await caches.open(CACHE_NAME), hit = await c.match(req); if (hit) return hit;
+  if (req.mode !== 'navigate') return null;   // plik z innym ?v= to inna wersja — nie podstawiamy
+  const h2 = await c.match(req, { ignoreSearch: true }); if (h2) return h2;
+  const u = new URL(req.url), alt = u.origin === self.location.origin && CLEAN_PATHS[u.pathname];
+  return alt ? (await c.match(alt)) || null : null;
+}
+async function netFirst(event, req, keep) {
+  const save = res => { if (keep && res && res.status === 200 && res.type !== 'opaque') { const cl = res.clone(); return caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } };
+  const copy = /^(reload|no-store|no-cache)$/.test(req.cache || '') ? null : await copyOf(req).catch(() => null);
+  if (!copy) return fetch(req).then(res => { save(res); return res; }).catch(() => offlineMatch(req));
+  if (Date.now() < slowUntil) return copy;
+  const net = fetch(req).then(async res => {
+    if (!res || res.status !== 200 || res.type === 'opaque' || res.type === 'opaqueredirect' || res.redirected) return res;
+    await res.clone().blob(); await save(res);   // cały plik już jest
+    return res;
+  });
+  event.waitUntil(net.catch(() => {}));
+  let t; const late = new Promise(r => { t = setTimeout(() => r(null), SLOW_MS); });
+  try {
+    const res = await Promise.race([net, late]); clearTimeout(t);
+    if (res) return res;
+    slowUntil = Date.now() + 60000;
+    return copy;
+  } catch (e) { clearTimeout(t); return copy; }
+}
+
 // Czy to zapytanie do API Supabase? (REST, Auth, Realtime, Storage)
 // Te zapytania MUSZA isc zawsze bezposrednio przez siec — inaczej stare
 // dane (np. user_books po zatwierdzeniu prosby przez admina) zostana
@@ -300,16 +279,8 @@ self.addEventListener('fetch', event => {
 
   // Network-first dla kodu aplikacji i nawigacji
   if (isAppResource(req.url) || req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req).then(res => {
-        // /slownik/<hasło> to zawsze ta sama strona — bez osobnej kopii dla każdego słowa
-        if (res && res.status === 200 && res.type !== 'opaque' && !/\/\/[^/]+\/slownik(\/|\?)/.test(req.url)) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then(c => c.put(req, clone));
-        }
-        return res;
-      }).catch(() => offlineMatch(req))
-    );
+    // /slownik/<hasło> to zawsze ta sama strona — bez osobnej kopii dla każdego słowa
+    event.respondWith(netFirst(event, req, !/\/\/[^/]+\/slownik(\/|\?)/.test(req.url)));
     return;
   }
 

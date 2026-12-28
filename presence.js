@@ -23,7 +23,7 @@
   if (window.SF_PRESENCE) return;   // app.html tego pliku nie ładuje — ma własny moduł w db.js
 
   const BEAT_MS = 90000, IDLE_MS = 120000, FIRST_MS = 1500;   // sygnał co 90 s (jak db.js)
-  const SB_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  const SB_LIB = '/lib/supabase.js';
   const me = document.currentScript;
   const BASE = (me && me.src) ? me.src.replace(/presence\.js(\?.*)?$/, '') : '';
 

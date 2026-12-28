@@ -200,13 +200,14 @@
   function practiceItems(skillId, count, opts) {
     const scopeOpts = opts && opts.anyScope ? { anyScope: true, includeExtended: true } : null;
     const used = new Set();
+    const seen = E.seenMap(st());
     const items = [];
     const r = E.rollup(st().records);
     const m = r[skillId] ? r[skillId].value : null;
     const base = E.targetDifficulty(m);
     for (let i = 0; i < count; i++) {
       const diff = Math.max(1, Math.min(5, base + (i % 3) - 1));
-      const qq = E.pickQuestion(skillId, Object.assign({ used, difficulty: diff }, scopeOpts || {}));
+      const qq = E.pickQuestion(skillId, Object.assign({ used, seen, difficulty: diff }, scopeOpts || {}));
       if (!qq) break;
       used.add(qq.id);
       items.push({ questionId: qq.id, question: qq, reason: 'weak', targetSkillId: skillId });
@@ -451,7 +452,7 @@
     },
     'read-text'(el) {
       const p = E.passage(el.getAttribute('data-passage'));
-      U.modal({ title: p.title, body: `<div class="passage">${esc(p.text)}</div>`, actions: `<button class="btn btn-primary" data-act="modal-close">Zamknij</button>` });
+      U.modal({ title: p.title, body: `<div class="passage">${global.E8.q.passageHTML(p.text)}</div>`, actions: `<button class="btn btn-primary" data-act="modal-close">Zamknij</button>` });
     },
 
     /* ----------------------------- filters ------------------------------ */

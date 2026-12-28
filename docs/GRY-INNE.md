@@ -180,3 +180,20 @@ Krzyżówka · Wordsearch · Memory · Snake (Wąż wyrazowy) · Hangman · Rozs
 ## 📝 Konwencja nazewnictwa gry „karty z symbolami"
 
 Gra dawniej zwana **Dobble** została **przemianowana** na *„Karty do gry"* w UI ze względów prawnych — Dobble to znak towarowy Asmodee/Zygomatic (Spot It! to wersja amerykańska, też trademark). Mechanika (dopasowywanie symboli) nie jest opatentowana, ale **nazwa jest chroniona**. Zmiana w user-visible miejscach (`home.html`, `app.html` ekran sDobble, `aktualnosci.html`). **Wewnętrzne identyfikatory pozostają niezmienione** (CSS `.dobble-card`, JS `openDobble()`, `dobbleGenerate()`, ID `sDobble`, `dobbleTitle` itp. — nie powodują ryzyka prawnego, a rename wymagałby modyfikacji kilkudziesięciu miejsc). Jeśli dodajesz nowe user-visible string z odwołaniem do tej gry, użyj *„Karty do gry"* lub opisowo *„Karty wyrazowe/obrazkowe do dopasowywania"*.
+
+## 🏁 Wyścigi w jednym miejscu (`wyscigi.html` + `wyscigi.js`, SW v1.344)
+Jeden kafelek zamiast 9. `SF_RACE.WORLDS` to lista światów; nowy wyścig = wpis w `WORLDS`, `<script src="wyscigi.js">` i link „🌍 Inny świat”. Podręcznik i rozdział są wspólne: `fiszki_race_pick_<login|guest>`. Rekordy: `fiszki_game_best_<login>` (zapisuje game-stats.js). Blokada „najpierw nauka” działa w wyścigach, nie na stronie wyboru.
+
+## 🧠 Gry gramatyczne (`gramatyka-gry.js` + `.css`, SW v1.344)
+Wspólny zestaw `GG` (rundy, powtórka błędów, lektor, dźwięki, konfetti, menu). Gry: `wehikul-czasu`, `podium`, `reakcja-lancuchowa`, `fabryka-zdan`. Stan: `fiszki_gg_<gra>_<login>`. Animacje według „🎬 Animacje” (`fiszki_card_anim`). Po zmianie CSS podbij `?v=` w 4 plikach. Klasy strony nie mogą powtarzać klas zestawu (np. `.row`).
+
+## 🗣️ Generator mówienia (`mowienie.html`, SW v1.344)
+Zastępuje 44 losowanki (stare strony działają dalej, mają pasek `mowienie-pasek.js` z `data-t` i `noindex`). Treść: `mowienie-data.js` (temat → zestawy: `pick`, `ok`, `lines`, `f`), logika bez DOM: `mowienie-core.js`, rysunki: `mowienie-rysunki.js`, powiązanie z rozdziałami: `mowienie-map.js` (`SF_SPEAK_MAP.u[podręcznik][rozdział]` → tematy, przycisk „🗣️ Mówienie do tego rozdziału” na ekranie podręcznika). Nowy temat = `add({...})` + rozdziały w mapie na końcu, potem `node .claude/sftest/mow-map.js` i `mow-data.js`. Zmiana porównywania wypowiedzi → `mow-cmp.js`. Punkty tylko za zdanie powiedziane do mikrofonu, raz na wizytę. Druk: karty po 8 na stronę albo karta pracy z kluczem.
+
+## 🌍 Gry językowe: rodzajniki, odmiana, alfabet, wymowa (SW v1.344)
+
+`rodzajniki.html` (reguły w `rodzajniki-core.js`), `odmiana.html`, `alfabet.html`, `wymowa.html` — na zestawie `gramatyka-gry.js` (GG), w „Gry i aplikacje” → 🌍 Języki i wymowa. Treść w `odmiana-data.js`, `alfabet-data.js`, `wymowa-data.js`; format opisany na początku każdego pliku. GG mówi tylko po angielsku, dlatego strony wczytują przed nim `gry-lektor.js` (`SfLektor.set(język)`), który podmienia głos i przy braku głosu pokazuje komunikat; nic nie jest czytane głosem innego języka.
+- Wybór języka i podręcznika wstawia się w `extra()` przez `queueMicrotask`; `cfg.levels` i `cfg.rule` można podmienić i wywołać `GG.menu()`. Własne klasy CSS nie mogą nazywać się jak klasy okna GG (`.ex`, `.pl`, `.en`, `.row`).
+- Zadania z dwiema możliwościami w wymowie liczą co drugą dobrą odpowiedź do XP. Postęp: `fiszki_gg_<rodz|odm|alf|wym>_<login>`.
+- `alfabet.html` jest poza blokadą „najpierw ✏️ Wpisz” (materiał do nauki). Pisanie po śladzie: `trace-pad.js` (`pen-trace.js` ma tylko litery łacińskie).
+- Testy: `node .claude/sftest/jez-odm.js`, `jez-alf.js`, `jez-wym.js`; w przeglądarce `jez-t-rodz.js` (ponad 2 min), `jez-t-odm.js`, `jez-t-alf.js`, `jez-t-wym.js`.

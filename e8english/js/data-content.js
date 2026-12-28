@@ -502,7 +502,7 @@ This term we are planning a Saturday trip to the old town. {3} If you would like
       { no: 7, section: 'reading', type: 'match', draw: 1, points: 4, pl: 'Dobieranie tekst – zdanie', instruction: 'Przeczytaj teksty i dopasuj do nich zdania.' },
       { no: 8, section: 'reading', type: 'single', draw: 4, points: 4, pl: 'Wybór wielokrotny', instruction: 'Przeczytaj tekst i wybierz właściwą odpowiedź.' },
       { no: 9, section: 'reading', type: 'truefalse', draw: 3, points: 3, pl: 'Prawda / fałsz', instruction: 'Zdecyduj, czy zdanie jest zgodne z tekstem.' },
-      { no: 10, section: 'reading', type: 'cloze', draw: 1, points: 3, pl: 'Zdania do luk', instruction: 'Uzupełnij luki w tekście podanymi zdaniami. Jedno zdanie jest dodatkowe.' },
+      { no: 10, section: 'reading', type: 'cloze', gaps: 'options', draw: 1, points: 3, pl: 'Zdania do luk', instruction: 'Uzupełnij luki w tekście podanymi zdaniami. Jedno zdanie jest dodatkowe.' },
       { no: 11, section: 'language-use', type: 'cloze', draw: 1, points: 4, pl: 'Luki w tekście', instruction: 'Uzupełnij luki w tekście.' },
       { no: 12, section: 'language-use', type: 'gap-open', draw: 2, points: 2, pl: 'Tłumaczenie fragmentów', instruction: 'Uzupełnij zdania tłumaczeniem fragmentów podanych w nawiasach.' },
       { no: 13, section: 'language-use', type: 'transform', draw: 3, points: 3, pl: 'Parafrazy i przekształcenia', instruction: 'Uzupełnij zdania tak, aby zachować znaczenie zdań wyjściowych.' },

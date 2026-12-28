@@ -34,6 +34,7 @@ const DB = (() => {
   let _hasBookPrefs   = false;  // migracja #86: profiles.book_prefs („Uczę się” / „Nie zapisuj mojej nauki”)
   let _bookPrefs      = { ignored: [], learning: [] };
   let _hasGamesFree   = null;   // migracja #101: profiles.games_free („🎮 Wszystko od razu” od nauczyciela)
+  let _has125         = null;   // migracja #125: kod klasy, raport klasy, prace ze słówek, hasła (false = brak)
   let _hasOpenModes   = null;   // migracja #102: profiles.open_modes („🔓 Tryby od razu” od nauczyciela)
   let _hasUserBg      = null;   // migracja #103: profiles.bg_active + user_backgrounds („🖼️ Moje tło”)
   let _hasBgFx        = null;   // migracja #115: profiles.bg_fx — suwaki tła (rozmycie, widoczność, kolory, jasność)
@@ -104,6 +105,7 @@ const DB = (() => {
       startMode:     row.start_mode      || null,   // migracja #89 — ustawia nauczyciel (RPC), nie wysyłamy w zapisie profilu
       gamesFree:     row.games_free === true,      // migracja #101 — ustawia nauczyciel (RPC), nie wysyłamy w zapisie profilu
       openModes:     Array.isArray(row.open_modes) ? row.open_modes.filter(x => typeof x === 'string') : [],   // #102 — jw.
+      passSelf:      row.pass_self === true,       // #125 — nauczyciel pozwolił samemu zmieniać hasło (tylko RPC)
       bgActive:      row.bg_active     || null,   // #103 — aktywne tło (zmienia RPC set_my_background)
       bgRemovedAt:   row.bg_removed_at || null,   // #103 — tło usunął nauczyciel / admin
       bgFx:          (row.bg_fx && typeof row.bg_fx === 'object' && !Array.isArray(row.bg_fx)) ? row.bg_fx : {},   // #115 — jw. (RPC set_my_background_fx)
@@ -188,6 +190,7 @@ const DB = (() => {
     _hasStartMode = has('start_mode');
     _hasGamesFree = has('games_free');
     _hasOpenModes = has('open_modes');
+    _has125 = has('pass_self');
     _hasUserBg = has('bg_active');
     _hasBgFx = has('bg_fx');
     _hasComboEpoch = has('combo_epoch');
@@ -3291,6 +3294,15 @@ const DB = (() => {
     return data || null;
   }
 
+  // 👨‍👩‍👧 Panel opiekuna: ten tydzień dzieci (od poniedziałku) — [{ user_id, day, xp, minutes, words }]; null = brak danych
+  async function childrenWeek(ids) {
+    if (!_userId || !ids || !ids.length) return [];
+    const m = new Date(); m.setDate(m.getDate() - 6);   // ostatnie 7 dni razem z dzisiejszym
+    const from = m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(m.getDate()).padStart(2, '0');
+    const { data, error } = await supabase.from('daily_xp_log').select('user_id, day, xp, minutes, words').in('user_id', ids).gte('day', from);
+    return error ? null : (data || []);
+  }
+
   async function listMyChildren() {
     if (!_userId) return [];
     const { data: rels, error } = await supabase
@@ -4640,6 +4652,17 @@ const DB = (() => {
     if (_liveIsMissing(error)) return 'Funkcja wymaga migracji #87 (teacher-messages-and-live-invites.sql) w Supabase.';
     return (error && error.message) || 'Błąd';
   }
+  // 💾 Dni od ostatniej pełnej kopii zapasowej (#124, wpis robi backup-supabase.js). null = nie wiadomo.
+  // Baza pytana raz na godzinę — wynik trzymany w pamięci karty.
+  let _bkAge = null;
+  async function getBackupAge() {
+    if (!_profile?.isAdmin) return null;
+    if (_bkAge && Date.now() - _bkAge.t < 36e5) return _bkAge.d;
+    const { data, error } = await supabase.from('app_status').select('updated_at').eq('key', 'backup').maybeSingle();
+    const d = error || !data ? null : Math.floor((Date.now() - Date.parse(data.updated_at)) / 864e5);
+    _bkAge = { t: Date.now(), d };
+    return d;
+  }
   async function teacherMessageSend(toUserId, body) {
     if (!_userId) throw new Error('Musisz być zalogowany.');
     const { data, error } = await supabase.rpc('teacher_message_send', { p_to: toUserId, p_body: String(body || '') });
@@ -5822,9 +5845,15 @@ const DB = (() => {
   async function loadAllProfiles() {
     if (!_profile?.isAdmin && !_profile?.isTeacher) return [];
     const COLS = 'id, username, xp, level, streak, total_sessions, total_answers, correct_answers, last_study_date, is_admin, is_teacher, is_parent, plan, plan_expires_at, trial_used_at, created_by, created_at, generated_password, hide_premium_banners';
+    // 🔑 uczniowie, którzy dołączyli do moich klas kodem (#125) — ich kont nie zakładałem
+    let viaCode = [];
+    if (!_profile.isAdmin && _has125 !== false) {
+      const r = await supabase.from('class_members').select('user_id').eq('via_code', true).limit(1000);
+      if (r.error) { if (_no125(r.error)) _has125 = false; } else viaCode = [...new Set((r.data || []).map(x => x.user_id))];
+    }
     const run = (cols) => {
       let q = supabase.from('profiles').select(cols);
-      if (!_profile.isAdmin && _profile.isTeacher) q = q.eq('created_by', _userId);
+      if (!_profile.isAdmin && _profile.isTeacher) q = viaCode.length ? q.or('created_by.eq.' + _userId + ',id.in.(' + viaCode.join(',') + ')') : q.eq('created_by', _userId);
       // Sortuj od najnowszych do najstarszych (created_at malejaco)
       return q.order('created_at', { ascending: false, nullsFirst: false });
     };
@@ -5834,6 +5863,7 @@ const DB = (() => {
     if (_hasStartMode !== false) extra.push('start_mode');   // własny profil (select *) już powiedział, czy jest #89
     if (_hasGamesFree !== false) extra.push('games_free');   // #101 — „🎮 Wszystko od razu”
     if (_hasOpenModes !== false) extra.push('open_modes');   // #102 — „🔓 Tryby od razu”
+    if (_has125 !== false) extra.push('pass_self');          // #125 — 🔑 uczeń może sam zmienić hasło
     let { data, error } = await run(COLS + ', ' + extra.join(', '));
     while (error && extra.length) {
       const miss = extra.findIndex(c => new RegExp('\\b' + c + '\\b', 'i').test(error.message || ''));
@@ -5977,7 +6007,11 @@ const DB = (() => {
   const _SN_COLS = 'id, book_id, unit_key, student_id, author_id, kind, content, due_date, done_at, created_at, updated_at';
   // Prace domowe z zadaniem (migracja #88): zestaw gramatyczny / czytanka, wynik, „widziane”.
   const _SN_TASK_COLS = _SN_COLS + ', task_kind, task_id, task_title, result, result_at, attempts, seen_at';
+  const _SN_WORD_COLS = _SN_TASK_COLS + ', task';   // #125 — praca ze słówek { words: [{u, w}], need }
   let _snHasTasks = null;   // null = jeszcze nie wiadomo, true / false = jest / brak migracji #88
+  let _snHasWords = null;   // jw. dla #125
+  const _snCols = () => _snHasTasks === false ? _SN_COLS : _snHasWords === false ? _SN_TASK_COLS : _SN_WORD_COLS;
+  const _snNoWordCol = e => !!e && /42703|PGRST204/.test((e.code || '') + ' ' + (e.message || '')) && /student_notes\.task\b|'task'/i.test(e.message || '');
   function _snMissing(error) {
     return !!error && /student_notes|PGRST205|42P01/i.test((error.code || '') + ' ' + (error.message || ''));
   }
@@ -5988,13 +6022,16 @@ const DB = (() => {
   // Zapytanie z kolumnami #88; bez migracji — z dawnymi (wynik zapytania supabase-js).
   async function _snSelect(build) {
     if (_snHasTasks !== false) {
-      const r = await build(_SN_TASK_COLS);
+      let r = _snHasWords === false ? null : await build(_SN_WORD_COLS);
+      if (r && !_snNoWordCol(r.error)) { if (!r.error) _snHasWords = true; }
+      else { if (r) _snHasWords = false; r = await build(_SN_TASK_COLS); }
       if (!_snNoTaskCols(r.error)) { if (!r.error) _snHasTasks = true; return r; }
       _snHasTasks = false;
     }
     return build(_SN_COLS);
   }
   function hasHomeworkTasks() { return _snHasTasks; }
+  function hasWordHomework() { return _snHasWords; }   // null = jeszcze nie wiadomo, false = brak migracji #125
 
   // Notatki przy podręczniku (unitKey '') lub unicie — moje (jako uczeń) i napisane przeze mnie.
   async function loadStudentNotes(bookId, unitKey) {
@@ -6024,13 +6061,15 @@ const DB = (() => {
   async function loadTaskAssignments(bookId, unitKeys, taskId) {
     if (!_userId || (!bookId && !taskId)) return [];
     if (_snHasTasks === false) return null;
-    let q = supabase.from('student_notes').select(_SN_TASK_COLS);
-    if (taskId) q = q.eq('task_id', taskId);
-    else {
-      q = q.eq('book_id', bookId).not('task_id', 'is', null);
-      if (Array.isArray(unitKeys)) q = q.in('unit_key', unitKeys); else if (unitKeys) q = q.eq('unit_key', unitKeys);
-    }
-    const { data, error } = await q.order('created_at', { ascending: false }).limit(1000);
+    const { data, error } = await _snSelect(cols => {
+      let q = supabase.from('student_notes').select(cols);
+      if (taskId) q = q.eq('task_id', taskId);
+      else {
+        q = q.eq('book_id', bookId).not('task_id', 'is', null);
+        if (Array.isArray(unitKeys)) q = q.in('unit_key', unitKeys); else if (unitKeys) q = q.eq('unit_key', unitKeys);
+      }
+      return q.order('created_at', { ascending: false }).limit(1000);
+    });
     if (_snNoTaskCols(error) || _snMissing(error)) { _snHasTasks = false; return null; }
     if (error) throw new Error(error.message);
     _snHasTasks = true;
@@ -6039,7 +6078,8 @@ const DB = (() => {
 
   // Nowa notatka dla jednego lub wielu uczniów (osobny wiersz na ucznia) albo edycja istniejącej (id).
   // taskKind / taskId (#88) — praca domowa z zestawem gramatycznym ('grammar') albo czytanką ('reading').
-  async function saveStudentNote({ id, bookId, unitKey, studentIds, kind, content, dueDate, taskKind, taskId }) {
+  // taskKind 'words' (#125): words = [{u: rozdział, w: polskie słówko}], need = ile zaliczyć, title — zalicza się samo z „Wpisz”.
+  async function saveStudentNote({ id, bookId, unitKey, studentIds, kind, content, dueDate, taskKind, taskId, words, need, title }) {
     if (!_profile?.isAdmin && !_profile?.isTeacher) throw new Error('Notatki dla ucznia może dodawać admin lub nauczyciel.');
     if (taskId) kind = 'homework';
     const fields = {
@@ -6049,7 +6089,7 @@ const DB = (() => {
       updated_at: new Date().toISOString()
     };
     if (!fields.content) throw new Error('Wpisz treść notatki.');
-    const cols = _snHasTasks === false ? _SN_COLS : _SN_TASK_COLS;
+    const cols = _snCols();
     if (id) {
       let { data, error } = await supabase.from('student_notes').update(fields).eq('id', id).select(cols);
       if (_snNoTaskCols(error)) { _snHasTasks = false; ({ data, error } = await supabase.from('student_notes').update(fields).eq('id', id).select(_SN_COLS)); }
@@ -6060,9 +6100,12 @@ const DB = (() => {
     const ids = [...new Set(studentIds || [])].filter(Boolean);
     if (!ids.length) throw new Error('Wybierz co najmniej jednego ucznia.');
     if (taskId && _snHasTasks === false) throw new Error('Uruchom migrację #88 (homework-tasks.sql) w Supabase.');
-    const task = taskId ? { task_kind: taskKind === 'reading' ? 'reading' : 'grammar', task_id: taskId } : {};
+    const task = !taskId ? {} : taskKind === 'words'
+      ? { task_kind: 'words', task_id: taskId, task_title: String(title || 'Słówka').slice(0, 120), task: { words: (words || []).slice(0, 300), need: need || (words || []).length } }
+      : { task_kind: taskKind === 'reading' ? 'reading' : 'grammar', task_id: taskId };
     const rows = ids.map(sid => ({ ...fields, ...task, book_id: bookId, unit_key: unitKey || '', student_id: sid, author_id: _userId }));
-    const { data, error } = await supabase.from('student_notes').insert(rows).select(taskId ? _SN_TASK_COLS : cols);
+    const { data, error } = await supabase.from('student_notes').insert(rows).select(cols);
+    if (taskKind === 'words' && error && (_snNoWordCol(error) || /student_notes_task_check|TASK_REQUIRED/.test(error.message || ''))) { _snHasWords = false; throw new Error('Uruchom migrację #125 (class-homework-join-accounts.sql) w Supabase.'); }
     if (taskId && _snNoTaskCols(error)) { _snHasTasks = false; throw new Error('Uruchom migrację #88 (homework-tasks.sql) w Supabase.'); }
     if (_snMissing(error)) throw new Error('Uruchom migrację #69 (student-notes.sql) w Supabase.');
     if (error) {
@@ -6180,6 +6223,99 @@ const DB = (() => {
     }
     return typeof data === 'number' ? data : (parseInt(data, 10) || 0);
   }
+
+  // ═══ #125: prace ze słówek, raport klasy, kod klasy, hasła, plan sprawdzianu, „Potrafię…” ═══
+  // Brak migracji → null (UI chowa funkcję); błąd → wyjątek z tekstem dla użytkownika.
+  const _no125 = e => !!e && /PGRST202|42883|PGRST205|42P01|42703|PGRST204/.test((e.code || '') + ' ' + (e.message || ''));
+  function has125() { return _has125; }
+  const _ERR125 = { NOT_ALLOWED: 'To nie jest Twoja klasa.', AUTH: 'Zaloguj się ponownie.', DEMO_ACCOUNT: DEMO_MSG, NOT_STUDENT: 'Do klasy kodem dołącza tylko konto ucznia.',
+    TOO_MANY: 'Za dużo prób. Spróbuj ponownie za 10 minut.', BAD_CODE: 'Nie ma klasy o takim kodzie. Sprawdź litery i cyfry.', FULL: 'W tej klasie nie ma już miejsca. Powiedz o tym nauczycielowi.',
+    TOO_MANY_CLASSES: 'Jesteś już w 10 klasach. Najpierw opuść jedną z nich.' };
+  async function _rpc125(name, args) {
+    if (_has125 === false) return null;
+    const { data, error } = await supabase.rpc(name, args || {});
+    if (_no125(error)) { _has125 = false; return null; }
+    if (error) { const k = Object.keys(_ERR125).find(x => (error.message || '').includes(x)); throw new Error(k ? _ERR125[k] : error.message); }
+    return data === undefined ? null : data;
+  }
+  // Prace ze słówek: baza liczy słówka wpisane poprawnie za 1. razem → [{id, score, total, need, done_at, result, left: [{u, w}]}]
+  async function homeworkSync(ids) { try { return await _rpc125('homework_sync', { p_ids: ids && ids.length ? ids : null }); } catch(e) { console.warn('[homeworkSync]', e.message); return null; } }
+  const classHomework  = (classId, days) => _rpc125('class_homework', { p_class: classId, p_days: days || 60 });
+  const classReport    = (classId, from, to) => _rpc125('class_report', { p_class: classId, p_from: from, p_to: to });
+  const classHardWords = (classId, days) => _rpc125('class_hard_words', { p_class: classId, p_days: days || 30, p_limit: 60 });
+  const classCode      = (classId, action) => _rpc125('class_code', { p_class: classId, p_action: action || 'get' });
+  const _join125 = r => { if (r && r.ok === false) throw new Error(_ERR125[r.error] || 'Nie udało się dołączyć do klasy.'); return r; };
+  const classCodeInfo  = async code => _join125(await _rpc125('class_code_info', { p_code: String(code || '') }));
+  async function classJoin(code) { _demoGuard(); const r = _join125(await _rpc125('class_join', { p_code: String(code || '') })); _myClassesP = null; return r; }
+  async function classLeave(classId) { const r = await _rpc125('class_leave', { p_class: classId }); _myClassesP = null; return r; }
+  let _myClassesP = null;   // moje klasy (uczeń) — jedno zapytanie na wizytę
+  function myClasses(force) { if (force || !_myClassesP) _myClassesP = _userId ? _rpc125('my_classes').catch(() => null) : Promise.resolve([]); return _myClassesP; }
+  async function classMembersViaCode(classId) {
+    if (_has125 === false) return [];
+    const { data, error } = await supabase.from('class_members').select('user_id').eq('class_id', classId).eq('via_code', true);
+    if (_no125(error)) { _has125 = false; return []; }
+    return (data || []).map(x => x.user_id);
+  }
+  async function getClassGoal(classId) {
+    if (_has125 === false) return null;
+    const { data, error } = await supabase.from('classes').select('daily_goal').eq('id', classId).maybeSingle();
+    return error ? null : { goal: (data && data.daily_goal) || null };
+  }
+  async function setClassGoal(classId, goal) {
+    const { data, error } = await supabase.from('classes').update({ daily_goal: goal || null }).eq('id', classId).select('id');
+    if (error) throw new Error(_no125(error) ? 'Uruchom migrację #125 (class-homework-join-accounts.sql) w Supabase.' : error.message);
+    if (!data || !data.length) throw new Error(_ERR125.NOT_ALLOWED);
+  }
+  // 🔑 Własne hasło: obecne sprawdzane osobnym połączeniem (bez ruszania zapisanej sesji), potem zmiana.
+  function getMyPassSelf() { return !!(_profile && _profile.passSelf); }
+  async function changeMyPassword(current, next) {
+    _demoGuard();
+    if (!_userId) throw new Error('Zaloguj się ponownie.');
+    if (String(next || '').length < 6) throw new Error('Nowe hasło musi mieć co najmniej 6 znaków.');
+    if (current === next) throw new Error('Nowe hasło jest takie samo jak obecne.');
+    const { data: s } = await supabase.auth.getSession(), email = s && s.session && s.session.user && s.session.user.email;
+    if (!email) throw new Error('Zaloguj się ponownie.');
+    let chk = null;
+    try {
+      const r = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: current }) });
+      chk = { ok: r.ok, status: r.status, d: await r.json().catch(() => ({})) };
+    } catch(e) {}
+    if (!chk || (!chk.ok && chk.status !== 400)) throw new Error('Nie udało się sprawdzić hasła. Spróbuj ponownie za chwilę.');
+    if (!chk.ok) throw new Error('Obecne hasło jest nieprawidłowe.');
+    // sesja z samego sprawdzenia nie jest potrzebna — zamykamy ją w tle
+    fetch(SUPABASE_URL + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + chk.d.access_token } }).catch(() => {});
+    const { error } = await supabase.auth.updateUser({ password: next });
+    if (error) throw new Error(/weak|pwned|leaked/i.test(error.message || '') ? 'To hasło jest zbyt łatwe do odgadnięcia. Wymyśl inne.' : /different/i.test(error.message || '') ? 'Nowe hasło musi być inne niż obecne.' : 'Nie udało się zmienić hasła: ' + error.message);
+    try { await _rpc125('my_password_changed'); } catch(e) {}
+  }
+  const setStudentsPassSelf = (ids, on) => _rpc125('set_students_pass_self', { p_student_ids: ids, p_on: !!on });
+  const purgeOldPasswords   = () => _rpc125('purge_old_passwords').catch(() => null);
+
+  // 🗓️ „Mam sprawdzian” (exam_plans) i ✅ „Potrafię…” (unit_selfcheck)
+  async function _tab125(p) {
+    if (_has125 === false || !_userId) return null;
+    const { data, error } = await p();
+    if (_no125(error)) { _has125 = false; return null; }
+    if (error) throw new Error(error.message);
+    return data || [];
+  }
+  const loadExamPlans  = uid => _tab125(() => supabase.from('exam_plans').select('*').eq('user_id', uid || _userId).order('exam_day', { ascending: false }).limit(20));
+  const saveExamPlan   = p => _tab125(() => p.id ? supabase.from('exam_plans').update({ exam_day: p.exam_day, words: p.words, result: p.result || null }).eq('id', p.id).select('*')
+    : supabase.from('exam_plans').insert({ user_id: _userId, book_id: p.book_id, units: p.units, exam_day: p.exam_day, words: p.words }).select('*'));
+  const deleteExamPlan = id => _tab125(() => supabase.from('exam_plans').delete().eq('id', id).select('id'));
+  const loadSelfcheck  = (uid, bookId) => _tab125(() => { let q = supabase.from('unit_selfcheck').select('book_id, unit_key, marks, updated_at').eq('user_id', uid || _userId); if (bookId) q = q.eq('book_id', bookId); return q.limit(500); });
+  const saveSelfcheck  = (bookId, unitKey, marks) => _tab125(() => supabase.from('unit_selfcheck').upsert({ user_id: _userId, book_id: bookId, unit_key: unitKey, marks: marks, updated_at: new Date().toISOString() }).select('unit_key'));
+
+  // 🩺 Błędy aplikacji (bez danych osobowych) — każdy błąd raz na wizytę, najwyżej 5
+  const _errSent = new Set();
+  function logAppError(msg, src, page, ver) {
+    const k = msg + '|' + src;
+    if (!_userId || _offline || _has125 !== true || _errSent.size >= 5 || _errSent.has(k)) return;
+    _errSent.add(k);
+    supabase.rpc('log_app_error', { p_msg: String(msg).slice(0, 400), p_src: src || null, p_page: page || null, p_ver: ver || null }).then(() => {}, () => {});
+  }
+  const loadAppErrors   = () => _tab125(() => supabase.from('app_errors').select('*').order('last_at', { ascending: false }).limit(200));
+  const clearAppErrors  = keys => _tab125(() => supabase.from('app_errors').delete().in('key', keys).select('key'));
 
   // Uczeń: okienko „Nowa praca domowa” zostało pokazane (#88).
   async function markStudentNotesSeen(ids) {
@@ -7716,6 +7852,9 @@ const DB = (() => {
     loadStudentNotes,
     loadMyStudentNotes,
     saveStudentNote,
+    has125, hasWordHomework, homeworkSync, classHomework, classReport, classHardWords, classCode, classCodeInfo, classJoin, classLeave, myClasses, classMembersViaCode,
+    getClassGoal, setClassGoal, getMyPassSelf, changeMyPassword, setStudentsPassSelf, purgeOldPasswords, loadExamPlans, saveExamPlan, deleteExamPlan, loadSelfcheck, saveSelfcheck,
+    logAppError, loadAppErrors, clearAppErrors,
     deleteStudentNote,
     setStudentNoteDone,
     hasHomeworkTasks, loadTaskAssignments, submitStudentTask, markStudentNotesSeen, loadTaskSet,
@@ -7787,7 +7926,7 @@ const DB = (() => {
     getInactiveStudents,
     getInactiveChildren,
     autoDeleteInactiveUsers,
-    listMyChildren,
+    listMyChildren, childrenWeek,
     fetchProfileById,
     findUserByUsername,
     addChildByCode,
@@ -7837,6 +7976,7 @@ const DB = (() => {
     duelCancel,
     duelAnswer,
     // wiadomości nauczyciela + zaproszenia na żywo (#87)
+    getBackupAge,         // 💾 wiek kopii zapasowej (#124)
     teacherMessageSend,
     teacherMessagesSent,
     teacherMessageMark,

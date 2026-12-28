@@ -2,14 +2,15 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lot w kanionie · Sowie Fiszki</title>
 <link rel="icon" href="/icon.svg">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<link href="/fonts/nunito_orbitron.css" rel="stylesheet">
 <script src="data.js"></script>
 <script src="book-access.js"></script>
 <script src="distractors.js"></script>
 <script src="game-stats.js"></script>
+<script src="wyscigi.js"></script>
 <style>
 :root{
   --neon:#45c8ff; --neon2:#ff8a3d; --hot:#ff5d73; --amber:#ffb14e;
@@ -463,6 +464,7 @@ body.retyping #nitroBtn,body.retyping #suitChip,body.retyping #touch{visibility:
       <p>Gra zatrzymana. <span class="pzk">Esc — wróć do gry.</span></p>
       <button class="btn" type="button" id="pzResume">▶ Wróć do gry</button>
       <a class="pzlink" href="app.html" data-back="book" hidden>📖 Powrót do podręcznika</a>
+      <a class="pzlink" href="wyscigi.html">🌍 Inny świat</a>
       <a class="pzlink" href="app.html">🏠 Powrót na stronę główną</a>
     </div>
   </div>
@@ -488,7 +490,7 @@ body.retyping #nitroBtn,body.retyping #suitChip,body.retyping #touch{visibility:
     <p>🏁 Co <b>100 pkt</b> — nowa runda: nowy wygląd i <b>+10 km/h</b>.</p>
     <div class="ovSuit"></div>
     <button class="btn" id="start" disabled>⏳ Ładowanie 3D…</button>
-    <div class="backrow"><a href="app.html" data-back="book" hidden>📖 Powrót do podręcznika</a><a href="app.html">🏠 Strona główna</a></div>
+    <div class="backrow"><a href="app.html" data-back="book" hidden>📖 Powrót do podręcznika</a><a href="wyscigi.html">🌍 Inny świat</a><a href="app.html">🏠 Strona główna</a></div>
   </div></div>
 </div>
 
@@ -1808,7 +1810,9 @@ function renderLives(hit){
   if(hit){void livesEl.offsetWidth;livesEl.classList.add('hit');setTimeout(()=>livesEl.classList.remove('hit'),900)}
 }
 // Pytania z błędem (najpierw w quizie); bez powtórek
-function noteErr(it){if(it&&!errItems.some(x=>normAns(x.a)===normAns(it.a)))errItems.push(it)}
+// 💪 Zła odpowiedź → „Powtórka błędów” w aplikacji (game-stats.js)
+function sfMiss(pl,en){try{const w=WORDS.find(x=>x[0]===pl&&x[1]===en);if(w&&window.SF_STATS&&SF_STATS.miss)SF_STATS.miss(BACK_BOOK,BACK_UNIT,w.o||w)}catch(e){}}
+function noteErr(it){if(it)sfMiss(it.pl,it.en);if(it&&!errItems.some(x=>normAns(x.a)===normAns(it.a)))errItems.push(it)}
 
 /* ── porównanie odpowiedzi: bez wielkości liter, nadmiarowych spacji, różnic apostrofów i znaku na końcu ── */
 const normAns=s=>String(s||'').normalize('NFC').toLowerCase().replace(/[’‘`´ʼ′]/g,"'").replace(/[“”„«»]/g,'"').replace(/[‐‑–—]/g,'-')
@@ -1889,7 +1893,7 @@ const QZ_N=5, QZ_PASS=4;
 const QZ={on:false,qs:[],i:0,ok:0,lock:false,wrong:[],t:0};
 let replayOk=false;
 const ovCard=()=>overlay.querySelector('.card');
-let BACK_ROW='<div class="backrow"><a href="app.html">🏠 Strona główna</a></div>';      // linki powrotu na kartach (syncBack)
+let BACK_ROW='<div class="backrow"><a href="wyscigi.html">🌍 Inny świat</a><a href="app.html">🏠 Strona główna</a></div>';      // linki powrotu na kartach (syncBack)
 const LOCKED_BTN='<button class="btn alt locked" type="button" disabled>🔒 Zagraj ponownie</button>';
 function focusFirst(sel){const el=ovCard().querySelector(sel);if(el)try{el.focus({preventScroll:true})}catch(e){el.focus()}}
 function gameOver(){
@@ -2227,7 +2231,7 @@ function bookHref(){return BACK_BOOK?'app.html#/book/'+encodeURIComponent(BACK_B
 function syncBack(){
   const h=bookHref();
   document.querySelectorAll('[data-back="book"]').forEach(a=>{a.hidden=!h;if(h)a.href=h});
-  BACK_ROW=`<div class="backrow">${h?`<a href="${esc(h)}">📖 Powrót do podręcznika</a>`:''}<a href="app.html">🏠 Strona główna</a></div>`;
+  BACK_ROW=`<div class="backrow">${h?`<a href="${esc(h)}">📖 Powrót do podręcznika</a>`:''}<a href="wyscigi.html">🌍 Inny świat</a><a href="app.html">🏠 Strona główna</a></div>`;
 }
 const canPause=()=>!PZ.on&&((run&&!crashing)||(held&&cdT>0))&&!retypeEl.classList.contains('open')&&!QZ.on&&!picker.classList.contains('open')&&overlay.style.display==='none';
 function openPause(){
@@ -2326,7 +2330,7 @@ function collectWords(bookId, unitKey){
   else if(b.units[unitKey] && b.units[unitKey].words){ raw=[...b.units[unitKey].words]; }
   const seen=new Set(); const out=[];
   raw.forEach(w=>{ const pl=(w[0]||'').trim(), en=(w[1]||'').trim();
-    if(pl&&en&&!seen.has(en.toLowerCase())){ seen.add(en.toLowerCase()); out.push([pl,en]); } });
+    if(pl&&en&&!seen.has(en.toLowerCase())){ seen.add(en.toLowerCase()); out.push(Object.assign([pl,en],{o:w})); } });
   return out;
 }
 function startGame(bookId, unitKey){
@@ -2339,7 +2343,7 @@ function startGame(bookId, unitKey){
   const u=unitKey&&unitKey!=='all'&&b.units[unitKey];
   SRC_NAME=(b.name||bookId)+' · '+(u?(u.name||unitKey):'wszystkie rozdziały');
   document.getElementById('srcInfo').textContent='📚 '+SRC_NAME;
-  BACK_BOOK=bookId;BACK_UNIT=unitKey||'all';syncBack();                      // „📖 Powrót do podręcznika”
+  BACK_BOOK=bookId;BACK_UNIT=unitKey||'all';if(window.SF_RACE)SF_RACE.save(BACK_BOOK,BACK_UNIT);syncBack();                      // „📖 Powrót do podręcznika”
   chooseDir(DIR);
   document.getElementById('setup').style.display='none';
   game.style.display='block';
@@ -2387,7 +2391,7 @@ document.getElementById('setupStart').onclick=()=>{
     const target=(unitP==='all'||!unitP)?'all':unitP;
     if(BOOKS[bookP].units?.[target] || target==='all') us.value=target;
     startGame(bookP, BOOKS[bookP].units?.[target]?target:'all');
-  }
+  }else if(window.SF_RACE)SF_RACE.fill(fillUnits);                             // ostatni wybór ze wszystkich wyścigów
 })();
 </script>
 

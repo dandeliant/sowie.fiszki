@@ -425,6 +425,7 @@
     active: null,
     build() {
       const used = new Set();
+      const seen = E.seenMap(ST.state);
       const items = [];
       const plan = [
         ['grammar.tenses', 5], ['grammar.structures', 2], ['grammar.determiners', 1], ['grammar.prepositions', 1],
@@ -433,7 +434,7 @@
       plan.forEach(([skillId, n]) => {
         for (let i = 0; i < n; i++) {
           const diff = 1 + (i % 4);
-          const qq = E.pickQuestion(skillId, { used, difficulty: diff });
+          const qq = E.pickQuestion(skillId, { used, seen, difficulty: diff });
           if (qq) { used.add(qq.id); items.push(qq); }
         }
       });
@@ -460,7 +461,7 @@
             <span class="b small num">${a.index + 1}/${a.items.length}</span>
           </div>
           ${q.passageId ? `<details class="disclosure" open style="margin-bottom:12px"><summary>📖 Tekst</summary>
-            <div class="passage small" style="margin-top:10px">${esc(E.passage(q.passageId).text)}</div></details>` : ''}
+            <div class="passage small" style="margin-top:10px">${Q.passageHTML(E.passage(q.passageId).text)}</div></details>` : ''}
           ${q.audioId ? `<div class="player" style="margin-bottom:12px">
             <button class="play-btn" data-act="tts-play" data-audio="${esc(q.audioId)}">▶</button>
             <div style="flex:1"><div class="b small">${esc(E.audio(q.audioId).title)}</div>

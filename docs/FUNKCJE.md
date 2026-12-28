@@ -444,6 +444,7 @@ Obecnie **brak skrzynki na własnej domenie** — kontakt idzie na `sowie.fiszki
 - **Panele (prawdziwe dane, tylko odczyt):** rodzic (`#/parent`) — dzieci z `e8_people()` (także bez danych E8, z planem); nauczyciel (`#/teacher`, kafelek w `teacher.html`) — uczniowie z klas / utworzeni przez niego, filtr klas. Dzieci dodaje się w Panelu opiekuna Sowich Fiszek.
 - **Odnośniki:** nagłówek i kafelek INNE w `app.html`, `home.html` (menu, karta, listy ucznia / rodzica / nauczyciela), `egzaminy.html` (nagłówek, kafelki, baner `e8Promo` na liście tematów E8 angielski), `teacher.html`, `sitemap.xml`, `vercel.json` (`/E8English`, `/e8english`). Regulamin §10 i Polityka prywatności (dane, podstawa, okres przechowywania) — w plikach html i w modalach `app.html` / `index.html`.
 - **Testy:** `node e8english/tools/test.mjs` (logika trenera, 90), `node e8english/tools/test-cloud.mjs` (synchronizacja z atrapą Supabase, 11); SQL — PGlite 60 asercji.
+- **Treść (v1.344): 30 tekstów, 30 nagrań, 20 prac pisemnych.** `data-content.js` to pierwsze zestawy, a `data-content-2.js` (czytanie r6–r30), `-3.js` (słuchanie l6–l30) i `-4.js` (pisanie + wzory `sample` / `starter`) dokładają nowe do tych samych tablic. Wczytuj je przed `engine.js`, bo tam powstaje pula pytań. Wyniki uczniów są zapisane pod id — nie zmieniaj id ani kolejności pytań; nowe zestawy dopisuj na końcu (r31-q1, l31-q1, `w-…`) i popraw liczby w `tools/test.mjs`. W nagraniach godziny i ceny zapisuj słowami. **Dobór:** `E.seenMap(state)` → `pickQuestion({ seen })`, `drawSets` (jeden tekst = jedno zadanie arkusza) i `pickWritingTask` dają najpierw zestawy niewidziane, potem najdawniejsze. `gaps: 'options'` w blueprincie = tylko luki z podanymi zdaniami. Tekst do czytania wyświetlaj przez `E8.q.passageHTML` (`{1}` → „(1) ______”). Test w przeglądarce: `.claude/sftest/e8c.html`.
 
 **✓ Poprawna odpowiedź zalicza się sama (SW v1.333, 26.12.2026, bez migracji):** prośba właściciela („po wpisaniu prawidłowej odpowiedzi powinny automatycznie sprawdzić i zaliczyć”). Wcześniej tylko ✏️ Wpisz i 📝 Luka; teraz także 🎧 Dyktando, 🎧 Dyktando (zdania), ✏️ Wpisz zdania (`_autoCheckInp(pole, odpowiedź, sprawdzenie)` + `_exactAns` — bezbłędna całość, wielkość liter i interpunkcja bez znaczenia), 🔤 Litery i 🔀 Rozsypanka (`rack` w `NM` — `auto()` po każdym ruchu klocka), 📜 Zdanie (paski, `auto()` w `X.sentScrArea`) oraz uzupełnianie luk w 🧠 zestawach gramatycznych (`gpInp`, po 1 s bez pisania — „do” to też początek błędnego „does”). Zła odpowiedź i literówka nie sprawdzają się same: dalej „Sprawdź” / Enter (z tolerancją literówek jak dotąd). 🤖 Napisz zdanie ocenia AI, więc zostaje przycisk. Nowy tryb z polem → `_autoCheckInp`; nie używaj w nim `fuzzy` (zaliczyłoby się przed końcem pisania). Test: `auto-t.js`.
 
@@ -543,3 +544,132 @@ Adres `app.html#/bookedit/<id>` (ekran `sBookEdit`, `openBookEditor`). Wejście:
 - Komunikat pokazuje się nad paskiem o danych (`#sowie-cookie-banner`) — wcześniej się pod nim chował.
 - Słówka i podręczniki dodane w bazie nadal wczytują się przy wejściu na stronę lub odświeżeniu (`loadAdminData` w BOOT).
 - Test (widoczne okno, prawdziwa minimalizacja): `node .claude/sftest/upd-server.js 8799`, potem `app-cdp.js` z `upd-start.html?me=S1&js=upd-t.js` (`&one=1` — krótko, `&load=1&js=upd-load-t.js` — zwykłe wejście).
+
+## 🧹 Porządki po audycie, etap 1 (SW v1.344)
+
+Decyzje właściciela z 28.12.2026 (113 usprawnień na „tak”, wdrażane etapami). W tym etapie:
+
+- **Opisy podręczników** — `description` w data.js: pierwsza linia = krótki nagłówek (kafelek), reszta = co umie uczeń po przejściu (ekran podręcznika, `#unitBookAbout`); `info` = poziom i liczba rozdziałów. `partial = true` (blok przed „DOSTĘP DO PODRĘCZNIKÓW”) = podręcznik z brakującymi rozdziałami → „🚧 Na razie gotowe: Unit …”.
+- **Biblioteki i czcionki u nas** — `lib/` (`supabase.js` 2.121.0, `jspdf`, `html2canvas`, `qrcode`) i `fonts/` (Google Fonts, licencja OFL; `node czcionki-lokalne.mjs` po dodaniu strony z linkiem do fonts.googleapis.com — pobiera brakujące pliki i podmienia link na `/fonts/<rodziny>.css`). Strona nie wysyła adresu IP ucznia do Google. Aktualizacja supabase-js: pobierz nową wersję z jsDelivr, porównaj sumę, podmień `lib/supabase.js`, przejdź testy.
+- **PDF na żądanie** — jsPDF i html2canvas ładuje `sfPdfLibs(canvas)` dopiero przy eksporcie (funkcje eksportu są `async`).
+- **Wybór podręczników dla ucznia** — `sfBookPicker(host, { books, on, onToggle })`: szukanie, język, klasa, grupy, licznik; w „Dostęp” (admin, nauczyciel) i „Podręczniki dziecka” (opiekun, zapis od razu, błąd cofa zaznaczenie).
+- **Klasa** — kolejność `clsSortSet({ s: 'xp'|'name'|'last'|'acc', idle })`, medale tylko przy XP; pasek zaznaczonych: ✉️ Wiadomość do wielu (`openTeacherMessage(id | [id…], login, nick, { text, onSent })`, przerwana wysyłka dokańcza tylko pozostałych), usuwanie kont schowane w „⋯” i wymaga wpisania USUŃ (`sfConfirmDelete`).
+- **Nieaktywni** — próg 7 / 14 / 30 dni (`setInactiveDays`, `fiszki_inactive_days`), „Przypomnij” wysyła prawdziwą wiadomość.
+- **💬 Moje wiadomości** — w „Moim koncie” z kropką przy odpowiedzi (`sfCheckReplies`, `fiszki_msgs_<login>`).
+- **← Panel nauczyciela** — wejście z `teacher.html` (`?go=`) ustawia `_sfFromPanel` i klasę `from-panel`: powrót prowadzi do panelu, nie do nauki (`sfPanelBack`, `data-pback`).
+- **Okna** — `initDialogs`: Esc zamyka okno na wierzchu, przed zamknięciem z wpisanym tekstem pyta, `role="dialog"`. Menu `details.wl-menu` zamyka klik obok, wybór pozycji i Esc.
+- **Lista słówek** — w nagłówku tylko „← Wróć”; pod nim jeden rząd: 🎧 Słuchaj · 🖨️ Drukuj · ⋯ Więcej.
+- **Kolory** — `--muted` i akcenty motywu „Papier” mają kontrast ≥ 4,5:1; tekst na przycisku w kolorze akcentu = `var(--on-accent)`, nie stały kolor.
+- **💾 Kopia zapasowa** — `kopia-zapasowa.bat` zapisuje też postępy uczniów i `backup.log`; zadanie Windows raz w tygodniu (`zaplanuj-kopie.bat`); data pełnej kopii w `app_status` (#124).
+- **✍️ `node sprawdz-tresci.js`** — przed publikacją zmian w data.js: brak kropki, zbędne spacje, brak ogonków, powtórzone słówka (`--wszystko` = także uwagi). Znane powtórki → `KNOWN`.
+- **🔍 `node .claude/sftest/pages-check.js`** (lokalnie) — otwiera wszystkie strony i wypisuje błędy JS, brakujące pliki i połączenia z obcymi serwerami.
+
+Testy: `a344-t.js` (gość, uczeń), `a344b-t.js` (klasa, dostęp, opiekun, wyniki), `a344c-t.js?th=<motyw>` (kontrast).
+
+## 🧭 Nawigacja i porządek na ekranach, etap 2 (SW v1.344)
+
+- **☀️ Na dziś** (`sfToday`, `#todayCard` na `sLang`) — jeden plan dnia zamiast osobnych pasków: prace domowe (`window.sfHmwList()` → `{ todo, done, more }`) → powtórki → trudne słówka → ostatni rozdział. „▶ Zacznij” robi pierwszą rzecz z listy. Nowa rzecz „na dziś” → wpis w `build()` (`{ ic, t, d, go }`).
+- **🎯 Cel dnia** — `dailyGoal()` (50 / 100 / 200 XP, `fiszki_goal_<login>`, okno `openGoalModal`). Odznaka `daily_goal` zawsze za 100 XP (`DAILY_XP_GOAL`).
+- **📚 Twoja półka** (`sfShelf`, `#shelfBox`) — przy pierwszym wejściu dwa pytania (język, klasa), potem od razu podręczniki tej klasy. `fiszki_shelf_<login>` = `{ l, t, g }` albo `{ skip: 1 }`; bez zapisu — z ostatnio ćwiczonego podręcznika. Personel nie dostaje pytań.
+- **⭐ Wybór trybu nauki** — 5 polecanych (Wpisz, Sowa prowadzi, Fiszki, Quiz, Dyktando), „Ostatnio używany” (`#modeLast`, `_modesSync`) i 4 zwijane grupy `details.md-g[data-mg]` (otwarte pamięta `fiszki_mode_groups_<login>`). Nowy tryb → przycisk `.mode-btn` z `onclick="setMode('…')"` w grupie, wpis w `modeMap` i `FOCUS_MODE_LABELS`.
+- **⚡ Na czas i 🧩 Połącz pary** — po jednej grze zamiast dwóch: dawny „Speed Challenge” (`sSpeed`) i „Połącz pary!” po zakończeniu rozdziału (`sMG`) otwierają teraz tryby `speed` (`startSpeed()` = cały podręcznik) i `match`. Rekord „Na czas” zapisuje się też na koncie (`DB.saveSpeedScore`).
+- **🎮 Gry i aplikacje** (`sApps`) — kafelki z tablicy `SF_APPS` (7 grup, szukanie, „Ostatnio używane”, moduł `sfApps`). Nowa strona = jeden wpis `[href, ikona, nazwa, opis, { own, staff, admin, kw }]`.
+- **👩‍🏫 teacher.html** — sekcje `section.sec[data-s]` (administratora: `.admin`), kafelki `.tw[data-id]` z ☆ przypięciem (`fiszki_panel_pins_<login>`), szukanie `#q`.
+- **👥 Ekran klasy** — menu `.cls-tools` (Dodaj uczniów, Zadaj, Ustawienia, Ranking), karta ucznia: Postęp, Wiadomość, ⋯.
+- **👨‍👩‍👧 Panel opiekuna** — karta dziecka: ostatnia nauka, minuty i nowe słówka z ostatnich 7 dni, seria, słupki dni (`DB.childrenWeek`).
+- **👤 Moje konto** — zakładki `data-at="p|n|r|k"` (`openAccountModal(zakładka)`); nowa sekcja musi mieć `data-at`.
+- **📱 Telefon** — dolny pasek `#sfNav`, „Więcej” buduje się z przycisków nagłówka z `data-nl` (puste = już jest na pasku). Pasek znika na ekranach z `UPD_BUSY`, w trybie nauki i przy klawiaturze. Klasy na `<html>`: `sf-phone`, `sf-nav`. Przycisk świąteczny: sama ikona, w nauce schowany.
+- **🔎 Większy tekst** — `html[data-fs="l|xl"]` (`fiszki_text_size`), okno „Wygląd”. Najmniejszy tekst w aplikacji: `.75rem` (12 px).
+- **♿ `initA11y`** — klikalne elementy bez przycisku dostają `role="button"` i Enter / Spację, przyciski z samą ikoną nazwę z listy `NAMES` (inna ikona → `aria-label` albo `title`).
+
+Testy: `today-t.js`, `modes-t.js`, `apps-t.js`, `cls-t.js`, `par-t.js` (`pre=cal-seed.js`), `nav-t.js`, `teacher-panel-t.js`, a po każdej większej zmianie wyglądu `scr-t.js` (ok. 20 ekranów naraz: przewijanie w bok, tekst < 12 px, przyciski bez nazwy).
+
+## 🏫 Prace domowe, raport i kod klasy (SW v1.344, #125)
+Moduł `window.sfClass` (osobny `<script>` na końcu app.html), ekran `#sClassTool` (`#ctTitle`, `#ctSub`, `#ctBody`). Bez migracji #125 (`DB.has125()`) funkcje mówią, który plik uruchomić.
+- **📚 Praca ze słówek.** Ekran klasy → „📤 Zadaj” → „✏️ Słówka do nauczenia” (podręcznik, rozdział, słówka, ile trzeba zaliczyć) albo zaznaczone słówka na liście → „📤 Zadaj uczniom”. Zapis w `student_notes` (`task_kind: 'words'`), edytor ten sam co przy innych pracach (`openStudentNoteEditor`), w razie potrzeby przydziela podręcznik. Uczeń: „☀️ Na dziś” → `_hwStart` (tylko brakujące słówka, od razu ✏️ Wpisz), postęp po nauce w `.se-hw` (`hmwWordsTick` → `DB.homeworkSync`). Zaliczenie liczy baza, nie aplikacja.
+- **Pasek „Prace domowe”** na ekranie klasy (`#classHwBox`), pełna lista `sfClass.homework()`: kto zrobił, „Szczegóły”, „Przypomnij” (wiadomość do tych, którzy nie zrobili).
+- **📊 Raport klasy** `sfClass.report()` — tydzień, miesiąc, 30 dni; sortowanie, druk, plik do Excela. Na telefonie tabela to karty (`td[data-l]`).
+- **💪 Trudne słówka** `sfClass.hard()` — z zaznaczonych: praca domowa, kartkówka albo karta pracy (`kreator-kart-pracy.html?words=1`, lista w `fiszki_kkp_words`, ważna dobę).
+- **🔑 Kod klasy** `sfClass.code()` — kod, QR i link `/klasa/KOD` (przekierowanie w vercel.json → `index.html?klasa=`, kod czeka w `fiszki_join_class`). Uczeń: „Moje konto” → „🏫 Moja klasa”.
+- **🎯 Cel dnia klasy** — kopia w `fiszki_goalc_<login>`; `dailyGoal()` bierze wyższy z celu ucznia i klasy.
+- **🔐 Hasła** — „Moje konto” → „Zmień hasło” (dorośli zawsze, uczeń za zgodą nauczyciela). Hasła nadane uczniom widać 30 dni.
+- **🩺 Błędy aplikacji** — kolejka `_errQ` w `<head>` app.html (pomija błędy sieci i rozszerzeń), wysyłka po zalogowaniu, lista: Panel nauczyciela → „Błędy aplikacji” (admin). Bez loginów i adresów.
+- Testy: `hw-t.js` (T, `pre=hw-pre.js`), `hw-s.js` (S1, `pre=hw-s-pre.js`), `err-t.js` (A), `cls-t.js`; baza: `test-m125.mjs`.
+
+## 🌐 Strony publiczne i `gen-seo.mjs` (SW v1.344)
+Wspólny wygląd: `site.css` (`body.sp`), wspólny skrypt: `site.js` (menu na telefonie, wejście bez konta, 🔊 i druk list, promocja: klasa `html.promo` przełącza `.p-on` / `.p-off` według `PROMO_END`). `node gen-seo.mjs` (ok. 12 s) tworzy `/slowka/…`, `/slownik/temat/…`, `/egzaminy/temat/…`, `/czasowniki-nieregularne` i `sitemap.xml`. Uruchom po zmianie `data.js`, `slownik-*.js`, `egzaminy-data.js` albo menu. Wygenerowanych plików nie poprawiaj ręcznie. Menu i stopka są tylko w `gen-seo.mjs` — wstawia je na strony z listy `HAND` między `<!-- MENU … -->` i `<!-- STOPKA … -->`. Nowa strona publiczna → `HAND` albo `OTHER`. Po zmianie `site.css` podbij `V` w `gen-seo.mjs` (i wpis w sw.js). Zrzuty: `img/home/` (`.claude/sftest/pub-shots.js`). Testy: `pub-server.js` (port 8799), `pub-tour.sh`, `pub-t.js`, `pub-promo.js`, `pub-print.js`, `pub-links.mjs`.
+
+## ⭐ XP w grach poza aplikacją (SW v1.344)
+`XP_GAMES` w game-stats.js: `1` = 5 XP za każdą dobrą odpowiedź, `2` = najwyżej jedna nagroda na 1,5 s (zapas 12) — dla ćwiczeń z wyborem odpowiedzi. Nowa strona: wpis w `GAMES` i `PAGES`, licznik `window.SF_GAME = {score, correct}`; `SF_STATS.tick()` zwraca przyznane XP do napisu „+5 XP”. Samoocena i losowanki bez dobrej odpowiedzi nie dają XP.
+
+## 🗓️ Sprawdzian, cele i błędy z gier (SW v1.344)
+- **🗓️ „Mam sprawdzian”** (`window.sfExam`, przycisk na ekranie rozdziałów) — uczeń podaje datę i zakres (rozdziały albo całe podręczniki, limit `MAX` słówek), aplikacja dzieli słówka na dni (`split`), codziennie pokazuje porcję w „Na dziś” (`sfToday`), dzień przed proponuje próbny test (`trial`) i po terminie pyta o ocenę (`grade`). Plan: `localStorage['fiszki_exam_<login>']` + tabela `exam_plans` (#125; bez migracji tylko na urządzeniu). Nauczyciel widzi plany i oceny w postępach ucznia (`#studProgExam`). „Umiem” = trafienie po dniu założenia planu (`lastReview ≥ t0`).
+- **✅ „Potrafię…”** (`window.sfCan`, treść w `potrafie.js` → `window.SF_CAN`) — 2–4 cele rozdziału klas 1–8, „od podstaw” i „na co dzień”. Uczeń zaznacza je po sesji (`#dCan`) i na liście słówek (`#wlCan`); zapis `fiszki_can_<login>` + `unit_selfcheck` (#125). Nauczyciel widzi same cele. Nowy rozdział w tych podręcznikach → dopisz cele w `potrafie.js`.
+- **💪 Błędy z gier** — gra na osobnej stronie: `SF_STATS.miss(podręcznik, rozdział, słówko)` w `game-stats.js` (kolejka `fiszki_game_miss_<login>`), gra w app.html: `sfGameMiss(rozdział, słówko)`. Tylko pewna pomyłka (przegrana runda, pokazana odpowiedź), nie literówka w trakcie. Po powrocie do aplikacji `_gameMissApply` ustawia stan przez `_gameMissState` → słówko jest w „Powtórce błędów”; opanowane zostaje opanowane, ale wraca do powtórki. Słówko szukane po parze polski + obcy, nie po numerze.
+- **Nauka wybranych słówek:** `sfStudyWords(podręcznik, [{u, w}], napis)` — wspólne wejście prac domowych, sprawdzianu i Dnia próby.
+- Testy: `ex-t.js`, `les-t.js`.
+
+## 🔢 Trzy formy i to samo polskie słowo (SW v1.344)
+- **Trzy pola przy czasownikach nieregularnych** — słówko „go / went / gone” w Wpisz ma trzy pola (`#tForms`, `#tV1–3`; `v3Forms(w)` rozpoznaje trzy formy rozdzielone „ / ”). Sprawdza `v3Match` (każda forma osobno, warianty `was/were`, `learnt/learned`), zła forma jest podkreślona w swoim polu. Punkt tylko za komplet. Nowe miejsce, które czyta pole odpowiedzi w Wpisz → obsłuż `_v3`.
+- **To samo polskie znaczenie** — `_sibs(słówko)` szuka w podręczniku innych słówek z tym samym polskim tekstem. Fiszka i Wpisz pokazują wtedy „💡 zaczyna się na „d””, a wpisanie drugiego dobrego słówka to neutralna uwaga i druga próba (`_sibNote`), nie błąd. Gdy podpowiedź nie rozróżni słówek, przyjmowane są oba.
+- Test: `v3-t.js`.
+
+## 🧭 Pomysł na lekcję (SW v1.344)
+`window.sfLesson.open(podręcznik, rozdział)` — tylko nauczyciel i administrator, przycisk na liście słówek (`#wlCan`). Plan 45 minut: rozgrzewka, słówka, mówienie, gra, zakończenie. Losuje z list `WARM`, `NEW`, `TALK`, `GAMES`, `END`; `{4}` = cztery słówka z rozdziału, `{pl4}` = po polsku. Mówienie bierze temat z `mowienie-map.js`. Temat z podstawy programowej wg nazwy rozdziału (`BASE`, klasy 4–8 i „od podstaw”). Każdy krok można wylosować osobno, całość wydrukować; na końcu kartkówka i praca domowa. Test: `les-t.js` (me=T).
+
+## 📖 Czytanki, 🎧 słuchanie i 🎵 rymowanki do Klasy 1–8 (SW v1.344)
+
+Na ekranie rozdziału angielskich Klas 1–8, w ramce „Czytanie i słuchanie”, dla każdego (także gościa), bez bazy i bez AI. Treść: `czytanki.js` (wczytywany dopiero na tym ekranie — `sfrNeed`): `SF_READ[klasaN][rozdział−1] = { r, l }` (czytanka z 5 pytaniami, tekst do słuchania z 4) i `SF_RHYME` (Klasy 1–3: tytuł + wersy „angielski|polski”). `sfrSets` robi z tego zestawy w formacie `reading_sets` z `sf: 1`, więc `openStoryRead`, `storyAnswer` i `printStory` są wspólne z czytankami nauczyciela.
+- **Lektor**: `storySpeak(k)` czyta zdanie po zdaniu przez `sfSpeakLine` (głosy z mini-dialogów: Anna / Emma / Lucy / Kate — kobiecy, Tom / Ben / Jack / Adam — męski, imion nie czyta); `k` = tempo. Zamknięcie okna → `storyStop()`.
+- **Słuchanie**: tekst (`#rdText`) jest ukryty do ostatniej odpowiedzi. Druk: tekst nagrania dopiero w kluczu.
+- **XP** tylko za pierwsze podejście (najlepszy wynik: `fiszki_read_<login>`, na urządzeniu). Prac domowych z tych tekstów nie ma (zadania wymagają zestawu w bazie).
+- **Rymowanki** (`openRhyme`): cała, wolniej, „Powtarzaj” (przerwa po wersie), „Mów z pamięci” (ukryte ostatnie słowa), druk z miejscem na rysunek.
+
+Rozdziały w `czytanki.js` idą w kolejności `unit1`–`unit8` z data.js; teksty używają słówek rozdziału — po zmianie: `node .claude/sftest/czyt-check.js`. Testy: `read-t.js`, `dys-t.js`.
+
+## 📖 Łatwiejsze czytanie — tryb dla osób z dysleksją (SW v1.344)
+
+🎨 Wygląd → „Łatwiejsze czytanie” (`fiszki_dys`, na urządzeniu, także gość). `html.sf-dys`: proste litery systemowe (Verdana / Tahoma — nic nie jest pobierane), większe odstępy liter, słów i wierszy, bez kursywy, pisma ręcznego i WERSALIKÓW. W ✏️ Wpisz `dysNear()` uznaje drobną literówkę: jedna zła / brakująca / dodatkowa litera albo dwie zamienione w wyrazie od 5 liter, źle postawiona spacja (w długim zwrocie najwyżej dwie takie). Uczeń widzi poprawny zapis z zaznaczonymi literami, ocena „trudne” (słówko wraca szybciej), dzień się liczy. Wpis, który jest innym słowem z podręczników tego języka (house / horse, quiet / quite), oraz trzy formy czasownika — bez tolerancji. Testy: `node .claude/sftest/dys-unit.js`, `dys-t.js`.
+
+## 🧭 Test na start (SW v1.344)
+
+`/test-na-start` (`test-na-start.html` + `test-na-start.js`): 3 minuty, bez konta; na końcu proponuje klasę albo kurs i prowadzi do podręcznika. Pytania powstają z data.js (Klasa 1–8 i „od podstaw”), poziom zmienia się po każdej odpowiedzi (`upd`), wynik liczy `recommend`. Adres `?l=de&w=k|d` — język i dziecko / dorosły. Ostatni wynik: localStorage (Polityka, pkt 9). Wejścia: ekran wyboru języka (`#langTest`), strona główna (pod wyborem klasy), menu „Nauka”. Testy: `node .claude/sftest/start-unit.js 2`, `start-t.html?l=en&w=d&L=6`.
+
+## 🎓 Egzaminy: ćwiczenia i postęp (`/egzaminy`, SW v1.344)
+
+Teoria i pierwsze ćwiczenia są w `egzaminy-data.js` (`TH`), dalsze w `egzaminy-cwiczenia.js` (`EGZ_EX[klucz]`; wyjaśnienia do starych ćwiczeń w `EGZ_WHY`, w tej samej kolejności co `ex`). Razem 906 zadań do 110 tematów.
+- Rodzaje: `mc` wybór, `gap` luka, `ord` układanie, `fix` popraw błąd, `tr` przekształcenie; `M(...)` = tylko matura, `X(...)` = wymagana forma skrócona, `~` w układance = kawałek może stać też na początku.
+- Sprawdzanie i postęp: `egzaminy-cwiczenia-core.js` (`EGZ_CORE`, bez DOM). Zapis: `localStorage['egz_prog_<login>']` (gość `egz_prog`), na klucz teorii, więc wspólny dla E8 i matury; dawne `egz_done` przenosi się raz. Zrobione = ≥ 80% w ostatnim podejściu, po 21 dniach do powtórki. `/egzaminy/powtorka` zbiera błędy ze wszystkich tematów.
+- Id zadania powstaje z jego treści: zmiana pytania = nowe zadanie bez historii, zmiana odpowiedzi lub wyjaśnienia nic nie psuje. Nowe ćwiczenie do starej listy `ex` → dopisz wyjaśnienie w `EGZ_WHY`.
+- XP: gra `exams` w `game-stats.js` (bez `PAGES` — nie ma tu blokady „najpierw Wpisz”), tylko za pierwsze dobre rozwiązanie. Strony publiczne `/egzaminy/temat/…` pokazują stare zadania + 5 nowych (gen-seo.mjs — uruchom po zmianie treści).
+- Testy: `node .claude/sftest/egz-unit.js` (`--druk [klucz]` wypisuje zadania); `node .claude/sftest/pub-server.js 8811` + `app-cdp.js "http://sftest.localhost:8811/egzaminy?__t=egz-t.js"`.
+
+## ✍️ Trening przed egzaminem (`egzamin-trening.html`, SW v1.344)
+
+Trzy działy: pisanie (`WRITE`: e1–e12 klasy 7–8, m1–m10 matura), matura ustna (`ORAL`: o1–o10, sceny SVG w `SCENES`), słowotwórstwo (`WF`: w1–w60). Treść w `egzamin-trening-data.js`, logika bez DOM w `egzamin-trening-core.js`. Adresy: `#pisanie/e8|mat|<id>`, `#ustna/<id>/warm|role|pic|stim`, `#slowotworstwo/1–3`.
+- Postęp i szkice tylko na urządzeniu: `fiszki_tre_<login>`, pod id zadań, więc id nie zmieniaj.
+- Program nie ocenia języka i pisze o tym wprost: `basics()` sprawdza liczbę słów, powitanie i pożegnanie, zwroty, „i”, kropki, wielkie litery. Nagrania (MediaRecorder) są tylko w pamięci karty, nic nie jest wysyłane.
+- XP: `examtrain` w `game-stats.js`, bez wpisu w `PAGES`: zdanie 5, gotowy tekst 20, cały zestaw ustny 20 (raz na zadanie).
+- Testy: `node .claude/sftest/tre-unit.js`; wygląd: `tre-t.html?js=tre-t.js` (przebieg), `tre-t2.js` (druk, wszystkie zadania, nagranie), `tre-pic.js` (sceny).
+
+## 🖼️ Obrazki przy słówkach w klasach 1–5 (SW v1.344)
+
+Emoji to 3. element słówka w data.js, przed zdaniami. Zasady: dziecko ma odgadnąć słówko z obrazka albo jednoznacznie je skojarzyć (zły obrazek jest gorszy niż brak), bez powtórek w rozdziale, najwyżej Unicode 14, bez flag, odcieni skóry i emoji z angielskim napisem (🆕, 🔚). Słówko bez obrazka ma 4 elementy — nie wpisuj pustego `''`, a kod sprawdza długość (`w.length > 4`), nie zakłada, że `w[2]` to obrazek. Klasa 1–8 w pozostałych 5 językach i „od podstaw” biorą obrazki z `klasaN`. Dodano 2092 obrazki, poprawiono 93.
+
+## 📚 Nowe kursy i rozdziały (SW v1.344)
+
+Na końcu data.js: `_SF_KURSY` (Czasowniki frazowe, Idiomy, 🎭 Fałszywi przyjaciele, 🧷 Make, do i przyimki), `_SF_PODROZ` (Travel English i podróże po francusku, niemiecku, rosyjsku), `_SF_E8` (🎯 E8 tematycznie: 55 rozdziałów z numerów słówek `egzamin8_vocab` — poprawka w liście E8 zmienia oba podręczniki). Wiersz: „polski|angielski|zdanie|zdanie”, nagłówek „#nazwa|ikona|kolor”; nowe słówka tylko na końcu rozdziału, nowe rozdziały na końcu kursu. Hiszpański i włoski „na co dzień”: `_SF_EV_ES` / `_SF_EV_IT` — jeden wiersz = jedna karta, w tej samej kolejności co `_SF_EVERYDAY` (nowa karta tam → nowy wiersz tutaj). 28 brakujących czasowników nieregularnych: rozdział „Część 3”.
+
+## 💪 Błędy z gier na osobnych stronach (SW v1.344)
+
+Zła odpowiedź w grze słówkowej → `sfMiss(słówko)` w pliku gry → `SF_STATS.miss` (game-stats.js) → słówko trafia do „Powtórki błędów”. Nie liczą się: przelot obok, zderzenie, zła litera w wisielcu, zła para w Memory i gra kilku osób przy jednym ekranie. W wyścigach miejscem wpisu jest `noteErr`. Nowa gra → dodaj `sfMiss` i opis w `G` w `miss-t.js`. Test: `AM_CHROME_ARGS=--enable-unsafe-swiftshader node .claude/sftest/app-cdp.js "http://sftest.localhost:8797/.claude/sftest/miss-t.html?g=balony,most" 90 1280,900`.
+
+## 🎲 Gry i generatory otwarte dla Google (SW v1.344)
+
+Lista `TOOLS` w `gen-seo.mjs` (14 stron: generator mówienia, Past Simple, stopniowanie, zegar, ceny, kostka…). `node gen-seo.mjs` wpisuje do każdej polski tytuł, opis i adres (między `SEO` i `/SEO`), krótki tekst na dole (między `OPIS` i `/OPIS`; gra na cały ekran — `'full'`, bez tekstu) i tworzy stronę zbiorczą `/generatory` (menu „Nauka”). Nowa pozycja → wiersz w `TOOLS` i `Allow: /plik.html` w robots.txt (skrypt to sprawdza). Pozostałe gry są nadal zamknięte dla wyszukiwarki.
+
+## 🐌 Start przy słabym zasięgu i mały zapas offline (SW v1.344)
+- **sw.js `netFirst`** — gdy plik jest w pamięci bieżącej wersji, na sieć czekamy najwyżej `SLOW_MS` (3 s, na cały plik). Potem idzie kopia, a świeża wersja zapisuje się w tle; przez następną minutę (`slowUntil`) pozostałe pliki też idą z kopii, żeby nie mieszać wersji. Zapytania `cache: 'reload'` (okno „Nowa wersja”) zawsze czekają na sieć.
+- **`PRECACHE_ASSETS`** — tylko to, co potrzebne do nauki. Gry i strony zapisują się po pierwszym otwarciu; przy instalacji nowej wersji pobieramy na nowo te, które ta osoba już miała (`KEEP_MAX`). Nowy plik potrzebny w nauce → dopisz do listy; gra → nie.
+- Test: `node .claude/sftest/sw-offline-test.js`.
+- **Lista dozwolonych źródeł** (`Content-Security-Policy-Report-Only` w vercel.json) na razie tylko zgłasza — wpisy „CSP: …” w „🩺 Błędy aplikacji”. Nowy zewnętrzny adres → dopisz go do tej listy.
