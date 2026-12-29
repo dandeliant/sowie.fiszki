@@ -33,7 +33,7 @@ Login i hasło wpisujesz na stronie [sowiefiszki.com/login](/login). Wielkość 
 
 ### 🔄 Zmiana hasła {zmiana-hasla}
 = Moje konto → Konto → Zmień hasło.
-Otwórz **👤 Moje konto** i zakładkę **Konto**. W części **🔐 Zmień hasło** wpisz obecne hasło i dwa razy nowe (co najmniej 6 znaków), a potem kliknij **Zmień hasło**. Uczniowie widzą tę część, gdy nauczyciel na to pozwolił.
+Otwórz **👤 Moje konto** i zakładkę **Konto**. W części **🔐 Zmień hasło** wpisz obecne hasło i dwa razy nowe (co najmniej 6 znaków), a potem kliknij **Zmień hasło**. Uczeń, który sam założył konto, widzi tę część zawsze. Jeśli konto założył nauczyciel, pojawi się ona, gdy nauczyciel na to pozwoli.
 
 ### 🏫 Dołączanie do klasy kodem {kod-klasy-uczen}
 = Kod albo kod QR od nauczyciela.

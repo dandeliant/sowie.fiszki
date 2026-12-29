@@ -182,6 +182,7 @@ with c(nr, plik, ok) as (values
   ('122', 'storage-no-listing.sql',               pg_temp.pol('objects', 'di_storage_select_own_book') and not pg_temp.pol('objects', 'di_storage_select_all') and not pg_temp.pol('objects', 'wa_storage_select_all')),
   ('124', 'backup-status-and-word-fixes.sql',     pg_temp.tab('public.app_status')),
   ('125', 'class-homework-join-accounts.sql',     pg_temp.fn('class_homework') and pg_temp.fn('class_join') and pg_temp.tab('public.exam_plans')),
+  ('126', 'premium-promo-and-dialogs.sql',        pg_temp.fn('_has_premium') and pg_temp.col('dialogs', 'for_all') and pg_temp.pol('dialogs', 'dialogs: user SELECT') and pg_temp.body('create_live_game', '_has_premium') and pg_temp.body('parent_assign_book_to_child', '_has_premium')),
   ('123', 'book-access-plan.sql',                 pg_temp.rows('book_access_overrides', 'link5') and pg_temp.rows('book_access_overrides', 'goldExperienceA2')),
   ('x2', 'add-live-games.sql',                    pg_temp.fn('create_live_game')),
   ('x3', 'add-live-time-limit-and-score-rpc.sql', pg_temp.fn('update_live_player_score')),

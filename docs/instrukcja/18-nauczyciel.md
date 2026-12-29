@@ -17,7 +17,7 @@ Kliknij **👥 Klasy → ➕ Nowa klasa**, otwórz ją i wybierz **➕ Dodaj ucz
 ### 🔐 Uczeń zapomniał hasła {haslo-ucznia}
 = Ustawiasz nowe hasło, a postępy zostają.
 ? reset hasła nowe hasło ucznia
-Otwórz klasę i przy uczniu kliknij **⋯ → 🔑 Ustaw nowe hasło**. Nowe hasło pokaże się na ekranie. Dotyczy to kont, które powstały u Ciebie. Jeśli uczeń dołączył z własnym kontem, napiszcie do nas: [sowie.fiszki@gmail.com](mailto:sowie.fiszki@gmail.com). W **⚙️ Ustawienia ▾ → 🔐 Hasła uczniów** zdecydujesz, czy uczniowie mogą zmieniać hasła samodzielnie.
+Otwórz klasę i przy uczniu kliknij **⋯ → 🔑 Ustaw nowe hasło**. Nowe hasło pokaże się na ekranie. Dotyczy to kont, które powstały u Ciebie. Uczeń, który sam założył konto, zmienia hasło samodzielnie: [[zmiana-hasla|jak to zrobić]]. Nie pamięta obecnego? Napiszcie do nas: [sowie.fiszki@gmail.com](mailto:sowie.fiszki@gmail.com). W **⚙️ Ustawienia ▾ → 🔐 Hasła uczniów** zdecydujesz, czy uczniowie z kontami od Ciebie też mogą zmieniać hasła.
 
 ### 📚 Przydzielanie słówek {przydzielanie}
 = Kto widzi jaki podręcznik.
@@ -130,7 +130,7 @@ Słówka można zaznaczać po kilka i przenosić do innego rozdziału. Postępy 
 = Twój głos przy słówkach i krótkie rozmowy do słuchania.
 ? nagranie wymowa mini dialog audio
 **Nagrania** dodasz we własnym podręczniku: na liście słówek kliknij **⋯ Więcej → 🎙️ Nagrania wymowy**. Uczniowie usłyszą Twój głos zamiast lektora.
-**🎧 Mini-dialogi audio** dodasz na ekranie podręcznika. Wpisujesz rozmowę i pytania, a czyta je lektor.
+**🎧 Mini-dialogi audio** dodasz na ekranie podręcznika. Wpisujesz rozmowę i pytania, a czyta je lektor. Taki dialog widzisz Ty i Twoi uczniowie.
 
 ## Na lekcji {na-lekcji}
 

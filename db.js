@@ -106,6 +106,7 @@ const DB = (() => {
       gamesFree:     row.games_free === true,      // migracja #101 — ustawia nauczyciel (RPC), nie wysyłamy w zapisie profilu
       openModes:     Array.isArray(row.open_modes) ? row.open_modes.filter(x => typeof x === 'string') : [],   // #102 — jw.
       passSelf:      row.pass_self === true,       // #125 — nauczyciel pozwolił samemu zmieniać hasło (tylko RPC)
+      ownAccount:    'created_by' in row && !row.created_by,   // konto założone samodzielnie (nie przez nauczyciela / admina)
       bgActive:      row.bg_active     || null,   // #103 — aktywne tło (zmienia RPC set_my_background)
       bgRemovedAt:   row.bg_removed_at || null,   // #103 — tło usunął nauczyciel / admin
       bgFx:          (row.bg_fx && typeof row.bg_fx === 'object' && !Array.isArray(row.bg_fx)) ? row.bg_fx : {},   // #115 — jw. (RPC set_my_background_fx)
@@ -3442,18 +3443,27 @@ const DB = (() => {
   // ═══════════════════════════════════════════════════════════════
   //  MINI-DIALOGI AUDIO (Feature 4) — migracja #40
   // ═══════════════════════════════════════════════════════════════
-  // Każdy zalogowany może czytać; tworzy tylko admin/nauczyciel.
+  // Tworzy tylko admin / nauczyciel. Od #126 dialog nauczyciela widzą on i jego uczniowie, a „dla wszystkich”
+  // (for_all) włącza administrator; for_all === undefined = brak migracji (dialogi widzi każdy, jak dawniej).
+  let _hasDlgAll = null;
+  const hasDialogScope = () => _hasDlgAll === true;
   async function loadDialogsForBook(bookId, unitKey) {
     if (!bookId) return [];
     try {
-      let q = supabase
-        .from('dialogs')
-        .select('id, book_id, unit_key, title, speakers, lines, questions, is_premium, created_by, updated_at')
-        .eq('book_id', bookId)
-        .order('updated_at', { ascending: false });
-      if (unitKey !== undefined && unitKey !== null) q = q.eq('unit_key', unitKey);
-      const { data, error } = await q;
+      const get = () => {
+        let q = supabase
+          .from('dialogs')
+          .select('id, book_id, unit_key, title, speakers, lines, questions, is_premium, created_by, updated_at' + (_hasDlgAll === false ? '' : ', for_all'))
+          .eq('book_id', bookId)
+          .order('updated_at', { ascending: false });
+        if (unitKey !== undefined && unitKey !== null) q = q.eq('unit_key', unitKey);
+        return q;
+      };
+      let { data, error } = await get();
+      if (error && _hasDlgAll !== false && /for_all/.test(error.message || '')) { _hasDlgAll = false; ({ data, error } = await get()); }
       if (error) { console.warn('[loadDialogsForBook]', error.message); return []; }
+      if (_hasDlgAll === null) _hasDlgAll = true;
+      if (_profile && _profile.isAdmin && data && data.some(d => d.created_by && d.created_by !== _userId)) { try { await _withAuthors(data); } catch(e) {} }
       return data || [];
     } catch(e) {
       console.warn('[loadDialogsForBook]', e.message || e);
@@ -3471,15 +3481,17 @@ const DB = (() => {
       speakers:  payload.speakers || [],
       lines:     payload.lines || [],
       questions: payload.questions || [],
-      is_premium: !!payload.is_premium,
-      created_by: _userId
+      is_premium: !!payload.is_premium
     };
-    if (payload.id) {
+    if (_hasDlgAll && _profile.isAdmin && typeof payload.for_all === 'boolean') row.for_all = payload.for_all;
+    if (payload.id) {   // autora nie zmieniamy — administrator poprawiający cudzy dialog go nie przejmuje
       const { data, error } = await supabase.from('dialogs')
-        .update(row).eq('id', payload.id).select().single();
+        .update(row).eq('id', payload.id).select();
       if (error) throw new Error(error.message);
-      return data;
+      if (!data || !data.length) throw new Error('Ten dialog może zmienić tylko jego autor.');
+      return data[0];
     } else {
+      row.created_by = _userId;
       const { data, error } = await supabase.from('dialogs')
         .insert(row).select().single();
       if (error) throw new Error(error.message);
@@ -3490,8 +3502,9 @@ const DB = (() => {
   async function deleteDialog(dialogId) {
     if (!_profile?.isAdmin && !_profile?.isTeacher) throw new Error('Tylko admin/nauczyciel.');
     if (!dialogId) throw new Error('Brak id dialogu.');
-    const { error } = await supabase.from('dialogs').delete().eq('id', dialogId);
+    const { data, error } = await supabase.from('dialogs').delete().eq('id', dialogId).select('id');
     if (error) throw new Error(error.message);
+    if (!data || !data.length) throw new Error('Ten dialog może usunąć tylko jego autor.');
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -6294,7 +6307,8 @@ const DB = (() => {
     if (!data || !data.length) throw new Error(_ERR125.NOT_ALLOWED);
   }
   // 🔑 Własne hasło: obecne sprawdzane osobnym połączeniem (bez ruszania zapisanej sesji), potem zmiana.
-  function getMyPassSelf() { return !!(_profile && _profile.passSelf); }
+  // Uczeń zmienia hasło sam, gdy pozwolił nauczyciel albo gdy konto założył sam (nauczyciel takiego hasła nie ustawi).
+  function getMyPassSelf() { return !!(_profile && (_profile.passSelf || _profile.ownAccount)); }
   async function changeMyPassword(current, next) {
     _demoGuard();
     if (!_userId) throw new Error('Zaloguj się ponownie.');
@@ -8040,7 +8054,7 @@ const DB = (() => {
     listMyActiveChallenges,
     loadChildActiveChallenges,
     loadAdminStats,
-    loadDialogsForBook,
+    loadDialogsForBook, hasDialogScope,
     saveDialog,
     deleteDialog,
     parentAssignBookToChild,

@@ -13541,10 +13541,16 @@ function collectHardWords(bookId) {
     if (!dialogs.length && !isStaff) { banner.style.display = 'none'; return; }
     document.getElementById('dialogsBannerCount').textContent = dialogs.length;
     document.getElementById('dialogsBannerSub').textContent = dialogs.length
-      ? (isStaff ? 'Posłuchaj, zrozum, odpowiedz · (admin: edytuj)' : 'Posłuchaj, zrozum, odpowiedz')
+      ? (isStaff ? 'Posłuchaj, zrozum, odpowiedz · dodaj własny' : 'Posłuchaj, zrozum, odpowiedz')
       : 'Brak dialogów — kliknij, aby dodać pierwszy';
     banner.style.display = '';
   };
+
+  // Nauczyciel zmienia tylko własne dialogi, administrator wszystkie (tak samo pilnuje baza)
+  const dlgMine = d => isCurrentUserAdmin() || (isCurrentUserTeacher() && !!d.created_by && d.created_by === DB.getUserId());
+  // Kto widzi dialog (#126) — dla osoby, która może to zmienić; for_all undefined = brak migracji
+  const dlgWho = d => d.for_all === undefined || !dlgMine(d) ? '' : d.for_all ? ' · 🌍 wszyscy'
+    : ' · 👥 ' + (isCurrentUserAdmin() && d.author ? 'uczniowie: ' + escHtml(d.author) : 'tylko Twoi uczniowie');
 
   // Lista dialogów + przycisk dodawania (admin)
   window.openDialogsList = async function(){
@@ -13570,9 +13576,9 @@ function collectHardWords(bookId) {
         html += '<span style="font-size:1.4rem">🎙️</span>';
         html += '<div style="flex:1;min-width:0;cursor:pointer" onclick="closeGenericModal();openDialogPlayer(\'' + d.id + '\')">';
         html += '<div style="font-weight:700;font-size:.92rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(d.title) + '</div>';
-        html += '<div style="font-size:.75rem;color:var(--muted);font-weight:600;margin-top:2px">' + lineCount + ' linii · ' + qCount + ' pytań</div>';
+        html += '<div style="font-size:.75rem;color:var(--muted);font-weight:600;margin-top:2px">' + 'linie: ' + lineCount + ' · pytania: ' + qCount + dlgWho(d) + '</div>';
         html += '</div>';
-        if (isStaff) {
+        if (dlgMine(d)) {
           html += '<button class="btn-sm" onclick="openDialogEditor(\'' + d.id + '\')" title="Edytuj">✏️</button>';
           html += '<button class="btn-sm" style="border-color:rgba(255,118,117,.4);color:var(--danger)" onclick="confirmDeleteDialog(\'' + d.id + '\')" title="Usuń">🗑️</button>';
         }
@@ -13592,6 +13598,7 @@ function collectHardWords(bookId) {
     const d = dialogs.find(x => x.id === dialogId);
     if (!d) { toast('⚠️ Dialog nie znaleziony.', 2400); return; }
     state.current = d;
+    Object.keys(_dpAnswers).forEach(k => { delete _dpAnswers[k]; });   // wynik liczymy od nowa, nie z poprzedniego dialogu
     let html = '<div style="font-family:Nunito,sans-serif;color:var(--text);max-width:520px;margin:0 auto">';
     html += '<div style="font-family:\'Playfair Display\',serif;font-size:1.2rem;color:var(--blue);font-weight:800;margin-bottom:6px;text-align:center">' + escHtml(d.title) + '</div>';
     // Transcript
@@ -13745,6 +13752,9 @@ function collectHardWords(bookId) {
     const qStr = (dialog.questions || []).map(q => [q.q||'', ...((q.options||[]).slice(0,4)), (q.correct ?? 0)].join(' | ')).join('\n');
     html += '<textarea id="deQuestions" rows="4" style="width:100%;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text);font-size:.82rem;font-family:monospace;resize:vertical;margin-bottom:10px">' + escHtml(qStr) + '</textarea>';
     html += '<div style="font-size:.75rem;color:var(--muted);font-style:italic;margin-bottom:10px">Przykład pytania:<br><code>Where is Tom going? | school | shop | home | park | 1</code></div>';
+    if (DB.hasDialogScope()) html += isCurrentUserAdmin()
+      ? '<label style="display:flex;gap:8px;align-items:center;font-size:.8rem;font-weight:700;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="deAll"' + (dialog.for_all === false ? '' : ' checked') + '> 🌍 Widoczny dla wszystkich' + (dialog.author ? ' (autor: ' + escHtml(dialog.author) + ')' : '') + '</label>'
+      : '<div style="font-size:.8rem;color:var(--muted);font-weight:600;margin-bottom:10px">👥 Ten dialog widzisz Ty i Twoi uczniowie.</div>';
     html += '<div id="deMsg" style="font-size:.75rem;min-height:14px;font-weight:600;margin-bottom:6px"></div>';
     html += '<div style="display:flex;gap:8px;justify-content:flex-end">';
     html += '<button class="btn-modal-cancel" onclick="closeGenericModal()">Anuluj</button>';
@@ -13789,7 +13799,8 @@ function collectHardWords(bookId) {
         title,
         speakers: dialog.speakers,
         lines,
-        questions
+        questions,
+        for_all: document.getElementById('deAll') ? document.getElementById('deAll').checked : undefined
       });
       delete state.cache[currentBookId];
       msg.style.color = 'var(--success)'; msg.textContent = '✓ Zapisano.';
@@ -21597,6 +21608,7 @@ const PREMIUM_MODES = ['gap','scramble','sentscr','match','speed','butterfly','j
 
 function isPremiumMode(m) {
   if (isGuest) return false; // gość ma dostęp do wszystkiego (demo)
+  if (isCurrentUserPremium()) return false;   // także promocja — zapisany plan po 30 dniach próby wraca na „free”
   const plan = DB.getUserPlan();
   if (plan === 'premium' || plan === 'teacher') return false;
   return PREMIUM_MODES.includes(m);
@@ -21744,13 +21756,12 @@ document.addEventListener('click', e => {
 
 function updateModeLocks() {
   updateGamesGate();
-  const plan = isGuest ? 'premium' : DB.getUserPlan();
   document.querySelectorAll('.mode-btn').forEach(btn => {
     const onclick = btn.getAttribute('onclick') || '';
     const match = onclick.match(/setMode\('([^']+)'\)/);
     if (!match) return;
     const m = match[1];
-    if (PREMIUM_MODES.includes(m) && plan === 'free') {
+    if (isPremiumMode(m)) {
       btn.classList.add('locked');
     } else {
       btn.classList.remove('locked');
@@ -37985,7 +37996,7 @@ function sfOfflineGate() {
       </div>
     </div>
 
-    <!-- 🔐 Zmiana własnego hasła (#125): nauczyciel, opiekun, admin; uczeń za zgodą nauczyciela -->
+    <!-- 🔐 Zmiana własnego hasła (#125): nauczyciel, opiekun, admin; uczeń z własnym kontem albo za zgodą nauczyciela -->
     <div id="changePassSection" class="acc-sec" data-at="k" style="display:none">
       <h3>🔐 Zmień hasło</h3>
       <form class="cp-f" onsubmit="event.preventDefault();sfClass.passSave()">
@@ -40359,10 +40370,9 @@ function sfOfflineGate() {
   });
 
   // Premium check helper
+  // (to samo sprawdza baza: _has_premium() z #126 — plan, administrator albo promocja)
   function _canHostLiveGame() {
-    if (typeof isCurrentUserAdmin === 'function' && isCurrentUserAdmin()) return true;
-    const plan = (DB && DB.getUserPlan) ? DB.getUserPlan() : 'free';
-    return plan === 'premium' || plan === 'teacher';
+    return isCurrentUserAdmin() || isCurrentUserPremium();
   }
 
   // Host: kliknięcie kafelka unitu w live row — otwiera MODAL wyboru gry,
@@ -52726,8 +52736,8 @@ window.sfClass = (() => {
   }
   function passSelf() {
     if (!ready()) { toast(noMig(), 3800); return; }
-    const l = (_allProfiles || []).filter(p => _curClassMembers.includes(p.id)), on = l.filter(p => p.pass_self).length;
-    openGenericModal('🔐 Hasła uczniów', '<p class="ct-note">Czy uczniowie tej klasy mogą sami zmieniać swoje hasło w „Moje konto”? Domyślnie nie mogą. Gdy uczeń zmieni hasło, nie zobaczysz go na liście, ale zawsze możesz ustawić nowe.</p><p><b>Teraz mogą: ' + on + ' z ' + l.length + '</b></p>'
+    const l = (_allProfiles || []).filter(p => _curClassMembers.includes(p.id)), on = l.filter(p => p.pass_self || !p.created_by).length;
+    openGenericModal('🔐 Hasła uczniów', '<p class="ct-note">Czy uczniowie tej klasy mogą sami zmieniać swoje hasło w „Moje konto”? Domyślnie nie mogą. Gdy uczeń zmieni hasło, nie zobaczysz go na liście, ale zawsze możesz ustawić nowe. Uczeń, który sam założył konto, zmienia hasło zawsze.</p><p><b>Teraz mogą: ' + on + ' z ' + l.length + '</b></p>'
       + '<div class="modal-btns"><button class="btn-modal-cancel" onclick="closeGenericModal()">Zamknij</button>' + btn('btn-modal-cancel', 'ps', 'Nikt nie może', ' data-v="0"') + btn('btn-modal-save', 'ps', 'Wszyscy mogą', ' data-v="1"') + '</div>');
   }
   async function passSet(v) {
@@ -52814,7 +52824,7 @@ window.sfClass = (() => {
   const boot = () => { if (booted || isGuest || !currentUser || !DB.getUserId || !DB.getUserId()) return; booted = true; if (student()) mineLoad().catch(() => {}); pending(); };
   [1800, 4000, 9000].forEach(t => setTimeout(boot, t));
 
-  // ═══ 🔑 Zmiana własnego hasła (#125): nauczyciel, opiekun, admin; uczeń — za zgodą nauczyciela; „uczen” nigdy ═══
+  // ═══ 🔑 Zmiana własnego hasła (#125): nauczyciel, opiekun, admin; uczeń — gdy sam założył konto albo za zgodą nauczyciela; „uczen” nigdy ═══
   function passRender() {
     const s = $('changePassSection'); if (!s) return;
     const demo = typeof sfIsDemo === 'function' && sfIsDemo(), adult = !isGuest && (staff() || isCurrentUserParent());

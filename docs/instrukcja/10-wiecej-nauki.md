@@ -24,7 +24,7 @@ Rymowanki mają cztery kroki: cała naraz, wolniej, **Powtarzaj** (linijka po li
 ### 🎧 Mini-dialogi audio {mini-dialogi}
 = Krótka rozmowa i pytania do niej.
 ? dialogi rozmowa słuchanie
-Słuchasz rozmowy dwóch osób i odpowiadasz na pytania. Mini-dialogi pojawiają się na ekranie podręcznika, gdy ktoś je przygotował. Nauczyciel może dodawać własne.
+Słuchasz rozmowy dwóch osób i odpowiadasz na pytania. Mini-dialogi pojawiają się na ekranie podręcznika, gdy ktoś je przygotował. Nauczyciel może dodawać własne dla swoich uczniów.
 
 ### ✅ Potrafię… {potrafie}
 = Co już umiem po tym rozdziale?

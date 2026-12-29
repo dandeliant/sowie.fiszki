@@ -730,3 +730,9 @@ Duży kurs każdego języka dla osób zaczynających od zera, złożony ze słó
 - **Długie listy słówek** (np. „Wszystkie” w kursie C1 — 3 613) rysują się partiami po 300 (`WL_FIRST`, `_wlAdd`). Przy okazji naprawione: „Ukryj zdania” na liście słówek naprawdę je ukrywa.
 - **Test na start** proponuje dorosłym także poziom kursu. Słownik pomija kursy (te same słówka ma z podręczników).
 - Testy: `kurs-t.js` (`part=1…4`), `kursg-t.js` (gry na osobnych stronach).
+
+## 🎁 Promocja a plan w profilu, hasło ucznia, mini-dialogi (SW v1.350, #126)
+- **Plan w profilu to nie to samo co Premium.** Po 30 dniach próby `downgradePlanIfExpired` ustawia `free` także w czasie promocji. O dostęp pytaj zawsze `isCurrentUserPremium()` / `DB.isPremium()` (zna promocję), w bazie `_has_premium()`; `DB.getUserPlan()` służy tylko do pokazania nazwy planu i rozpoznania nauczyciela. Do v1.349 `isPremiumMode` pytało o plan i zamykało uczniom Free 18 trybów w czasie promocji, a `_canHostLiveGame` pokazywało przycisk, którego baza nie przepuszczała.
+- **🔐 Zmiana hasła przez ucznia:** `DB.getMyPassSelf()` = zgoda nauczyciela (`pass_self`, #125) albo konto założone samodzielnie (`profiles.created_by` puste → `_profile.ownAccount`). Konto demonstracyjne `uczen` nigdy (`sfIsDemo` w `sfClass.passRender`, `_demoGuard` w `changeMyPassword`).
+- **🎧 Mini-dialogi:** `dialogs.for_all` (#126); bez migracji `DB.hasDialogScope()` = false i opisy „kto widzi” znikają. Ołówek i kosz tylko przy dialogach, które można zmienić (`dlgMine`), administrator ma w edytorze „🌍 Widoczny dla wszystkich”, zapis nie zmienia autora. Wynik pytań zeruje się przy każdym otwarciu dialogu.
+- Test: `m126-t.js` (`pre=m126-pre.js`, me=T/A/S1/S2/S3/P, `mig=0`).
