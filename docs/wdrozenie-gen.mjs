@@ -27,7 +27,7 @@ ${idx2.trimStart()}`;
 // ── zegar: szablon + jedno uruchomienie od razu, żeby „Zegar działa” było widać po minucie ──
 const cronSrc = rd('push-cron-setup.sql'), from = cronSrc.indexOf('create extension'), to = cronSrc.indexOf('-- ── Sprawdzanie');
 const cronBody = cronSrc.slice(from, to).trimEnd(), once = cronBody.match(/\$job\$\n([\s\S]*?)\$job\$/)[1].trim();
-const cron = '-- Sowie Fiszki: zegar przypomnień (co godzinę)\n' + cronBody + '\n\n-- 3) Pierwsze uruchomienie od razu\n' + once + '\n';
+const cron = '-- Sowie Fiszki: zegar przypomnień (co godzinę)\n' + cronBody + '\n\n-- 3) Pierwsze uruchomienie od razu\n' + once + "\n\n-- 4) Napis na koniec\nselect 'Zegar włączony' as wynik;\n";
 
 const vapidPub = rd('app.html').match(/PUSH_VAPID_PUBLIC = '([^']+)'/)[1];
 const data = { code: { push, account: rd('supabase/functions/account/index.ts'), payments: rd('supabase/functions/payments/index.ts') }, cron, vapidPub };

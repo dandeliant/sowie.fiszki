@@ -9,7 +9,7 @@ Jak działają: docs/FUNKCJE.md „🔔 Powiadomienia push”. Baza: migracja **
 1. **Kod:** Supabase → Edge Functions → **Deploy a new function → Via Editor** → usuń przykładowy kod, wklej całą zawartość `push-reminders-JEDEN-PLIK.ts`, nazwa dokładnie `push-reminders` → **Deploy function**.
 2. **Verify JWT:** funkcja `push-reminders` → **Details** → wyłącz → **Save changes**. Po każdej podmianie kodu sprawdź, czy nadal jest wyłączone.
 3. **Klucze:** Edge Functions → **Secrets** → cztery pary z pliku `push-keys.local.txt` (jest tylko na dysku właściciela, nie w repozytorium): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET` → **Save**. Nie generuj nowych kluczy VAPID — publiczny jest wpisany w `app.html` (`PUSH_VAPID_PUBLIC`).
-4. **Zegar:** SQL Editor → `push-cron-setup.sql` z `<CRON_SECRET>` zamienionym na wartość z pliku (strona wdrożenia robi to sama) → **Run**. Nie zapisuj tego zapytania w Supabase, bo zawiera sekret.
+4. **Zegar:** `node docs/zegar.mjs` — kopiuje gotowy SQL (z sekretem z `push-keys.local.txt`) do schowka i otwiera SQL Editor → **Ctrl+V** → **Run**; na dole ma się pokazać „Zegar włączony”. Ręcznie: `push-cron-setup.sql` z `<CRON_SECRET>` zamienionym na wartość z pliku. Nie zapisuj tego zapytania w Supabase, bo zawiera sekret.
 5. **Próba:** aplikacja → 👤 Moje konto → Nauka → 🔔 Codzienne przypomnienia → włącz → **📨 Wyślij próbne powiadomienie**.
 
 Do czasu wdrożenia przypomnienie pojawia się tylko, gdy aplikacja jest otwarta.
