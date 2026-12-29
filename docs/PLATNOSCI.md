@@ -6,6 +6,10 @@ Kod: `supabase/functions/payments/index.ts` (Edge Function), `db.js` (`payConfig
 > Klucze Stripe (testowe i produkcyjne) oraz sekret webhooka wpisujesz **tylko w Supabase → Edge Functions → Secrets**.
 > Nigdy w repozytorium, w plikach strony ani w czacie.
 
+> **Najłatwiej:** otwórz stronę `docs/wdrozenie.html` (dwuklik w folderze projektu) → „💳 Płatności za Premium”. Prowadzi przez tryb testowy po jednym kroku i sama sprawdza klucz, webhook i próbny zakup (akcja `check` funkcji `payments` — same stany, bez wartości).
+
+Operator płatności: **tylko Stripe — BLIK i karta** (decyzja właściciela z 29.12.2026; tak samo w Regulaminie §10 i Polityce pkt 4).
+
 ## Plan na start sprzedaży (1.02.2027)
 
 | Kiedy | Co |
@@ -23,10 +27,10 @@ Kod: `supabase/functions/payments/index.ts` (Edge Function), `db.js` (`payConfig
 
 ## 2. Konto Stripe (tryb testowy)
 
-1. Załóż konto na stripe.com (kraj: Polska, waluta: PLN). Na razie wystarczy tryb testowy — bez danych firmy.
+1. Załóż konto na stripe.com (kraj: Polska, waluta: PLN). Na razie wystarczy tryb testowy (nazwa konta w rogu → **Switch to sandbox**) — bez danych firmy. Klucz, metody płatności i webhook muszą być z tego samego trybu.
 2. **Settings → Payment methods:** włącz **BLIK** i **Cards**. Bez BLIK-a płatność też zadziała, ale tylko z metodami włączonymi w Stripe.
-3. **Settings → Business → Customer emails:** włącz „Successful payments” (potwierdzenie płatności na e-mail kupującego).
-4. **Developers → API keys:** skopiuj klucz **Secret key** (`sk_test_…`). Bezpieczniej: utwórz **Restricted key** (`rk_test_…`) z uprawnieniem *Write* tylko do **Checkout Sessions**.
+3. **Settings → Business → Customer emails:** włącz „Successful payments” (potwierdzenie płatności na e-mail kupującego). W trybie testowym Stripe takich e-maili nie wysyła.
+4. **Developers → API keys:** skopiuj klucz **Secret key** (`sk_test_…`). Bezpieczniej: utwórz **Restricted key** (`rk_test_…`) z uprawnieniem *Write* tylko do **Checkout Sessions** (bez praw do odczytu płatności i webhooków zakup działa, ale Studio nie pokaże metody i prowizji, a strona wdrożenia nie sprawdzi webhooka).
 
 ## 3. Sekrety w Supabase
 
@@ -51,16 +55,17 @@ albo w panelu: Edge Functions → Deploy new function → nazwa `payments` → w
 
 ## 5. Webhook w Stripe
 
-Stripe → **Developers → Webhooks → Add endpoint**:
-- URL: `https://kofenaaeleyhwhbkytcz.supabase.co/functions/v1/payments`
+Stripe → **Webhooks → Create an event destination** (albo Add destination) → **Your account**:
+- **Format: „Snapshot”, nie „Thin (recommended)”** — funkcja czyta tylko klasyczne zdarzenia Snapshot.
+- Typ: **Webhook endpoint**, Endpoint URL: `https://kofenaaeleyhwhbkytcz.supabase.co/functions/v1/payments`
 - Zdarzenia (5): `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`.
-- Skopiuj **Signing secret** (`whsec_…`) → sekret `STRIPE_WEBHOOK_SECRET` (krok 3).
+- **Reveal secret** → skopiuj (`whsec_…`) → sekret `STRIPE_WEBHOOK_SECRET` (krok 3).
 
 ## 6. Test (tryb testowy — kupuje tylko admin)
 
 1. Zaloguj się jako admin → 👤 Moje konto → ⭐ Premium i płatności. Na górze powinna być żółta ramka „🧪 Tryb testowy Stripe”.
 2. „⭐ Za siebie” albo „👩‍🏫 Za uczniów” → okres → zgoda → **Zapłać**.
-3. Karta testowa: `4242 4242 4242 4242`, dowolna przyszła data, dowolny CVC. BLIK testowy: kod podany na stronie płatności Stripe (tryb testowy).
+3. Karta testowa: `4242 4242 4242 4242`, dowolna przyszła data, dowolny CVC. BLIK testowy: dowolne 6 cyfr, np. `123456`.
 4. Po płatności `platnosc.html` → „✅ Dziękujemy! Płatność przyjęta” z datą końca Premium.
 5. Sprawdź: 📜 Wpłaty i kody, 🛠️ Ustawienia (zamówienie z metodą i prowizją), 💼 Studio → Przychody (zamówienia testowe **nie** są liczone — to celowe).
 6. Link rodzica: zaloguj się na konto ucznia → 🔗 Rodzic płaci → otwórz link w oknie incognito → w trybie testowym strona odmówi zapłaty (płaci tylko admin). To też jest poprawne zachowanie.

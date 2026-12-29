@@ -12,7 +12,7 @@
 - **Hosting:** Vercel → **https://sowiefiszki.com** (custom domain, od 29.04.2026; wcześniej GitHub Pages)
 - **Backend:** Supabase (auth + Postgres + RLS), projekt `kofenaaeleyhwhbkytcz`
 - **Charakter:** osoba fizyczna prowadząca Platformę; **model freemium** (30-dniowy trial Premium → Free / Premium po opłacie). Wcześniej projekt był non-commercial — od ~2026-04-29 przygotowywany do monetyzacji.
-- **Service Worker:** aktualnie `v1.347` (`CACHE_NAME` w `sw.js`). Format `vMAJOR.NNN` (3-cyfrowy minor z zerami wiodącymi): `v1.263` → `v1.264` … `v1.999` → `v2.000`.
+- **Service Worker:** aktualnie `v1.348` (`CACHE_NAME` w `sw.js`). Format `vMAJOR.NNN` (3-cyfrowy minor z zerami wiodącymi): `v1.263` → `v1.264` … `v1.999` → `v2.000`.
 - **Promocja Premium:** **wszyscy zalogowani użytkownicy mają Premium za darmo do 31.01.2027** (override po stronie kodu w `db.js isPremium()` — `isPromoActive()` zwraca `true` gdy `Date.now() < 2027-02-01 00:00`; ta sama data w `notesownik/notesownik-cloud.js`, `sowiemysli/sowiemysli-cloud.js`, `korepetycje/korepetycje-cloud.js`, `actomind/actomind-cloud.js`, `test-skaner-gate.js`, Edge Function `supabase/functions/ai/index.ts` (AI w Kreatorze testów) `teacher.html` (kafelki Premium) i `site.js` (strony publiczne) — `PROMO_END`, a dla ActoMind także w bazie: `_actomind_premium` w `actomind-data.sql`, #105; 💳 płatności: `platnosc.html` `PROMO_END` i w bazie `pay_settings.promo_end` / `open_from`, #116). Po 31.01.2027 promocja (przedłużona 25.10.2026 z 31.10, potem 17.11.2026 z 30.11.2026) samoczynnie wygasa — wraca normalna logika: nowi użytkownicy mają 30-dniowy trial gratis, reszta przechodzi na Free.
 
 ## 📚 Dokumentacja szczegółowa (`docs/`)
@@ -23,6 +23,8 @@ Ten plik to skrót. Szczegóły funkcji są w `docs/` — **przed zmianą danej 
 - `docs/GRAMMAR-CITY.md` — Grammar City 3D (silnik, auta, mapy, sklep, policja, pory roku…).
 - `docs/GRY-INNE.md` — gry i losowanki z INNE, Wyścig słówek 3D, blokada gier, gry z listy unitów, nazwa „Karty do gry”.
 - `docs/ODZYSKIWANIE-HASLA.md` — 🔑 odzyskiwanie hasła e-mailem (#98): jak działa i wdrożenie krok po kroku (Brevo, Edge Function `account`, sekrety).
+- `docs/PRZYPOMNIENIA.md` — 🔔 wdrożenie powiadomień push (Edge Function `push-reminders`).
+- `docs/wdrozenie.html` — 🧭 strona dla właściciela: wdrożenie trzech funkcji krok po kroku (generowana: po zmianie w `supabase/functions/` uruchom `node docs/wdrozenie-gen.mjs`; nowa konfiguracja → także `selfCheck()` w funkcji).
 - `docs/PLATNOSCI.md` — 💳 płatności za Premium (#116): wdrożenie Stripe (BLIK + karta), Edge Function `payments`, webhook, test i start sprzedaży.
 
 Po dodaniu funkcji dopisz jej opis do właściwego pliku w `docs/` (nie do CLAUDE.md); tutaj tylko zasady i pułapki, które trzeba znać przy każdej zmianie.

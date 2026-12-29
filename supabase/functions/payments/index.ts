@@ -12,6 +12,7 @@
 //              → { url } (strona płatności Stripe)
 //    confirm   { order, sid? }      → stan zamówienia (sprawdza w Stripe, czy opłacone; strona powrotu)
 //    link_info { token }            → { ok, login, nickname, until, permanent, plans, open, test }
+//    check                          → 🩺 stan konfiguracji dla docs/wdrozenie.html (same „ok / brak / zly”, bez wartości)
 //  Webhook Stripe: ten sam adres, nagłówek Stripe-Signature (zdarzenia checkout.session.* i charge.refunded).
 //
 //  Sekrety (Supabase → Edge Functions → Secrets):
@@ -205,6 +206,39 @@ const KIND_DESC: Record<string, (q: number) => string> = {
   link: () => 'Premium dla konta ucznia',
 };
 
+// ── 🩺 samosprawdzenie (strona „Wdrożenie krok po kroku”) — tylko stany, nigdy wartości; do Stripe najwyżej raz na 20 s ──
+const WH_EVENTS = ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed', 'checkout.session.expired', 'charge.refunded'];
+let checkMemo: { at: number; out: Record<string, unknown> } | null = null;
+async function selfCheck(): Promise<Record<string, unknown>> {
+  if (checkMemo && Date.now() - checkMemo.at < 20000) return checkMemo.out;
+  const out: Record<string, unknown> = {
+    key: !STRIPE_KEY ? 'brak' : /^(sk|rk)_(test|live)_/.test(STRIPE_KEY) ? 'ok' : 'zly',
+    secret: !WH_SECRET ? 'brak' : /^whsec_/.test(WH_SECRET) ? 'ok' : 'zly',
+    test: IS_TEST, stripe: null, hook: null, missing: [], db: false, testPaid: false,
+  };
+  try {
+    const { data, error } = await db.from('pay_orders').select('id').eq('test', true).eq('status', 'paid').limit(1);
+    out.db = !error;
+    out.testPaid = !!data?.length;
+  } catch (_e) { /* brak migracji #116 */ }
+  if (out.key === 'ok') {
+    try {
+      const r = await stripe('GET', 'checkout/sessions', { limit: 1 });
+      out.stripe = r.ok ? 'ok' : r.status === 401 ? 'klucz' : 'blad';
+      const w = await stripe('GET', 'webhook_endpoints', { limit: 100 });
+      if (w.ok) {   // klucz z ograniczeniami może nie mieć prawa do odczytu webhooków → hook zostaje null
+        const host = new URL(SB_URL).host;
+        const mine = (w.data?.data ?? []).filter((x: any) => String(x.url).includes(host + '/functions/v1/payments') && x.status === 'enabled');
+        const ev = new Set(mine.flatMap((x: any) => x.enabled_events ?? []));
+        out.hook = mine.length ? 'ok' : 'brak';
+        out.missing = mine.length && !ev.has('*') ? WH_EVENTS.filter((e) => !ev.has(e)) : [];
+      }
+    } catch (_e) { out.stripe = 'blad'; }
+  }
+  checkMemo = { at: Date.now(), out };
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return fail('method', 'Tylko POST.', 405);
@@ -219,6 +253,8 @@ Deno.serve(async (req) => {
     if (action === 'config') {
       return json({ ready: !!STRIPE_KEY, test: IS_TEST, ...(await plansAndSettings()) });
     }
+
+    if (action === 'check') return json(await selfCheck());
 
     if (action === 'link_info') {
       const token = String(body.token ?? '').trim().toLowerCase();

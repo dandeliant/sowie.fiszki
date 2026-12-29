@@ -14,6 +14,7 @@
 //    forgot  { login } albo { email } → link do zmiany hasła (/index.html#reset=…, 60 min)
 //            — odpowiedź zawsze ta sama (nie zdradza, czy konto / adres istnieje)
 //    reset   { token, password } → nowe hasło (6–72 znaki) → { ok, login }
+//    check   → 🩺 stan konfiguracji dla docs/wdrozenie.html (same „ok / brak / zly”, bez wartości)
 //  Limity: forgot — 10 / h z jednego IP, 3 / h na adres; set / resend — 5 / h na konto.
 //
 //  Sekrety (Supabase → Edge Functions → Secrets):
@@ -152,6 +153,40 @@ async function sendVerify(userId: string, login: string, email: string): Promise
 }
 
 // ── obsługa ──
+// ── 🩺 samosprawdzenie (strona „Wdrożenie krok po kroku”) — tylko stany, nigdy wartości; do Brevo najwyżej raz na 20 s ──
+let checkMemo: { at: number; out: Record<string, unknown> } | null = null;
+async function selfCheck(): Promise<Record<string, unknown>> {
+  if (checkMemo && Date.now() - checkMemo.at < 20000) return checkMemo.out;
+  const from = MAIL_FROM.toLowerCase();
+  const out: Record<string, unknown> = {
+    key: BREVO_KEY ? (/^xkeysib-/.test(BREVO_KEY) ? 'ok' : /^xsmtpsib-/.test(BREVO_KEY) ? 'smtp' : 'zly') : RESEND_KEY ? 'resend' : 'brak',
+    from: !from ? 'brak' : emailOk(from) ? 'ok' : 'zly',
+    brevo: null, sender: null, domain: null, db: false,
+  };
+  try {
+    const { error } = await db.from('account_emails').select('user_id').limit(1);
+    out.db = !error;
+  } catch (_e) { /* brak migracji #98 */ }
+  if (out.key === 'ok') {
+    try {
+      const get = (path: string) => fetch('https://api.brevo.com/v3/' + path, { headers: { 'api-key': BREVO_KEY, Accept: 'application/json' } });
+      const r = await get('senders');
+      if (r.ok) {
+        const list = ((await r.json())?.senders ?? []) as { email?: string; active?: boolean }[];
+        out.brevo = 'ok';
+        out.sender = list.some((x) => String(x.email ?? '').toLowerCase() === from && x.active !== false);
+        if (out.from === 'ok') {
+          const d = await get('senders/domains/' + encodeURIComponent(from.split('@')[1]));
+          if (d.ok) out.domain = (await d.json())?.authenticated === true;
+          else if (d.status === 404) out.domain = false;
+        }
+      } else out.brevo = /ip address/i.test(await r.text()) ? 'ip' : r.status === 401 ? 'klucz' : 'blad';
+    } catch (_e) { out.brevo = 'blad'; }
+  }
+  checkMemo = { at: Date.now(), out };
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return fail('method', 'Tylko POST.', 405);
@@ -161,6 +196,8 @@ Deno.serve(async (req) => {
   const action = String(body.action ?? '');
 
   try {
+    if (action === 'check') return json(await selfCheck());
+
     // ── zalogowany ──
     if (['get', 'set', 'resend', 'remove'].includes(action)) {
       const me = await currentUser(req);
