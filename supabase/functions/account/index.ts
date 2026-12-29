@@ -170,17 +170,24 @@ async function selfCheck(): Promise<Record<string, unknown>> {
   if (out.key === 'ok') {
     try {
       const get = (path: string) => fetch('https://api.brevo.com/v3/' + path, { headers: { 'api-key': BREVO_KEY, Accept: 'application/json' } });
-      const r = await get('senders');
+      // Klucz może mieć w Brevo tylko uprawnienie „Transactional email” — wtedy listy nadawców nie widać (sender / domain = null).
+      const r = await get('smtp/statistics/events?limit=1');
       if (r.ok) {
-        const list = ((await r.json())?.senders ?? []) as { email?: string; active?: boolean }[];
         out.brevo = 'ok';
-        out.sender = list.some((x) => String(x.email ?? '').toLowerCase() === from && x.active !== false);
-        if (out.from === 'ok') {
-          const d = await get('senders/domains/' + encodeURIComponent(from.split('@')[1]));
-          if (d.ok) out.domain = (await d.json())?.authenticated === true;
-          else if (d.status === 404) out.domain = false;
+        const s = await get('senders');
+        if (s.ok) {
+          const list = ((await s.json())?.senders ?? []) as { email?: string; active?: boolean }[];
+          out.sender = list.some((x) => String(x.email ?? '').toLowerCase() === from && x.active !== false);
+          if (out.from === 'ok') {
+            const d = await get('senders/domains/' + encodeURIComponent(from.split('@')[1]));
+            if (d.ok) out.domain = (await d.json())?.authenticated === true;
+            else if (d.status === 404) out.domain = false;
+          }
         }
-      } else out.brevo = /ip address/i.test(await r.text()) ? 'ip' : r.status === 401 ? 'klucz' : 'blad';
+      } else {
+        const t = await r.text();
+        out.brevo = /ip address/i.test(t) ? 'ip' : r.status === 403 || /permission|scope|restricted/i.test(t) ? 'prawa' : r.status === 401 ? 'klucz' : 'blad';
+      }
     } catch (_e) { out.brevo = 'blad'; }
   }
   checkMemo = { at: Date.now(), out };

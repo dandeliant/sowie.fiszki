@@ -34,3 +34,22 @@ jobs:
             200|206|401|403) echo "Projekt aktywny."; exit 0 ;;
             *) echo "Nieoczekiwany status (${code}) - projekt moze byc uspiony lub niedostepny."; exit 1 ;;
           esac
+
+      # Brevo kasuje klucz API po 90 dniach bez uzycia (i po dacie waznosci), a hasla odzyskuje sie rzadko.
+      # Codzienne sprawdzenie liczy sie jako uzycie klucza; gdy klucz przestanie dzialac, ten krok konczy sie
+      # bledem i GitHub wysyla e-mail do wlasciciela. Funkcja nie zwraca zadnych tajnych wartosci.
+      - name: Klucz do e-maili (Brevo)
+        if: always()
+        run: |
+          out=$(curl -sS --max-time 40 -X POST "https://kofenaaeleyhwhbkytcz.supabase.co/functions/v1/account" \
+            -H "Content-Type: application/json" -d '{"action":"check"}' || true)
+          case "${out}" in
+            *'"key":"ok"'*) ;;
+            *) echo "Funkcja account jeszcze bez klucza Brevo - pomijam."; exit 0 ;;
+          esac
+          case "${out}" in
+            *'"brevo":"ok"'*) echo "Klucz Brevo dziala."; exit 0 ;;
+            *'"brevo":"klucz"'*|*'"brevo":"prawa"'*|*'"brevo":"ip"'*)
+              echo "Klucz Brevo NIE dziala (${out}). Utworz nowy: docs/ODZYSKIWANIE-HASLA.md"; exit 1 ;;
+            *) echo "Brevo chwilowo nie odpowiada - sprawdzimy jutro."; exit 0 ;;
+          esac

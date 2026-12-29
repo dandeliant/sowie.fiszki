@@ -25,6 +25,8 @@ Supabase → **SQL Editor** → wklej i uruchom `account-recovery.sql` (#98).
 3. Dodaj te rekordy tam, gdzie zarządzasz DNS domeny `sowiefiszki.com` (Vercel → Domains → sowiefiszki.com → **DNS Records** → **Add record**; w polu Name tylko część przed `.sowiefiszki.com`, dla kodu Brevo puste; DMARC może być tylko jeden). Wróć do Brevo → **Verify / Authenticate** (DNS czasem potrzebuje kilkunastu minut).
 4. **Senders → Add a sender**: nazwa `Sowie Fiszki`, adres `noreply@sowiefiszki.com` (skrzynka nie musi istnieć — domena jest już uwierzytelniona).
 5. **Settings → SMTP & API → API Keys → Generate a new API key** (np. „sowie-fiszki”) → skopiuj klucz (`xkeysib-…`, Brevo pokazuje go tylko raz; klucz `xsmtpsib-…` z karty SMTP nie zadziała). **Nie wklejaj go do czatu ani do repozytorium** — tylko do Supabase (krok 4).
+   - Formularz (ekran Brevo z 12.2026): **Expiry** 1 year, **Access** Restricted, **Permissions** → tylko **Transactional email: All**, reszta None. Funkcja nie potrzebuje innych uprawnień (bez nich `check` zwraca `sender` / `domain` = null). Brevo nie opisuje w dokumentacji, które uprawnienie obejmuje który adres API.
+   - Klucz wygasa po roku i po 90 dniach bez użycia. Workflow `.github/workflows/keepalive.yml` codziennie woła `check` (to liczy się jako użycie), a gdy klucz przestanie działać, kończy się błędem i GitHub wysyła e-mail. Wtedy: nowy klucz tak samo i podmiana `BREVO_API_KEY` w sekretach.
 6. **Twoja nazwa w rogu → Security → Authorized IPs:** wyłącz blokowanie nieznanych adresów dla kluczy API (**Deactivate blocking**). Serwery Supabase zmieniają adresy, więc z blokadą e-maile przestałyby wychodzić („unrecognised IP address”), czasem dopiero po kilku tygodniach.
 
 ### 3. Edge Function „account”

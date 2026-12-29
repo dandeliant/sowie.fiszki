@@ -201,10 +201,13 @@ const PARTS=[
   {t:'Utwórz klucz i wyłącz blokadę adresów',h:`
    <ol><li>${open('https://app.brevo.com/settings/keys/api','Otwórz klucze w Brevo')} <span class="mut">(albo: Settings → SMTP &amp; API → API Keys)</span></li>
    <li>Zostań na karcie <span class="k">API Keys</span> (nie „SMTP”) i kliknij <span class="k">Generate a new API key</span>.</li>
-   <li>Nazwij go <code>sowie-fiszki</code> i skopiuj. Zaczyna się od <code>xkeysib-</code>. <b>Brevo pokazuje go tylko raz</b>, więc nie zamykaj okna, dopóki nie wkleisz go w Supabase (krok „Wklej 3 sekrety”).</li>
+   <li>Wypełnij formularz: w <span class="k">Key name</span> wpisz <code>sowie-fiszki</code>, a w <span class="k">Expiry</span> i <span class="k">Access</span> nic nie zmieniaj (1 year i Restricted).</li>
+   <li>Na liście <span class="k">Permissions</span> zmień tylko pierwszą pozycję: przy <b>Transactional email</b> kliknij <span class="k">All</span>. Przy pozostałych zostaje None.</li>
+   <li>Kliknij na samym dole <span class="k">Generate</span> i skopiuj klucz. Zaczyna się od <code>xkeysib-</code>. <b>Brevo pokazuje go tylko raz</b>, więc nie zamykaj okna, dopóki nie wkleisz go w Supabase (krok „Wklej 3 sekrety”).</li>
    <li>W nowej karcie: ${open('https://app.brevo.com/security/authorised_ips','Otwórz zabezpieczenia Brevo')} <span class="mut">(albo: Twoja nazwa w rogu → Security → Authorized IPs)</span></li>
    <li>Jeśli blokowanie nieznanych adresów dla kluczy API jest włączone, wyłącz je (<span class="k">Deactivate blocking</span>).</li></ol>
-   <div class="box inf"><b>Dlaczego wyłączyć blokadę?</b> Serwery Supabase często zmieniają adres i Brevo odrzucałoby e-maile. W zamian klucz działa z każdego miejsca, więc ma być tylko w Supabase. Gdyby kiedyś wyciekł, usuń go w Brevo i utwórz nowy.</div>`},
+   <div class="box inf"><b>Dlaczego wyłączyć blokadę?</b> Serwery Supabase często zmieniają adres i Brevo odrzucałoby e-maile. W zamian klucz działa z każdego miejsca, więc ma być tylko w Supabase. Gdyby kiedyś wyciekł, usuń go w Brevo i utwórz nowy.</div>
+   <div class="box inf"><b>Co po roku?</b> Klucz przestanie działać. GitHub sprawdza go codziennie i wtedy wyśle Ci e-mail „Supabase keep-alive: failed”. Utwórz nowy klucz tak samo i podmień <code>BREVO_API_KEY</code> w sekretach.</div>`},
   deploy('account','account'),
   jwt('account'),
   {t:'Wklej 3 sekrety',h:`${secretsForm(1)}
@@ -322,7 +325,7 @@ const CH={
   async account(w){const r=await ask('account');if(w==='deploy'&&r.s==='jwt')return L('ok','✅ Kod jest wdrożony. Następny krok: wyłączenie Verify JWT.');const b=base(r,'account');if(b)return b;const j=r.j;
     if(w==='deploy')return L('ok','✅ Kod jest wdrożony.');if(w==='jwt')return L('ok','✅ Verify JWT jest wyłączone.');
     let h=j.key==='ok'?'':j.key==='smtp'?L('bad','W BREVO_API_KEY jest klucz SMTP (xsmtpsib-…). Potrzebny jest klucz z karty API Keys (xkeysib-…).'):L('bad','BREVO_API_KEY: '+(KEYTXT[j.key]||j.key)+'.');
-    if(j.key==='ok')h+=j.brevo==='ok'?L('ok','✅ Brevo przyjmuje klucz.'):j.brevo==='ip'?L('bad','Brevo blokuje serwer Supabase. Wyłącz blokowanie nieznanych adresów w Brevo (Security → Authorized IPs).'):j.brevo==='klucz'?L('bad','Brevo odrzuca ten klucz. Utwórz nowy w Brevo i wklej go jeszcze raz.'):L('warn','Brevo chwilowo nie odpowiada. Spróbuj za minutę.');
+    if(j.key==='ok')h+=j.brevo==='ok'?L('ok','✅ Brevo przyjmuje klucz.'):j.brevo==='ip'?L('bad','Brevo blokuje serwer Supabase. Wyłącz blokowanie nieznanych adresów w Brevo (Security → Authorized IPs).'):j.brevo==='klucz'?L('bad','Brevo odrzuca ten klucz. Utwórz nowy w Brevo i wklej go jeszcze raz.'):j.brevo==='prawa'?L('bad','Klucz nie może wysyłać e-maili. Utwórz w Brevo nowy i przy „Transactional email” zaznacz All.'):L('warn','Brevo chwilowo nie odpowiada. Spróbuj za minutę.');
     h+=j.from==='ok'?L('ok','✅ Adres nadawcy (MAIL_FROM) jest.'):L('bad','MAIL_FROM: '+(KEYTXT[j.from]||j.from)+'.');
     if(j.brevo==='ok'){if(j.sender===false)h+=L('bad','W Brevo nie ma nadawcy z tym adresem (krok „Dodaj nadawcę”).');if(j.domain===true)h+=L('ok','✅ Domena jest potwierdzona w Brevo.');if(j.domain===false)h+=L('bad','Domena nie jest jeszcze potwierdzona w Brevo (kroki „Domena”).')}
     if(!j.db)h+=L('bad','W bazie nie ma tabel odzyskiwania hasła (migracja #98). Napisz mi o tym w czacie.');return h},
