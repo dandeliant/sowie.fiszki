@@ -211,6 +211,13 @@ window.AMCloud = (function () {
     DEVICE_SETTINGS.forEach((k) => { delete o[k]; });
     return o;
   }
+  // Kursor mówi „pobrano już do rev N”, ale przeglądarka mogła w międzyczasie usunąć IndexedDB (czyszczenie danych
+  // witryny, brak miejsca, Safari po tygodniu bez wizyty), zostawiając localStorage. Pusta baza tutaj + kursor > 0 →
+  // pobieramy wszystko z konta od początku (inaczej ActoMind pokazywał pusto, choć scenariusze były na koncie).
+  async function localEmpty() {
+    try { const d = (await idb()).dbRaw; for (const s of Object.keys(KEYPATH)) if (await d.count(s)) return false; return true; }
+    catch (e) { return false; }
+  }
   async function readLocal(store, id) {
     if (store === SETTINGS) return settingsPayload();
     return (await (await idb()).dbRaw.get(store, id)) || null;
@@ -593,6 +600,7 @@ window.AMCloud = (function () {
     if (ADMIN_ONLY && s.reason !== 'admin') return gateAdminOnly();
     if (!s.allowed) return gateTrialOver();
 
+    if ((meta.cursor || 0) > 0 && await localEmpty()) { meta.cursor = 0; saveMeta(); }
     try {
       const res = await pullAll(s.maxRev);
       if (res.settings) writeRemoteSettings(res.settings);

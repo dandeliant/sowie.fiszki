@@ -4,10 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🚦 Przejście — Sowie Fiszki</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="/fonts/exo-2_nunito.css" rel="stylesheet">
 <script src="data.js"></script>
+<script src="book-access.js"></script>
 <script src="game-stats.js"></script>
 <script src="distractors.js"></script>
 <style>
@@ -880,7 +879,7 @@ function collectPool(bId, uKey){
     const pl = String(w[0] || '').trim(), fo = String(w[1] || '').trim();
     if (!pl || !fo) return;
     const k = pl + '\u0001' + fo; if (seen.has(k)) return;
-    seen.add(k); out.push([pl, fo]);
+    seen.add(k); out.push(Object.assign([pl, fo], { o: w }));   // o = słówko z podręcznika
   }));
   return out;
 }
@@ -994,7 +993,7 @@ function nextRound(){
   if (!running) return;
   busy = false;
   const w = drawWord();
-  target = { pl: w[0], fo: w[1] };
+  target = { pl: w[0], fo: w[1], w: w.o || w };
   const q = direction === 'pl_en' ? target.pl : target.fo;
   const qLang = direction === 'pl_en' ? 'pl-PL' : langToBcp(bookLang);
   round = { opts: buildOptions(w), wrong: new Set(), q, qLang };
@@ -1059,6 +1058,8 @@ function fitPrompt(){ fitText($('pWord'), 15, 2, 0); }
 try { document.fonts && document.fonts.ready.then(() => { if (gameOn) { fitCards(); fitPrompt(); } }); } catch(e) {}
 
 /* === WYBÓR ZWIERZAKA === */
+// 💪 Zła odpowiedź → „Powtórka błędów” w aplikacji (game-stats.js)
+function sfMiss(w){ try { const u = $('unitSel').value; if (w && window.SF_STATS && SF_STATS.miss) SF_STATS.miss($('bookSel').value, u === '__all__' ? 'all' : u, w); } catch(e) {} }
 function pick(i){
   if (!running || busy || paused || !round) return;
   const o = round.opts[i];
@@ -1084,7 +1085,7 @@ function pick(i){
     later(nextRound, Math.max(1.2, 2.15 - helped * 0.045));
   } else {
     round.wrong.add(i);
-    score = Math.max(0, score - 5); mistakes++; streak = 0;
+    score = Math.max(0, score - 5); mistakes++; streak = 0; sfMiss(target.w);
     if (card) { card.classList.add('bad'); card.disabled = true; }
     SFX.bad(); hudFlash('bad', 'hbMiss'); hudFlash('bad', 'hbScore');
     fxAt(i, '−5', 'bad'); reactAt(i, false);

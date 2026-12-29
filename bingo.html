@@ -4,10 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🎱 Bingo — Sowie Fiszki</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="/fonts/exo-2_nunito.css" rel="stylesheet">
 <script src="data.js"></script>
+<script src="book-access.js"></script>
 <script src="game-stats.js"></script>
 <style>
 /* ═══ Bingo — kolorowa karta z pieczątkami, maszyna losująca z kulami, sowa-prowadzący (CSS + canvas), dźwięk WebAudio ═══ */
@@ -818,7 +817,7 @@ function buildEntries() {
     const a = normKey(w[0]), b = normKey(w[1]);
     if (!a || !b || seenPl.has(a) || seenFx.has(b) || seenPl.has(b) || seenFx.has(a)) return;
     seenPl.add(a); seenFx.add(b);
-    const e = { pl: String(w[0]).trim(), fx: String(w[1]).trim(), emoji: wordEmoji(w) };
+    const e = { pl: String(w[0]).trim(), fx: String(w[1]).trim(), emoji: wordEmoji(w), w };
     ((e.pl.length <= 24 && e.fx.length <= 24) ? short : long).push(e);
   });
   return short.concat(long);
@@ -1016,8 +1015,10 @@ function hit(c) {
   if (newly.length && !askedContinue) { askedContinue = true; setTimeout(() => { if (seq === gameSeq) askContinue(); }, 2100); return; }
   setTimeout(() => { if (seq === gameSeq) nextCall(); }, newly.length ? 2100 : 1250);
 }
+// 💪 Zła odpowiedź → „Powtórka błędów” w aplikacji (game-stats.js)
+function sfMiss(w) { try { if (w && window.SF_STATS && SF_STATS.miss) SF_STATS.miss(bookId, unitKey, w); } catch (e) {} }
 function wrongCell(c) {
-  errors++; streak = 0;
+  errors++; streak = 0; sfMiss(entries[cur.ei].w);
   c.el.classList.remove('bad'); void c.el.offsetWidth; c.el.classList.add('bad');
   clearTimeout(c.el._bt); c.el._bt = setTimeout(() => c.el.classList.remove('bad'), 600);
   SFX.wrong(); hudFlash('hErr', 'bad'); updHud();
@@ -1045,7 +1046,7 @@ function onNone() {
     const seq = gameSeq;
     setTimeout(() => { if (seq === gameSeq) nextCall(); }, 1350);
   } else {
-    errors++; streak = 0;
+    errors++; streak = 0; sfMiss(e.w);
     const b = $('bgNone'); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad');
     SFX.wrong(); hudFlash('hErr', 'bad'); updHud();
     msg('🙈 To słówko jest na Twojej karcie!');
@@ -1061,7 +1062,7 @@ function onTimeout() {
     c.el.classList.remove('open'); c.el.classList.add('reveal');
     c.el.setAttribute('aria-label', c.el.getAttribute('aria-label') + ' — przepadło');
     setTimeout(() => { if (c.el) { c.el.classList.remove('reveal'); c.el.classList.add('missed'); } }, 1400);
-    missedCount++; streak = 0;
+    missedCount++; streak = 0; sfMiss(e.w);
     SFX.miss(); histPush(cur, 'miss');
     setBubble('lost', e);
   } else {

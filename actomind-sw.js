@@ -12,7 +12,7 @@ const ORIGIN = self.location.origin;
 const abs = (p) => new URL(p, ORIGIN).href;
 const PAGE = abs('/actomind.html');
 const PAGES = ['/actomind', '/actomind/', '/actomind.html'];
-const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+const SUPABASE_JS = '/lib/supabase.js';
 const LAZY = ['/actomind/vendor/ort/', '/actomind/vendor/piper/'];
 const DEV = ['localhost', '127.0.0.1', '[::1]'].includes(self.location.hostname);
 const PRECACHE = [...ACTOMIND_FILES.map((f) => abs('/actomind/' + f)), ...ACTOMIND_SITE_FILES.map(abs)];
@@ -28,7 +28,7 @@ self.addEventListener('install', (event) => {
       } catch (e) { /* offline during install – will be cached at runtime */ }
     }));
     try {
-      const res = await fetch(SUPABASE_JS, { mode: 'cors' });
+      const res = await fetch(SUPABASE_JS, { cache: 'no-cache' });
       if (res.ok) await cache.put(SUPABASE_JS, res);
     } catch (e) { /* ignore */ }
     // Piper runtime (~30 MB) downloaded earlier: carry it over from the previous version's cache
@@ -70,12 +70,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (/\.supabase\.(co|in)$/.test(url.hostname)) return;   // baza i logowanie – zawsze sieć
 
-  // supabase-js z CDN – z pamięci (start offline), w tle odświeżany
-  if (url.origin === 'https://cdn.jsdelivr.net' && url.pathname.startsWith('/npm/@supabase/supabase-js@2')) {
+  // supabase-js (plik na naszej stronie) – z pamięci (start offline), w tle odświeżany
+  if (url.origin === ORIGIN && url.pathname === SUPABASE_JS) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const hit = await cache.match(SUPABASE_JS);
-      const net = fetch(SUPABASE_JS, { mode: 'cors' }).then((res) => { if (res.ok) cache.put(SUPABASE_JS, res.clone()); return res; });
+      const net = fetch(SUPABASE_JS, { cache: 'no-cache' }).then((res) => { if (res.ok) cache.put(SUPABASE_JS, res.clone()); return res; });
       if (hit) { event.waitUntil(net.catch(() => {})); return hit; }
       return net.catch(() => fetch(req));
     })());

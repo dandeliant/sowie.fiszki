@@ -21,7 +21,7 @@ globalThis.addEventListener = (t, f) => { (listeners[t] = listeners[t] || []).pu
 globalThis.location = { hash: '', reload() {} };
 globalThis.console.debug = () => { };
 
-['js/data-skills.js', 'js/data-questions.js', 'js/data-questions-lu.js', 'js/data-content.js', 'js/engine.js', 'js/store.js', 'js/e8-cloud.js']
+['js/data-skills.js', 'js/data-questions.js', 'js/data-questions-lu.js', 'js/data-content.js', 'js/data-content-2.js', 'js/data-content-3.js', 'js/data-content-4.js', 'js/engine.js', 'js/store.js', 'js/e8-cloud.js']
   .forEach((f) => (0, eval)(fs.readFileSync(path.join(ROOT, f), 'utf8')));
 const { engine: E, store: ST } = globalThis.E8;
 const CL = globalThis.E8Cloud;

@@ -23,7 +23,7 @@
   if (window.SF_PRESENCE) return;   // app.html tego pliku nie ładuje — ma własny moduł w db.js
 
   const BEAT_MS = 90000, IDLE_MS = 120000, FIRST_MS = 1500;   // sygnał co 90 s (jak db.js)
-  const SB_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  const SB_LIB = '/lib/supabase.js';
   const me = document.currentScript;
   const BASE = (me && me.src) ? me.src.replace(/presence\.js(\?.*)?$/, '') : '';
 
@@ -32,6 +32,7 @@
     'teacher.html':            '👩‍🏫 Panel nauczyciela (kafelki)',
     'words.html':              '🔤 Słówka — podgląd wszystkich podręczników',
     'kreator-kart-pracy.html': '🧩 Kreator kart pracy',
+    'slownik.html':            '🔎 Słownik',
     'slownik-obrazkowy.html':  '📖 Słowniczek obrazkowy',
     'egzaminy.html':           '📘 Egzaminy (E8 / matura)',
     'notesownik':              '📓 NoteSownik',
@@ -54,6 +55,7 @@
   function pageId() {
     const parts = location.pathname.split('/').filter(Boolean);
     let last = parts.length ? parts[parts.length - 1] : '';
+    if (parts[0] === 'slownik') return 'slownik.html';           // /slownik/<hasło>
     if (location.pathname.endsWith('/') || last === 'index.html') {
       last = parts.length ? (last === 'index.html' ? (parts[parts.length - 2] || '') : last) : '';
       return last || 'index';

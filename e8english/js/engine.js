@@ -381,6 +381,71 @@
     }).sort((a, b) => b.priority - a.priority);
   }
 
+  /* ------------------- najpierw to, czego uczeń nie widział ---------------
+     Zadania do tekstów i nagrań pamięta się po jednym rozwiązaniu, więc przy
+     większym banku powtórka ma sens dopiero, gdy skończą się nowe zestawy.
+     Historia pochodzi z prób zapisanych na koncie (questionId + czas). */
+  /** Zestaw zadania: identyfikator tekstu / nagrania albo null. */
+  function setKey(q) { return (q && (q.passageId || q.audioId)) || null; }
+  /** Map: questionId → czas ostatniej odpowiedzi (ms). Czego tu nie ma, uczeń nie widział. */
+  function seenMap(state) {
+    const m = new Map();
+    const s = state || {};
+    (s.recentQuestionIds || []).forEach((id) => { if (id) m.set(id, 1); });
+    (s.attempts || []).forEach((a) => {
+      if (!a || !a.questionId) return;
+      m.set(a.questionId, Math.max(m.get(a.questionId) || 1, toMs(a.at) || 1));
+    });
+    return m;
+  }
+  const shuffle = (list) => list.map((x) => ({ x, k: Math.random() })).sort((a, b) => a.k - b.k).map((o) => o.x);
+  /** n zadań z puli: najpierw niewidziane, potem najdawniej widziane (kolejność puli zachowana). */
+  function freshest(pool, n, seen) {
+    const fresh = pool.filter((q) => !seen.has(q.id));
+    if (fresh.length >= n) return fresh;
+    const old = shuffle(pool.filter((q) => seen.has(q.id))).sort((a, b) => seen.get(a.id) - seen.get(b.id));
+    const keep = new Set(fresh.concat(old.slice(0, n - fresh.length)).map((q) => q.id));
+    return pool.filter((q) => keep.has(q.id));
+  }
+  /**
+   * n zadań całymi zestawami: jeden tekst / jedno nagranie zamiast kilku różnych.
+   * Kolejność zestawów: najwięcej nowych pytań → najdawniej widziane → losowo.
+   * maxPer ogranicza liczbę pytań do jednego zestawu (krótkie testy).
+   */
+  function drawSets(pool, n, seen, maxPer) {
+    const limit = maxPer || n;
+    const groups = new Map();
+    pool.forEach((q) => {
+      const k = setKey(q) || q.id;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(q);
+    });
+    let left = shuffle(Array.from(groups.values()));
+    const out = [];
+    while (out.length < n && left.length) {
+      const need = Math.min(limit, n - out.length);
+      const rank = left.map((qs) => ({
+        qs,
+        fresh: Math.min(need, qs.filter((q) => !seen.has(q.id)).length),
+        last: Math.max.apply(null, qs.map((q) => seen.get(q.id) || 0)),
+        size: Math.min(need, qs.length)
+      })).sort((a, b) => b.fresh - a.fresh || a.last - b.last || b.size - a.size);
+      const best = rank[0].qs;
+      freshest(best, need, seen).slice(0, need).forEach((q) => out.push(q));
+      left = left.filter((g) => g !== best);
+    }
+    return out;
+  }
+  /** Zadanie pisemne do symulacji: jeszcze nierozwiązane, a gdy takich brak — najdawniejsze. */
+  function pickWritingTask(state) {
+    const tasks = CONTENT.WRITING_TASKS || [];
+    const last = Object.create(null);
+    ((state && state.writingAttempts) || []).forEach((w) => {
+      if (w && w.taskId) last[w.taskId] = Math.max(last[w.taskId] || 1, toMs(w.at) || 1);
+    });
+    return shuffle(tasks).sort((a, b) => (last[a.id] || 0) - (last[b.id] || 0))[0] || null;
+  }
+
   /** Docelowa trudność zadania dla danego poziomu opanowania (adaptacja). */
   function targetDifficulty(mastery) {
     if (mastery == null) return 2;
@@ -391,12 +456,19 @@
     const o = opts || {};
     const used = o.used || new Set();
     const recent = o.recent || new Set();
+    const seen = o.seen || null;                                     // E.seenMap(state)
+    const usedSets = new Set();
+    used.forEach((id) => { const k = setKey(poolById[id]); if (k) usedSets.add(k); });
     const target = o.difficulty || 2;
     const pool = questionsForSkill(skillId, o).filter((x) => !used.has(x.id) && (!o.types || o.types.indexOf(x.type) >= 0));
     if (!pool.length) return null;
     const scored = pool.map((x) => {
       let s = -Math.abs((x.difficulty || 2) - target) * 2;
       if (recent.has(x.id)) s -= 5;                                  // nie powtarzaj tego samego pytania
+      if (seen && seen.has(x.id) && setKey(x)) {                     // tekst / nagranie: najpierw nowe
+        s -= 10 + 2 * clamp(1 - (nowMs() - seen.get(x.id)) / (30 * DAY), 0, 1);
+      }
+      if (usedSets.has(setKey(x))) s += 2.5;                         // dokończ rozpoczęty tekst, zanim otworzysz nowy
       if (x.primarySkillId === skillId) s += 1.5;                    // celuj dokładnie
       if (o.preferExam && x.section === o.preferExam) s += 1;
       s += Math.random() * 1.2;                                      // odrobina wariancji
@@ -417,6 +489,7 @@
     const total = clamp(o.count || Math.round(o.minutes * 1.25), 4, 30);
     const used = new Set();
     const recent = new Set((state.recentQuestionIds || []).slice(0, 40));
+    const seen = seenMap(state);
     const items = [];
     const perTopicCount = Object.create(null);
 
@@ -430,7 +503,7 @@
       if ((perTopicCount[topic] || 0) >= Math.max(2, Math.ceil(total * 0.4))) return false; // różnorodność
       const m = roll[skillId] ? roll[skillId].value : null;
       const diff = clamp(targetDifficulty(m) + (difficultyBias || 0), 1, 5);
-      const qq = pickQuestion(skillId, { used, recent, difficulty: diff });
+      const qq = pickQuestion(skillId, { used, recent, seen, difficulty: diff });
       if (!qq) return false;
       used.add(qq.id);
       perTopicCount[topic] = (perTopicCount[topic] || 0) + 1;
@@ -455,7 +528,13 @@
     let k = 0;
     while (items.length < nWeak + nReview + nCons && k < strong.length) { push(strong[k].skillId, 'consolidate'); k++; }
     // 4. zadania w formacie egzaminacyjnym (reading/listening/functions mix)
-    const examSkills = ['reading.detail', 'listening.detail', 'functions.reactions', 'language-use.transformations', 'reading.main-idea'];
+    // Czytanie i słuchanie: najpierw umiejętność, którą uczeń ćwiczył najrzadziej — inaczej
+    // codziennie wracałyby tylko „szczegóły”, a dobierania, luk i P/F nie byłoby nigdy.
+    const rarest = (root) => shuffle(S.descendants(root).filter((n) => !n.childIds.length && questionsForSkill(n.id).length))
+      .map((n) => ({ id: n.id, n: state.records[n.id] ? state.records[n.id].attempts : 0, m: roll[n.id] && roll[n.id].value != null ? roll[n.id].value : 50 }))
+      .sort((a, b) => a.n - b.n || a.m - b.m).map((x) => x.id);
+    const rd = rarest('reading'), ls = rarest('listening');
+    const examSkills = [rd[0], ls[0], 'functions.reactions', 'language-use.transformations', rd[1], ls[1]].filter(Boolean);
     let e = 0;
     while (items.length < nWeak + nReview + nCons + nExam && e < examSkills.length * 2) {
       push(examSkills[e % examSkills.length], 'exam'); e++;
@@ -493,19 +572,22 @@
     const bp = CFG.EXAM_CONFIG.blueprint || [];
     const o = opts || {};
     const used = new Set();
+    const seen = seenMap(state);
     const items = [];
     const gaps = [];
     bp.forEach((task) => {
       if (task.section === 'writing') return;                 // wypowiedź pisemna osobno
       const pool = questionsForSkill(task.section).filter((x) => !used.has(x.id));
-      const exact = pool.filter((x) => x.type === task.type);
+      // task.gaps = 'options': tylko luki z podanymi zdaniami (notatki z wpisywaniem mają inne polecenie)
+      const exact = pool.filter((x) => x.type === task.type
+        && (task.gaps !== 'options' || (x.gaps || []).every((g) => Array.isArray(g.options))));
       const source = exact.length ? exact : pool;
       if (!exact.length && pool.length) gaps.push({ no: task.no, wanted: task.type });
       if (!source.length) { gaps.push({ no: task.no, wanted: task.type, missing: true }); return; }
-      const shuffled = source.slice().sort(() => Math.random() - 0.5);
-      const n = Math.min(task.draw, shuffled.length);
+      const drawn = drawSets(source, task.draw, seen);         // jeden tekst = jedno zadanie arkusza
+      const n = drawn.length;
       for (let i = 0; i < n; i++) {
-        const qq = shuffled[i];
+        const qq = drawn[i];
         used.add(qq.id);
         items.push({
           questionId: qq.id, question: rotateOptions(qq), section: task.section,
@@ -528,14 +610,22 @@
     if (formatId === 'full' && CFG.EXAM_CONFIG.blueprint) return buildExamFromBlueprint(state, {});
     const fmt = CFG.EXAM_CONFIG.quickFormats.find((f) => f.id === formatId) || CFG.EXAM_CONFIG.quickFormats[0];
     const used = new Set();
+    const seen = seenMap(state);
     const items = [];
     const sections = CFG.EXAM_CONFIG.sections.filter((s) => s.id !== 'writing');
     const totalWeight = sections.reduce((a, s) => a + s.weight, 0);
     sections.forEach((sec) => {
       const n = Math.max(1, Math.round(fmt.count * (sec.weight / totalWeight)));
       const pool = questionsForSkill(sec.skillRoot).filter((x) => !used.has(x.id));   // tylko zakres egzaminu
+      if (sec.id === 'reading' || sec.id === 'listening') {     // całe zestawy, najpierw nowe
+        drawSets(pool, n, seen, 3).forEach((qq) => {
+          used.add(qq.id);
+          items.push({ questionId: qq.id, question: rotateOptions(qq), section: sec.id });
+        });
+        return;
+      }
       // różnorodność trudności: sortujemy losowo, ale trzymamy rozkład 1..5
-      const shuffled = pool.slice().sort(() => Math.random() - 0.5)
+      const shuffled = shuffle(freshest(pool, n * 2, seen))
         .sort((a, b) => (a.difficulty || 2) - (b.difficulty || 2));
       const step = Math.max(1, Math.floor(shuffled.length / Math.max(1, n)));
       for (let idx = 0, c = 0; idx < shuffled.length && c < n; idx += step, c++) {
@@ -870,6 +960,7 @@
     pool: POOL, questionsForSkill, getQuestion, passage, audio, trainableSkills,
     setScope, SCOPE_OPTS, questionInScope, balanceAnswerKeys, rotateOptions,
     priorityList, targetDifficulty, buildSession, buildExam, buildExamFromBlueprint, pickQuestion,
+    seenMap, pickWritingTask,
     sectionScores, forecast, forecastTrend, projection,
     checkAnswer, textMatches,
     evaluateWriting, WRITING_RULES,

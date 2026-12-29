@@ -2,13 +2,15 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Zjazd w kopalni · Sowie Fiszki</title>
 <link rel="icon" href="/icon.svg">
-<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<link href="/fonts/alfa-slab-one_nunito.css" rel="stylesheet">
 <script src="data.js"></script>
+<script src="book-access.js"></script>
 <script src="distractors.js"></script>
 <script src="game-stats.js"></script>
+<script src="wyscigi.js"></script>
 <style>
 :root{
   --amber:#ffb347; --gold:#ffd36b; --hot:#ff5d4a; --ok:#8affc0;
@@ -419,6 +421,7 @@ body.retyping #nitroBox,body.retyping #cartChip,body.retyping #touch{visibility:
       <p>Gra zatrzymana. <span class="pzk">Esc — wróć do gry.</span></p>
       <button class="btn" type="button" id="pzResume">▶ Wróć do gry</button>
       <a class="pzlink" href="app.html" data-back="book" hidden>📖 Powrót do podręcznika</a>
+      <a class="pzlink" href="wyscigi.html">🌍 Inny świat</a>
       <a class="pzlink" href="app.html">🏠 Powrót na stronę główną</a>
     </div>
   </div>
@@ -1855,7 +1858,9 @@ function renderLives(hit){
   livesEl.classList.remove('hit');
   if(hit){void livesEl.offsetWidth;livesEl.classList.add('hit');setTimeout(()=>livesEl.classList.remove('hit'),900)}
 }
-function noteErr(it){if(it&&!errItems.some(x=>x.k===it.k))errItems.push(it)}
+// 💪 Zła odpowiedź → „Powtórka błędów” w aplikacji (game-stats.js)
+function sfMiss(pl,en){try{const w=WORDS.find(x=>x[0]===pl&&x[1]===en);if(w&&window.SF_STATS&&SF_STATS.miss)SF_STATS.miss(BOOK_ID,UNIT_KEY,w.o||w)}catch(e){}}
+function noteErr(it){if(it&&MODE==='words')sfMiss(it.pl,it.a);if(it&&!errItems.some(x=>x.k===it.k))errItems.push(it)}
 
 /* ── porównanie odpowiedzi: bez wielkości liter, nadmiarowych spacji, różnic apostrofów i znaku na końcu ── */
 const normAns=s=>String(s||'').normalize('NFC').toLowerCase().replace(/[’‘`´ʼ′]/g,"'").replace(/[“”„«»]/g,'"').replace(/[‐‑–—]/g,'-')
@@ -1934,7 +1939,7 @@ const QZ_N=5, QZ_PASS=4;
 const QZ={on:false,qs:[],i:0,ok:0,lock:false,wrong:[],t:0};
 let replayOk=false;
 const ovCard=()=>overlay.querySelector('.card');
-let BACK_ROW='<div class="backrow"><a href="app.html">🏠 Strona główna</a></div>';      // linki powrotu na kartach (syncBack)
+let BACK_ROW='<div class="backrow"><a href="wyscigi.html">🌍 Inny świat</a><a href="app.html">🏠 Strona główna</a></div>';      // linki powrotu na kartach (syncBack)
 const LOCKED_BTN='<button class="btn alt locked" type="button" disabled>🔒 Zagraj ponownie</button>';
 function focusFirst(sel){const el=ovCard().querySelector(sel);if(el)try{el.focus({preventScroll:true})}catch(e){el.focus()}}
 function quizPoolOk(){if(MODE!=='words')return true;const s=new Set();for(const w of WORDS)s.add(normAns(w[1]));return s.size>=3}
@@ -2315,7 +2320,7 @@ function bookHref(){return BOOK_ID&&BOOKS[BOOK_ID]?'app.html#/book/'+encodeURICo
 function syncBack(){
   const h=bookHref();
   document.querySelectorAll('[data-back="book"]').forEach(a=>{a.hidden=!h;if(h)a.href=h});
-  BACK_ROW=`<div class="backrow">${h?`<a href="${esc(h)}">📖 Powrót do podręcznika</a>`:''}<a href="app.html">🏠 Strona główna</a></div>`;
+  BACK_ROW=`<div class="backrow">${h?`<a href="${esc(h)}">📖 Powrót do podręcznika</a>`:''}<a href="wyscigi.html">🌍 Inny świat</a><a href="app.html">🏠 Strona główna</a></div>`;
 }
 const canPause=()=>!PZ.on&&((run&&!crashing)||(held&&cdT>0))&&!retypeEl.classList.contains('open')&&!QZ.on&&!picker.classList.contains('open')&&overlay.style.display==='none';
 function openPause(){
@@ -2399,7 +2404,7 @@ function collectWords(bookId,unitKey){
   else if(b.units[unitKey]&&b.units[unitKey].words){raw=[...b.units[unitKey].words]}
   const seen=new Set(),out=[];
   raw.forEach(w=>{const pl=(w[0]||'').trim(),en=(w[1]||'').trim();
-    if(pl&&en&&!seen.has(en.toLowerCase())){seen.add(en.toLowerCase());out.push([pl,en])}});
+    if(pl&&en&&!seen.has(en.toLowerCase())){seen.add(en.toLowerCase());out.push(Object.assign([pl,en],{o:w}))}});
   return out;
 }
 
@@ -2466,7 +2471,7 @@ function beginFromCard(){
     const b=document.getElementById('bookSel').value,u=document.getElementById('unitSel').value||'all';
     if(!b){err.textContent='Wybierz podręcznik 📚';document.getElementById('bookSel').focus();return}
     const W=collectWords(b,u);if(W.length<3){err.textContent='Ten rozdział ma za mało słówek (potrzeba min. 3).';return}
-    WORDS=W;BOOK_ID=b;UNIT_KEY=u;syncBack();                                 // „📖 Powrót do podręcznika”
+    WORDS=W;BOOK_ID=b;UNIT_KEY=u;if(window.SF_RACE)SF_RACE.save(b,u);syncBack();                                 // „📖 Powrót do podręcznika”
     WIDE=u!=='all'?wideFor(b):[];similarWrong(W[0][1],W[0][0],1,1);          // złe odpowiedzi także z całego podręcznika + rozgrzewka indeksu słówek
     const lang=(BOOKS[b]&&BOOKS[b].language)||'en';TARGET_LANG=LANG_TTS[lang]||'en-GB';LANG_NAME=LANG_PL[lang]||'w języku podręcznika';
   }else if(MODE==='math')MATH_LV=document.getElementById('mathSel').value||'mul';
@@ -2492,6 +2497,7 @@ overlay.addEventListener('change',e=>{if(e.target.id==='mathSel')MATH_LV=e.targe
   initMano();
   const p=new URLSearchParams(location.search),bookP=p.get('book'),unitP=p.get('unit');
   if(bookP&&BOOKS[bookP]){MODE='words';BOOK_ID=bookP;UNIT_KEY=(unitP==='all'||!unitP)?'all':(BOOKS[bookP].units?.[unitP]?unitP:'all')}
+  else{const k=window.SF_RACE&&SF_RACE.pick();if(k){BOOK_ID=k.b;UNIT_KEY=k.u}}                // ostatni wybór ze wszystkich wyścigów
   syncBack();
   renderStartCard();
   refreshCartUi();

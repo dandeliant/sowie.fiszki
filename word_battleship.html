@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>⚓ Word Battleship — Statki słów</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cormorant+Unicase:wght@500;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="/fonts/cinzel-decorative_cormorant-unicase_nunito.css" rel="stylesheet">
 <script src="data.js"></script>
+<script src="book-access.js"></script>
+<script src="game-stats.js"></script>
 <script src="distractors.js"></script>
 <style>
 :root{
@@ -405,7 +405,7 @@ body{
       <li>Wybierz <strong>podręcznik</strong>, <strong>unit</strong> i <strong>poziom trudności</strong>, kliknij <strong>BIJ ZBROJENIE</strong>.</li>
       <li><strong>Twoja flota (PL)</strong> i <strong>flota AI (EN)</strong> dostają po 5 statków, rozmieszczonych losowo na mapie 10×10.</li>
       <li>Kliknij pole na prawej mapie (wody wroga) — to Twój strzał.</li>
-      <li>Jeśli trafisz, pojawi się modal: <strong>przetłumacz angielskie słowo</strong> żeby zatopić statek!</li>
+      <li>Jeśli trafisz, pojawi się modal: <strong>przetłumacz słowo</strong> żeby zatopić statek!</li>
       <li>Poprawnie → ☠️ statek zatopiony, strzelasz dalej. Błąd → statek ucieka, koniec tury.</li>
       <li>AI strzela do Ciebie z szansą trafienia: <strong>Łatwy 15% · Średni 35% · Trudny 60%</strong>.</li>
       <li>Wygrywa ten, kto pierwszy zatopi <strong>wszystkie 5 statków</strong> przeciwnika.</li>
@@ -621,10 +621,10 @@ if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged
 function pickVoice(lang){
   if (!_voices.length) loadVoices();
   if (!_voices.length) return null;
-  const want = lang === 'fr' ? 'fr-FR' : 'en-GB';
+  const want = sfBcp(lang);
   return _voices.find(v => /Online.*Natural/i.test(v.name) && v.lang === want) ||
          _voices.find(v => v.lang === want) ||
-         _voices.find(v => v.lang && v.lang.startsWith(lang === 'fr' ? 'fr' : 'en')) || null;
+         _voices.find(v => v.lang && v.lang.startsWith(sfBcp(lang).slice(0, 2))) || null;
 }
 function speak(text, lang){
   if (!soundOn || !text || !('speechSynthesis' in window)) return;
@@ -633,7 +633,7 @@ function speak(text, lang){
     setTimeout(() => {
       try {
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = lang === 'fr' ? 'fr-FR' : 'en-GB';
+        u.lang = sfBcp(lang);
         u.rate = 0.92; u.volume = 1;
         const v = pickVoice(lang);
         if (v) u.voice = v;
@@ -764,7 +764,7 @@ function startGame(){
     (BOOKS[bId].units[uKey].words || []).forEach(w => pool.push([w[0]||'', w[1]||'']));
   }
   // Tylko pojedyncze slowa dla statkow (dluzsze jako dystraktory)
-  const single = pool.filter(w => !/\s/.test((w[1]||'').trim()) && !/\s/.test((w[0]||'').trim()));
+  const single = pool.filter(w => sfOneWord(w[1], bookLang) && !/\s/.test((w[0]||'').trim()));
   if (single.length < SHIPS_COUNT * 2) {
     alert('Za mało pojedynczych słówek (potrzeba ' + (SHIPS_COUNT * 2) + ').');
     return;
@@ -898,7 +898,7 @@ function playerShoot(r, c){
     cell.classList.add('shot', 'hit');
     hitsByPlayer++;
     pendingHitShipIdx = slot.idx;
-    log('💥 Trafiony! Przetłumacz angielskie słowo aby zatopić!');
+    log('💥 Trafiony! Przetłumacz słowo, aby zatopić statek!');
     showTranslateModal(slot.word);
   } else {
     // MISS
@@ -936,6 +936,8 @@ function showTranslateModal(word){
   document.getElementById('transModal').classList.add('show');
 }
 
+// 💪 Zła odpowiedź → „Powtórka błędów” w aplikacji (game-stats.js)
+function sfMiss(w){ try { const u = document.getElementById('unitSel').value; if (w && window.SF_STATS && SF_STATS.miss) SF_STATS.miss(document.getElementById('bookSel').value, u === '__all__' ? 'all' : u, w); } catch(e) {} }
 function answerTranslation(picked, correct, btn){
   document.querySelectorAll('#transOpts .trans-opt').forEach(b => {
     b.disabled = true;
@@ -962,6 +964,7 @@ function answerTranslation(picked, correct, btn){
     }, 1300);
   } else {
     // Statek ucieka — czyli "przewracamy" stan
+    sfMiss(ship.word);
     log('🌊 Niestety, statek wymknal się z celownika! Tura AI.');
     setTimeout(() => {
       document.getElementById('transModal').classList.remove('show');

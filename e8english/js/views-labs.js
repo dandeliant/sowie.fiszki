@@ -13,17 +13,38 @@
    *  TTS (DEMO AUDIO) — wyraźnie oddzielone od docelowych nagrań
    * ===================================================================== */
   const tts = {
-    rate: 1, playing: false, queue: [], onDone: null,
+    rate: 1, playing: false, run: 0, current: null,
     supported() { return 'speechSynthesis' in window; },
-    stop() { if (this.supported()) window.speechSynthesis.cancel(); this.playing = false; this.paintWave(false); },
+    // `run` unieważnia przerwane nagranie: cancel() w części przeglądarek też wywołuje onend
+    stop() { this.run++; if (this.supported()) window.speechSynthesis.cancel(); this.playing = false; this.paintWave(false); },
     paintWave(on) { const w = U.$('#wave'); if (w) w.classList.toggle('on', !!on); },
     pickVoice(lang, hint) {
       const voices = window.speechSynthesis.getVoices() || [];
       const byLang = voices.filter((v) => v.lang && v.lang.replace('_', '-').toLowerCase().indexOf(lang.toLowerCase()) === 0);
       if (!byLang.length) return voices.find((v) => /en/i.test(v.lang)) || null;
-      if (hint === 'female') return byLang.find((v) => /female|zira|samantha|libby|aria|jenny/i.test(v.name)) || byLang[0];
-      if (hint === 'male') return byLang.find((v) => /male|david|daniel|george|guy|ryan/i.test(v.name)) || byLang[byLang.length - 1];
+      if (hint === 'female') return byLang.find((v) => /female|zira|hazel|susan|sonia|kate|serena|martha|samantha|libby|aria|jenny/i.test(v.name)) || byLang[0];
+      if (hint === 'male') return byLang.find((v) => /\bmale\b|david|daniel|george|guy|ryan|arthur|thomas|oliver/i.test(v.name)) || byLang[byLang.length - 1];
       return byLang[0];
+    },
+    /**
+     * Dzieli skrypt na krótkie wypowiedzi: Chrome urywa jedną długą po ok. 15 s.
+     * „Speaker 1” zapowiadamy na głos — bez tego w dobieraniu nie wiadomo, kto mówi.
+     */
+    chunks(script) {
+      const people = [];
+      const out = [];
+      script.forEach((line) => {
+        if (people.indexOf(line.spk) < 0) people.push(line.spk);
+        const who = people.indexOf(line.spk);
+        if (/^Speaker \d+$/.test(line.spk || '')) out.push({ who, text: line.spk + '.' });
+        let buf = '';
+        (line.text.match(/[^.!?]+[.!?]+["'”’]*\s*|[^.!?]+$/g) || [line.text]).forEach((s) => {
+          if (buf && (buf + s).length > 170) { out.push({ who, text: buf.trim() }); buf = ''; }
+          buf += s;
+        });
+        if (buf.trim()) out.push({ who, text: buf.trim() });
+      });
+      return out;
     },
     play(audioId, opts) {
       if (!this.supported()) { U.toast({ emoji: '🔇', title: 'Twoja przeglądarka nie obsługuje syntezy mowy', text: 'Włącz transkrypcję, aby wykonać zadanie.' }); return; }
@@ -31,20 +52,26 @@
       if (!a) return;
       this.stop();
       const o = opts || {};
-      const lines = a.script;
+      const lines = this.chunks(a.script);
+      const other = a.voiceHint === 'female' ? 'male' : 'female';
+      const voices = [this.pickVoice(a.accent, a.voiceHint), this.pickVoice(a.accent, other)];
+      const run = this.run;
       this.playing = true; this.paintWave(true);
       let i = 0;
       const next = () => {
+        if (run !== this.run) return;                        // w międzyczasie zatrzymano albo włączono inne
         if (i >= lines.length) { this.playing = false; this.paintWave(false); if (o.onend) o.onend(); return; }
         const line = lines[i++];
         const utt = new SpeechSynthesisUtterance(line.text);
         utt.lang = a.accent;
         utt.rate = (o.rate || this.rate) * (a.speed || 1);
-        const hint = lines.length > 1 ? (i % 2 ? a.voiceHint : (a.voiceHint === 'female' ? 'male' : 'female')) : a.voiceHint;
-        const v = this.pickVoice(a.accent, hint);
+        const second = line.who % 2 === 1;                   // osoby na zmianę: głos z voiceHint i drugi
+        const v = voices[second ? 1 : 0];
         if (v) utt.voice = v;
+        if (second && voices[0] === voices[1]) utt.pitch = other === 'male' ? 0.75 : 1.25;   // jeden głos w systemie
         utt.onend = next;
-        utt.onerror = () => { this.playing = false; this.paintWave(false); };
+        utt.onerror = () => { if (run === this.run) { this.playing = false; this.paintWave(false); } };
+        this.current = utt;                                  // bez tej referencji Chrome potrafi zgubić onend
         window.speechSynthesis.speak(utt);
       };
       next();
@@ -135,8 +162,7 @@
     start(formatId) {
       const built = E.buildExam(st(), formatId);
       if (!built.items.length) { U.toast({ emoji: '⚠️', title: 'Brak zadań w banku' }); return; }
-      const writingTask = built.includesWriting
-        ? C.WRITING_TASKS[Math.floor(Math.random() * C.WRITING_TASKS.length)] : null;
+      const writingTask = built.includesWriting ? E.pickWritingTask(st()) : null;
       this.active = {
         format: built.format, items: built.items, index: 0,
         answers: {}, flags: {}, startedAt: Date.now(),
@@ -227,13 +253,13 @@
       else if ((q.type === 'gap-open' || q.type === 'transform') && typeof prev === 'string') {
         const inp = U.$('[data-input]', ctrl.root);
         if (inp) { inp.value = prev; inp.dispatchEvent(new Event('input')); }
-      }
+      } else if (q.type === 'match' || q.type === 'cloze') ctrl.restoreMap(prev);
     },
 
     passageHTML(q) {
       const p = E.passage(q.passageId);
       return p ? `<div class="card tight" style="margin-bottom:12px"><div class="b small">${esc(p.title)}</div>
-        <div class="passage small" style="margin-top:8px">${esc(p.text)}</div></div>` : '';
+        <div class="passage small" style="margin-top:8px">${Q.passageHTML(p.text)}</div></div>` : '';
     },
     audioHTML(q) {
       const au = E.audio(q.audioId);
@@ -507,16 +533,17 @@
 
     list() {
       const s = st();
+      const doneIds = new Set((s.writingAttempts || []).map((w) => w.taskId));
       return `
       <div class="page-head"><div>
         <h1>✍️ Writing Lab</h1>
-        <p class="sub">Napisz wypowiedź, a system wskaże problemy — ale nie poprawi wszystkiego za Ciebie. Najpierw spróbuj sam.</p>
-      </div></div>
+        <p class="sub">Napisz wypowiedź, a system wskaże problemy, ale nie poprawi wszystkiego za Ciebie. Do każdego zadania jest przykładowa odpowiedź: zajrzyj do niej, gdy masz już swój tekst.</p>
+      </div>${countChip(C.WRITING_TASKS.filter((t) => doneIds.has(t.id)).length, C.WRITING_TASKS.length)}</div>
       <div class="grid g3" style="margin-bottom:20px">
-        ${C.WRITING_TASKS.map((t) => {
+        ${undoneFirst(C.WRITING_TASKS, (t) => doneIds.has(t.id)).map((t) => {
         const done = (s.writingAttempts || []).filter((w) => w.taskId === t.id);
         return `<button class="card hover" data-act="go" data-route="writing/${esc(t.id)}" style="text-align:left">
-            <div style="font-size:1.6rem">✉️</div>
+            <div style="font-size:1.6rem">${/blog/i.test(t.title) ? '📰' : '✉️'}</div>
             <div class="b" style="margin-top:8px">${esc(t.title)}</div>
             <div class="tiny muted" style="margin-top:4px">${t.bullets.length} podpunkty · ${t.minWords}–${t.maxWords} słów</div>
             ${done.length ? `<div class="chip good" style="margin-top:10px">Najlepszy wynik: ${Math.max.apply(null, done.map((d) => d.percent))}%</div>` : '<div class="chip" style="margin-top:10px">Nie napisano</div>'}
@@ -555,6 +582,9 @@
             <div class="divider"></div>
             <details class="disclosure"><summary>💡 Wskazówki</summary>
               <ul class="stack sm" style="margin-top:8px">${t.hints.map((h) => `<li class="small muted">• ${esc(h)}</li>`).join('')}</ul></details>
+            ${t.sample ? `<details class="disclosure" style="margin-top:10px"><summary>📄 Przykładowa odpowiedź</summary>
+              <p class="tiny muted" style="margin:8px 0">Najpierw napisz własną wersję. To tylko jeden z wielu dobrych tekstów (${t.sample.split(/\s+/).length} słów).</p>
+              <div class="small" lang="en" style="white-space:pre-wrap;line-height:1.7">${esc(t.sample)}</div></details>` : ''}
           </div>
           ${ev ? this.scoreCard(ev) : `<div class="card tight"><p class="tiny muted">
             Kryteria oceny: ${CFG.EXAM_CONFIG.writingRules.criteria.map((c) => c.pl + ' (' + c.max + ')').join(' · ')}.<br>
@@ -567,7 +597,7 @@
               <div class="card-title" style="margin:0">Twoja wypowiedź</div>
               <span class="chip" id="wc">0 słów</span>
             </div>
-            <textarea class="editor" id="writing-editor" placeholder="Hi Megan,&#10;&#10;..." aria-label="Treść wypowiedzi"></textarea>
+            <textarea class="editor" id="writing-editor" placeholder="${esc(t.starter || 'Hi,')}&#10;&#10;..." aria-label="Treść wypowiedzi"></textarea>
             <div class="row wrap" style="margin-top:14px;gap:10px">
               <button class="btn btn-primary" style="flex:1" data-act="writing-check">Sprawdź moją pracę</button>
               ${ev ? `<button class="btn btn-ghost" data-act="writing-save">Zapisz wynik</button>` : ''}
@@ -647,26 +677,44 @@
     }
   };
 
+  /* ----------------- listy tekstów i nagrań: co już zrobione ------------- */
+  const pytania = (n) => n + (n === 1 ? ' pytanie' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? ' pytania' : ' pytań');
+  /** Zwraca funkcję (zestaw) → { done, right, total, finished } z ostatnich odpowiedzi ucznia. */
+  function setProgress(state) {
+    const last = Object.create(null);
+    (state.attempts || []).forEach((a) => { last[a.questionId] = !!a.isCorrect; });   // próby są od najstarszej
+    return (set) => {
+      const ids = set.questions.map((q) => q.id);
+      const done = ids.filter((id) => id in last).length;
+      return { done, right: ids.filter((id) => last[id]).length, total: ids.length, finished: done === ids.length };
+    };
+  }
+  /** Najpierw zadania jeszcze nieskończone; w obu grupach kolejność z pliku. */
+  const undoneFirst = (list, isDone) => list.filter((x) => !isDone(x)).concat(list.filter(isDone));
+  const countChip = (n, all) => `<span class="chip${n ? ' good' : ''}">Zrobione: ${n} z ${all}</span>`;
+  const setChip = (set, p) => (p.finished ? `<span class="chip ${p.right === p.total ? 'good' : 'warn'}">✓ ${p.right}/${p.total} dobrze</span>`
+    : p.done ? `<span class="chip">w trakcie: ${p.done}/${p.total}</span>` : `<span class="chip">${pytania(p.total)}</span>`);
+
   /* ===================================================================== *
    *  LISTENING LAB
    * ===================================================================== */
   views.listening = {
     title: 'Listening Lab',
     render() {
-      const s = st();
+      const prog = setProgress(st());
       return `
       <div class="page-head"><div>
         <h1>🎧 Listening Lab</h1>
         <p class="sub">Tryb nauki: możesz spowolnić nagranie, powtórzyć je i podejrzeć transkrypcję. W trybie egzaminacyjnym — nie.</p>
-      </div></div>
+      </div>${countChip(C.LISTENINGS.filter((l) => prog(l).finished).length, C.LISTENINGS.length)}</div>
       <div class="card tight" style="margin-bottom:18px;border-style:dashed">
         <p class="small">🔊 <b>Nagrania demonstracyjne</b> są odczytywane przez syntezator mowy przeglądarki. Docelowo w tym miejscu znajdą się nagrania lektorskie (różne akcenty, tempo, głosy).</p>
       </div>
       <div class="grid g3">
-        ${C.LISTENINGS.map((l) => `<div class="card">
-          <div class="spread"><span class="chip info">${esc(l.accentLabel)}</span><span class="chip">${l.questions.length} pytań</span></div>
+        ${undoneFirst(C.LISTENINGS, (l) => prog(l).finished).map((l) => `<div class="card">
+          <div class="spread"><span class="chip info">${esc(l.accentLabel)}</span>${setChip(l, prog(l))}</div>
           <div class="b" style="margin:12px 0 4px">${esc(l.title)}</div>
-          <div class="tiny muted">${l.script.length > 1 ? 'dialog' : 'monolog'} · ${l.script.reduce((a, x) => a + x.text.split(/\s+/).length, 0)} słów</div>
+          <div class="tiny muted">${l.format ? esc(l.format) : l.script.length > 1 ? 'dialog' : 'monolog'} · ${l.script.reduce((a, x) => a + x.text.split(/\s+/).length, 0)} słów</div>
           <div class="player" style="margin-top:14px">
             <button class="play-btn" data-act="tts-play" data-audio="${esc(l.id)}" aria-label="Odtwórz">▶</button>
             <div style="flex:1"><div class="wave">${Array.from({ length: 18 }, () => '<i></i>').join('')}</div></div>
@@ -688,17 +736,19 @@
     title: 'Reading Lab',
     render() {
       const r = E.rollup(st().records);
+      const prog = setProgress(st());
       return `
       <div class="page-head"><div>
         <h1>📖 Reading Lab</h1>
         <p class="sub">Autorskie teksty w formacie egzaminacyjnym. Zaznacz fragment w tekście, aby go podświetlić.</p>
       </div>
-      <span class="chip">${U.masteryBadge(r['reading'] ? r['reading'].value : null, { showLabel: true })}</span></div>
+      <div class="row wrap" style="gap:8px">${countChip(C.READINGS.filter((p) => prog(p).finished).length, C.READINGS.length)}
+      <span class="chip">${U.masteryBadge(r['reading'] ? r['reading'].value : null, { showLabel: true })}</span></div></div>
       <div class="grid g3">
-        ${C.READINGS.map((p) => `<div class="card">
-          <div class="spread"><span class="chip brand">${esc(p.level)}</span><span class="chip">${p.words} słów</span></div>
+        ${undoneFirst(C.READINGS, (p) => prog(p).finished).map((p) => `<div class="card">
+          <div class="spread"><span class="chip brand">${esc(p.level)}</span>${setChip(p, prog(p))}</div>
           <div class="b" style="margin:12px 0 6px">${esc(p.title)}</div>
-          <p class="tiny muted">${esc(p.text.slice(0, 110))}…</p>
+          <p class="tiny muted">${p.words} słów · ${esc(p.text.replace(/\s*\{\d+\}\s*/g, ' … ').replace(/\s+/g, ' ').slice(0, 100))}…</p>
           <div class="row" style="gap:8px;margin-top:14px">
             <button class="btn btn-ghost btn-sm" data-act="read-text" data-passage="${esc(p.id)}">Czytaj</button>
             <button class="btn btn-primary btn-sm" style="flex:1" data-act="reading-start" data-passage="${esc(p.id)}">Rozwiąż (${p.questions.length})</button>

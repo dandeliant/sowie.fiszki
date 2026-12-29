@@ -11,6 +11,8 @@
 //    test  — body {"action":"test"} + JWT zalogowanego użytkownika (Authorization:
 //            Bearer …, jak supabase.functions.invoke): próbne powiadomienie na WŁASNE
 //            urządzenia (max 1 na 30 s na urządzenie — push_test_targets).
+//    check — body {"action":"check"}: 🩺 stan konfiguracji dla docs/wdrozenie.html
+//            (same „ok / brak / zly” + godzina ostatniego uruchomienia przez cron).
 //  Wdrożenie z wyłączonym „Verify JWT” (cron nie ma JWT użytkownika) — funkcja
 //  sprawdza sama: sekret crona albo JWT użytkownika.
 //
@@ -155,9 +157,27 @@ function safeEqual(a: string, b: string): boolean {
 let vapidPromise: Promise<Vapid> | null = null;
 const getVapid = () => (vapidPromise ??= importVapid(VAPID_PUBLIC, VAPID_PRIVATE, VAPID_SUBJECT).catch(e => { vapidPromise = null; throw e; }));
 
+// ── 🩺 samosprawdzenie (strona „Wdrożenie krok po kroku”) — tylko stany; klucz publiczny i tak jest w app.html ──
+async function selfCheck(): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = { vapid: 'brak', pub: VAPID_PUBLIC, cron: CRON_SECRET ? 'ok' : 'brak', db: false, lastRun: null };
+  if (VAPID_PUBLIC && VAPID_PRIVATE) {
+    try { await getVapid(); out.vapid = 'ok'; } catch (_e) { out.vapid = 'zly'; }
+  }
+  try {
+    const svc = createClient(SB_URL, SB_SERVICE, { auth: { persistSession: false } });
+    const { data, error } = await svc.from('push_status').select('last_run_at').eq('id', 1).maybeSingle();
+    out.db = !error;
+    out.lastRun = data?.last_run_at ?? null;
+  } catch (_e) { /* brak migracji #91 */ }
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return fail('METHOD', 'Tylko POST.', 405);
+  const cronHeader = req.headers.get('x-cron-secret') || '';
+  const body = cronHeader ? {} : await req.json().catch(() => ({}));
+  if (String(body?.action || '') === 'check') return json(await selfCheck());
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) return fail('PUSH_NOT_CONFIGURED', 'Brak kluczy VAPID w sekretach funkcji (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY).', 503);
   const started = Date.now();
   let vapid: Vapid;
@@ -166,7 +186,6 @@ Deno.serve(async (req) => {
   const svc = createClient(SB_URL, SB_SERVICE, { auth: { persistSession: false } });
 
   // ── tryb cron ──
-  const cronHeader = req.headers.get('x-cron-secret') || '';
   if (cronHeader) {
     if (!CRON_SECRET) return fail('CRON_NOT_CONFIGURED', 'Brak sekretu CRON_SECRET w funkcji.', 503);
     if (!safeEqual(cronHeader, CRON_SECRET)) return fail('FORBIDDEN', 'Zły sekret crona.', 403);
@@ -185,7 +204,6 @@ Deno.serve(async (req) => {
   }
 
   // ── tryb test (zalogowany użytkownik, własne urządzenia) ──
-  const body = await req.json().catch(() => ({}));
   if (String(body?.action || '') !== 'test') return fail('BAD_ACTION', 'Nieznana akcja.');
   const authH = req.headers.get('Authorization') || '';
   if (!/^Bearer\s+\S+/.test(authH)) return fail('NOT_LOGGED_IN', 'Zaloguj się.', 401);

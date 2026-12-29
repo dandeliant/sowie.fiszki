@@ -6,7 +6,7 @@
 <title>Kreator kart pracy · Sowie Fiszki</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/icon.svg">
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<link href="/fonts/nunito_playfair-display.css" rel="stylesheet">
 <style>
   :root{
     --blue:#2f7bef; --blue-d:#1f5fd0; --ink:#1e2a44; --muted:#6b7a99; --line:#dce7fb;
@@ -124,6 +124,7 @@
     <select id="book" onchange="onBook()"></select>
     <div class="lbl">📖 Rozdziały</div>
     <div class="chips" id="units"></div>
+    <div id="onlyNote" hidden style="margin-top:8px;font-size:.82rem;font-weight:700;line-height:1.45;padding:8px 10px;border-radius:10px;background:rgba(6,214,160,.12)"><span></span> <button type="button" class="btn-sm" onclick="only=null;onBook()" style="cursor:pointer">Cały rozdział</button></div>
     <div class="lbl">✏️ Tytuł karty</div>
     <input type="text" id="title" maxlength="80" oninput="titleTouched=true;render()">
     <div class="lbl">🧱 Zadania (bloki)</div>
@@ -144,9 +145,10 @@
   <div id="sheets"></div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/lib/supabase.js"></script>
 <script src="supabase-config.js" onerror="window.__noSB=1"></script>
 <script src="data.js"></script>
+<script src="book-access.js"></script>
 <script>
 /* ══════════════════════════════════════════════════════════
    KREATOR KART PRACY — logika strony
@@ -162,12 +164,12 @@ let titleTouched = false;
 const LS = 'fiszki_wsb_cfg';
 
 const BLOCKS = [
-  { id: 'match',     ico: '🔗', name: 'Połącz w pary',          sub: 'linie PL – EN',                 en: 'Match the words.',             counts: [4,6,8,10,12], def: 8, on: true },
+  { id: 'match',     ico: '🔗', name: 'Połącz w pary',          sub: 'linie do połączenia',                 en: 'Match the words.',             counts: [4,6,8,10,12], def: 8, on: true },
   { id: 'gaps',      ico: '✍️', name: 'Uzupełnij luki',         sub: 'zdania + ramka z wyrazami',     en: 'Complete the sentences.',      counts: [3,4,5,6,8],   def: 5, on: true },
   { id: 'scramble',  ico: '🔀', name: 'Rozsypanka literowa',    sub: 'ułóż słowo z liter',             en: 'Unscramble the words.',        counts: [4,6,8,10],    def: 6, on: true },
   { id: 'pictures',  ico: '🖼️', name: 'Podpisz obrazki',        sub: 'obrazki ze słowniczka / emoji',  en: 'Label the pictures.',          counts: [3,6,9,12],    def: 6, on: true },
-  { id: 'wordsearch',ico: '🔎', name: 'Mini-wykreślanka',       sub: 'znajdź angielskie słowa',        en: 'Find the words.',              counts: [5,6,8,10],    def: 8, on: true },
-  { id: 'translate', ico: '🌍', name: 'Przetłumacz zdania',     sub: 'z polskiego na angielski',       en: 'Translate into English.',      counts: [2,3,4,5,6],   def: 3, on: true }
+  { id: 'wordsearch',ico: '🔎', name: 'Mini-wykreślanka',       sub: 'znajdź ukryte słowa',        en: 'Find the words.',              counts: [5,6,8,10],    def: 8, on: true },
+  { id: 'translate', ico: '🌍', name: 'Przetłumacz zdania',     sub: 'z polskiego na język obcy',       en: 'Translate into English.',      counts: [2,3,4,5,6],   def: 3, on: true }
 ];
 let cfg = { blocks: {} };
 BLOCKS.forEach(b => { cfg.blocks[b.id] = { on: b.on, n: b.def }; });
@@ -202,7 +204,7 @@ async function loadMyBooks(userId){
 async function loadAdminBooks(){
   if(!SB) return;
   try{
-    const [rb, ru, rw] = await Promise.all([ SB.from('admin_books').select('*'), SB.from('admin_units').select('*'), SB.from('admin_words').select('*') ]);
+    const [rb, ru, rw] = await Promise.all([ SB.from('admin_books').select('*'), SB.from('admin_units').select('*'), sfAllRows(() => SB.from('admin_words').select('*').order('updated_at').order('id')) ]);
     (rb.data||[]).forEach(row=>{
       if(!BOOKS[row.book_id]) BOOKS[row.book_id] = { id:row.book_id, name:row.name, shortName:row.short_name||row.name, icon:row.icon||'📖',
         language:row.language||'en', schoolType:row.school_type||'courses', createdBy:row.created_by||null, units:{}, _isAdminBook:true };
@@ -216,10 +218,7 @@ async function loadAdminBooks(){
 function effAccess(book){
   const o = accessOverrides[book.id];
   if(o) return { teacher: !!o.visible_to_teacher };
-  const isPublic = book.defaultAccess === true && !book.adminOnly;
-  const isAdminOnly = book.adminOnly === true;
-  const cg = !isAdminOnly && (book.schoolType==='courses' || book.schoolType==='grammar' || book.schoolType==='other');
-  return { teacher: cg ? true : (isPublic && !isAdminOnly) };
+  return { teacher: bookDefaultAccess(book).teacher };   // reguła w data.js; Premium pilnuje lista z book-access.js
 }
 function canSeeBook(b){
   if(myRole==='admin') return true;
@@ -243,6 +242,7 @@ async function init(){
   }
   await startApp();
 }
+let only = null;   // 💪 „Karta pracy” z trudnych słówek klasy (app.html, sfClass.hard) — tylko te słówka, z całego podręcznika
 async function startApp(){
   accessOverrides = await loadAccessOverrides();
   await loadAdminBooks();
@@ -251,9 +251,11 @@ async function startApp(){
   document.getElementById('app').style.display='';
   const books = Object.values(BOOKS).filter(b=>b && b.units && canSeeBook(b)).sort((a,b)=>(a.name||'').localeCompare(b.name||'','pl'));
   const p = new URLSearchParams(location.search);
+  if (p.get('words')) { try { const o = JSON.parse(localStorage.getItem('fiszki_kkp_words') || 'null'); if (o && Date.now() - o.at < 86400000 && o.book === p.get('book')) only = { t: String(o.title || 'Wybrane słówka'), w: new Set(o.words.map(x => String(x).trim().toLowerCase())), b: o.book }; } catch(e) {} }
   const want = p.get('book') || cfg.book;
   const sel = document.getElementById('book');
   sel.innerHTML = books.map(b=>`<option value="${esc(b.id)}">${esc(b.name||b.id)}</option>`).join('');
+  sfGroupBooks(sel);   // grupy według języka
   if(want && books.some(b=>b.id===want)) sel.value = want;
   renderBlockRows();
   await onBook(p.get('unit'));
@@ -265,12 +267,17 @@ async function onBook(preUnit){
   if(!curBook) return;
   saveCfg();
   const keys = Object.keys(curBook.units||{}).filter(k=>k!=='all' && (curBook.units[k].words||[]).length);
+  if(only && only.b!==curBook.id) only = null;
+  const seenO = new Set(), onlyU = only ? keys.filter(k=>{ let n=0; curBook.units[k].words.forEach(w=>{ const x=String(w[0]||'').trim().toLowerCase(); if(only.w.has(x) && !seenO.has(x)){ seenO.add(x); n++; } }); return n; }) : null;
   const pre = (typeof preUnit==='string' && keys.includes(preUnit)) ? preUnit : keys[0];
   document.getElementById('units').innerHTML = keys.map(k=>{ const u=curBook.units[k];
-    return `<label class="chip${k===pre?' on':''}"><input type="checkbox" value="${esc(k)}"${k===pre?' checked':''} onchange="this.parentNode.classList.toggle('on',this.checked);titleTouched=false;buildEntries();render()"> ${esc(u.icon||'')} ${esc(u.name||k)}</label>`; }).join('');
+    const on = onlyU ? onlyU.includes(k) : k===pre;
+    return `<label class="chip${on?' on':''}"><input type="checkbox" value="${esc(k)}"${on?' checked':''} onchange="this.parentNode.classList.toggle('on',this.checked);titleTouched=false;buildEntries();render()"> ${esc(u.icon||'')} ${esc(u.name||k)}</label>`; }).join('');
+  const nt = document.getElementById('onlyNote');
+  if(nt){ nt.hidden = !only; if(only) nt.querySelector('span').textContent = '💪 ' + only.t + ': ' + only.w.size + ' — karta używa tylko tych słówek.'; }
   sentMap = {}; imgMap = {};
   if(SB){
-    try{ const { data } = await SB.from('word_sentences').select('word_pl,sentence_pl,sentence_target').eq('book_id',curBook.id);
+    try{ const { data } = await sfAllRows(() => SB.from('word_sentences').select('word_pl,sentence_pl,sentence_target').eq('book_id',curBook.id).order('word_pl'));
       (data||[]).forEach(r=>{ sentMap[r.word_pl] = { pl:r.sentence_pl||'', en:r.sentence_target||'' }; }); }catch(e){}
     try{ const { data } = await SB.from('dictionary_words').select('unit_key,word_pl,image_url').eq('book_id',curBook.id);
       (data||[]).forEach(r=>{ if(r.image_url) imgMap[r.unit_key+'|'+r.word_pl] = r.image_url; }); }catch(e){}
@@ -282,14 +289,16 @@ async function onBook(preUnit){
 function selUnits(){ return [...document.querySelectorAll('#units input:checked')].map(x=>x.value); }
 function buildEntries(){
   entriesAll = [];
+  const seenW = new Set();
   selUnits().forEach(k=>{
     (curBook.units[k].words||[]).forEach(w=>{
+      if(only){ const x=String(w[0]||'').trim().toLowerCase(); if(!only.w.has(x) || seenW.has(x)) return; seenW.add(x); }
       const pl=String(w[0]||'').trim(), en=String(w[1]||'').trim();
       if(!pl || !en || /\.\.\.|…/.test(en)) return;
       const emoji = (w[2] && isEmoji(w[2])) ? w[2] : (w[4] && isEmoji(w[4]) ? w[4] : '');
       let { sentPl, sentEn } = getInlineSent(w);
       if(!sentEn && sentMap[pl]){ sentPl = sentMap[pl].pl; sentEn = sentMap[pl].en; }
-      entriesAll.push({ unit:k, pl, en, enC: clean(en), emoji, img: imgMap[k+'|'+pl] || '', sentPl: sentPl||'', sentEn: sentEn||'' });
+      entriesAll.push({ unit:k, pl, en, enC: clean(en), enW: sfNoArt(clean(en), curBook.language), emoji, img: imgMap[k+'|'+pl] || '', sentPl: sentPl||'', sentEn: sentEn||'' });
     });
   });
 }
@@ -309,14 +318,14 @@ function reroll(){ seed = Math.floor(Math.random()*1e9); render(); }
 const F = {
   match:     e => e.enC.length <= 34 && e.pl.length <= 46,
   gaps:      e => !!gapOf(e),
-  scramble:  e => /^[A-Za-z -]+$/.test(e.enC) && e.enC.split(' ').length <= 2 && e.enC.replace(/[^A-Za-z]/g,'').length >= 3 && e.enC.replace(/[^A-Za-z]/g,'').length <= 13,
+  scramble:  e => /^[\p{L} -]+$/u.test(e.enW) && e.enW.split(' ').length <= 2 && e.enW.replace(/[^\p{L}]/gu,'').length >= 3 && e.enW.replace(/[^\p{L}]/gu,'').length <= 13,
   pictures:  e => !!(e.img || e.emoji),
-  wordsearch:e => /^[A-Za-z]{3,10}$/.test(e.enC),
+  wordsearch:e => /^\p{L}{3,10}$/u.test(e.enW),
   translate: e => !!(e.sentPl && e.sentEn) || (e.enC.length <= 40)
 };
 function gapOf(e){
   if(!e.sentEn || !e.enC) return null;
-  const re = new RegExp('\\b(' + reEsc(e.enC) + '(?:s|es|ed|d|ing)?)\\b', 'i');
+  const re = new RegExp('(?<!\\p{L})(' + reEsc(e.enW) + '(?:s|es|ed|d|ing)?)(?!\\p{L})', 'iu');
   const m = e.sentEn.match(re);
   if(!m || e.enC.split(' ').length > 3) return null;
   const text = e.sentEn.slice(0, m.index) + '%%GAP%%' + e.sentEn.slice(m.index + m[1].length);
@@ -345,7 +354,7 @@ function makePicker(r){
 function scrambleWord(w, r){
   const parts = w.split(' ');
   return parts.map(p=>{
-    const letters = p.replace(/[^A-Za-z]/g,'').toUpperCase().split('');
+    const letters = p.replace(/[^\p{L}]/gu,'').toUpperCase().split('');
     if(letters.length < 2) return letters.join('');
     let s = letters.join('');
     for(let k=0;k<12 && s===letters.join('');k++) s = shuffle(letters, r).join('');
@@ -372,11 +381,11 @@ function makeWordsearch(words, r){
       placed.push(w); return;
     }
   });
-  const AB='ABCDEFGHIJKLMNOPRSTUWY';
+  const AB=/[а-я]/i.test(W.join('')) ? 'АБВГДЕЖЗИКЛМНОПРСТУЧЫЬЯ' : 'ABCDEFGHIJKLMNOPRSTUWY' + [...new Set(W.join('').replace(/[A-Z]/g,''))].join('');
   for(let y=0;y<size;y++) for(let x=0;x<size;x++) if(!g[y][x]) g[y][x]=AB[Math.floor(r()*AB.length)];
   return { g, hits, placed };
 }
-function instr(pl, en){ return esc(pl) + (document.getElementById('optEn').checked ? ' <small>/ ' + esc(en) + '</small>' : ''); }
+function instr(pl, en){ const l = (curBook||{}).language || 'en'; pl = sfLangTxt(pl, l); en = l==='en' ? en : en.replace('English', ({fr:'French',de:'German',ru:'Russian',es:'Spanish',it:'Italian'})[l] || 'English'); return esc(pl) + (document.getElementById('optEn').checked ? ' <small>/ ' + esc(en) + '</small>' : ''); }
 function ptsHtml(n){ return document.getElementById('optPts').checked ? `<span class="pts">…… / ${n} pkt</span>` : ''; }
 
 function buildVersion(ver, r){
@@ -407,7 +416,7 @@ function buildVersion(ver, r){
       html = blockHtml(nr, instr('Uzupełnij zdania wyrazami z ramki. Jeden wyraz jest dodatkowy.', b.en), pts, html);
     }
     else if(b.id==='scramble'){
-      html = `<div class="scr">${items.map((e,i)=>`<div class="it"><div><b>${i+1}.</b>&nbsp; <span class="letters">${esc(scrambleWord(e.enC, r))}</span></div><div class="ans"><span class="hint">(${esc(e.pl)})</span><span class="line"></span></div></div>`).join('')}</div>`;
+      html = `<div class="scr">${items.map((e,i)=>`<div class="it"><div><b>${i+1}.</b>&nbsp; <span class="letters">${esc(scrambleWord(e.enW, r))}</span></div><div class="ans"><span class="hint">(${esc(e.pl)})</span><span class="line"></span></div></div>`).join('')}</div>`;
       key = items.map((e,i)=>`${i+1}. ${esc(e.enC)}`).join(' · ');
       html = blockHtml(nr, instr('Ułóż angielskie słowa z rozsypanych liter.', b.en), pts, html);
     }
@@ -417,8 +426,8 @@ function buildVersion(ver, r){
       html = blockHtml(nr, instr('Podpisz obrazki po angielsku.', b.en), pts, html);
     }
     else if(b.id==='wordsearch'){
-      const ws = makeWordsearch(items.map(e=>e.enC), r);
-      const okItems = items.filter(e=>ws.placed.includes(e.enC.toUpperCase()));
+      const ws = makeWordsearch(items.map(e=>e.enW), r);
+      const okItems = items.filter(e=>ws.placed.includes(e.enW.toUpperCase()));
       pts = okItems.length;
       const table = h => `<table>${ws.g.map((row,y)=>`<tr>${row.map((c,x)=>`<td${h && ws.hits[y][x]?' class="hit"':''}>${c}</td>`).join('')}</tr>`).join('')}</table>`;
       html = `<div class="ws">${table(false)}<div class="wl">${okItems.map(e=>`<div>☐ ${esc(e.pl)}</div>`).join('')}</div></div>`;
@@ -441,6 +450,7 @@ function blockHtml(nr, title, pts, body){
 
 /* ---------- render ---------- */
 function defaultTitle(){
+  if(only) return only.t;
   const ks = selUnits();
   const u = ks.length===1 ? (curBook.units[ks[0]].name||ks[0]) : (curBook.shortName||curBook.name);
   return 'Karta pracy — ' + u;

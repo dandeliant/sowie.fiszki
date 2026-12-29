@@ -4,10 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🎯 Karty do gry — Sowie Fiszki</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="/fonts/exo-2_nunito.css" rel="stylesheet">
 <script src="data.js"></script>
+<script src="book-access.js"></script>
 <script src="game-stats.js"></script>
 <style>
 /* ═══ Karty do gry — dwie okrągłe karty na aksamitnym stole; szukasz jedynej pary słówko ↔ tłumaczenie ═══ */
@@ -558,7 +557,7 @@ function buildPool(words) {
     const a = normKey(pl), b = normKey(fx);
     if (!a || !b || seenA.has(a) || seenB.has(b) || seenA.has(b) || seenB.has(a)) return;
     seenA.add(a); seenB.add(b);
-    (pl.length <= 28 && fx.length <= 28 ? short : long).push({ pl, fx, emoji: wordEmoji(w) });
+    (pl.length <= 28 && fx.length <= 28 ? short : long).push({ pl, fx, emoji: wordEmoji(w), w });
   });
   const out = short.length >= 11 ? short : short.concat(long);
   out.forEach((e, i) => { e.id = i; });
@@ -738,7 +737,7 @@ function goSetup() {
   document.title = '🎯 Karty do gry — Sowie Fiszki';
   if (bookId && BOOKS[bookId] && !BOOKS[bookId].adminOnly) {
     $('bookSel').value = bookId; onBookChange();
-    if (unitKey && [...$('unitSel').options].some(o => o.value === unitKey)) $('unitSel').value = unitKey;
+    if (unitKey && (/^lst_/.test(unitKey) || [...$('unitSel').options].some(o => o.value === unitKey))) $('unitSel').value = unitKey;
   }
   window.scrollTo(0, 0);
 }
@@ -1063,8 +1062,11 @@ function onGood(a, b) {
   const finished = (mode === 'rounds' && correctCount >= ROUNDS) || (mode === 'duel' && duel.pts[p] >= DUEL_GOAL);
   setTimeout(() => { if (seq !== gameSeq) return; flyAway(() => { if (finished) endGame(); else nextRound(); }); }, mode === 'duel' ? 1100 : 700);
 }
+// 💪 Zła odpowiedź → „Powtórka błędów” w aplikacji (game-stats.js)
+function sfMiss(w) { try { if (w && window.SF_STATS && SF_STATS.miss) SF_STATS.miss(bookId, unitKey, w); } catch (e) {} }
 function onBad(a, b) {
   streak = 0; mistakes++;
+  if (mode !== 'duel') sfMiss(a.e.w);   // słówko wskazane jako pierwsze; pojedynek = dwie osoby, nie wiadomo, czyj to błąd
   [a, b].forEach(it => { it.el.classList.remove('bad'); void it.el.offsetWidth; it.el.classList.add('bad'); setTimeout(() => it.el.classList.remove('bad'), 520); });
   [cards.L, cards.R].forEach(C => { C.el.classList.remove('shake'); void C.el.offsetWidth; C.el.classList.add('shake'); setTimeout(() => C.el.classList.remove('shake'), 450); });
   SFX.bad();

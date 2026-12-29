@@ -20,7 +20,7 @@ globalThis.localStorage = {
 };
 globalThis.console.debug = () => { };
 
-['js/data-skills.js', 'js/data-questions.js', 'js/data-questions-lu.js', 'js/data-content.js', 'js/engine.js', 'js/store.js']
+['js/data-skills.js', 'js/data-questions.js', 'js/data-questions-lu.js', 'js/data-content.js', 'js/data-content-2.js', 'js/data-content-3.js', 'js/data-content-4.js', 'js/engine.js', 'js/store.js']
   .forEach((f) => (0, eval)(fs.readFileSync(path.join(ROOT, f), 'utf8')));
 
 const { skills: S, engine: E, store: ST, bank, content, config } = globalThis.E8;
@@ -683,6 +683,177 @@ test('klasa demo generuje różne profile uczniów', () => {
   eq(cls.length, 8);
   const forecasts = cls.map((c) => c.forecast.value);
   ok(new Set(forecasts).size > 3, 'profile zbyt podobne');
+});
+
+/* ===== 11. WIĘCEJ TREŚCI: czytanie, słuchanie, pisanie (data-content-2…4) ===== */
+const NEW_R = content.READINGS.slice(5), NEW_L = content.LISTENINGS.slice(5), NEW_W = content.WRITING_TASKS.slice(3);
+const words = (t) => t.replace(/\{\d+\}/g, ' ').split(/\s+/).filter(Boolean).length;
+const scriptText = (l) => l.script.map((x) => x.text).join(' ');
+const newQuestions = NEW_R.concat(NEW_L).flatMap((s) => s.questions);
+
+test('jest 30 tekstów, 30 nagrań i 20 zadań pisemnych; pierwsze zestawy bez zmian', () => {
+  eq(content.READINGS.length, 30, 'teksty'); eq(content.LISTENINGS.length, 30, 'nagrania'); eq(content.WRITING_TASKS.length, 20, 'pisanie');
+  // wyniki uczniów są zapisane pod id — tych nie wolno zmieniać
+  eq(content.READINGS.slice(0, 5).map((r) => r.id).join(), 'r-school-norway,r-email-visit,r-sleep,r-three-teens,r-gaps-club');
+  eq(content.LISTENINGS.slice(0, 5).map((l) => l.id).join(), 'l-station,l-weekend,l-hobby,l-speakers,l-voicemail');
+  eq(content.WRITING_TASKS.slice(0, 3).map((t) => t.id).join(), 'w-town,w-school-trip,w-invite');
+});
+test('identyfikatory zestawów są unikalne i trzymają konwencję (r6-q1, l6-q1, w-…)', () => {
+  const ids = content.READINGS.concat(content.LISTENINGS, content.WRITING_TASKS).map((x) => x.id);
+  eq(new Set(ids).size, ids.length, 'powtórzony identyfikator zestawu');
+  NEW_R.forEach((r, i) => { ok(/^r-[a-z-]+$/.test(r.id), r.id); r.questions.forEach((x, j) => eq(x.id, `r${i + 6}-q${j + 1}`)); });
+  NEW_L.forEach((l, i) => { ok(/^l-[a-z-]+$/.test(l.id), l.id); l.questions.forEach((x, j) => eq(x.id, `l${i + 6}-q${j + 1}`)); });
+  NEW_W.forEach((t) => ok(/^w-[a-z-]+$/.test(t.id), t.id));
+});
+test('nowe zadania mają komplet pól i właściwą sekcję', () => {
+  NEW_R.forEach((r) => r.questions.forEach((x) => { eq(x.section, 'reading', x.id); ok(x.primarySkillId.startsWith('reading.'), x.id); }));
+  NEW_L.forEach((l) => l.questions.forEach((x) => { eq(x.section, 'listening', x.id); ok(x.primarySkillId.startsWith('listening.'), x.id); }));
+  newQuestions.forEach((x) => {
+    ['instruction', 'prompt', 'explanation', 'solution', 'commonMistake'].forEach((k) => ok(typeof x[k] === 'string' && x[k].length || (k === 'prompt' && x.type === 'cloze'), 'brak ' + k + ' w ' + x.id));
+    ok(x.hints.length >= 1 && x.hints.every((h) => h.length > 5), 'brak podpowiedzi: ' + x.id);
+    ok(!/[<>]/.test(JSON.stringify(x)), 'znacznik w treści: ' + x.id);
+  });
+  NEW_R.concat(NEW_L).forEach((s) => (s.topicSkills || []).forEach((k) => ok(S.get(k), 'temat ' + k + ' w ' + s.id)));
+});
+test('każda odpowiedź mieści się w zakresie, a warianty się nie powtarzają', () => {
+  newQuestions.forEach((x) => {
+    if (x.options) { ok(Number.isInteger(x.answer) && x.answer >= 0 && x.answer < x.options.length, x.id); eq(new Set(x.options).size, x.options.length, 'powtórzony wariant ' + x.id); }
+    if (x.type === 'truefalse') eq(typeof x.answer, 'boolean', x.id);
+    if (x.answerMap) { eq(x.answerMap.length, x.lefts.length, x.id); x.answerMap.forEach((v) => ok(x.rightOptions[v] !== undefined, x.id)); }
+    if (x.pairs) { const all = x.pairs.map((p) => p.r).concat(x.extraOptions || []); eq(new Set(all).size, all.length, x.id); eq((x.extraOptions || []).length, 1, 'jedno zdanie dodatkowe: ' + x.id); }
+    if (x.type === 'cloze') {
+      eq((x.text.match(/\{\d+\}/g) || []).length, x.gaps.length, 'liczba luk ' + x.id);
+      x.gaps.forEach((g) => (g.options ? ok(g.options[g.answer] !== undefined, x.id) : ok(g.accepted.length, x.id)));
+      if (x.gaps[0].options) eq(new Set(x.gaps.map((g) => g.answer)).size, x.gaps.length, 'to samo zdanie w dwóch lukach ' + x.id);
+    }
+  });
+});
+test('silnik uznaje klucz każdego nowego zadania, a pustą odpowiedź odrzuca', () => {
+  newQuestions.forEach((x) => {
+    const good = x.type === 'cloze' ? Object.fromEntries(x.gaps.map((g, i) => [i, g.options ? g.answer : g.accepted[0]]))
+      : x.answerMap ? Object.fromEntries(x.answerMap.map((v, i) => [i, v]))
+        : x.pairs ? Object.fromEntries(x.pairs.map((_, i) => [i, i])) : x.answer;
+    ok(E.checkAnswer(x, good).isCorrect, 'klucz nie przechodzi: ' + x.id);
+    if (x.type === 'cloze' || x.type === 'match') eq(E.checkAnswer(x, {}).partial, 0, x.id);
+    if (x.type === 'cloze' && !x.gaps[0].options) x.gaps.forEach((g) => g.accepted.forEach((v) => ok(E.textMatches(' ' + v.toUpperCase() + ' ', g.accepted), v)));
+  });
+});
+test('poprawne odpowiedzi rozkładają się równo na litery i nie zdradza ich długość', () => {
+  [3, 4].forEach((n) => ['reading', 'listening'].forEach((sec) => {
+    // układ autorski (E.pool jest już po rotacji w poprzednich testach; jego balans sprawdza część 1b)
+    const list = newQuestions.filter((x) => x.section === sec && x.type === 'single' && x.options.length === n);
+    if (list.length < 12) return;
+    for (let i = 0; i < n; i++) between(list.filter((x) => x.answer === i).length / list.length, 0.6 / n, 1.4 / n, `${sec}/${n} litera ${'ABCD'[i]}`);
+  }));
+  const single = newQuestions.filter((x) => x.type === 'single');
+  const longest = single.filter((x) => x.options.every((o, i) => i === x.answer || o.length < x.options[x.answer].length)).length;
+  ok(longest / single.length < 0.36, 'poprawna odpowiedź zbyt często najdłuższa: ' + Math.round(100 * longest / single.length) + '%');
+  const tf = content.READINGS.flatMap((r) => r.questions).filter((x) => x.type === 'truefalse');
+  between(tf.filter((x) => x.answer).length / tf.length, 0.35, 0.65, 'prawda/fałsz');
+});
+test('długość: tekst 60–180 słów, nagranie 45–140 słów, licznik słów się zgadza', () => {
+  NEW_R.forEach((r) => { between(words(r.text), 60, 180, r.id); eq(r.words, words(r.text), r.id); });
+  NEW_L.forEach((l) => between(words(scriptText(l)), 45, 140, l.id));
+});
+test('w tekście z lukami numery {1}… zgadzają się z zadaniem', () => {
+  content.READINGS.forEach((r) => {
+    const inText = (r.text.match(/\{\d+\}/g) || []).length;
+    const cl = r.questions.find((x) => x.type === 'cloze' && x.gaps[0].options);
+    if (inText || (cl && NEW_R.includes(r))) eq(inText, cl ? cl.gaps.length : 0, r.id);
+  });
+});
+test('wyrazy do wpisania naprawdę padają w tekście albo w nagraniu', () => {
+  NEW_R.concat(NEW_L).forEach((s) => s.questions.filter((x) => x.type === 'cloze' && !x.gaps[0].options).forEach((x) => {
+    const t = (s.text || scriptText(s)).toLowerCase();
+    x.gaps.forEach((g, i) => ok(g.accepted.some((a) => t.includes(a.toLowerCase())), `${x.id} luka ${i + 1}`));
+  }));
+});
+test('nagrania: głos osoby zaczynającej, dialog na zmianę, godziny i ceny słowami', () => {
+  NEW_L.forEach((l) => {
+    ok(['female', 'male'].includes(l.voiceHint), l.id);
+    eq(l.accent, 'en-GB', l.id); ok(l.isDemoTTS && l.speed === 1, l.id);
+    ok(!/[0-9£$%&]|\b(Mr|Mrs|Dr)\./.test(scriptText(l)), 'cyfry lub skróty w skrypcie: ' + l.id);
+    const who = Array.from(new Set(l.script.map((x) => x.spk)));
+    if (who.length === 2) l.script.forEach((x, i) => eq(x.spk, who[i % 2], 'dialog nie na zmianę: ' + l.id));
+    else ok(who.length === 1 || who.every((w, i) => w === 'Speaker ' + (i + 1)), l.id);
+  });
+});
+test('zadania pisemne: trzy podpunkty, powitanie i wzór 50–120 słów z kompletem punktów', () => {
+  content.WRITING_TASKS.forEach((t) => {
+    eq(t.bullets.length, 3, t.id); eq(t.minWords, 50, t.id); eq(t.maxWords, 120, t.id); ok(t.hints.length >= 2, t.id);
+    eq(new Set(t.bullets.map((b) => b.id)).size, 3, t.id);
+    ok(t.starter && t.sample.startsWith(t.starter.replace(/[!,]$/, '')), 'wzór nie zaczyna się od powitania: ' + t.id);
+    const ev = E.evaluateWriting(t, t.sample);
+    between(ev.wordCount, 50, 120, t.id);
+    ok(ev.bulletResults.every((b) => b.covered), 'podpunkt niewidoczny we wzorze: ' + t.id);
+    eq(ev.issues.length, 0, 'uwagi do wzoru ' + t.id); ok(ev.total >= 9, t.id + ' ' + ev.total + '/10');
+  });
+});
+test('ogólnikowy e-mail nie zalicza podpunktów nowych zadań pisemnych', () => {
+  NEW_W.forEach((t) => eq(E.evaluateWriting(t, 'Hello Megan. I am fine. How are you? It is cold today. The weather is nice. See you soon.').bulletResults.filter((b) => b.covered).length, 0, t.id));
+});
+
+/* ===== 12. NAJPIERW NOWE ZESTAWY ===== */
+const fresh = () => Object.assign({}, ST.defaults ? ST.defaults() : {}, { records: {}, attempts: [], recentQuestionIds: [], writingAttempts: [] });
+const ago = (d) => new Date(Date.now() - d * 86400000).toISOString();
+const setOf = (id) => { const x = E.getQuestion(id); return x.passageId || x.audioId || null; };
+test('zadania do tekstów i nagrań: dopóki są nowe, widziane nie wracają', () => {
+  for (const skill of ['reading.detail', 'listening.detail', 'reading.matching', 'reading.true-false']) {
+    const all = E.questionsForSkill(skill).filter((x) => x.primarySkillId === skill);
+    const s = fresh();
+    all.slice(0, all.length - 1).forEach((x) => s.attempts.push({ questionId: x.id, at: ago(1), isCorrect: true }));
+    const pool = new Set(E.questionsForSkill(skill).map((x) => x.id));
+    for (let i = 0; i < 20; i++) {
+      const got = E.pickQuestion(skill, { seen: E.seenMap(s), difficulty: 1 + (i % 5) });
+      ok(pool.has(got.id) && !s.attempts.some((a) => a.questionId === got.id), skill + ' powtarza ' + got.id);
+    }
+  }
+});
+test('codzienny plan przez 30 dni: inne teksty i nagrania, różne umiejętności', () => {
+  const s = fresh(); const sets = { reading: [], listening: [] }; const skills = new Set();
+  for (let d = 30; d > 0; d--) {
+    const plan = E.buildSession(s, { minutes: 12, at: Date.now() - d * 86400000 });
+    plan.items.forEach((it) => {
+      const x = it.question, sec = x.section;
+      if (sets[sec]) { sets[sec].push(x.id); skills.add(x.primarySkillId); }
+      s.attempts.push({ questionId: x.id, at: ago(d), isCorrect: true });
+      s.records[x.primarySkillId] = E.applyAttempt(s.records[x.primarySkillId] || E.emptyRecord(x.primarySkillId), { isCorrect: true, difficulty: x.difficulty, at: ago(d) });
+    });
+  }
+  ['reading', 'listening'].forEach((sec) => {
+    ok(sets[sec].length >= 20, sec + ': za mało zadań w planie (' + sets[sec].length + ')');
+    ok(new Set(sets[sec]).size / sets[sec].length > 0.85, sec + ': powtórki ' + new Set(sets[sec]).size + '/' + sets[sec].length);
+    ok(new Set(sets[sec].map(setOf)).size >= 12, sec + ': za mało różnych zestawów');
+  });
+  ok(skills.size >= 8, 'za mało umiejętności: ' + Array.from(skills).join());
+});
+test('pełna symulacja: jeden tekst na zadanie, a kolejne arkusze biorą nowe zestawy', () => {
+  const s = fresh(); const used = { 1: new Set(), 3: new Set(), 7: new Set(), 10: new Set() };
+  for (let i = 0; i < 4; i++) {                 // najrzadszy typ (notatka z nagrania, zdania do luk) ma 4 zestawy
+    const ex = E.buildExam(s, 'full');
+    const by = (no) => ex.items.filter((it) => it.taskNo === no);
+    eq(new Set(by(8).map((it) => it.question.passageId)).size, 1, 'zadanie 8 z kilku tekstów');
+    if (i < 3) eq(new Set(by(9).map((it) => it.question.passageId)).size, 1, 'zadanie 9 z kilku tekstów');
+    ok(new Set(by(2).map((it) => it.question.audioId)).size <= 2, 'zadanie 2 z wielu nagrań');
+    ok(by(10)[0].question.gaps.every((g) => g.options), 'zadanie 10 to zdania do luk');
+    Object.keys(used).forEach((no) => { const id = by(+no)[0].questionId; ok(!used[no].has(id), `powtórka w zadaniu ${no}: ${id}`); used[no].add(id); });
+    ex.items.forEach((it) => s.attempts.push({ questionId: it.questionId, at: ago(4 - i), isCorrect: true }));
+  }
+});
+test('krótkie testy też zaczynają od nowych tekstów i nagrań', () => {
+  const s = fresh(); const ids = [];
+  for (let i = 0; i < 6; i++) {
+    const ex = E.buildExam(s, 'mini');
+    ex.items.filter((it) => ['reading', 'listening'].includes(it.section)).forEach((it) => { ids.push(it.questionId); });
+    ex.items.forEach((it) => s.attempts.push({ questionId: it.questionId, at: ago(6 - i), isCorrect: true }));
+  }
+  eq(new Set(ids).size, ids.length, 'powtórki w krótkich testach');
+});
+test('temat pracy pisemnej w symulacji: najpierw nierozwiązany, potem najdawniejszy', () => {
+  const s = fresh(); const got = [];
+  for (let i = 0; i < 20; i++) { const t = E.pickWritingTask(s); got.push(t.id); s.writingAttempts.unshift({ taskId: t.id, at: ago(20 - i) }); }
+  eq(new Set(got).size, 20, 'powtórka tematu');
+  eq(E.pickWritingTask(s).id, got[0], 'po wszystkich wraca najdawniejszy');
 });
 
 /* ------------------------------- report -------------------------------- */

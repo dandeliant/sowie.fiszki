@@ -4,10 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🌉 Przejdź przez most — Sowie Fiszki</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="/fonts/exo-2_nunito.css" rel="stylesheet">
 <script src="data.js"></script>
+<script src="book-access.js"></script>
 <script src="game-stats.js"></script>
 <script src="distractors.js"></script>
 <style>
@@ -454,7 +453,7 @@ body.live-mode #brGame{height:clamp(380px,calc(100vh - 80px),780px);height:clamp
     <button class="btn-start" id="startBtn" onclick="brStartClick()" disabled>🌉 START</button>
 
     <div class="info">
-      💡 Pojawia się <strong>polskie słowo</strong> i 3 angielskie odpowiedzi. Zaznacz prawidłową, by przejść na kolejną płytę mostu. <strong>Błąd = płyta pęka, a bohater spada do rzeki.</strong>
+      💡 Pojawia się <strong>polskie słowo</strong> i 3 odpowiedzi w obcym języku. Zaznacz prawidłową, by przejść na kolejną płytę mostu. <strong>Błąd = płyta pęka, a bohater spada do rzeki.</strong>
     </div>
   </div>
   <div class="bottom-back"><a href="app.html" class="back-link">← Wróć do Sowie Fiszki</a></div>
@@ -668,7 +667,7 @@ function spkPl(text){
 function spkForeign(text){
   try {
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = bookLang === 'fr' ? 'fr-FR' : (bookLang === 'de' ? 'de-DE' : (bookLang === 'ru' ? 'ru-RU' : 'en-GB'));
+    u.lang = sfBcp(bookLang);
     const v = _voiceFor(u.lang); if (v) u.voice = v;
     u.rate = .92; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
   } catch(e) {}
@@ -1024,7 +1023,7 @@ function startGameFromSelector(){
   } else if (BOOKS[bId].units?.[uKey]) {
     (BOOKS[bId].units[uKey].words || []).forEach(w => allWords.push([w[0]||'', w[1]||'']));
   }
-  const filtered = allWords.filter(w => w[0] && w[1] && !/\s/.test(w[0].trim()) && !/\s/.test(w[1].trim()));
+  const filtered = allWords.filter(w => w[0] && w[1] && !/\s/.test(w[0].trim()) && sfOneWord(w[1], bookLang));
   if (filtered.length < 3) { alert('Ten unit ma za mało pojedynczych słówek (min 3).'); return; }
 
   activeWords = filtered;
@@ -1153,6 +1152,8 @@ function brNextQuestion() {
   BRV.round();
 }
 
+// 💪 Zła odpowiedź → „Powtórka błędów” w aplikacji (game-stats.js)
+function sfMiss(w){ try { const u = document.getElementById('unitSel').value; if (w && window.SF_STATS && SF_STATS.miss) SF_STATS.miss(document.getElementById('bookSel').value, u === '__all__' ? 'all' : u, w); } catch(e) {} }
 function brAnswer(btn, opt) {
   if (brLocked || !brRunning) return;
   brLocked = true;
@@ -1178,6 +1179,7 @@ function brAnswer(btn, opt) {
   } else {
     btn.classList.add('br-wrong');
     playBad();
+    sfMiss(brWords[brIdx]);
 
     const plankEl = document.getElementById('brPlank' + (BR_TOTAL - 1 - brPos));
     if (plankEl) plankEl.classList.add('broken');

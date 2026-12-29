@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🔗 Match-up — Sowie Fiszki</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="/fonts/fredoka_nunito.css" rel="stylesheet">
 <script src="data.js"></script>
+<script src="book-access.js"></script>
+<script src="game-stats.js"></script>
 <style>
 :root{
   --bg:#0a1428;
@@ -331,7 +331,7 @@ body::before{
       <li>Wersje: <strong>🇵🇱 → 🇬🇧</strong> (polskie słowa z numerami, angielskie z literami), <strong>🖼️ → 🇬🇧</strong> (obrazki dla najmłodszych) albo <strong>🇬🇧 → 🇵🇱</strong>. Opcja <strong>„Trudniej”</strong> dodaje 2 słowa bez pary.</li>
       <li>🖱️ <strong>Kliknij słowo po lewej</strong>, potem <strong>pasujące po prawej</strong> — pojawi się linia łącząca pary.</li>
       <li>Pole na dole <strong>„Twoje odpowiedzi”</strong> wypełnia się samo: 1. C, 2. A, 3. B… Możesz też wpisywać litery.</li>
-      <li>🔊 Kliknij ikonę 🔊 obok angielskiego słowa, aby usłyszeć jego wymowę.</li>
+      <li>🔊 Kliknij ikonę 🔊 obok słowa w obcym języku, aby usłyszeć jego wymowę.</li>
       <li><strong>✓ Sprawdź</strong> pokoloruje pary na zielono (poprawne) lub czerwono (błędne).</li>
       <li><strong>🖨️ Drukuj</strong> wydaje czystą kartę A4 (pola na imię, klasę i datę, puste kratki odpowiedzi) — uczeń łączy kropki linią i wpisuje litery. <strong>🔑 Klucz odpowiedzi</strong> drukuje się na osobnej stronie.</li>
     </ol>
@@ -355,9 +355,9 @@ body::before{
 
     <label>🧩 Wersja</label>
     <div class="mode-row">
-      <button class="mode-btn active" data-mode="pl_en" onclick="setMatchMode('pl_en')">🇵🇱 → 🇬🇧<small>polskie ↔ angielskie</small></button>
-      <button class="mode-btn" data-mode="emoji_en" onclick="setMatchMode('emoji_en')">🖼️ → 🇬🇧<small>obrazek ↔ słowo</small></button>
-      <button class="mode-btn" data-mode="en_pl" onclick="setMatchMode('en_pl')">🇬🇧 → 🇵🇱<small>angielskie ↔ polskie</small></button>
+      <button class="mode-btn active" data-mode="pl_en" data-lt="" onclick="setMatchMode('pl_en')">🇵🇱 → 🇬🇧<small>polskie ↔ angielskie</small></button>
+      <button class="mode-btn" data-mode="emoji_en" data-lt="" onclick="setMatchMode('emoji_en')">🖼️ → 🇬🇧<small>obrazek ↔ słowo</small></button>
+      <button class="mode-btn" data-mode="en_pl" data-lt="" onclick="setMatchMode('en_pl')">🇬🇧 → 🇵🇱<small>angielskie ↔ polskie</small></button>
     </div>
 
     <label>🔢 Liczba par</label>
@@ -498,10 +498,10 @@ if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged
 function pickVoice(lang){
   if (!_voices.length) loadVoices();
   if (!_voices.length) return null;
-  const want = lang === 'fr' ? 'fr-FR' : 'en-GB';
+  const want = sfBcp(lang);
   return _voices.find(v => /Online.*Natural/i.test(v.name) && v.lang === want) ||
          _voices.find(v => v.lang === want) ||
-         _voices.find(v => v.lang && v.lang.startsWith(lang === 'fr' ? 'fr' : 'en')) || null;
+         _voices.find(v => v.lang && v.lang.startsWith(sfBcp(lang).slice(0, 2))) || null;
 }
 function speakWith(text, lang){
   if (!soundOn || !text || !('speechSynthesis' in window)) return;
@@ -510,7 +510,7 @@ function speakWith(text, lang){
     setTimeout(() => {
       try {
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = lang === 'fr' ? 'fr-FR' : 'en-GB';
+        u.lang = sfBcp(lang);
         u.rate = 0.95; u.volume = 1;
         const v = pickVoice(lang);
         if (v) u.voice = v;
@@ -533,6 +533,7 @@ let rightItems = [];     // [{ pl, en, emoji }] — POMIESZANE (A, B, C...), opc
 let pairs = new Map();   // leftIdx -> rightIdx
 let selectedLeft = null; // currently selected left index
 let revealed = false;    // czy sprawdzone
+let scoredFor = null;    // zestaw już policzony do wyniku
 
 const PAIR_COLORS = ['#ef4444','#f97316','#eab308','#22c55e','#10b981','#06b6d4','#3b82f6','#8b5cf6','#ec4899','#f472b6','#84cc16','#0ea5e9','#a855f7','#14b8a6','#ca8a04'];
 
@@ -696,7 +697,7 @@ function generate(){
     const emoji = wordEmoji(w, store);
     if (matchMode === 'emoji_en') { if (!emoji || seenEmo.has(emoji)) return; seenEmo.add(emoji); }
     seenPl.add(a); seenEn.add(b);
-    pool.push({ pl, en, emoji });
+    pool.push({ pl, en, emoji, w });
   }));
   const extra = document.getElementById('optExtra').checked ? 2 : 0;
   if (pool.length < 3) {
@@ -745,8 +746,8 @@ function generate(){
   document.getElementById('shBrand').innerHTML = (br.logo || br.name)
     ? (br.logo ? `<img src="${escHtml(br.logo)}" alt="">` : '') + (br.name ? `<span>${escHtml(br.name)}</span>` : '')
     : '<span class="sh-owl">🦉</span>';
-  const L = matchMode === 'emoji_en' ? 'każdy obrazek' : (matchMode === 'en_pl' ? 'każde angielskie słowo' : 'każde polskie słowo');
-  const R = matchMode === 'en_pl' ? 'polskim tłumaczeniem' : 'angielskim słowem';
+  const L = matchMode === 'emoji_en' ? 'każdy obrazek' : (matchMode === 'en_pl' ? sfLangTxt('każde angielskie słowo', bookLang) : 'każde polskie słowo');
+  const R = matchMode === 'en_pl' ? 'polskim tłumaczeniem' : sfLangTxt('angielskim słowem', bookLang);
   document.getElementById('shInstr').textContent = '✏️ Połącz linią ' + L + ' (1, 2, 3…) z ' + R + ' (A, B, C…). Potem wpisz literę obok numeru.'
     + (nExtra ? ' Uwaga: 2 słowa zostaną bez pary!' : '');
   // Mniejsza czcionka przy wielu parach / długich wyrażeniach — cała karta mieści się na jednej stronie A4
@@ -1009,13 +1010,18 @@ window.addEventListener('resize', redrawLines);
 /* ============================================================
    CHECK / SOLUTION
 ============================================================ */
+window.SF_GAME = { score: 0, correct: 0 };   // zapis wyniku na koncie (game-stats.js) — pierwsze sprawdzenie zestawu
+// 💪 Zła odpowiedź → „Powtórka błędów” w aplikacji (game-stats.js)
+function sfMiss(w){ try { if (w && window.SF_STATS && SF_STATS.miss) SF_STATS.miss(currentBookId, currentUnitKey === '__all__' ? 'all' : currentUnitKey, w); } catch(e) {} }
 function checkAnswers(){
   if (pairs.size === 0) { alert('Najpierw połącz pary: kliknij słowo po lewej, a potem po prawej!'); return; }
+  const first = !revealed && scoredFor !== leftItems;
   revealed = true;
   let correctN = 0;
   pairs.forEach((rIdx, lIdx) => {
-    if (isCorrect(lIdx, rIdx)) correctN++;
+    if (isCorrect(lIdx, rIdx)) correctN++; else if (first) sfMiss(leftItems[lIdx].w);
   });
+  if (first) { scoredFor = leftItems; window.SF_GAME.correct += correctN; window.SF_GAME.score += correctN * 10; }
   const total = leftItems.length;
   const score = document.getElementById('metaScore');
   score.style.display = '';
@@ -1028,6 +1034,7 @@ function checkAnswers(){
 
 function showSolution(){
   // Wypelnij wszystkie pary poprawnie
+  scoredFor = leftItems;   // po podejrzeniu rozwiązania wynik się nie liczy
   pairs.clear();
   leftItems.forEach((it, lIdx) => {
     const rIdx = rightItems.findIndex(r => r.en === it.en);

@@ -85,7 +85,7 @@
     h('ought to') + lead('<b>ought to</b> znaczy prawie to samo co „should" (ma „to"!).') + ex('You ought to be home by 10.', 'Powinieneś być w domu do 22.') +
     h('Przykłady') + ex('You should study more.', 'Powinieneś się więcej uczyć.') + ex('You shouldn\'t do it.', 'Nie powinieneś tego robić.') +
     tip('Forma przeszła: <i>You should have studied.</i> — Powinieneś był się uczyć.'),
-    [{ type: 'mc', q: 'You look tired. You ____ rest.', opts: ['should', 'shouldn\'t', 'mustn\'t'], a: 'should' }, { type: 'gap', q: 'It\'s a museum — you ____ take photos. (nie powinieneś)', a: 'shouldn\'t' }]);
+    [{ type: 'mc', q: 'You look tired. You ____ rest.', opts: ['should', 'shouldn\'t', 'mustn\'t'], a: 'should' }, { type: 'gap', q: 'It\'s a museum — you ____ take photos. (nie powinno się)', a: 'shouldn\'t' }]);
 
   TH['will-m'] = modal('will', ['Decyzje w chwili mówienia', 'Obietnice, propozycje, prośby', 'Przewidywania'],
     ['✅ 👤 + <b>WILL</b> + czasownik', '❌ 👤 + <b>WON\'T</b> + czasownik', '❓ <b>WILL</b> + 👤 + czasownik …?'],
@@ -380,7 +380,7 @@
     h('Przysłówki częstotliwości') + ul(['(always, usually, often, sometimes, never) — PRZED zwykłym czasownikiem, PO „be":', '<i>She <b>often</b> goes out. She is <b>always</b> late.</i>']) +
     h('Przysłówki sposobu') + lead('(quickly, well, carefully) — zwykle na KOŃCU zdania.') + ex('Do it quickly!', 'Zrób to szybko!') +
     tip('never, hardly = już „negatywne" — nie łącz z „not".'),
-    [{ type: 'mc', q: 'She ____ goes to the cinema.', opts: ['often goes', 'goes often'], a: 'often goes', hint: 'często: przed czasownikiem' }]);
+    [{ type: 'mc', q: 'She ____ to the cinema.', opts: ['often goes', 'goes often'], a: 'often goes', hint: 'często: przed czasownikiem' }]);
 
   // ═══ ZAIMEK ═══
   TH['pron-subj'] = G('Zaimki osobowe (podmiot)', 'I, you, he…',
@@ -654,7 +654,7 @@
 
   TH['causative2'] = G('have sb do / get sb to do', 'nakłanianie osób',
     ul(['<b>have somebody do something</b> — zlecić/dopilnować (bardziej bezpośrednio): <i>I\'ll have Mike cook dinner.</i>', '<b>get somebody to do something</b> — nakłonić, przekonać: <i>I got my brother to help me.</i>']),
-    [{ type: 'mc', q: 'I ____ my sister to lend me money. (nakłoniłem)', opts: ['got', 'had'], a: 'got' }]);
+    [{ type: 'mc', q: 'I ____ my sister to lend me money. (nakłonić kogoś)', opts: ['got', 'had'], a: 'got' }]);
 
   // ═══ SKŁADNIA — rozszerzenie ═══
   TH['perfect-modal'] = G('Perfect modals', 'must have done…',

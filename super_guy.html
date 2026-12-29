@@ -2,13 +2,12 @@
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0,user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>👾 Labirynt — Sowie Fiszki</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="/fonts/fredoka_nunito.css" rel="stylesheet">
 <script src="live-injector.js"></script>
 <script src="data.js"></script>
+<script src="book-access.js"></script>
 <script src="game-stats.js"></script>
 <script src="distractors.js"></script>
 <style>
@@ -19,7 +18,7 @@
   --hfont:'Fredoka','Nunito',system-ui,sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0;}
-html,body{height:100%;}
+html,body{height:100%;touch-action:manipulation;}
 body{
   font-family:'Nunito',system-ui,sans-serif;color:var(--text);min-height:100vh;overflow-x:hidden;position:relative;
   user-select:none;-webkit-user-select:none;
@@ -310,8 +309,8 @@ body.has-pad .dpad-wrap{display:flex;}
     <select id="unitSel" disabled><option value="">— Najpierw wybierz podręcznik —</option></select>
     <label class="lb" for="dirSel">🌐 Kierunek tłumaczenia</label>
     <select id="dirSel" onchange="saveDir()">
-      <option value="pl_en">🇵🇱 → 🇬🇧 (polski → angielski)</option>
-      <option value="en_pl">🇬🇧 → 🇵🇱 (angielski → polski)</option>
+      <option value="pl_en" data-lt="">🇵🇱 → 🇬🇧 (polski → angielski)</option>
+      <option value="en_pl" data-lt="">🇬🇧 → 🇵🇱 (angielski → polski)</option>
     </select>
     <button type="button" class="btn-launch" id="launchBtn" disabled onclick="sgStartClick()">▶ START</button>
     <div class="info">💡 <strong>10 pytań</strong>, 3 życia. Duszki są przyjazne, ale lepiej ich nie dotykać! <strong>Błękitny kryształ</strong> sprawia, że to one uciekają przed Tobą.</div>
@@ -785,12 +784,12 @@ function startGame(){
   const pool = [];
   if (uKey === '__all__') Object.values(BOOKS[bId].units || {}).forEach(u => (u.words || []).forEach(w => pool.push([w[0] || '', w[1] || ''])));
   else if (BOOKS[bId].units && BOOKS[bId].units[uKey]) (BOOKS[bId].units[uKey].words || []).forEach(w => pool.push([w[0] || '', w[1] || '']));
-  const single = pool.filter(w => w[0] && w[1] && !/\s/.test(w[1].trim()) && !/\s/.test(w[0].trim()));
+  const single = pool.filter(w => w[0] && w[1] && sfOneWord(w[1], bookLang) && !/\s/.test(w[0].trim()));
   wordPool = single.length >= 4 ? single : pool.filter(w => w[0] && w[1]);
   if (wordPool.length < 4) { alert('Za mało słówek (potrzeba minimum 4).'); return; }
   // pula całego podręcznika — gdy gra bierze tylko pojedyncze słowa, z podręcznika też
   SF_WIDE = sfWidePool(bId, uKey);
-  if (wordPool === single) SF_WIDE = SF_WIDE.filter(w => !/\s/.test(String(w[0]).trim()) && !/\s/.test(String(w[1]).trim()));
+  if (wordPool === single) SF_WIDE = SF_WIDE.filter(w => !/\s/.test(String(w[0]).trim()) && sfOneWord(w[1], bookLang));
   if (window.SF_LIVE) window.SF_LIVE.start(() => (typeof score !== 'undefined' ? score : 0));
 
   lives = 3; score = 0; correctCount = 0; dotsEaten = 0; ghostsCaught = 0;
@@ -1093,6 +1092,8 @@ function catchGhost(g){
   moveEntity(g, g.spawn.r, g.spawn.c, 1, true);
   playCatch(); MV.fx('catch', r, c); floatAt(r, c, '👻 +50', '#ffffff'); refreshHUD();
 }
+// 💪 Zła odpowiedź → „Powtórka błędów” w aplikacji (game-stats.js)
+function sfMiss(w){ try { const u = document.getElementById('unitSel').value; if (w && window.SF_STATS && SF_STATS.miss) SF_STATS.miss(document.getElementById('bookSel').value, u === '__all__' ? 'all' : u, w); } catch(e) {} }
 function handleAnswerEnter(letter){
   if (gt < answerCooldownUntil) return;
   answerCooldownUntil = gt + 800;
@@ -1114,6 +1115,7 @@ function handleAnswerEnter(letter){
     wrongLetters.add(letter);
     if (labelEls[letter]) labelEls[letter].classList.add('bad');
     playWrong(); toast('✗ Źle — to nie to słowo', 'bad');
+    sfMiss(currentWord);
     MV.fx('wrong', letter);
     loseLife('wrong');
   }

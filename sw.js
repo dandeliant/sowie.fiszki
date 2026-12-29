@@ -5,101 +5,70 @@
 //  cache-first dla fontow i CDN. Nowy SW czeka na zgode klienta
 //  (postMessage SKIP_WAITING) — pokaz banera "Nowa wersja dostepna".
 // ═══════════════════════════════════════════════════════
-const CACHE_NAME = 'sowie-fiszki-v1.307';
+const CACHE_NAME = 'sowie-fiszki-v1.348';
+// 📶 Dane do nauki offline (zdania z luką contexts/*.json) — osobna pamięć, która zostaje po aktualizacji
+// wersji (activate kasuje tylko stare „sowie-fiszki-…”). Zawsze najpierw sieć, kopia tylko bez internetu.
+const DATA_CACHE = 'sf-data-v1';
 
+// Na start tylko to, co potrzebne do nauki bez internetu (v1.344; wcześniej 100 plików z grami i stronami).
+// Gra albo strona otwarta choć raz zapisuje się sama, a przy instalacji nowej wersji pobiera się na nowo (KEEP_MAX).
 const PRECACHE_ASSETS = [
-  './',
-  './home.html',
   './index.html',
-  './faq.html',
-  './aktualnosci.html',
-  './sklep.html',
-  './regulamin.html',
-  './polityka.html',
   './app.html',
-  './teacher.html',
-  './words.html',
-  './egzaminy.html',
-  './egzaminy-data.js',
-  './1000-slowek.html',
-  './slownik-obrazkowy.html',
-  './kreator-kart-pracy.html',
-  './car-racer.html',
-  './space-racer.html',
-  './underwater-racer.html',
-  './mine-racer.html',
-  './snowboard-racer.html',
-  './wingsuit-racer.html',
-  './glitch-runner.html',
-  './dragon-rider.html',
-  './fire-drone.html',
-  './halloween-quiz.html',
-  './niepodlegla-quiz.html',
-  './present-simple-continuous.html',
-  './how-often.html',
-  './be-have-got.html',
-  './there-is-food.html',
-  './object-pronouns.html',
-  './whose-this-that.html',
-  './how-much-price.html',
-  './modals.html',
-  './do-you-like-food.html',
-  './countries_nationalities.html',
-  './introduce_yourself.html',
-  './at_in_on.html',
-  './world-of-bugs/index.html',
-  './world-of-bugs/game.js',
-  './penpal/index.html',
-  './penpal/admin.html',
-  './penpal/assets/style.css',
-  './penpal/assets/common.js',
-  './penpal/assets/matcher.js',
-  './penpal/assets/editor.js',
-  './penpal/assets/form.js',
-  './penpal/assets/admin.js',
-  './notesownik/',
-  './notesownik/index.html',
-  './notesownik/styles.css',
-  './notesownik/script.js',
-  './notesownik/notesownik-cloud.js',
-  './notesownik/icon.svg',
-  './sowiemysli/',
-  './sowiemysli/index.html',
-  './sowiemysli/sowiemysli-cloud.js',
   './data.js',
+  './book-access.js',   // 🔒 podręczniki tej osoby na stronach poza aplikacją
   './db.js',
-  './distractors.js',
   './supabase-config.js',
+  './lib/supabase.js',
+  './distractors.js',
   './consent.js',
   './game-stats.js',
-  './trace-pad.js',   // ✍️ Po śladzie — tryb nauki w app.html (v1.282)
+  './trace-pad.js',   // ✍️ Po śladzie — tryb nauki w app.html (v1.282); zapas dla alfabetów bez wzorców pióra
+  './pen-trace.js',   // ✍️ Po śladzie — litery z MyTracingFont i wzorzec pióra (v1.327)
+  './MyTracingFont.ttf',
+  './potrafie.js',    // ✅ „Potrafię…” po rozdziale
   './presence.js',
   './sw-update.js',
   './ai-chat.js',
   './manifest.json',
   './icon.svg',
-  './icon-maskable.svg',
-  './apple-touch-icon.png',
   './icon-192.png',
-  './icon-512.png',
-  './icon-maskable-512.png',
   './badge-96.png',
-  './og-image.svg',
-  './MyTracingFont.ttf',
-  'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Playfair+Display:wght@700&display=swap',
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'
+  './fonts/nunito_playfair-display.css',
+  './fonts/caveat_courier-prime_kalam_nunito_pangolin_playfair-display_shantell-sans.css',
+  './fonts/nunito-latin-ff573f56.woff2',
+  './fonts/nunito-latin-ext-9abf3bd2.woff2',
+  './fonts/playfair-display-latin-9322c4ff.woff2',
+  './fonts/playfair-display-latin-ext-5a79e119.woff2'
 ];
+// 📦 Słówka do podręczników wydawnictw (v1.345): w kopii tylko u osób, które ich potrzebują — app.html zostawia znak WYD_MARK
+// w DATA_CACHE (_sfWydMark). Do v1.344 były w data.js, więc przy przejściu z tamtych wersji dostaje je każdy.
+const WYD_FILE = './data-wyd.js', WYD_MARK = '/_wyd';
+const KEEP_MAX = 60;   // tyle otwieranych wcześniej stron i plików przechodzi do nowej wersji
 
 // Instalacja — pre-cache zasobow. NIE robimy skipWaiting:
 // chcemy, zeby klient zobaczyl banner i kliknal OK.
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache =>
-      cache.addAll(PRECACHE_ASSETS).catch(err =>
-        console.warn('[SW] Nie mozna zakeszowac wszystkich zasobow:', err)
-      )
-    )
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const put = u => cache.add(u).catch(err => console.warn('[SW] Nie mozna zakeszowac:', u, err));
+    // Każdy plik osobno — brak jednego (np. usunięta strona) nie kasuje całej kopii offline
+    await Promise.all(PRECACHE_ASSETS.map(put));
+    const olds = (await caches.keys()).filter(k => k.startsWith('sowie-fiszki-') && k !== CACHE_NAME), num = k => { const m = /-v(\d+)\.(\d+)$/.exec(k); return m ? +m[1] * 1000 + +m[2] : 0; };
+    if ((olds.length && olds.every(k => num(k) < 1345)) || (await (await caches.open(DATA_CACHE)).match(WYD_MARK))) await put(WYD_FILE);
+    // Gry i strony, z których ta osoba już korzystała: świeża kopia także w nowej wersji
+    const have = new Set(PRECACHE_ASSETS.concat(WYD_FILE).map(u => new URL(u, self.location).href)), more = new Set();
+    // Do v1.343 każdy miał w kopii wszystkie 100 plików, więc nie widać, z czego naprawdę korzystał — tamtych nie przenosimy
+    const old = k => { const m = /-v(\d+)\.(\d+)$/.exec(k); return !!m && +m[1] === 1 && +m[2] < 344; };
+    for (const n of (await caches.keys()).filter(k => k.startsWith('sowie-fiszki-') && k !== CACHE_NAME && !old(k)))
+      for (const r of await (await caches.open(n)).keys()) {
+        const u = new URL(r.url); if (u.origin !== self.location.origin || /\.(png|jpe?g|webp|svg)$/i.test(u.pathname)) continue;
+        if (/\.html$|\/$/.test(u.pathname)) u.search = '';   // jedna kopia strony, bez ?book=…&unit=…
+        if (!have.has(u.href)) more.add(u.href);
+      }
+    const l = [...more].slice(-KEEP_MAX);
+    for (let i = 0; i < l.length; i += 6) await Promise.all(l.slice(i, i + 6).map(put));
+  })());
 });
 
 // Aktywacja — usun stare cache, przejmij kontrole nad otwartymi kartami.
@@ -209,6 +178,60 @@ function isStaticExternal(url) {
          url.startsWith('https://cdn.jsdelivr.net/');
 }
 
+// Dane z plików statycznych potrzebne w nauce (zdania z luką) — patrz DATA_CACHE
+function isDataFile(url) {
+  try { return /\/contexts\/[^/]+\.json$/i.test(new URL(url).pathname); } catch { return false; }
+}
+
+// 📶 Bez sieci: kopia z cache — także z innym ?parametrem (np. app.html?go=…) i pod adresem
+// bez .html (rewrites w vercel.json: /app, /login, /faq…); strona bez kopii → index.html.
+const CLEAN_PATHS = { '/app': './app.html', '/play': './app.html', '/login': './index.html', '/login.html': './index.html' };
+async function offlineMatch(req) {
+  const hit = (await caches.match(req)) || (await caches.match(req, { ignoreSearch: true }));
+  if (hit) return hit;
+  try {
+    const u = new URL(req.url);
+    if (u.origin === self.location.origin) {
+      const alt = CLEAN_PATHS[u.pathname] || (/^\/slownik\//.test(u.pathname) ? './slownik.html' : null) || ((u.pathname !== '/' && !/\.[a-z0-9]+$/i.test(u.pathname)) ? '.' + u.pathname + '.html' : null);
+      const h2 = alt && (await caches.match(alt));
+      if (h2) return h2;
+    }
+  } catch (e) {}
+  if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) return caches.match('./index.html');
+}
+
+// 🐌 Słaby zasięg (v1.344): gdy mamy kopię, na sieć czekamy najwyżej SLOW_MS (na cały plik, nie tylko początek).
+// Potem otwieramy kopię, a pobieranie trwa dalej w tle. Po takim wejściu przez minutę kolejne pliki idą od razu z kopii —
+// wszystkie z tej samej wersji. Tylko pamięć bieżącej wersji (CACHE_NAME), nigdy czekającej nowej.
+const SLOW_MS = 3000;
+let slowUntil = 0;
+async function copyOf(req) {
+  const c = await caches.open(CACHE_NAME), hit = await c.match(req); if (hit) return hit;
+  if (req.mode !== 'navigate') return null;   // plik z innym ?v= to inna wersja — nie podstawiamy
+  const h2 = await c.match(req, { ignoreSearch: true }); if (h2) return h2;
+  const u = new URL(req.url), alt = u.origin === self.location.origin && CLEAN_PATHS[u.pathname];
+  return alt ? (await c.match(alt)) || null : null;
+}
+async function netFirst(event, req, keep) {
+  const save = res => { if (keep && res && res.status === 200 && res.type !== 'opaque') { const cl = res.clone(); return caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } };
+  const copy = /^(reload|no-store|no-cache)$/.test(req.cache || '') ? null : await copyOf(req).catch(() => null);
+  if (!copy) return fetch(req).then(res => { save(res); return res; }).catch(() => offlineMatch(req));
+  if (Date.now() < slowUntil) return copy;
+  const net = fetch(req).then(async res => {
+    if (!res || res.status !== 200 || res.type === 'opaque' || res.type === 'opaqueredirect' || res.redirected) return res;
+    await res.clone().blob(); await save(res);   // cały plik już jest
+    return res;
+  });
+  event.waitUntil(net.catch(() => {}));
+  let t; const late = new Promise(r => { t = setTimeout(() => r(null), SLOW_MS); });
+  try {
+    const res = await Promise.race([net, late]); clearTimeout(t);
+    if (res) return res;
+    slowUntil = Date.now() + 60000;
+    return copy;
+  } catch (e) { clearTimeout(t); return copy; }
+}
+
 // Czy to zapytanie do API Supabase? (REST, Auth, Realtime, Storage)
 // Te zapytania MUSZA isc zawsze bezposrednio przez siec — inaczej stare
 // dane (np. user_books po zatwierdzeniu prosby przez admina) zostana
@@ -225,6 +248,8 @@ self.addEventListener('fetch', event => {
   // BYPASS: zapytania do Supabase — zawsze bezposrednio przez siec, bez cache.
   // SW nie wtraca sie w te zapytania (return pozwala przegladarce obsluzyc je normalnie).
   if (isSupabaseApi(req.url)) return;
+  // 🎵 Muzyka w tle (Słuchaj w drodze): odtwarzacz pobiera ją kawałkami (Range) — prosto z sieci / pamięci przeglądarki
+  if (/^https?:\/\/[^/]+\/muzyka\//.test(req.url)) return;
 
   // Cache-first dla fontow i CDN
   if (isStaticExternal(req.url)) {
@@ -240,22 +265,27 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Network-first dla kodu aplikacji i nawigacji
-  if (isAppResource(req.url) || req.mode === 'navigate') {
+  // 📶 Zdania z luką (contexts/*.json): network-first, kopia w DATA_CACHE (jedna wersja pliku)
+  if (isDataFile(req.url)) {
     event.respondWith(
       fetch(req).then(res => {
         if (res && res.status === 200 && res.type !== 'opaque') {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then(c => c.put(req, clone));
+          event.waitUntil(caches.open(DATA_CACHE).then(async c => {
+            await c.delete(req, { ignoreSearch: true });   // starsza wersja (?v=…)
+            await c.put(req, clone);
+          }).catch(() => {}));
         }
         return res;
-      }).catch(() => caches.match(req).then(cached => {
-        if (cached) return cached;
-        if (req.headers.get('accept')?.includes('text/html')) {
-          return caches.match('./index.html');
-        }
-      }))
+      }).catch(() => offlineMatch(req))
     );
+    return;
+  }
+
+  // Network-first dla kodu aplikacji i nawigacji
+  if (isAppResource(req.url) || req.mode === 'navigate') {
+    // /slownik/<hasło> to zawsze ta sama strona — bez osobnej kopii dla każdego słowa
+    event.respondWith(netFirst(event, req, !/\/\/[^/]+\/slownik(\/|\?)/.test(req.url)));
     return;
   }
 

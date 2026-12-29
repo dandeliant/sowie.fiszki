@@ -206,6 +206,7 @@ function serializeBook(b) {
   if (b.schoolType)          metaParts.push('schoolType: ' + jsStr(b.schoolType));
   if (b.grade != null)       metaParts.push('grade: ' + b.grade);
   if (b.defaultAccess)       metaParts.push('defaultAccess: true');
+  if (b.access)              metaParts.push('access: ' + jsStr(b.access));   // 'login' | 'school' (bookDefaultAccess)
   if (b.adminOnly)           metaParts.push('adminOnly: true');
   if (metaParts.length)      out += '    ' + metaParts.join(', ') + ',\n';
   out += '    name: ' + jsStr(b.name) + ',\n';
@@ -283,6 +284,10 @@ function getBookUnitsWithAll(bookId) {
 
 // ─── Main ────────────────────────────────────────────────────
 async function main() {
+  // Od SW v1.345 słówka są w dwóch plikach (data.js, data-wyd.js), a data.js ma też funkcje i podręczniki składane w kodzie.
+  // Ten skrypt zapisałby sam obiekt BOOKS i skasował resztę — poprawki z bazy i tak dokłada aplikacja przy starcie.
+  console.log('⛔ Skrypt wyłączony: nie zna nowego układu plików (data.js + data-wyd.js). Poprawki z bazy działają w aplikacji bez niego.');
+  if (!process.argv.includes('--mimo-to')) return;
   console.log('🦉 sync-supabase-to-datajs.js');
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
@@ -309,6 +314,12 @@ async function main() {
   console.log('📥 word_sentences (limit 20000)...');
   const sentences = await supaFetch(config, 'word_sentences', '&limit=20000');
   console.log(`   ${sentences.length} zdan`);
+
+  // 🔒 #119: prywatne podręczniki NIGDY do data.js (data.js jest publiczny). Klucz anon i tak ich nie widzi —
+  // to druga warstwa na wypadek uruchomienia skryptu z innym kluczem.
+  const privIds = new Set(books.filter(b => b.is_private === true).map(b => b.book_id));
+  if (privIds.size) console.log('   🔒 pomijam prywatne podręczniki: ' + privIds.size);
+  for (const arr of [books, units, words, sentences]) for (let i = arr.length - 1; i >= 0; i--) if (privIds.has(arr[i].book_id)) arr.splice(i, 1);
 
   console.log('🔄 Aplikowanie overrides...');
   const stats = applyOverrides(BOOKS, { books, units, words, sentences });

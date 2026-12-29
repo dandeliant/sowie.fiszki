@@ -46,7 +46,10 @@ function projectUrl() {
   return m[1].replace(/\/$/, '');
 }
 const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
-const log = (...a) => console.log(new Date().toLocaleTimeString('pl-PL'), ...a);
+let LOG = null;   // plik backup.log (obok kopii) — to samo widać też na ekranie
+const toFile = t => { if (LOG) try { fs.appendFileSync(LOG, t + '\n'); } catch (_) {} };
+const log = (...a) => { const t = [new Date().toLocaleTimeString('pl-PL'), ...a].join(' '); console.log(t); toFile(t); };
+const complete = dir => fs.existsSync(path.join(dir, '_info.json'));   // _info.json zapisuje się na samym końcu
 
 async function main() {
   const env = readEnv();
@@ -61,6 +64,10 @@ async function main() {
   const H = { apikey: KEY, Authorization: 'Bearer ' + KEY };
   const out = path.join(BACKUP_DIR, stamp());
   fs.mkdirSync(out, { recursive: true });
+  LOG = path.join(BACKUP_DIR, 'backup.log');
+  toFile('===== ' + new Date().toLocaleString('pl-PL') + ' =====');
+  console.log('\nRobię kopię bazy. Trwa to zwykle do minuty — nie zamykaj tego okna.\n');
+  process.on('SIGINT', () => { log('❌ PRZERWANO — ta kopia jest NIEPEŁNA:', out); process.exit(130); });
   const info = { started: new Date().toISOString(), project: URL_, tables: {}, errors: [] };
   log('Kopia do:', out);
 
@@ -139,11 +146,18 @@ async function main() {
   info.finished = new Date().toISOString();
   fs.writeFileSync(path.join(out, '_info.json'), JSON.stringify(info, null, 2));
 
-  // ── usuń najstarsze kopie (tylko foldery w formacie RRRR-MM-DD_GGMM) ──
-  const olds = fs.readdirSync(BACKUP_DIR).filter(n => /^\d{4}-\d{2}-\d{2}_\d{4}$/.test(n)).sort();
+  // ── znacznik dla panelu administratora („ostatnia kopia …”, migracja #124; bez niej — po cichu nic) ──
+  try {
+    await fetch(URL_ + '/rest/v1/app_status?on_conflict=key', { method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, H),
+      body: JSON.stringify({ key: 'backup', value: { tables: Object.keys(info.tables).length, errors: info.errors.length }, updated_at: info.finished }) });
+  } catch (_) {}
+
+  // ── usuń najstarsze PEŁNE kopie (tylko foldery w formacie RRRR-MM-DD_GGMM; przerwane się nie liczą) ──
+  const olds = fs.readdirSync(BACKUP_DIR).filter(n => /^\d{4}-\d{2}-\d{2}_\d{4}$/.test(n) && complete(path.join(BACKUP_DIR, n))).sort();
   for (const n of olds.slice(0, Math.max(0, olds.length - KEEP))) { fs.rmSync(path.join(BACKUP_DIR, n), { recursive: true, force: true }); log('usunięto starą kopię', n); }
 
   log(info.errors.length ? `Gotowe z ostrzeżeniami (${info.errors.length}).` : 'Gotowe ✔', Object.keys(info.tables).length, 'tabel.');
   process.exit(info.errors.length && !Object.keys(info.tables).length ? 1 : 0);
 }
-main().catch(e => { console.error('❌', e.message); process.exit(1); });
+main().catch(e => { log('❌ Kopia się nie udała:', e.message); process.exit(1); });

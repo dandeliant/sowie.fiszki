@@ -13,7 +13,7 @@
 //
 //  Samodzielne pliki gier: wystarczy <script src="game-stats.js"></script>
 //  — moduł rozpoznaje stronę po nazwie pliku i sam czyta jej licznik
-//  punktów (zmienne globalne gry, np. score / jpScore).
+//  punktów (zmienne globalne gry, np. score / jpScore, albo window.SF_GAME).
 //  app.html (Memory, Wisielec, Rywalizacja): SF_STATS.start(...) / stop().
 //  Gość (tryb gościa) — nic nie jest zapisywane.
 // ═══════════════════════════════════════════════════════════════
@@ -25,6 +25,8 @@
   const IDLE_MS = 60000;      // bezczynność > 60 s nie liczy się do czasu gry
 
   const GAMES = {
+    exams:       { n: 'Gramatyka do egzaminów', i: '🎓' },
+    examtrain:   { n: 'Trening przed egzaminem', i: '✍️' },
     jump:        { n: 'Skoczek',            i: '🏝️' },
     bridge:      { n: 'Przejdź przez most', i: '🌉' },
     butterfly:   { n: 'Motyle',             i: '🦋' },
@@ -48,6 +50,7 @@
     crossing:    { n: 'Przejście',          i: '🚦' },
     alien:       { n: 'Inwazja obcych',     i: '🛸' },
     grammarcity: { n: 'Grammar City',       i: '🏙️' },
+    worldofbugs: { n: 'The World of Bugs',  i: '🐞' },
     pizza:       { n: 'Pizza Chef',         i: '🍕' },
     superguy:    { n: 'Labirynt',           i: '👾' },
     whackamole:  { n: 'Grzmotek',           i: '🔨' },
@@ -60,13 +63,48 @@
     labirynt:    { n: 'Labirynt słowny',    i: '🧩' },
     planszowa:   { n: 'Gra planszowa',      i: '🏁' },
     waz:         { n: 'Wąż wyrazowy',       i: '🐍' },
-    tracing:     { n: 'Pisanie po śladzie', i: '✍️' }
+    tracing:     { n: 'Pisanie po śladzie', i: '✍️' },
+    // 🎯 Gry gramatyczne dla klas 5–8
+    timemachine: { n: 'Wehikuł czasu (Past Simple)', i: '🕰️' },
+    podium:      { n: 'Podium (stopniowanie)', i: '🏆' },
+    chain:       { n: 'Reakcja łańcuchowa (1. tryb warunkowy)', i: '💥' },
+    factory:     { n: 'Fabryka zdań (strona bierna)', i: '🏭' },
+    // 🌍 Gry językowe: rodzajniki, odmiana, rosyjskie litery, wymowa (alphabet — strona bez blokady ✏️ Wpisz, start woła sam quiz)
+    articles:    { n: 'Miasteczko rodzajników', i: '🏘️' },
+    conjugation: { n: 'Odmiana czasowników', i: '📓' },
+    alphabet:    { n: 'Rosyjskie litery',   i: '🪆' },
+    pronunciation: { n: 'Ucho i akcent',    i: '👂' },
+    // 🧩 Gry i ćwiczenia z INNE z pytaniami i punktami
+    thousand:    { n: '1000 słówek',        i: '🔤' },
+    haveyouever: { n: 'Have you ever…?',    i: '🎲' },
+    atinon:      { n: 'At / In / On',       i: '📍' },
+    behavegot:   { n: 'To be czy have got?', i: '🧩' },
+    likefood:    { n: 'Do you like…?',      i: '😋' },
+    howoften:    { n: 'How often…?',        i: '📅' },
+    howmuch:     { n: 'How much is it?',    i: '🏷️' },
+    modals:      { n: 'Can, could, have to', i: '💪' },
+    objpronouns: { n: 'Me, him, her…',      i: '👉' },
+    thereisfood: { n: 'There is / are',     i: '🍽️' },
+    whosethis:   { n: 'Whose is this?',     i: '🧢' },
+    telltime:    { n: 'Zegar po angielsku', i: '🕰️' },
+    prepositions: { n: 'Przyimki miejsca',  i: '📦' },
+    presentsc:   { n: 'Present Simple / Continuous', i: '⏱️' },
+    tobe:        { n: 'Balonowe to be',     i: '🎈' },
+    christmas:   { n: 'Christmas Match',    i: '🎄' },
+    matchup:     { n: 'Połącz pary',        i: '🔗' },
+    battleship:  { n: 'Statki słów',        i: '⚓' },
+    mowienie:    { n: 'Generator mówienia', i: '🗣️' },
+    wordbuilder: { n: 'Word Builder',       i: '🏗️' },
+    hasgotpet:   { n: 'Has he got a pet?',  i: '🐾' }
   };
 
   // Strona → [klucz gry, licznik punktów, licznik poprawnych]. Gettery czytają
   // globalne zmienne gry w chwili wywołania (let/var z <script> strony).
   /* global jpScore, brScore, bfScore, score, correct, xp, correctCount, hits,
-     helped, kills, tips, perfectCount, correctTotal */
+     helped, kills, tips, perfectCount, correctTotal, state, st, tries, aiSunk */
+  // Gra, której liczniki nie są globalne, wystawia window.SF_GAME = { score, correct } (correct = tylko odpowiedzi
+  // sprawdzone przez grę i dobre za 1. razem — nie samoocena; od tego liczy się XP).
+  const gScore = () => window.SF_GAME.score, gOk = () => window.SF_GAME.correct;
   const PAGES = {
     'skoczek.html':        ['jump',        () => jpScore,      () => Math.floor(jpScore / 10)],   // +10 pkt = 1 poprawna
     'most.html':           ['bridge',      () => brScore,      () => Math.floor(brScore / 10)],
@@ -101,7 +139,39 @@
     'gra-planszowa.html':  ['planszowa',   () => score,        () => correctCount],
     'waz.html':            ['waz',         () => score,        () => correctCount],
     'tracing.html':        ['tracing',     () => score,        () => correctCount],   // tylko tryb gry ?play=1 (niżej)
-    'grammar-city':        ['grammarcity', () => window.GC_STATS_XP()]
+    // 🎯 gry gramatyczne (klasy 5–8)
+    'wehikul-czasu.html':  ['timemachine', gScore, gOk],
+    'podium.html':         ['podium',      gScore, gOk],
+    'reakcja-lancuchowa.html': ['chain',   gScore, gOk],
+    'fabryka-zdan.html':   ['factory',     gScore, gOk],
+    // 🌍 gry językowe (alfabet.html to materiał do nauki — celowo bez blokady; quiz woła SF_STATS.start sam)
+    'rodzajniki.html':     ['articles',      gScore, gOk],
+    'odmiana.html':        ['conjugation',   gScore, gOk],
+    'wymowa.html':         ['pronunciation', gScore, gOk],
+    // 🧩 INNE z pytaniami i punktami
+    '1000-slowek.html':    ['thousand',    () => state.score, () => state.correct],
+    'have_you_ever.html':  ['haveyouever', gScore, gOk],
+    'at-in-on-generator.html': ['atinon',  () => score * 10,  () => score],
+    'be-have-got.html':    ['behavegot',   () => st.ok * 10,  () => st.ok],
+    'do-you-like-food.html': ['likefood',  () => st.ok * 10,  () => st.ok],
+    'how-often.html':      ['howoften',    () => st.ok * 10,  () => st.ok],
+    'how-much-price.html': ['howmuch',     () => st.chk * 10, () => st.chk],   // chk = sprawdzone przez grę (bez „Powiedziane dobrze”)
+    'modals.html':         ['modals',      () => st.ok * 10,  () => st.ok],
+    'object-pronouns.html': ['objpronouns', () => st.ok * 10, () => st.ok],
+    'there-is-food.html':  ['thereisfood', () => st.ok * 10,  () => st.ok],
+    'whose-this-that.html': ['whosethis',  () => st.chk * 10, () => st.chk],
+    'learn-to-tell-the-time.html': ['telltime', gScore, gOk],
+    'prepositions-3d.html': ['prepositions', () => score.correct * 10, () => score.correct],
+    'present-simple-continuous.html': ['presentsc', () => score * 10, () => score],
+    'to_be_balloons.html': ['tobe',        () => score, gOk],
+    'christmas-match.html': ['christmas',  gScore, gOk],
+    'match_up.html':       ['matchup',     gScore, gOk],
+    'word_battleship.html': ['battleship', () => aiSunk * 10, () => aiSunk],
+    'mowienie.html':       ['mowienie', gScore, gOk],                          // punkty tylko za zdanie powiedziane do mikrofonu
+    'word_builder.html':   ['wordbuilder', gScore, gOk],                       // tekst wkleja gracz — bez XP
+    'has_he_got_a_pet.html': ['hasgotpet', () => score],                       // zgadywanka — bez XP i bez „poprawnych”
+    'grammar-city':        ['grammarcity', () => window.GC_STATS_XP()],
+    'world-of-bugs':       ['worldofbugs', () => window.WOB_STATS.score, () => window.WOB_STATS.correct]
   };
 
   const num = (fn) => {
@@ -153,6 +223,7 @@
           schoolType: 'mine', grade: null, units: units, _isMyBook: true };
       });
     } catch (e) { /* bez własnych podręczników */ }
+    try { if (window.sfApplyLists) window.sfApplyLists(); } catch (e) {}   // 📌 listy ze słówek własnych podręczników
   })();
   function readQ() {
     try { const q = JSON.parse(localStorage.getItem(QKEY) || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; }
@@ -166,12 +237,25 @@
   ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel'].forEach(ev =>
     window.addEventListener(ev, bump, { passive: true, capture: true }));
 
+  // 🏆 Rekord w jednej grze (najwyższy licznik punktów) — na tym urządzeniu, osobno dla każdego konta:
+  // localStorage['fiszki_game_best_<login>'] = { gra: punkty }. Pokazuje go strona wyboru wyścigu (wyscigi.html).
+  function readBest(user) {
+    try { const b = JSON.parse(localStorage.getItem('fiszki_game_best_' + user) || '{}'); return b && typeof b === 'object' ? b : {}; } catch (e) { return {}; }
+  }
+  function saveBest(user, game, s) {
+    const b = readBest(user);
+    if (Math.round(s) <= (+b[game] || 0)) return;
+    b[game] = Math.round(s);
+    try { localStorage.setItem('fiszki_game_best_' + user, JSON.stringify(b)); } catch (e) {}
+  }
+
   function sample() {
     if (!cur) return;
     const s = num(cur.getScore);
     if (s !== null) {
       if (cur.lastScore === null || s < cur.lastScore) cur.lastScore = s;   // start / nowa runda
       else if (s > cur.lastScore) { cur.points += s - cur.lastScore; cur.lastScore = s; }
+      if (cur.keepBest && s > cur.best) { cur.best = s; saveBest(cur.user, cur.game, s); }
     }
     const c = num(cur.getCorrect);
     if (c !== null) {
@@ -179,17 +263,32 @@
       else if (c > cur.lastCorrect) {
         const d = c - cur.lastCorrect;
         cur.correct += d; cur.lastCorrect = c;
-        if (XP_GAMES[cur.game]) awardXp(d * XP_PER_CORRECT);
+        if (XP_GAMES[cur.game]) awardXp((XP_GAMES[cur.game] === 2 ? paceTake(d) : d) * XP_PER_CORRECT);
       }
     }
   }
 
-  // ── XP na konto za poprawne odpowiedzi w grach (od SW v1.219): +5, w weekend ×2 ──
-  // Skoczek, Most, Motyle, Słówkoło, Przejście, Inwazja obcych, Głodomorek. Zła odpowiedź — 0.
+  // ── XP na konto za poprawne odpowiedzi w grach (od SW v1.219): +5, w weekend i w 🎈 Dzień Dziecka (1.06) ×2 ──
+  // Skoczek, Most, Motyle, Słówkoło, Przejście, Inwazja obcych, Głodomorek, The World of Bugs, gry gramatyczne
+  // i ćwiczenia z INNE (lista XP_GAMES). Zła odpowiedź, samoocena i zgadywanka bez nauki — 0.
   // XP trafia do kolejki localStorage['fiszki_xp_pending_<uid>'] (tej samej co w db.js)
   // i jest wysyłane RPC add_my_xp (#85). Gdy się nie uda — wyśle je app.html przy starcie.
-  const XP_GAMES = { jump: 1, bridge: 1, butterfly: 1, wheel: 1, crossing: 1, alien: 1, feed: 1 };
-  const XP_PER_CORRECT = 5;
+  // 2 = gry i ćwiczenia z wyborem odpowiedzi (gramatyka, INNE): XP najwyżej za jedną dobrą odpowiedź na 1,5 s
+  // (zapas do 12) — szybkie klikanie na chybił-trafił się nie opłaca i nie przekracza limitu bazy (#93: 400 XP/min).
+  const XP_GAMES = { jump: 1, bridge: 1, butterfly: 1, wheel: 1, crossing: 1, alien: 1, feed: 1, worldofbugs: 1,
+    timemachine: 2, podium: 2, chain: 2, factory: 2, thousand: 2, haveyouever: 2, atinon: 2, behavegot: 2, likefood: 2, howoften: 2,
+    howmuch: 2, modals: 2, objpronouns: 2, thereisfood: 2, whosethis: 2, telltime: 2, prepositions: 2, presentsc: 2, tobe: 2,
+    christmas: 2, matchup: 2, battleship: 2, mowienie: 1, articles: 2, conjugation: 2, alphabet: 2, pronunciation: 2, exams: 2, examtrain: 2 };
+  const XP_PER_CORRECT = 5, PACE_MS = 1500, PACE_MAX = 12;
+  let paceN = 3, paceT = Date.now();
+  function paceTake(d) {
+    const now = Date.now();
+    paceN = Math.min(PACE_MAX, paceN + (now - paceT) / PACE_MS); paceT = now;
+    const k = Math.min(d, Math.floor(paceN));
+    paceN -= k;
+    return k;
+  }
+  let xpGiven = 0;   // XP dopisane do konta na tej stronie (napis „+5 XP” w grach — SF_STATS.tick)
   function sbCfg() {
     try { if (typeof SUPABASE_URL !== 'undefined' && typeof SUPABASE_ANON_KEY !== 'undefined') return { u: SUPABASE_URL, k: SUPABASE_ANON_KEY }; } catch (e) {}
     try { const c = JSON.parse(localStorage.getItem('fiszki_sb_cfg') || 'null'); if (c && c.u && c.k) return c; } catch (e) {}
@@ -204,6 +303,26 @@
     } catch (e) { return null; }
   }
   const isWeekend = () => { const d = new Date().getDay(); return d === 0 || d === 6; };
+  // 🎈 Dzień Dziecka (1 czerwca, czas lokalny): ×2 jak w weekend, ale z limitem jak w app.html (weekendXP): premia tylko,
+  // gdy XP z ostatniej minuty (z premią) ≤ 360, i najwyżej 1500 XP premii dziennie — wspólny licznik z app.html
+  // (localStorage['fiszki_kdxp_<login>'] = { d, b }); baza w zwykły dzień nie ma mnożnika limitów (#93: 400 XP/min).
+  let kdWin = [];
+  const isKidsDay = () => { const d = new Date(); return d.getMonth() === 5 && d.getDate() === 1; };
+  function x2(n) {
+    if (isWeekend()) return n * 2;
+    if (!isKidsDay() || !cur || !cur.user) return n;
+    const k = 'fiszki_kdxp_' + cur.user, day = localDay();
+    let st = null; try { st = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) {}
+    if (!st || st.d !== day) st = { d: day, b: 0 };
+    const now = Date.now();
+    kdWin = kdWin.filter(x => now - x[0] < 60000);
+    const minute = kdWin.reduce((t, x) => t + x[1], 0);
+    if (minute + 2 * n > 360 || (st.b || 0) + n > 1500) { kdWin.push([now, n]); return n; }
+    kdWin.push([now, 2 * n]);
+    st.b = (st.b || 0) + n;
+    try { localStorage.setItem(k, JSON.stringify(st)); } catch (e) {}
+    return n * 2;
+  }
   const pendKey = (uid) => 'fiszki_xp_pending_' + uid;
   const pendGet = (k) => { try { return Math.max(0, parseInt(localStorage.getItem(k) || '0', 10) || 0); } catch (e) { return 0; } };
   const pendSet = (k, n) => { try { if (n > 0) localStorage.setItem(k, String(n)); else localStorage.removeItem(k); } catch (e) {} };
@@ -211,8 +330,9 @@
   function awardXp(n) {
     const c = sbCfg(), s = c && sbSession(c), uid = s && s.user && s.user.id;
     if (!(n > 0) || !uid || !cur || !cur.user) return;
-    const k = pendKey(uid);
-    pendSet(k, pendGet(k) + n * (isWeekend() ? 2 : 1));
+    const k = pendKey(uid), got = x2(n);
+    pendSet(k, pendGet(k) + got);
+    xpGiven += got;
     clearTimeout(xpTimer);
     xpTimer = setTimeout(flushXp, 3000);
   }
@@ -298,7 +418,8 @@
       book: opts.book || null, unit: opts.unit || null,
       getScore: getScore || null, getCorrect: opts.getCorrect || null,
       lastScore: null, lastCorrect: null, points: 0, correct: 0,
-      sec: 0, startedAt: Date.now(), day: localDay()
+      sec: 0, startedAt: Date.now(), day: localDay(),
+      keepBest: !!opts.best, best: +readBest(user)[game] || 0
     };
     bump();
     sample();
@@ -327,10 +448,30 @@
     if (document.visibilityState === 'hidden' && cur) { sample(); persist(false); }
   });
 
+  // 💪 Słówko pomylone w grze → „Powtórka błędów” w aplikacji (od SW v1.344). Gra woła raz na słówko w rundzie:
+  //   SF_STATS.miss(podręcznik, rozdział albo 'all', [polskie, obce])   — nie przy pustej odpowiedzi czasu na start, nie dla gościa.
+  // Wpis czeka w localStorage['fiszki_game_miss_<login>'], a app.html (_gameMissApply) zapisuje go w rozdziale słówka.
+  const missSeen = {};
+  function miss(book, unit, word) {
+    try {
+      const login = currentUserLogin(), pl = word && String(word[0] != null ? word[0] : word.pl || ''), en = word && String(word[1] != null ? word[1] : word.en || '');
+      if (!login || login === '__guest__' || !book || !pl || !en) return false;
+      const k = book + '|' + pl + '|' + en; if (missSeen[k] && Date.now() - missSeen[k] < 6e5) return false;
+      missSeen[k] = Date.now();
+      const K = 'fiszki_game_miss_' + login; let l = []; try { l = JSON.parse(localStorage.getItem(K) || '[]'); } catch (e) {}
+      if (!Array.isArray(l)) l = [];
+      l.push({ b: String(book), u: String(unit || 'all'), p: pl, e: en, t: Date.now() });
+      localStorage.setItem(K, JSON.stringify(l.slice(-200)));
+      return true;
+    } catch (e) { return false; }
+  }
+
   window.SF_STATS = {
     GAMES, QKEY, start, stop,
     current: () => (cur ? cur.game : null),
-    readQueue: readQ, writeQueue: writeQ
+    // Gra woła tuż po dobrej odpowiedzi: przelicza liczniki od razu i zwraca, ile XP naprawdę trafiło na konto (0 = gość / brak sesji).
+    tick: () => { const a = xpGiven; sample(); return xpGiven - a; },
+    readQueue: readQ, writeQueue: writeQ, miss
   };
 
   // „🟢 Teraz online" (#83): opis gry z podręcznikiem i rozdziałem (gdy znane).
@@ -363,8 +504,8 @@
 
   // Samodzielne pliki gier — start automatycznie po załadowaniu strony.
   const path = location.pathname;
-  let file = path.includes('/grammar-city/') ? 'grammar-city' : (path.split('/').pop() || '');
-  if (file && file !== 'grammar-city' && file.indexOf('.') < 0) file += '.html';   // Vercel: /car-racer
+  let file = path.includes('/grammar-city/') ? 'grammar-city' : path.includes('/world-of-bugs/') ? 'world-of-bugs' : (path.split('/').pop() || '');
+  if (file && file !== 'grammar-city' && file !== 'world-of-bugs' && file.indexOf('.') < 0) file += '.html';   // Vercel: /car-racer
   let page = PAGES[file];
   // ✍️ tracing.html: wydruk (bez ?play=1) bez blokady, filtra 🙈 i licznika — tylko tryb gry na ekranie.
   if (file === 'tracing.html' && new URLSearchParams(location.search).get('play') !== '1') page = null;
@@ -396,7 +537,7 @@
   function showGate(st) {
     const p = new URLSearchParams(location.search);
     const book = p.get('book'), unit = p.get('unit');
-    const root = file === 'grammar-city' ? '../' : '';
+    const root = (file === 'grammar-city' || file === 'world-of-bugs') ? '../' : '';
     const back = root + 'app.html' + (book ? '#/book/' + encodeURIComponent(book) + (unit && unit !== 'all' ? '/' + encodeURIComponent(unit) : '') : '');
     const ov = document.createElement('div');
     ov.id = 'sfGameGate';
@@ -442,8 +583,8 @@
     } catch (e) {}
     const run = () => {
       const p = new URLSearchParams(location.search);
-      const book = p.get('book'), unit = p.get('unit');
-      start(page[0], page[1], { book, unit, getCorrect: page[2] });
+      const book = p.get('book'), unit = window.sfListUnit ? window.sfListUnit(book, p.get('unit')) : p.get('unit');   // 📌 lista → jej rozdział (nazwę listy widzi tylko uczeń)
+      start(page[0], page[1], { book, unit, getCorrect: page[2], best: true });
       const info = presenceInfo(page[0], file, book, unit);
       if (window.SF_PRESENCE) window.SF_PRESENCE.set(info); else window.__sfPresence = info;
     };

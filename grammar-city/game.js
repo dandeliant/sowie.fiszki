@@ -115,7 +115,7 @@ const SHARED_KEY = 'grammarCity.shared.' + GC_LOGIN;
 const PROG_KEY = 'grammarCity.prog.' + GC_LOGIN + '.' + MODE_SLOT;
 const SHARED_FIELDS = ['money', 'xp', 'gems', 'gemsFound', 'zoo', 'urbex', 'fish', 'mushrooms', 'wheelieBest', 'driftBest'];
 const freshSave = () => ({ done: {}, best: {}, money: 0, xp: 0 });
-const freshWardrobe = () => ({ owned: { outfit_classic: 1, hat_cap: 1, hat_none: 1, glasses_none: 1, hair_blond: 1, veh_kscooter: 1 },
+const freshWardrobe = () => ({ owned: { outfit_classic: 1, hat_cap: 1, hat_none: 1, glasses_none: 1, hair_own: 1, hair_blond: 1, veh_kscooter: 1 },
   equip: { outfit: 'classic', hat: 'cap', glasses: 'none', hair: 'blond', vehicle: 'veh_kscooter' }, talked: {}, fuel: 1, vcolor: {}, smode: 'S' });
 // Uzupełnia brakujące pola, zachowuje pozostałe (np. invisOff).
 function normWardrobe(w) {
@@ -206,7 +206,7 @@ function mergeShared(srv, loc) {
   r.driftBest = Math.max(+srv.driftBest || 0, +loc.driftBest || 0);
   for (const f of ['zoo', 'urbex', 'gemsFound']) r[f] = Object.assign({}, loc[f] || {}, srv[f] || {});
   const ws = normWardrobe(srv.wardrobe), wl = normWardrobe(loc.wardrobe);
-  r.wardrobe = Object.assign({}, ws, { owned: Object.assign({}, wl.owned, ws.owned), talked: Object.assign({}, wl.talked, ws.talked), vcolor: Object.assign({}, wl.vcolor, ws.vcolor) });
+  r.wardrobe = Object.assign({}, ws, { body: ws.body || wl.body, owned: Object.assign({}, wl.owned, ws.owned), talked: Object.assign({}, wl.talked, ws.talked), vcolor: Object.assign({}, wl.vcolor, ws.vcolor) });
   r.ts = Date.now();
   return r;
 }
@@ -223,7 +223,14 @@ async function syncSaves() {
   let uid = null;
   try { const { data } = await sb.auth.getSession(); uid = data && data.session && data.session.user ? data.session.user.id : null; } catch (e) { return; }
   if (!uid) return;
-  const { data, error } = await sb.from('grammar_city_saves').select('slot,data').eq('user_id', uid);
+  const [{ data, error }, prof] = await Promise.all([
+    sb.from('grammar_city_saves').select('slot,data').eq('user_id', uid),
+    Promise.resolve(sb.from('profiles').select('is_admin').eq('id', uid).maybeSingle()).catch(() => null),
+  ]);
+  if (prof && !prof.error && prof.data) {
+    gcAdmin = prof.data.is_admin === true;
+    if (gcAdmin) writeJSON(ADMIN_KEY, 1); else { try { localStorage.removeItem(ADMIN_KEY); } catch (e) { /* ignore */ } }
+  }
   if (error) {   // bez migracji #72 — zapis zostaje tylko w tej przeglądarce
     if (!/grammar_city_saves|PGRST205|42P01/i.test((error.code || '') + ' ' + (error.message || ''))) console.warn('[Grammar City] odczyt z serwera:', error.message);
     return;
@@ -265,7 +272,23 @@ async function syncSaves() {
 // Statystyki gier Sowie Fiszki (../game-stats.js): XP z misji i rozmów jako punkty gry.
 window.GC_STATS_XP = () => save.xp;
 const doneCount = () => Object.keys(save.done).length;
-const isUnlocked = m => doneCount() >= TIERS[m.tier].need;
+// 👑 Administrator: wszystkie misje i cały sklep od razu, a przy każdym uruchomieniu gry na koncie jest co najmniej $10 000 000.
+// Rolę podaje profil w bazie (syncSaves); kopia w przeglądarce służy tylko grze bez internetu.
+const ADMIN_MONEY = 10000000, ADMIN_KEY = 'grammarCity.admin.' + GC_LOGIN;
+let gcAdmin = !GC_GUEST && readJSON(ADMIN_KEY) === 1, adminNew = false;
+function adminUnlock() {
+  if (!gcAdmin) return;
+  let ch = false;
+  if (!(save.money >= ADMIN_MONEY)) { save.money = ADMIN_MONEY; ch = true; }
+  // Świeżo dodane niewidzialność i drift są wyłączone — policja i prowadzenie aut zostają takie jak dotąd (klawisze I / K).
+  if (!wardrobe.owned.invis) wardrobe.invisOff = true;
+  if (!wardrobe.owned.drift) wardrobe.driftOff = true;
+  for (const it of SHOP) if (!it.consumable && !it.gemSell && !wardrobe.owned[it.id]) { wardrobe.owned[it.id] = 1; ch = adminNew = true; }
+  shownMoney = save.money;
+  if (ch && GCS.ok) persist();   // bez internetu tylko w pamięci — inaczej stary zapis z tego urządzenia wygrałby z nowszym na koncie
+  refreshMarkers(); refreshStartInfo();
+}
+const isUnlocked = m => gcAdmin || doneCount() >= TIERS[m.tier].need;
 const RANKS = [[0, 'Tourist'], [3, 'Newcomer'], [7, 'Local'], [10, 'Street Smart'], [15, 'City Boss'], [19, 'Grammar Legend']];
 
 // ---------------------------------------------------------------- renderer
@@ -2505,7 +2528,8 @@ function buildPark(X, Z, m) {
 }
 let fountainSpray = null;
 
-let treeCrowns = null, treeRnd = null;
+let treeCrowns = null, treeRnd = null, treeMat = null;
+const treeHash = (x, z, n) => { const h = Math.sin(x * 12.9898 + z * 78.233 + n * 37.719) * 43758.5453; return h - Math.floor(h); };
 const blossomTex = (() => {
   const c = makeCanvas(128, 128), x = c.getContext('2d');
   const cols = ['#f8bbd0', '#f48fb1', '#fce4ec', '#ffffff', '#f06292'];
@@ -2552,20 +2576,24 @@ function buildTrees() {
   const blossomGeo = new THREE.IcosahedronGeometry(1.15, 1).scale(1.9, 1.75, 1.9).translate(0, 4.3, 0);
   const blossomMat = new StdMat({ map: blossomTex, alphaTest: 0.5, emissive: 0x3a1a26 });
   const d = new THREE.Object3D(), col = new THREE.Color(), greens = [0x4f8a3a, 0x3f7a32, 0x5d9a40, 0x6b8f2f, 0x2f6b3a];
-  treeRnd = new Float32Array(treeSpots.length);
+  treeRnd = new Float32Array(treeSpots.length); treeMat = new Float32Array(treeSpots.length * 16);
   const items = treeSpots.map((t, i) => ({ t, i }));
   for (const grp of groupByChunk(items, it => [it.t[0], it.t[1]])) {
-    const n = grp.length, ch = { idx: grp.map(it => it.i), x: 0, z: 0 };
+    const n = grp.length, ch = { idx: grp.map(it => it.i), x: 0, z: 0, y: 0, r: 0 };
     ch.trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, n); ch.hi = new THREE.InstancedMesh(hiGeo, crownMat, n);
     ch.lo = new THREE.InstancedMesh(loGeo, crownMat, n); ch.blossom = new THREE.InstancedMesh(blossomGeo, blossomMat, n);
     grp.forEach(({ t: [x, z, s], i }, k) => {
-      d.position.set(x, groundAt(x, z), z); d.scale.set(s, s * rr(0.9, 1.12), s); d.rotation.set(0, rand() * 6, 0); d.updateMatrix();
+      const gy = groundAt(x, z);
+      d.position.set(x, gy, z); d.scale.set(s, s * rr(0.9, 1.12), s); d.rotation.set(0, rand() * 6, 0); d.updateMatrix();
       for (const m of [ch.trunks, ch.hi, ch.lo, ch.blossom]) m.setMatrixAt(k, d.matrix);
+      // drzewo z modelu: to samo miejsce, obrót i wysokość; skala TREE_K, co drugie odbite lustrzanie (stały wybór wg miejsca)
+      const sy = d.scale.y / s; d.scale.set(s * TREE_K * (treeHash(x, z, 1) < 0.5 ? -1 : 1), s * sy * TREE_K, s * TREE_K); d.updateMatrix(); d.matrix.toArray(treeMat, i * 16);
       treeRnd[i] = Math.random();
       col.setHex(pick(greens)); ch.hi.setColorAt(k, col); ch.lo.setColorAt(k, col);
-      ch.x += x / n; ch.z += z / n;
+      ch.x += x / n; ch.z += z / n; ch.y += gy / n;
       if (Math.abs(x) < BOUND + 5 && Math.abs(z) < BOUND + 5) addCol(x - 0.35 * s, x + 0.35 * s, z - 0.35 * s, z + 0.35 * s, 6);
     });
+    for (const { t: [x, z, s] } of grp) ch.r = Math.max(ch.r, Math.hypot(x - ch.x, z - ch.z) + 4 * s);
     for (const m of [ch.trunks, ch.hi, ch.lo, ch.blossom]) { m.computeBoundingSphere(); scene.add(m); }
     ch.trunks.castShadow = ch.hi.castShadow = true; ch.hi.receiveShadow = true; ch.lo.castShadow = false;
     ch.lo.visible = false; ch.blossom.visible = false;
@@ -2575,12 +2603,222 @@ function buildTrees() {
 }
 let treeLodT = 0;
 function updateTreeLOD(dt) {
-  if ((treeLodT -= dt) > 0) return;
+  if ((treeLodT -= dt) > 0 && !treeModel) return;
+  if (treeModel) {   // drzewa z modelu: co 0,5 s albo po przejechaniu 2,5 m (szybka jazda)
+    const cp = camera.position; if (treeLodT > 0 && Math.hypot(cp.x - treeLodP.x, cp.z - treeLodP.z) < 2.5) return;
+    treeLodT = 0.5; treeLodP.copy(cp); updateTreeModelLOD(); return;
+  }
   treeLodT = 0.4;
   const cx = camera.position.x, cz = camera.position.z, spring = season() === 'spring';
   for (const ch of treeChunks) {
     const dd = Math.hypot(ch.x - cx, ch.z - cz) - CHUNK * 0.6, near = dd < TREE_LOD_M;
     ch.hi.visible = near; ch.lo.visible = !near; ch.blossom.visible = spring && near;
+  }
+}
+// 🌳 Realistyczne drzewa na cztery pory roku — model Drzewa.glb przerobiony narzędziem tools/build-trees.mjs
+// na models/trees.bin (kora + karty z liśćmi, 3 poziomy szczegółów na porę roku) i models/trees.png (atlas liści).
+// Wczytywane po starcie gry (do tego czasu i przy „oszczędzaniu danych” zostają proste drzewa z brył).
+// LOD dla każdego drzewa osobno: z bliska pełna kora i ~2700 kart liści, dalej kępy liści obracane do kamery
+// (634 → 181 → 60 trójkątów), za mgłą — nic. Pora roku = podmiana siatek; kolor egzemplarza lekko zmienia odcień liści (nie kory).
+const TREE_K = 0.9;                                   // skala modelu (≈ wielkość dawnych drzew)
+const TREE_D = COARSE ? [20, 75, 150] : [36, 125, 240];   // granice: LOD0 → LOD1 → LOD2 → LOD3 (dalej do końca mgły)
+// telefon: cień najbliższych drzew z LOD1 (przy mapie cieni 1024 px różnicy nie widać, a to 10× mniej trójkątów)
+const TREE_SHADOW_PROXY = COARSE;
+const TREE_NB = 0.4, TREE_UP = 1.6;                   // normalne liści: udział normalnej karty (reszta — „korony”) i odchylenie ku niebu
+const TREE_TINT = {
+  spring: [[1, 1, 1], [1.04, 0.96, 1.02], [0.98, 1.2, 1.14], [0.96, 1.03, 0.97]],
+  summer: [[1, 1, 1], [0.9, 0.97, 0.82], [1.06, 1.06, 0.9], [0.84, 0.92, 0.86], [1.1, 1.08, 0.8]],
+  autumn: [[1, 1, 1], [1.08, 0.8, 0.7], [1.05, 1.08, 0.75], [0.9, 0.76, 0.62], [1.1, 0.95, 0.6]],
+  winter: [[1, 1, 1], [0.97, 0.98, 1.02]],
+};
+let treeModel = null, treeTint = null, treeProxyMat = null;
+const treeLodP = new THREE.Vector3(1e9, 0, 0);
+function treesDecode(ab) {
+  const u8 = new Uint8Array(ab); if (String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== 'GCT1') throw new Error('trees.bin: zły format');
+  const jl = new DataView(ab).getUint32(4, true), meta = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + jl))), base = 8 + jl;
+  const TA = { Int16: Int16Array, Int8: Int8Array, Uint8: Uint8Array, Uint16: Uint16Array }, A = n => { const [t, o, l] = meta.arrays[n]; return new TA[t](ab, base + o, l); };
+  const lin = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  // atlas jako DataTexture (wiersz 0 = góra obrazka → v rośnie w dół)
+  const [AW, AH] = meta.atlas, c0 = meta.cells[0], WU = (c0[0] + c0[2] / 2) / AW, WV = (c0[1] + c0[3] / 2) / AH;
+  const CC = meta.crown.c, CR = meta.crown.r, Q = 32767;
+  const geos = {};
+  for (const s in meta.parts) geos[s] = meta.parts[s].map(p => {
+    const w = meta.wood[p.wood], nw = w.verts, nc = p.cards, nv = nw + nc * 4;
+    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), col = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), leaf = new Float32Array(nv), bb = new Float32Array(nv * 2);
+    const WP = A(w.pos), WN = A(w.nrm), WC = A(w.col), WI = A(w.idx), idx = new (nv > 65535 ? Uint32Array : Uint16Array)(WI.length + nc * 6);
+    for (let i = 0; i < nw * 3; i++) { pos[i] = WP[i] / Q * meta.sc; nrm[i] = WN[i] / 127; col[i] = lin[WC[i]]; }
+    for (let i = 0; i < nw; i++) { uv[2 * i] = WU; uv[2 * i + 1] = WV; }
+    idx.set(WI);
+    if (nc) {
+      const CE = A(p.cen), AU = A(p.au), AV = A(p.av), CN = A(p.nrm), CO = A(p.col), CL = A(p.cell), k = meta.sc / Q, kv = meta.scv / Q;
+      for (let i = 0; i < nc; i++) {
+        const cell = meta.cells[CL[i]], u0 = (cell[0] + cell[4]) / AW, u1 = (cell[0] + cell[2] - cell[4]) / AW, v0 = (cell[1] + cell[3] - cell[4]) / AH, v1 = (cell[1] + cell[4]) / AH;
+        const n0 = CN[3 * i] / 127, n1 = CN[3 * i + 1] / 127, n2 = CN[3 * i + 2] / 127;
+        for (let q = 0; q < 4; q++) {
+          const su = q === 1 || q === 2 ? 1 : -1, sv = q >= 2 ? 1 : -1, v = nw + i * 4 + q;
+          // karty z bliska — w przestrzeni drzewa; dalej — „billboardy” (środek kępy + przesunięcie do kamery w shaderze)
+          for (let a = 0; a < 3; a++) pos[3 * v + a] = CE[3 * i + a] * k + (p.bb ? 0 : AU[3 * i + a] * kv * su + AV[3 * i + a] * kv * sv);
+          if (p.bb) { bb[2 * v] = su * Math.hypot(AU[3 * i], AU[3 * i + 1], AU[3 * i + 2]) * kv * Math.sign((AU[3 * i + 1] * AV[3 * i + 2] - AU[3 * i + 2] * AV[3 * i + 1]) * n0 + (AU[3 * i + 2] * AV[3 * i] - AU[3 * i] * AV[3 * i + 2]) * n1 + (AU[3 * i] * AV[3 * i + 1] - AU[3 * i + 1] * AV[3 * i]) * n2 || 1); bb[2 * v + 1] = sv * Math.hypot(AV[3 * i], AV[3 * i + 1], AV[3 * i + 2]) * kv; }
+          let x = (pos[3 * v] - CC[0]) / (CR[0] * CR[0]), y = (pos[3 * v + 1] - CC[1]) / (CR[1] * CR[1]), z = (pos[3 * v + 2] - CC[2]) / (CR[2] * CR[2]);
+          const l = Math.hypot(x, y, z) || 1; x = x / l * (1 - TREE_NB) + n0 * TREE_NB; y = y / l * (1 - TREE_NB) + n1 * TREE_NB + TREE_UP; z = z / l * (1 - TREE_NB) + n2 * TREE_NB;
+          const l2 = Math.hypot(x, y, z) || 1; nrm[3 * v] = x / l2; nrm[3 * v + 1] = y / l2; nrm[3 * v + 2] = z / l2;
+          for (let a = 0; a < 3; a++) col[3 * v + a] = CO[3 * i + a] / 160;
+          uv[2 * v] = su > 0 ? u1 : u0; uv[2 * v + 1] = sv > 0 ? v1 : v0; leaf[v] = 1;
+        }
+        const o = WI.length + i * 6, b = nw + i * 4; idx[o] = b; idx[o + 1] = b + 1; idx[o + 2] = b + 2; idx[o + 3] = b; idx[o + 4] = b + 2; idx[o + 5] = b + 3;
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('leaf', new THREE.BufferAttribute(leaf, 1)); g.setAttribute('treeBB', new THREE.BufferAttribute(bb, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.computeBoundingSphere(); g.boundingSphere.radius += 1.5;   // billboardy wystają poza środki kart
+    return g;
+  });
+  return { meta, geos };
+}
+// Atlas liści: kolor pod przezroczystymi pikselami uzupełniony z sąsiadów (bez ciemnych obwódek liści)
+// i mipmapy z zachowaniem pokrycia (przy alphaTest liście z daleka nie „przerzedzają się”) — bloki 64 px.
+function treeAtlasTex(img) {
+  const W = img.width, H = img.height, B = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
+  let cur = new Uint8Array(cx.getImageData(0, 0, W, H).data.buffer), w = W, h = H, bs = B;
+  const fill = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) fill[i] = cur[i * 4 + 3] ? 1 : 0;
+  let n, r, g, b, pass;
+  const acc = j => { if (fill[j] && fill[j] < pass) { n++; r += cur[j * 4]; g += cur[j * 4 + 1]; b += cur[j * 4 + 2]; } };
+  for (pass = 2; pass < 6; pass++) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; if (fill[i]) continue;
+    n = r = g = b = 0;
+    if (x > 0) acc(i - 1); if (x < W - 1) acc(i + 1); if (y > 0) acc(i - W); if (y < H - 1) acc(i + W);
+    if (n) { cur[i * 4] = r / n; cur[i * 4 + 1] = g / n; cur[i * 4 + 2] = b / n; fill[i] = pass; }
+  }
+  const bw = Math.ceil(W / B), bh = Math.ceil(H / B), cov = new Float32Array(bw * bh);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (cur[(y * W + x) * 4 + 3] >= 128) cov[Math.floor(y / B) * bw + Math.floor(x / B)] += 1 / (B * B);
+  const mips = [{ data: cur, width: W, height: H }];
+  while (w > 1 || h > 1) {
+    const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1), nx = new Uint8Array(nw * nh * 4);
+    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) {
+      let a = 0; const s = [0, 0, 0], t = [0, 0, 0];
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const i = ((Math.min(h - 1, 2 * y + dy)) * w + Math.min(w - 1, 2 * x + dx)) * 4, al = cur[i + 3]; a += al; for (let k = 0; k < 3; k++) { s[k] += cur[i + k] * al; t[k] += cur[i + k]; } }
+      const o = (y * nw + x) * 4; for (let k = 0; k < 3; k++) nx[o + k] = a ? s[k] / a : t[k] / 4; nx[o + 3] = a / 4;
+    }
+    bs = Math.max(1, bs >> 1);
+    // w każdym bloku: skala przezroczystości, przy której pokrycie (alpha ≥ 0,5) jest takie jak w pełnej rozdzielczości
+    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+      const X0 = bx * bs, Y0 = by * bs; if (X0 >= nw || Y0 >= nh) continue;
+      const X1 = Math.min(nw, X0 + bs), Y1 = Math.min(nh, Y0 + bs), n = (X1 - X0) * (Y1 - Y0), target = cov[by * bw + bx];
+      if (target <= 0 || target >= 1) continue;
+      const frac = kk => { let c = 0; for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (nx[(y * nw + x) * 4 + 3] * kk >= 128) c++; return c / n; };
+      let lo = 1, hi = 6; if (frac(1) >= target) continue;
+      for (let it = 0; it < 10; it++) { const m = (lo + hi) / 2; if (frac(m) < target) lo = m; else hi = m; }
+      for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { const o = (y * nw + x) * 4 + 3; nx[o] = Math.min(255, nx[o] * hi); }
+    }
+    mips.push({ data: nx, width: nw, height: nh }); cur = nx; w = nw; h = nh;
+  }
+  const t = new THREE.DataTexture(mips[0].data, W, H, THREE.RGBAFormat);
+  t.mipmaps = mips; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(4, MAXANISO); t.needsUpdate = true;
+  return t;
+}
+// Materiał drzew: kolor wierzchołków (kora / karty) × atlas z alphaTest; kolor egzemplarza barwi tylko liście;
+// normalne liści nie odwracają się od tyłu karty (światło korony z obu stron takie samo);
+// karty dalszych drzew (treeBB ≠ 0) obracają się do kamery — w cieniu do słońca.
+const TREE_BB_GLSL = `#include <project_vertex>
+  if (treeBB.x != 0.0 || treeBB.y != 0.0) {
+    #ifdef USE_INSTANCING
+      mvPosition.xy += treeBB * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
+    #else
+      mvPosition.xy += treeBB;
+    #endif
+    gl_Position = projectionMatrix * mvPosition;
+  }`;
+function treeMaterial(map) {
+  const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.92, metalness: 0 });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = 'attribute float leaf;\nattribute vec2 treeBB;\n' + sh.vertexShader.replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace('vColor.xyz *= instanceColor.xyz;', 'vColor.xyz *= mix(vec3(1.0), instanceColor.xyz, leaf);'))
+      .replace('#include <project_vertex>', TREE_BB_GLSL);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
+  };
+  m.customProgramCacheKey = () => 'gc_tree';
+  const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5, side: THREE.DoubleSide });
+  d.onBeforeCompile = sh => { sh.vertexShader = 'attribute vec2 treeBB;\n' + sh.vertexShader.replace('#include <project_vertex>', TREE_BB_GLSL); };
+  d.customProgramCacheKey = () => 'gc_tree_depth';
+  m.userData.depth = d;
+  return m;
+}
+function loadTreeModel() {
+  if (!treeChunks.length || (navigator.connection && navigator.connection.saveData)) return Promise.resolve(null);
+  const get = (u, how) => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r[how](); });
+  const img = b => typeof createImageBitmap === 'function' ? createImageBitmap(b)
+    : new Promise((res, rej) => { const i = new Image(), u = URL.createObjectURL(b); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = rej; i.src = u; });
+  return Promise.all([get('models/trees.bin', 'arrayBuffer'), get('models/trees.png', 'blob').then(img)])
+    .then(([ab, im]) => { const tm = treesDecode(ab); tm.mat = treeMaterial(treeAtlasTex(im)); return tm; })
+    .catch(e => { console.warn('[Grammar City] drzewa z modelu:', e); return null; });
+}
+// Podmiana prostych drzew na model (te same miejsca, obroty i kolizje).
+function useTreeModel(tm) {
+  const old = new Set();
+  treeModel = tm; treeTint = new Float32Array(treeSpots.length * 3).fill(1);
+  for (const ch of treeChunks) {
+    for (const m of [ch.trunks, ch.hi, ch.lo, ch.blossom]) { scene.remove(m); old.add(m.geometry); old.add(m.material); m.dispose(); }
+    ch.trunks = ch.hi = ch.lo = ch.blossom = null;
+    const n = ch.idx.length, sph = new THREE.Sphere(new THREE.Vector3(ch.x, ch.y + 3.5, ch.z), ch.r + 6);
+    ch.L = tm.geos.summer.map((g, li) => {
+      const im = new THREE.InstancedMesh(g, tm.mat, n);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      im.count = 0; im.visible = false; im.boundingSphere = sph;   // stała kula kafla (liczba egzemplarzy się zmienia)
+      im.castShadow = li === 1 || (li === 0 && !TREE_SHADOW_PROXY); im.receiveShadow = true; im.customDepthMaterial = tm.mat.userData.depth;
+      scene.add(im); return im;
+    });
+    if (TREE_SHADOW_PROXY) {   // tylko do mapy cieni: w obrazie nic nie rysuje (bez koloru i głębi); atlas i alphaTest jak w drzewach — mapa cieni bierze je z materiału
+      const im = ch.S = new THREE.InstancedMesh(tm.geos.summer[1], treeProxyMat || (treeProxyMat = new THREE.MeshBasicMaterial({ map: tm.mat.map, alphaTest: 0.5, side: THREE.DoubleSide, colorWrite: false, depthWrite: false })), n);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.count = 0; im.visible = false; im.boundingSphere = sph;
+      im.castShadow = true; im.receiveShadow = false; im.customDepthMaterial = tm.mat.userData.depth; scene.add(im);
+    }
+    ch.lod = new Uint8Array(n).fill(255); ch.shown = false; ch.dirty = true;
+  }
+  for (const o of old) if (o && o.dispose && o !== blossomTex) o.dispose();
+  if (xmas) { scene.remove(xmas); xmas.children.forEach(im => im.material.dispose()); if (xmas.children[0]) xmas.children[0].geometry.dispose(); xmas = null; }   // lampki na gałęziach modelu
+  applySeason(false);
+}
+function applyTreeSeason(s) {
+  const pal = TREE_TINT[s];
+  treeSpots.forEach(([x, z], i) => {
+    const t = pal[Math.floor(treeHash(x, z, 2) * pal.length)], b = 0.93 + 0.12 * treeHash(x, z, 3);
+    treeTint[3 * i] = t[0] * b; treeTint[3 * i + 1] = t[1] * b; treeTint[3 * i + 2] = t[2] * b;
+  });
+  for (const ch of treeChunks) { ch.L.forEach((m, li) => { m.geometry = treeModel.geos[s][li]; }); if (ch.S) ch.S.geometry = treeModel.geos[s][1]; ch.dirty = true; }
+  treeLodT = 0;
+}
+// LOD każdego drzewa (z zapasem 4 m, żeby drzewo na granicy nie migało); przepisanie egzemplarzy tylko w kaflach ze zmianą.
+function updateTreeModelLOD() {
+  const cx = camera.position.x, cz = camera.position.z, far = scene.fog.far + 10, T = [...TREE_D, far], NL = T.length, H = 4;   // NL = ukryte
+  for (const ch of treeChunks) {
+    const lod = ch.lod;
+    if (Math.hypot(ch.x - cx, ch.z - cz) - ch.r > far + H) {
+      if (ch.shown) { for (const m of ch.S ? [...ch.L, ch.S] : ch.L) { m.count = 0; m.visible = false; } lod.fill(NL); ch.shown = false; }
+      continue;
+    }
+    let dirty = ch.dirty;
+    for (let k = 0; k < lod.length; k++) {
+      const t = treeSpots[ch.idx[k]], d = Math.hypot(t[0] - cx, t[1] - cz);
+      let l = lod[k];
+      if (l === 255) { l = 0; while (l < NL && d >= T[l]) l++; }
+      else { while (l < NL && d > T[l] + H) l++; while (l > 0 && d < T[l - 1] - H) l--; }
+      if (l !== lod[k]) { lod[k] = l; dirty = true; }
+    }
+    if (!dirty) continue;
+    ch.dirty = false;
+    const c = ch.L.map(() => 0);
+    for (let k = 0; k < lod.length; k++) {
+      const l = lod[k]; if (l >= NL) continue;
+      const m = ch.L[l], i = ch.idx[k], j = c[l]++;
+      m.instanceMatrix.array.set(treeMat.subarray(i * 16, i * 16 + 16), j * 16);
+      m.instanceColor.array.set(treeTint.subarray(i * 3, i * 3 + 3), j * 3);
+      if (l === 0 && ch.S) ch.S.instanceMatrix.array.set(treeMat.subarray(i * 16, i * 16 + 16), j * 16);
+    }
+    ch.L.forEach((m, l) => { m.count = c[l]; m.visible = c[l] > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
+    if (ch.S) { ch.S.count = c[0]; ch.S.visible = c[0] > 0; ch.S.instanceMatrix.needsUpdate = true; }
+    ch.shown = c.some(x => x > 0);
   }
 }
 // Latarnie uliczne: słup z podstawą, wysięgnik nad jezdnię, oprawa z kloszem świecącym nocą (bloom)
@@ -3005,11 +3243,177 @@ function randomLook(r = Math.random) {
 const THIGH_L = 0.48, SHIN_L = 0.52;
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function resetPose(p) {
-  for (const j of [p.la, p.ra, p.ll, p.rl, p.lf, p.rf, p.lk, p.rk]) j.rotation.set(0, 0, 0);
+  for (const j of [p.la, p.ra, p.ll, p.rl, p.lf, p.rf, p.lk, p.rk, p.lt, p.rt, p.ch, p.hd]) if (j) j.rotation.set(0, 0, 0);
   p.rig.position.set(0, 0, 0); p.rig.rotation.set(0, 0, 0);
   p.mvS = p.runS = p.airS = 0;
 }
+// ── chód modeli 3D (👧 / 👦 i mieszkańcy) ──
+// Kąty stawów w cyklu kroku (stopnie, co 10% cyklu, 0% = postawienie pięty; wg pomiarów chodu i biegu człowieka):
+// S — część cyklu z nogą na ziemi (S0 — ta sama chwila w tabeli; w biegu kontakt krótszy, lot dłuższy),
+// hip — kąt uda względem pionu (+ do przodu), knee — zgięcie kolana, ank — zgięcie stopy (+ palce w górę).
+const GAIT = {
+  walk: { S: 0.62, S0: 0.62, hip: [24, 21, 13, 4, -5, -12, -10, 5, 19, 26], knee: [3, 11, 12, 7, 4, 10, 34, 57, 44, 12], ank: [2, -5, 3, 7, 10, 5, -15, -8, 2, 4] },
+  jog: { S: 0.32, S0: 0.38, hip: [28, 22, 8, -9, -20, -14, 6, 24, 34, 34], knee: [16, 33, 36, 24, 16, 38, 70, 86, 70, 36], ank: [4, 13, 20, 8, -18, -14, -4, 3, 5, 5] },
+  sprint: { S: 0.23, S0: 0.36, hip: [33, 23, 4, -16, -27, -16, 9, 35, 51, 45], knee: [20, 33, 33, 20, 22, 62, 104, 116, 88, 44], ank: [-6, 10, 19, -6, -24, -16, -3, 5, 6, 0] },
+};
+const gaitAt = (a, t) => { t = (t - Math.floor(t)) * 10; const i = Math.floor(t), f = t - i, p0 = a[(i + 9) % 10], p1 = a[i], p2 = a[(i + 1) % 10], p3 = a[(i + 2) % 10]; return (p1 + 0.5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0)))) * Math.PI / 180; };
+const _leg = [0, 0, 0, 0, 0, 0, 0];
+// noga w chwili t: [biodro, kolano, stopa, najniższy punkt podeszwy względem biodra, przód-tył kostki, nachylenie stopy, wysokość kostki względem biodra];
+// rw / sw — udział biegu / sprintu, m — wielkość ruchu, S — wspólny udział podporu: wszystkie trzy wzorce stawiają i odrywają stopę w tej samej chwili
+function gaitLeg(p, t, rw, sw, m, S) {
+  t -= Math.floor(t);
+  const tw = g => (t < S ? t / S * g.S0 : g.S0 + (t - S) / (1 - S) * (1 - g.S0)), t0 = tw(GAIT.walk), t1 = tw(GAIT.jog), t2 = tw(GAIT.sprint);
+  const q = k => lerp(gaitAt(GAIT.walk[k], t0), lerp(gaitAt(GAIT.jog[k], t1), gaitAt(GAIT.sprint[k], t2), sw), rw) * (k === 'hip' ? m : Math.min(m, 1));
+  const h = q('hip'), k = q('knee') + 0.03, a = q('ank'), sh = h - k, ft = sh + a;   // kąty w świecie (+ = do przodu)
+  const ax = Math.sin(h) * p.TL + Math.sin(sh) * p.SL, ay = -Math.cos(h) * p.TL - Math.cos(sh) * p.SL;
+  _leg[0] = h; _leg[1] = k; _leg[2] = a; _leg[3] = ay + footLow(p, ft); _leg[4] = ax; _leg[5] = ft; _leg[6] = ay; return _leg;
+}
+// najniższy punkt podeszwy względem kostki: pięta, poduszka stopy, palce (lekko uniesione)
+function footLow(p, ft) { const c = Math.cos(ft), s = Math.sin(ft); return Math.min(p.F0 * s, p.F1 * 0.62 * s, p.F1 * s + 0.03 * c) - p.AH * c; }
+// Stopa toczy się po ziemi bez poślizgu: pięta → cała stopa płasko → poduszka → czubek palców. Dla nachylenia stopy ft:
+// [o ile punkt podparcia leży przed miejscem, w którym stanęła pięta; z i y tego punktu względem kostki]
+const _pv = [0, 0, 0];
+function footPivot(p, ft) {
+  const fb = p.F1 * 0.62, fs = Math.atan(0.03 / (fb - p.F1));   // od tego nachylenia palce są niżej niż poduszka
+  let d = 0, z = p.F0, y = -p.AH;
+  if (ft < fs) { d = fb - p.F0 + (p.F1 - fb) * Math.cos(fs) - 0.03 * Math.sin(fs); z = p.F1; y = 0.03 - p.AH; }
+  else if (ft < 0) { d = fb - p.F0; z = fb; }
+  const c = Math.cos(ft), s = Math.sin(ft);
+  _pv[0] = d; _pv[1] = z * c - y * s; _pv[2] = z * s + y * c; return _pv;
+}
+// miejsce pięty postawionej na ziemi (względem biodra) dla pozy wzorca
+const heelRef = (p, ax, ft) => { footPivot(p, ft); return ax + _pv[1] - _pv[0]; };
+// odwrotna kinematyka nogi (udo + łydka) dla kości modelu: K, A — położenie kolana w biodrze i kostki w kolanie, r — kostka względem biodra
+// (w układzie miednicy), b — obrót nogi wokół jej osi → [zgięcie biodra, odwiedzenie biodra, zgięcie kolana] (kąty Eulera XYZ kości)
+const _ik3 = [0, 0, 0];
+function legIK3(K, A, r, b) {
+  const al = K.y * A.y + K.z * A.z, be = K.z * A.y - K.y * A.z, R = Math.hypot(al, be), base = K.lengthSq() + A.lengthSq() + 2 * K.x * A.x;
+  const k = Math.atan2(be, al) + Math.acos(clamp((r.lengthSq() - base) / (2 * R), -1, 1));
+  const ck = Math.cos(k), sk = Math.sin(k), Vx = K.x + A.x, Vy = K.y + A.y * ck - A.z * sk, Vz = K.z + A.y * sk + A.z * ck;
+  const sb = Math.sin(b), cb = Math.cos(b), X = (r.x - Vz * sb) / cb, c = -Math.atan2(Vy, Vx) - Math.acos(clamp(X / Math.hypot(Vx, Vy), -1, 1));
+  const wy = Vx * Math.sin(c) + Vy * Math.cos(c), wz = -X * sb + Vz * cb;
+  _ik3[0] = Math.atan2(wy * r.z - wz * r.y, wy * r.y + wz * r.z); _ik3[1] = c; _ik3[2] = k; return _ik3;
+}
+// droga ciała w czasie podporu jednej nogi (pięta względem biodra od postawienia do oderwania stopy)
+function strideD(p, rw, sw, m, S) {
+  gaitLeg(p, 0, rw, sw, m, S); const z0 = heelRef(p, _leg[4], _leg[5]);
+  gaitLeg(p, S, rw, sw, m, S); return z0 - heelRef(p, _leg[4], _leg[5]);
+}
+const _av = new THREE.Vector3(), _sv = new THREE.Vector3(), _X1 = new THREE.Vector3(1, 0, 0), _qr = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _qh = new THREE.Quaternion(), _qk = new THREE.Quaternion(), _eu = new THREE.Euler();
+const _hv = new THREE.Vector3(), _lg = [[0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]], _tg = [[0, 0, 0], [0, 0, 0]];
+function animReal(p, speed, dt, air) {
+  p.idle += dt;
+  const k0 = (v, r0) => (dt > 0 ? lerp(v || 0, r0, Math.min(1, dt * 8)) : r0);
+  // trucht zaczyna się tuż powyżej prędkości chodu pod W (3,4) — przy rozpędzaniu nie ma długiego „ni to chodu, ni biegu”
+  p.mvS = k0(p.mvS, smoothstep(0, 0.9, speed)); p.runS = k0(p.runS, smoothstep(3.6, 5, speed)); p.spS = k0(p.spS, smoothstep(7, 10.2, speed));
+  p.airS = lerp(p.airS || 0, air ? 1 : 0, dt > 0 ? Math.min(1, dt * 14) : 1);
+  // im szybszy chód, tym krótszy podpór (żwawy chód: 55% cyklu, jak u szybko idącego człowieka)
+  const m = p.mvS, rw = p.runS, sw = p.spS, ai = p.airS, g = 1 - ai, S = lerp(lerp(GAIT.walk.S, 0.55, smoothstep(1.8, 3.4, speed)), lerp(GAIT.jog.S, GAIT.sprint.S, sw), rw);
+  const amp0 = lerp(lerp(1, 1.2, smoothstep(2.2, 3.4, speed)), 1, rw);   // żwawy chód — dłuższy krok (ręce zawsze według niego)
+  let amp = amp0;
+  if (m < 0.02) p.phase = p.ph0;                   // rusza zawsze od tego samego, spokojnego kroku
+  // tempo kroków z długości kroku: ciało przesuwa się w czasie podporu dokładnie o drogę stopy względem biodra;
+  // tempo jest ograniczone (w chodzie i w biegu) — przy większej prędkości krok się wydłuża
+  let D = strideD(p, rw, sw, m * amp, S), rate = speed > 0.05 ? S * speed / Math.max(0.2, D) : 0;
+  // ruszanie z miejsca: pierwsze kroki krótsze i szybsze; wydłużanie kroku narasta płynnie
+  const cap = lerp(lerp(1.55, 1.8, smoothstep(3.4, 4.6, speed)), lerp(2.15, 2.3, sw), rw) * lerp(1.5, 1, smoothstep(0.3, 0.9, m));
+  if (rate > cap) {
+    const wa = smoothstep(0.2, 0.6, m);
+    if (wa > 0) { const a2 = amp * 1.25, D2 = strideD(p, rw, sw, m * a2, S); amp = clamp(amp + (S * speed / cap - D) / Math.max(1e-3, D2 - D) * (a2 - amp) * wa, amp, amp * 1.45); D = strideD(p, rw, sw, m * amp, S); }
+    rate = cap;
+  }
+  p.ampS = dt > 0 && p.ampS ? lerp(p.ampS, amp, Math.min(1, dt * 6)) : amp; amp = p.ampS;   // długość kroku zmienia się płynnie przy przyspieszaniu
+  if (!air) p.phase += dt * rate;
+  p.phase -= Math.floor(p.phase);
+  // droga ciała w jednym cyklu (dwa kroki); gdy nogi dopiero ruszają, a postać już jedzie (np. pojawiła się w ruchu), stopa trochę się ślizga zamiast przeciągać nogi
+  const ml = m * amp, Lc = Math.min(rate > 0 ? speed / rate : 9, Math.max(0.2, D) / S * lerp(1.1, 1.25, smoothstep(0.6, 1, m)));
+  const diag = window.__gc;   // dane diagnostyczne tylko w narzędziach pomiarowych (bez zbędnych obiektów w grze)
+  if (diag) p.gd = { D, rate, amp, Lc, S };
+  const t = p.phase, w = 2 * Math.PI * t, lean = m * lerp(0.025, lerp(0.09, 0.19, sw), rw);
+  // pochylenie w zakręcie (z obrotu postaci)
+  const ry = p.g.rotation.y, dy = p.ryP == null || dt <= 0 ? 0 : angDiff(p.ryP, ry); p.ryP = ry;
+  p.trn = lerp(p.trn || 0, dt > 0 && Math.abs(dy) < 0.6 ? clamp(dy / dt * speed * 0.011, -0.13, 0.13) : 0, dt > 0 ? Math.min(1, dt * 7) : 1);
+  // miednica: obrót w rytm kroków i opadanie po stronie nogi w powietrzu
+  const pyA = lerp(lerp(0.075, 0.11, smoothstep(1.8, 3.4, speed)), 0.09, rw) * m * g, pyAt = q => Math.cos(2 * Math.PI * q) * pyA;   // żwawy chód — mocniejszy skręt bioder
+  const py = pyAt(t), pr = -Math.sin(w + 0.2) * lerp(0.045, 0.03, rw) * m * g, sway = Math.sin(w + 0.35);
+  // rozstaw stóp: model stoi w rozkroku — nogi zbliżone do osi ciała, w ruchu jeszcze bardziej (jak u człowieka)
+  const ad = Math.atan2(p.FX - lerp(p.W0, lerp(p.W1, p.W1 * 0.8, rw), m), p.HH), AIR = [[-0.75, 1.25, -0.3], [0.25, 0.55, -0.45]];
+  // pozy obu nóg według wzorca + miejsce pięty przy postawieniu i stopa przy oderwaniu
+  gaitLeg(p, 0, rw, sw, ml, S); const z0 = heelRef(p, _leg[4], _leg[5]), y0 = _leg[3], ax0 = _leg[4], ft0 = _leg[5];
+  gaitLeg(p, S, rw, sw, ml, S); const y1 = _leg[3], axS = _leg[4], ftS = _leg[5];
+  const low = [0, 0];
+  for (let i = 0; i < 2; i++) { gaitLeg(p, t + 0.5 * i, rw, sw, ml, S); low[i] = _leg[3]; for (let j = 0; j < 7; j++) _lg[i][j] = _leg[j]; }
+  // wysokość ciała — chód: stopa podporowa na ziemi (niższa z obu stóp według wzorca)
+  const u = t % 0.5, HL = p.HH * Math.cos(lean);
+  let y = -Math.min(low[0], low[1]);
+  const Lm = (p.TL + p.SL) * 0.9995, reach = (Yh, z, a) => Yh - a - Math.sqrt(Math.max(0, Lm * Lm - z * z));   // o ile biodro jest za wysoko, żeby kostka sięgnęła punktu (z, a)
+  if (rw < 0.99 && m > 0.02) {   // chód: biodro najniżej, gdy obie stopy stoją na ziemi; w środku kroku unosi się najwyżej o 5–7% wysokości biodra
+    footPivot(p, ft0); let yd = reach(0, ax0, -_pv[2]);
+    gaitLeg(p, 0.5, rw, sw, ml, S); footPivot(p, _leg[5]); yd = Math.max(yd, reach(0, z0 - 0.5 * Lc + _pv[0] - _pv[1], -_pv[2]) - (1 - smoothstep(0.48, 0.53, S)) * 0.3);   // tylna noga jeszcze stoi (gdy podpór > pół cyklu)
+    const yc = -yd + p.HH * lerp(0.05, 0.07, smoothstep(1.6, 3.4, speed)), k = 0.03;
+    y = lerp(0.5 * (y + yc - Math.sqrt((y - yc) * (y - yc) + k * k)), y, rw);
+  }
+  if (rw > 0.2 && S < 0.49) {   // bieg: przy lądowaniu i wybiciu ciało na wysokości z pozy nóg, w podporze ugina się (najniżej w połowie),
+    // w locie leci po łuku; prędkość w pionie przy lądowaniu i wybiciu bez skoków (ugięcie dobrane do łuku lotu)
+    const Yc = -y0, Yt = -y1, Tf = (0.5 - S) / Math.max(rate, 0.5), H = clamp(13.1 * Tf * Tf / 8, 0.015, 0.04) * m, C = clamp(4 * H * S / (Math.PI * (0.5 - S)), 0.02, 0.05) * m;
+    const f = (u - S) / (0.5 - S), yr = u < S ? lerp(Yc, Yt, u / S) - C * Math.sin(Math.PI * u / S) : lerp(Yt, Yc, f) + 4 * H * f * (1 - f);
+    y = lerp(y, yr, smoothstep(0.3, 0.7, rw));
+  }
+  p.rig.position.set((p.HH * Math.sin(pr) - sway * 0.018 * m * (1 - 0.6 * rw)) * g, (y - HL) * g, 0);
+  p.rig.rotation.set(lerp(lean, 0.05, ai), py, pr - p.trn * g);
+  p.rig.updateMatrix();
+  // nogi: stopa na ziemi stoi w miejscu (toczy się z pięty na palce), biodro i kolano z odwrotnej kinematyki;
+  // noga w powietrzu porusza się według wzorca, zaczyna od miejsca oderwania i stawia stopę na ziemi
+  const legs = [[p.ll, p.lk, p.lt, 1], [p.rl, p.rk, p.rt, -1]], smax = (a, b) => 0.5 * (a + b + Math.sqrt((a - b) * (a - b) + 0.0004)), Wf = lerp(p.W0, lerp(p.W1, p.W1 * 0.8, rw), m);
+  let drop = 0;   // o ile obniżyć ciało, żeby stopy na ziemi były w zasięgu nóg (płynnie, bez szarpnięć)
+  for (let i = 0; i < 2; i++) {
+    const L = _lg[i], ul = (t + 0.5 * i) % 1, hp = legs[i][0].position, hx = hp.x, yawZ = q => -hx * Math.sin(pyAt(q)), T = _tg[i];
+    _hv.copy(hp).applyMatrix4(p.rig.matrix); T[2] = _hv.y;   // wysokość biodra nad ziemią
+    if (ul < S) {   // podpór
+      footPivot(p, L[5]);
+      T[0] = z0 - ul * Lc + _pv[0] - _pv[1] + yawZ(t - ul) - yawZ(t); T[1] = -_pv[2];
+      drop = smax(drop, reach(T[2], T[0], T[1]));
+    } else {        // przenoszenie nogi
+      const v = (ul - S) / (1 - S), gl = -footLow(p, L[5]);
+      footPivot(p, ftS); const dz = z0 - S * Lc + _pv[0] - _pv[1] + yawZ(t - ul) - yawZ(t - ul + S) - axS;
+      T[0] = L[4] + dz * (1 - smoothstep(0, 0.45, v));
+      let ya = L[6] + T[2];                                                  // wysokość kostki nad ziemią według wzorca
+      ya = lerp(gl, ya, smoothstep(0, 0.08, v)); ya = lerp(ya, gl, smoothstep(0.9, 1, v));
+      T[1] = Math.max(ya, gl + 0.004);
+      // tuż po oderwaniu i przed postawieniem stopy jej zasięg nadal (już) obniża ciało — miednica nie podskakuje
+      const wl = 1 - smoothstep(0, 0.35, v), wh = smoothstep(0.4, 1, v);
+      if (wl > 0) drop = smax(drop, reach(T[2], dz + axS, -_pv[2]) * wl - (1 - wl) * 0.02);
+      if (wh > 0) { footPivot(p, ft0); drop = smax(drop, reach(T[2], ax0, -_pv[2]) * wh - (1 - wh) * 0.02); }
+    }
+  }
+  // miednica opada od razu (noga musi sięgnąć ziemi), ale podnosi się nie szybciej niż ~0,9 m/s — bez podskoków przy przetaczaniu stopy
+  drop = Math.min(drop, 0.15) * g; if (dt > 0 && p.dropS != null) drop = Math.max(drop, p.dropS - dt * 0.9); p.dropS = drop;
+  if (diag) Object.assign(p.gd, { drop, y, T: _tg.map(q => q.slice()), ft: [_lg[0][5], _lg[1][5]], rw, sw, st: [(t % 1) < S, ((t + 0.5) % 1) < S] });
+  if (drop > 0) { p.rig.position.y -= drop; p.rig.updateMatrix(); }
+  _qr.copy(p.rig.quaternion); _qi.copy(_qr).invert();
+  for (let i = 0; i < 2; i++) {
+    const L = _lg[i], T = _tg[i], [hip, knee, foot, sd] = legs[i], hp = hip.position, b = -sd * 0.07 - py * g;   // stopa nie obraca się razem z miednicą
+    _hv.copy(hp).applyMatrix4(p.rig.matrix);
+    _av.set(Math.sign(hp.x) * Wf, T[1], _hv.z + T[0]).sub(_hv).applyQuaternion(_qi);   // kostka względem biodra w układzie miednicy; stopy idą po dwóch liniach
+    legIK3(knee.position, foot.position, _av, b); const a = _ik3[0], c = _ik3[1], k = _ik3[2];
+    _eu.set(a, b, c); _qh.setFromEuler(_eu); _qk.setFromAxisAngle(_X1, k); _sv.copy(foot.position).applyQuaternion(_qk).applyQuaternion(_qh).applyQuaternion(_qr);
+    const sh = Math.atan2(_sv.z, -_sv.y);   // nachylenie łydki w świecie → stopa według wzorca (pięta, płasko, palce)
+    hip.rotation.set(lerp(a, AIR[i][0], ai), b, lerp(c, sd * ad * 0.5 - pr, ai));
+    knee.rotation.x = lerp(k, AIR[i][1], ai); foot.rotation.x = lerp(sh - L[5], -AIR[i][2], ai);
+  }
+  // klatka piersiowa: obrót przeciwny do bioder, barki poziomo, oddech; głowa patrzy przed siebie, na stojąco rozgląda się
+  const id = 1 - m, cy = -Math.cos(w - 0.2) * lerp(0.085, lerp(0.15, 0.2, sw), rw) * m * g - py, cp = m * lerp(0.02, 0.05, rw) + Math.sin(2 * w + 0.6) * 0.012 * m + Math.sin(p.idle * 1.6) * 0.009, cr = -pr * 1.35 + Math.sin(p.idle * 0.6) * 0.012 * id;
+  p.ch.rotation.set(cp, cy, cr);
+  p.hd.rotation.set(-(lean + cp) * 0.85 + Math.sin(2 * w + 1.4) * 0.012 * m, -(py + cy) * 0.9 + (Math.sin(p.idle * 0.37) * 0.16 + Math.sin(p.idle * 0.91 + 1) * 0.05) * id + p.trn * 1.6, -(pr + cr) * 0.8 + p.trn * 0.7 * g);
+  // ręce: luźny wymach od barku, łokieć lekko ugięty i spóźniony względem barku (w biegu mocniej); obie ręce odrobinę inaczej
+  [[p.la, p.lf, w, -1, 0.5, 0], [p.ra, p.rf, w + Math.PI, 1, 0.37, 2]].forEach(([sh, el, a, sd, f, o], i) => {
+    const c = Math.cos(a - 0.15), v = 1 + 0.1 * Math.sin(p.idle * f + o), am = m * v * lerp(0.3 * amp0 * amp0, lerp(0.5, 0.85, sw), rw), fw = 0.5 - 0.5 * Math.cos(a - 0.75);   // fw: 0 — ręka z tyłu, 1 — z przodu
+    const e = 0.13 + 0.03 * Math.sin(p.idle * 0.8 + o) * id + m * lerp(0.02 + 0.27 * amp0 * fw, lerp(0.72, 1.0, sw) + 0.4 * fw, rw), A = [[0.45, -0.18, -0.5], [-1.2, 0.18, -0.4]][i];
+    sh.rotation.set(lerp(am * c + m * lerp(0.05, 0.1, rw) - 0.02 * id, A[0], ai), -sd * (0.1 * id + m * lerp(0.05 + 0.16 * fw, 0.15 + 0.25 * fw, rw)) * g, lerp(sd * (lerp(0.07, 0.09, rw * m) - 0.02 * m * fw), A[1], ai)); el.rotation.x = lerp(-e, A[2], ai);
+  });
+}
 function animPerson(p, speed, dt, air) {
+  if (p.FX) { animReal(p, speed, dt, air); return; }
   p.idle += dt;
   // płynne przejścia: stanie ↔ chód ↔ bieg ↔ skok
   const kS = dt > 0 ? Math.min(1, dt * 8) : 1;
@@ -3021,19 +3425,20 @@ function animPerson(p, speed, dt, air) {
   const A = mv * (0.38 + 0.12 * run), K = mv * (0.8 + 0.8 * run), lag = 0.35 + 0.25 * run;
   const lean = run * mv * 0.16 + mv * 0.03, c2 = Math.cos(2 * p.phase);
   const y = mv * ((-0.035 + 0.015 * c2) * (1 - run) + (-0.05 - 0.022 * c2) * run);
-  const H = y + Math.cos(lean), bias = 0.3 - 0.5 * run;
+  const TL = p.TL || THIGH_L, SL = p.SL || SHIN_L, HH = p.HH || 1;   // długości nóg (modele 👧 / 👦 mają własne)
+  const H = y + HH * Math.cos(lean), bias = 0.3 - 0.5 * run;
   const AIR = [[-0.75, 1.25], [0.25, 0.55]];
   [[p.ll, p.lk, p.phase], [p.rl, p.rk, p.phase + Math.PI]].forEach(([hip, knee, ph], i) => {
     const c = Math.cos(ph);
     let h = -A * Math.sin(ph) - 0.05 * run * mv;
     let k = K * Math.pow(Math.max(0, Math.cos(ph + lag)), 1.6) + 0.05 * mv;
     if (mv > 0.01) {
-      const hw = h + lean, fz = -THIGH_L * Math.sin(hw) - SHIN_L * Math.sin(hw + k), fy = -THIGH_L * Math.cos(hw) - SHIN_L * Math.cos(hw + k);
+      const hw = h + lean, fz = -TL * Math.sin(hw) - SL * Math.sin(hw + k), fy = -TL * Math.cos(hw) - SL * Math.cos(hw + k);
       const w = smoothstep(-0.3, 0.3, bias - c) * mv, footH = H + fy;
       const ty = fy - (w * footH + (1 - w) * Math.min(0, footH));   // podpór: stopa na ziemi; przenoszenie: nie pod ziemią
-      const d = Math.min(THIGH_L + SHIN_L - 1e-4, Math.hypot(fz, ty));
-      k = Math.acos(clamp((d * d - THIGH_L * THIGH_L - SHIN_L * SHIN_L) / (2 * THIGH_L * SHIN_L), -1, 1));
-      h = Math.atan2(-fz, -ty) - Math.atan2(SHIN_L * Math.sin(k), THIGH_L + SHIN_L * Math.cos(k)) - lean;
+      const d = Math.min(TL + SL - 1e-4, Math.hypot(fz, ty));
+      k = Math.acos(clamp((d * d - TL * TL - SL * SL) / (2 * TL * SL), -1, 1));
+      h = Math.atan2(-fz, -ty) - Math.atan2(SL * Math.sin(k), TL + SL * Math.cos(k)) - lean;
     }
     hip.rotation.set(lerp(h, AIR[i][0], ai), 0, 0); knee.rotation.x = lerp(k, AIR[i][1], ai);
   });
@@ -3846,7 +4251,7 @@ function spawnPeds(count) {
       for (let k = 2; k < path.length; k += 2) cum.push(cum[cum.length - 1] + Math.hypot(path[k] - path[k - 2], path[k + 1] - path[k - 1]));
       const p = makePerson(randomLook(rand));
       scene.add(p.g);
-      peds.push({ p, path, cum, len: cum[cum.length - 1], s: rand() * cum[cum.length - 1], dir: rand() < 0.5 ? 1 : -1, speed: rr(1.2, 2.1),
+      peds.push({ p, i, path, cum, len: cum[cum.length - 1], s: rand() * cum[cum.length - 1], dir: rand() < 0.5 ? 1 : -1, speed: rr(1.2, 2.1),
         knock: 0, ox: 0, oz: 0, vx: 0, vz: 0, vy: 0, y: 0, pause: 0 });
     }
     return;
@@ -3856,7 +4261,7 @@ function spawnPeds(count) {
     const bx = Math.floor(rand() * N), bz = Math.floor(rand() * N);
     const p = makePerson(randomLook(rand));
     scene.add(p.g);
-    peds.push({ p, x0: bx0(bx) + inset, z0: bx0(bz) + inset, side, s: rand() * side * 4, dir: rand() < 0.5 ? 1 : -1, speed: rr(1.2, 2.1),
+    peds.push({ p, i, x0: bx0(bx) + inset, z0: bx0(bz) + inset, side, s: rand() * side * 4, dir: rand() < 0.5 ? 1 : -1, speed: rr(1.2, 2.1),
       knock: 0, ox: 0, oz: 0, vx: 0, vz: 0, vy: 0, y: 0, pause: 0 });
   }
 }
@@ -3974,6 +4379,7 @@ const SHOP = [
   { id: 'glasses_none', cat: 'glasses', name: 'Bez okularów', desc: '', price: 0, glasses: 'none' },
   { id: 'glasses_sun', cat: 'glasses', name: 'Okulary przeciwsłoneczne', desc: 'Tylko dla stylu', price: 200, glasses: 'sun' },
   { id: 'glasses_cash', cat: 'glasses', name: 'Cash Glasses', desc: 'Pikselowe okulary. Podwajają pieniądze za misje!', price: 1500, glasses: 'cash', perk: true },
+  { id: 'hair_own', cat: 'hair', name: 'Naturalny kolor', desc: 'Tak jak na zdjęciu postaci', price: 0, hair: 0x4a3426, hairStyle: 'short' },
   { id: 'hair_blond', cat: 'hair', name: 'Blond', desc: '', price: 0, hair: 0xf2b632, hairStyle: 'short' },
   { id: 'hair_dark', cat: 'hair', name: 'Ciemne krótkie', desc: '', price: 0, hair: 0x2b1d14, hairStyle: 'short' },
   { id: 'hair_long', cat: 'hair', name: 'Długie brązowe', desc: '', price: 100, hair: 0x5a3a1e, hairStyle: 'long' },
@@ -4017,15 +4423,176 @@ function lookFrom(e, shadow) {
 }
 const hasCashGlasses = () => wardrobe.equip.glasses === 'cash';
 
+// ---------------------------------------------------------------- 👧 / 👦 postać gracza z modelu 3D
+// Modele od właściciela („Dziewczyna.glb”, „Chlopiec.glb”) przerobione narzędziem tools/build-person.mjs:
+// 2 poziomy szczegółów, wagi 9 kości, tekstura + maska (R bluza, G spodnie, B włosy; buty po UV).
+// makeRealPerson zwraca ten sam zestaw stawów co makePerson, więc animPerson, jazda na hulajnodze / motorze,
+// lot superbohatera i resetPose działają bez zmian (długości nóg: p.TL / p.SL / p.HH). Wybór: wardrobe.body
+// ('girl' | 'boy') — ekran startowy i Sklep → ⚙️ Ustawienia; do czasu wczytania pliku zastępcza postać z makePerson.
+const BODIES = { girl: { name: 'Dziewczyna', file: 'models/player-girl.glb', img: 'models/player-girl.jpg', eye: 1.473 },
+  boy: { name: 'Chłopiec', file: 'models/player-boy.glb', img: 'models/player-boy.jpg', eye: 1.487 } };
+// Mieszkańcy miasta (paczka NPC_4 od właściciela, build-person.mjs --npc=…): przechodnie i rozmówcy
+const NPC_BODIES = { kobieta: { file: 'models/npc-kobieta.glb' }, mezczyzna: { file: 'models/npc-mezczyzna.glb' }, dziewczyna: { file: 'models/npc-dziewczyna.glb' }, chlopiec: { file: 'models/npc-chlopiec.glb' } };
+const bodyDef = k => BODIES[k] || NPC_BODIES[k];
+const BODY_S = 1.34;          // skala: wzrost modelu 1,6 m → proporcje miasta (drzwi, auta, mieszkańcy)
+const bodySrc = {};
+function loadBody(k, done) {
+  const s = bodySrc[k] || (bodySrc[k] = { ok: false, busy: false, wait: [] });
+  if (s.ok) { if (done) done(true); return; }
+  if (done) s.wait.push(done);
+  if (s.busy || !THREE.GLTFLoader) return;
+  s.busy = true;
+  const end = ok => { s.busy = false; s.ok = ok; s.wait.splice(0).forEach(fn => fn(ok)); };
+  new THREE.GLTFLoader().load(bodyDef(k).file, gltf => {
+    s.ex = gltf.scene.userData; s.geo = [];
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse(o => {
+      if (!o.isMesh) return;
+      // pozycje z pliku są skwantowane — rozpakuj do metrów gry
+      const a = o.geometry.attributes, n = a.position.count, pos = new Float32Array(n * 3), v = new THREE.Vector3(), g = new THREE.BufferGeometry();
+      for (let i = 0; i < n; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(o.matrixWorld).multiplyScalar(BODY_S); pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z; }
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', a.normal); g.setAttribute('uv', a.uv);
+      g.setAttribute('skinIndex', a.skinIndex); g.setAttribute('skinWeight', a.skinWeight); g.setIndex(o.geometry.index);
+      s.geo[+o.name.replace(/\D/g, '')] = g;
+      s.map = o.material.map; s.mask = o.material.emissiveMap;
+    });
+    s.mask.colorSpace = THREE.NoColorSpace; s.mask.needsUpdate = true; s.map.anisotropy = 4;
+    end(s.geo.length > 0);
+  }, undefined, err => { console.warn('[Grammar City] ' + bodyDef(k).file, err); end(false); });
+}
+// Materiał: strój ze sklepu zmienia kolor bluzy / spodni / butów / włosów, zachowując fałdy i cienie z tekstury.
+function bodyMaterial(s, look) {
+  const m = new THREE.MeshStandardMaterial({ map: s.map, roughness: 0.82, metalness: 0 });
+  const col = c => (c == null ? new THREE.Vector4(0, 0, 0, 0) : (() => { const k = new THREE.Color(c); return new THREE.Vector4(k.r, k.g, k.b, 1); })());
+  const u = { uMask: { value: s.mask }, uRef: { value: new THREE.Vector4(...s.ex.ref) }, uTop: { value: col(look.top) }, uLeg: { value: col(look.legs) }, uHair: { value: col(look.hair) }, uShoe: { value: col(look.shoes) },
+    uBun: { value: look.hideBun ? 1 : 0 }, uHeadY: { value: (s.ex.head[1] + s.ex.head[4]) / 2 * BODY_S } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = 'uniform float uBun, uHeadY;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      if (uBun > 0.5 && uv.x > 0.346 && uv.x < 0.475 && uv.y < 0.065) transformed = vec3(0.0, uHeadY, -0.02);   // kok pod czapką`);
+    sh.fragmentShader = `uniform sampler2D uMask; uniform vec4 uRef, uTop, uLeg, uHair, uShoe;
+      vec3 gcDye(vec3 base, vec4 c, float ref, float w, float k) { float l = dot(base, vec3(0.2126, 0.7152, 0.0722)); return mix(base, min(vec3(1.0), c.rgb * clamp(pow(l / ref, k), 0.22, 1.9)), w * c.a); }
+      ` + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 mk = texture2D(uMask, vMapUv).rgb; float so = step(0.535, vMapUv.x) * step(0.53, vMapUv.y);
+        diffuseColor.rgb = gcDye(diffuseColor.rgb, uTop, uRef.x, mk.r, 0.85); diffuseColor.rgb = gcDye(diffuseColor.rgb, uLeg, uRef.y, mk.g, 0.55);
+        diffuseColor.rgb = gcDye(diffuseColor.rgb, uHair, uRef.z, mk.b, 0.75); diffuseColor.rgb = gcDye(diffuseColor.rgb, uShoe, uRef.w, so, 1.0); }`);
+  };
+  m.customProgramCacheKey = () => 'gc_body';
+  return m;
+}
+// Wygląd ze sklepu dla modelu: Klasyk = własne ubranie postaci, inne stroje — kolory; fryzura = kolor włosów.
+const BODY_HAIR = { blond: 0xcaa05a, red: 0x93401c, dark: 0x1c130e };   // naturalniejsze odcienie niż w prostej postaci
+function bodyLook(e) {
+  const o = (shopItem('outfit_' + e.outfit) || SHOP[0]).look, own = e.outfit === 'classic', h = shopItem('hair_' + e.hair), hat = (shopItem('hat_' + e.hat) || {}).hat || 'none';
+  return { top: own ? null : o.jacket != null ? o.jacket : o.shirt, legs: own ? null : o.pants, shoes: own ? null : o.shoes, hair: !h || e.hair === 'own' || e.hair === 'bald' ? null : BODY_HAIR[e.hair] || h.hair,
+    hat, hatColor: (shopItem('hat_' + e.hat) || {}).hatColor, glasses: e.glasses || 'none', hideBun: hat !== 'none' };
+}
+function makeRealPerson(k, e, shadow, npcLook) {
+  const s = bodySrc[k], j = s.ex.joints, look = npcLook || bodyLook(e), S = BODY_S;
+  const g = new THREE.Group(); g.rotation.order = 'YXZ';
+  const rig = new THREE.Group(); g.add(rig);
+  const bone = (parent, x, y, z) => { const b = new THREE.Bone(); b.position.set(x * S, y * S, z * S); parent.add(b); return b; };
+  const root = bone(rig, 0, 0, 0), fixes = [];
+  const sp = j.spine, ch = bone(root, sp[0], sp[1], sp[2]), hd = bone(ch, 0, j.head[1] - sp[1], j.head[2] - sp[2]);   // klatka piersiowa, głowa
+  const arm = d => { const f = new THREE.Group(); f.position.set(d * j.sh[0] * S, (j.sh[1] - sp[1]) * S, (j.sh[2] - sp[2]) * S); ch.add(f); fixes.push([f, d]);
+    const up = bone(f, 0, 0, 0); return [up, bone(up, d * (j.el[0] - j.sh[0]), j.el[1] - j.sh[1], j.el[2] - j.sh[2])]; };
+  const A = j.ankle, leg = d => { const up = bone(root, d * j.hip[0], j.hip[1], j.hip[2]), kn = bone(up, d * (j.knee[0] - j.hip[0]), j.knee[1] - j.hip[1], j.knee[2] - j.hip[2]); return [up, kn, bone(kn, d * (A[0] - j.knee[0]), A[1] - j.knee[1], A[2] - j.knee[2])]; };
+  const [la, lf] = arm(-1), [ra, rf] = arm(1), [ll, lk, lt] = leg(-1), [rl, rk, rt] = leg(1);
+  g.updateMatrixWorld(true);
+  const skel = new THREE.Skeleton([root, la, lf, ra, rf, ll, lk, rl, rk, lt, rt, ch, hd]), mat = npcLook ? npcMaterial(k, s, look) : bodyMaterial(s, look);
+  const spread = Math.atan2(j.el[0] - j.sh[0], j.sh[1] - j.el[1]) - (npcLook ? 0.07 : 0.14);
+  for (const [f, d] of fixes) f.rotation.z = -d * spread;   // model stoi z rękami odsuniętymi, a animPerson odsuwa je jeszcze o 0,07
+  const lod = new THREE.LOD(); rig.add(lod);
+  s.geo.forEach((geom, i) => { const m = new THREE.SkinnedMesh(geom, mat); m.bind(skel, new THREE.Matrix4()); m.castShadow = npcLook ? !COARSE && i < 2 : !!shadow; m.receiveShadow = !npcLook;   // cień mieszkańców tylko z bliska (do 28 m), na telefonie bez
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 1.9); lod.addLevel(m, npcLook ? [0, 10, 28][i] : i * 14); });
+  const gear = new THREE.Group(); gear.position.set(0, -j.head[1] * S, -j.head[2] * S); hd.add(gear);   // czapka i okulary ruszają się z głową
+  addBodyGear(gear, s, look, bodyDef(k), shadow);
+  // wymiary do animReal: udo, łydka, wysokość biodra i kostki, pięta / palce względem kostki, rozstaw stóp w modelu (FX), na stojąco (W0) i w ruchu (W1)
+  const p = { g, rig, la, ra, ll, rl, lf, rf, lk, rk, lt, rt, ch, hd, phase: Math.random(), idle: Math.random() * 6, real: k, mat,
+    TL: (j.hip[1] - j.knee[1]) * S, SL: (j.knee[1] - A[1]) * S, HH: j.hip[1] * S, AH: A[1] * S, F0: (j.foot[0] - A[2]) * S, F1: (j.foot[1] - A[2]) * S, FX: A[0] * S, W0: j.hip[0] * 1.02 * S, W1: j.hip[0] * 0.66 * S, ph0: (Math.random() < 0.5 ? 0.12 : 0.62) + (npcLook ? Math.random() * 0.2 : 0) };
+  animReal(p, 0, 0, false);   // od razu naturalna postawa (rozmówcy nie są animowani co klatkę)
+  return p;
+}
+// Czapki i okulary ze sklepu na głowie modelu (części z makePerson przeskalowane do jej wymiarów).
+function addBodyGear(root, s, look, B, shadow) {
+  const S = BODY_S, h = s.ex.head, w = h[3] * S, zb = -h[2] * S, top = h[4] * S, cy = (h[4] - 0.105) * S, parts = [];
+  const pw = headShape(1, 0.2, 0).x, pb = -headShape(0, 0.2, -1).z, pt = headShape(0, 1, 0).y;   // wymiary głowy z makePerson
+  const put = (gm, sx, sy, sz) => { const gr = new THREE.Group(); gr.position.set(0, cy, 0); gr.scale.set(sx, sy, sz); const m = new THREE.Mesh(gm, personMat); m.castShadow = !!shadow; gr.add(m); root.add(gr); };
+  const kx = w / pw * 1.07, kz = zb / pb * 1.13, ky = (top - cy) / pt * 1.09, c = look.hatColor;   // zapas na włosy
+  if (look.hat === 'cap') parts.push([PG.capDome, 0, 0.012, 0, c], [PG.brim, 0, 0.062, 0.17, c, 0, 0.92, 0.5, 0.72]);
+  else if (look.hat === 'beanie') { const c2 = new THREE.Color(c).multiplyScalar(0.78).getHex(); parts.push([PG.beanie2, 0, 0.012, 0, c, 0, 0.96, 0.9, 0.95], [PG.hatBand, 0, 0.062, -0.012, c2, 0, 0.93, 1.25, 1.02], [() => SPH(0.042), 0, 0.232, -0.05, c2]); }
+  else if (look.hat === 'fedora') parts.push([PG.hatBrim, 0, 0.085, 0, c, 0, 0.88, 1, 0.82], [PG.hatCrown, 0, 0.2, 0, c, 0, 1.02, 1.2, 1.02], [PG.hatBand, 0, 0.115, 0, 0x1b1b1b, 0, 1.03, 1, 1.03]);
+  else if (look.hat === 'crown') {
+    parts.push([PG.crownBase, 0, 0.15, 0, 0xf5c518]);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; parts.push([PG.crownSpike, Math.sin(a) * 0.19, 0.26, Math.cos(a) * 0.19, i % 2 ? 0xf5c518 : 0xe11d48]); }
+  }
+  if (parts.length) put(coloredGeo('bhat_' + look.hat + '_' + c, parts), kx, ky, kz);
+  if (look.glasses !== 'none') {
+    const gp = [], zf = h[5] * S - 0.035, ey = (B.eye || s.ex.eye) * S;
+    if (look.glasses === 'sun') gp.push([PG.lens, -0.045, ey, zf, 0x111111, 0, 0.56, 0.62, 1], [PG.lens, 0.045, ey, zf, 0x111111, 0, 0.56, 0.62, 1], [PG.bridge, 0, ey + 0.008, zf, 0x111111, 0, 0.5, 0.8, 1],
+      [PG.lens, -0.087, ey + 0.012, zf - 0.07, 0x111111, Math.PI / 2 - 0.12, 1.1, 0.14, 0.4], [PG.lens, 0.087, ey + 0.012, zf - 0.07, 0x111111, Math.PI / 2 + 0.12, 1.1, 0.14, 0.4]);
+    else { const px = 0.0107, n = CASH_GLASSES[0].length; CASH_GLASSES.forEach((row, r) => [...row].forEach((ch, i) => { if (ch !== '.') gp.push([PG.pix, (i - (n - 1) / 2) * px, ey + 0.014 - r * px, zf, ch === 'W' ? 0xffffff : 0x050505, 0, px / 0.024, px / 0.024, 0.6]); })); }
+    const m = new THREE.Mesh(coloredGeo('bgl_' + look.glasses + '_' + B.file, gp), personMat); m.castShadow = !!shadow; root.add(m);
+  }
+}
+// ── mieszkańcy ── z 4 modeli wiele wyglądów: [bluza, spodnie, włosy, buty, nakrycie głowy, jego kolor, okulary] (null = jak na modelu)
+const NPC_LOOKS = {
+  kobieta: [[], [0x2a7f86, 0x34507a, 0xcaa05a], [0x7a1f2b, 0x3c4048, 0x1c130e], [0x4d6b3c, 0xb39b74, 0x5a3a22], [0x26385e, 0x8f949c, 0x1c130e, 0x2a2a2e], [0xc46a86, 0x27395c, 0x3a241a, 0xd8d4cc], [0x8d9096, 0x1f2126, 0x8d8a86], [0xb7a58c, 0x34507a, 0x93401c, null, 'beanie', 0x7a1f2b]],
+  mezczyzna: [[], [0x2a5a9a, 0x34507a, 0x4a3222], [0x2f7045, 0x2c2c30, 0x1c1612, 0x26221f], [0xc07020, 0x5b5a3c, 0x5a3a1e], [0x9a9a9a, 0x27395c, null, 0xd8d4cc], [0x5a3d8a, 0x3c4048, 0x1c1612, null, 'cap', 0x1e3a5f], [0x1f6f7a, null, 0x2b1d14, null, 'none', 0, 'sun'], [0x8a2a2a, 0x2c2c30, 0x9a9a9a, null, 'beanie', 0x2f2f2f]],
+  dziewczyna: [[], [0x2456a8, 0x27395c, 0x5a3a22, 0x2456a8], [0x1f7a4a, 0x26262b, 0x1c130e, 0xe6e6e6], [0x6a3fa0, null, 0x93401c, 0x6a3fa0], [0x26262b, 0x5c6068, null, 0x26262b], [0xc94f8a, 0x27395c, 0x3a241a, 0xe6e6e6, 'beanie', 0xf1f2f6]],
+  chlopiec: [[], [0xb3202c, 0x26262b], [0x1f8a4c, 0x5c6068, null, 0x26262b], [0x26262b, 0x5c6068], [0xd8702a, 0x27395c, null, 0xb3202c], [0x5a3d8a, null, null, null, 'cap', 0x1b1b1b]],
+};
+const npcLook = a => ({ top: a[0] == null ? null : a[0], legs: a[1] == null ? null : a[1], hair: a[2] == null ? null : a[2], shoes: a[3] == null ? null : a[3], hat: a[4] || 'none', hatColor: a[5] || 0, glasses: a[6] || 'none', hideBun: !!a[4] && a[4] !== 'none' });
+const npcMats = {};   // wspólny materiał dla tego samego wyglądu (w tłumie mniej przełączeń)
+function npcMaterial(k, s, look) { const key = [k, look.top, look.legs, look.hair, look.shoes, look.hideBun].join('_'); return npcMats[key] || (npcMats[key] = bodyMaterial(s, look)); }
+// Mieszkaniec: rec = { p } na liście peds / npcs. Do czasu wczytania modelu — dotychczasowa postać, potem podmiana w miejscu.
+const npcWait = [];
+function makeResident(rec, k, look, size) {
+  const swap = () => { const old = rec.p, np = makeRealPerson(k, null, false, look); np.g.scale.setScalar(size || 1);
+    if (old) { np.g.position.copy(old.g.position); np.g.rotation.copy(old.g.rotation); np.g.visible = old.g.visible; np.phase = old.phase; scene.remove(old.g); }
+    scene.add(np.g); rec.p = np; };
+  if (bodyReady(k)) swap(); else npcWait.push([k, swap]);
+}
+// losowość niezależna od rand() miasta (ten sam układ miasta co dotąd)
+function residentFor(i) {
+  const h = n => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); }, u = h(1), k = u < 0.31 ? 'kobieta' : u < 0.62 ? 'mezczyzna' : u < 0.81 ? 'dziewczyna' : 'chlopiec';
+  return [k, npcLook(NPC_LOOKS[k][Math.floor(h(2) * NPC_LOOKS[k].length)]), 0.95 + h(3) * 0.09];
+}
+function loadResidents() {   // po starcie gry, po kolei; oszczędzanie danych — zostają dawne postacie
+  if (navigator.connection && navigator.connection.saveData) return;
+  const ks = Object.keys(NPC_BODIES), next = () => { const k = ks.shift(); if (k) loadBody(k, ok => { if (ok) for (let i = npcWait.length - 1; i >= 0; i--) if (npcWait[i][0] === k) npcWait.splice(i, 1)[0][1](); next(); }); };
+  next();
+}
+const bodyReady = k => !!(bodyDef(k) && bodySrc[k] && bodySrc[k].ok);
+const makePlayer = () => bodyReady(wardrobe.body) ? makeRealPerson(wardrobe.body, wardrobe.equip, true) : makePerson(playerLook());
+// Wybór postaci (ekran startowy, Ustawienia). Pierwszy wybór zdejmuje domyślną czapkę i blond, żeby było widać postać.
+function setBody(k) {
+  if (!BODIES[k]) return;
+  if (!wardrobe.body) { if (wardrobe.equip.hat === 'cap') wardrobe.equip.hat = 'none'; if (wardrobe.equip.hair === 'blond') wardrobe.equip.hair = 'own'; }
+  wardrobe.body = k; persistWardrobe(); NET.sendT = 0; NET.last = null;
+  loadBody(k, ok => { if (wardrobe.body !== k) return; if (ok) rebuildPlayer(); else toast('Nie udało się wczytać postaci — sprawdź internet i spróbuj jeszcze raz.', 'bad', 4000); });
+  renderBodyPick(); if (ui === 'shop') renderShop();
+}
+// Kafelki wyboru: ekran startowy (#body-pick) i Ustawienia
+const bodyTiles = () => Object.entries(BODIES).map(([k, b]) => `<button type="button" class="body-tile ${wardrobe.body === k ? 'on' : ''}" data-body="${k}" aria-pressed="${wardrobe.body === k}"><img src="${b.img}" alt="" width="84" height="104"><span>${b.name}</span></button>`).join('');
+function renderBodyPick() {
+  const box = $('body-tiles'); if (!box) return;
+  box.innerHTML = bodyTiles();
+  box.querySelectorAll('[data-body]').forEach(b => b.onclick = () => { Sound.click && Sound.click(); setBody(b.dataset.body); $('body-msg').hidden = true; });
+}
+
 let player = makePerson(playerLook());
 scene.add(player.g);
+if (BODIES[wardrobe.body]) loadBody(wardrobe.body, ok => { if (ok) rebuildPlayer(); });
 // Przebudowa postaci gracza po zmianie stroju (pozycja i widoczność bez zmian).
 function rebuildPlayer() {
-  const old = player, np = makePerson(playerLook());
+  const old = player, np = makePlayer();
   np.g.position.copy(old.g.position); np.g.rotation.copy(old.g.rotation); np.g.visible = old.g.visible;
   scene.remove(old.g); scene.add(np.g);
+  if (old.mat) old.mat.dispose();
   player = np;
   applyGhost();
+  if (P.car && P.car.spec && P.car.spec.ride) posePlayerRider(P.car);
 }
 const P = { pos: new THREE.Vector3(), vy: 0, facing: Math.PI, onGround: true, car: null, speed: 0 };
 
@@ -4380,8 +4947,8 @@ function updateOnFoot(dt) {
   let mx = fx * fwd + rx * side, mz = fz * fwd + rz * side;
   const len = Math.hypot(mx, mz);
   const sprint = key('ShiftLeft', 'ShiftRight');
-  const target = len > 0 ? (sprint ? 10.5 : 5.2) : 0;
-  P.speed = lerp(P.speed, target, Math.min(1, dt * 10));
+  const target = len > 0 ? (sprint ? 10.5 : 3.4) : 0;   // W — żwawy chód, Shift — bieg
+  P.speed = lerp(P.speed, target, Math.min(1, dt * (target > P.speed ? (sprint ? 3.6 : 6) : 8)));
   if (len > 0) { mx /= len; mz /= len; P.facing += angDiff(P.facing, Math.atan2(mx, mz)) * Math.min(1, dt * 12); P.mx = mx; P.mz = mz; }
   const vx = (P.mx || 0) * P.speed, vz = (P.mz || 0) * P.speed;
   const ox0 = P.pos.x, oz0 = P.pos.z;
@@ -4887,15 +5454,19 @@ function vehicleWater(v, ox, oz, f) {
 function posePlayerRider(v) {
   const sp = v.spec, f = carFwd(v);
   const wa = wheelieAngle(v), wl = (sp.seatZ + (v.len || 2) * 0.4) * Math.sin(wa);
-  const lift = (sp.ride === 'moto' ? sp.seatY - 1.0 : sp.seatY) + wl;
+  const lift = (sp.ride === 'moto' ? sp.seatY - (player.HH || 1.0) : sp.seatY) + wl;
   player.g.position.set(v.pos.x + f.x * sp.seatZ, v.pos.y + lift, v.pos.z + f.z * sp.seatZ);
   player.g.rotation.set((sp.ride === 'moto' ? 0.32 : 0.06) - wa * 0.8, v.heading, v.lean || 0);
   player.rig.position.set(0, 0, 0); player.rig.rotation.set(0, 0, 0);
+  if (player.ch) { const st = (v.steer || 0) * 0.35; player.ch.rotation.set(sp.ride === 'moto' ? 0.22 : 0.05, 0, 0); player.hd.rotation.set(sp.ride === 'moto' ? -0.42 : -0.08, st, 0); }   // patrzy na drogę, w zakręcie w jego stronę
   if (sp.ride === 'moto') {
     player.ll.rotation.set(-1.15, 0, -0.18); player.rl.rotation.set(-1.15, 0, 0.18); player.lk.rotation.x = player.rk.rotation.x = 1.45;
     player.la.rotation.set(-1.0, 0, 0.15); player.ra.rotation.set(-1.0, 0, -0.15); player.lf.rotation.x = player.rf.rotation.x = -0.45;
+    if (player.lt) player.lt.rotation.x = player.rt.rotation.x = -0.35;
   } else {
-    player.ll.rotation.set(0.05, 0, 0); player.rl.rotation.set(-0.2, 0, 0); player.lk.rotation.x = 0.12; player.rk.rotation.x = 0.3;
+    const ad = player.FX ? Math.atan2(player.FX - player.W1, player.HH) : 0;
+    player.ll.rotation.set(0.05, 0, ad); player.rl.rotation.set(-0.2, 0, -ad); player.lk.rotation.x = 0.12; player.rk.rotation.x = 0.3;
+    if (player.lt) { player.lt.rotation.x = -0.17; player.rt.rotation.x = -0.1; }
     player.la.rotation.set(-0.85, 0, 0.12); player.ra.rotation.set(-0.85, 0, -0.12); player.lf.rotation.x = player.rf.rotation.x = -0.35;
   }
 }
@@ -5024,6 +5595,7 @@ const ghostMat = personMat.clone(); ghostMat.transparent = true; ghostMat.opacit
 function applyGhost() {
   const on = invisibleOn();
   player.g.traverse(o => { if (o.isMesh && (o.material === personMat || o.material === ghostMat)) o.material = on ? ghostMat : personMat; });
+  if (player.mat) { player.mat.transparent = on; player.mat.opacity = on ? 0.38 : 1; player.mat.depthWrite = !on; player.mat.needsUpdate = true; }
   if (P.car) ghostVehicle(P.car, on);
 }
 // Pojazd, którym jedzie niewidzialny gracz, też jest półprzezroczysty (po wyjściu wraca do normy).
@@ -5152,14 +5724,16 @@ function heroPose(p, speed, vy, dt) {
   p.hf = lerp(p.hf || 0, clamp(speed / 22, 0, 1), k);
   p.hu = lerp(p.hu || 0, clamp(vy / 8, 0, 1) * (1 - (p.hf || 0)), k);
   p.idle += dt;
-  const f = p.hf, up = p.hu, th = 0.12 + f * 1.33, c = 1.0;
+  const f = p.hf, up = p.hu, th = 0.12 + f * 1.33, c = p.HH || 1.0;
   p.rig.rotation.set(th, 0, Math.sin(p.idle * 1.3) * 0.04 * (1 - f));
   p.rig.position.set(0, c - c * Math.cos(th) + Math.sin(p.idle * 2.1) * 0.06 * (1 - f), -c * Math.sin(th));
   // prawa ręka postaci = la (postać patrzy w +Z, więc jej prawa strona to −X)
   const raise = Math.max(f, up);            // prawa ręka w górę / przed siebie
   p.la.rotation.set(lerp(-0.25, -2.95, raise), 0, lerp(-0.15, -0.05, raise)); p.lf.rotation.set(lerp(-0.5, -0.05, raise), 0, 0);
   p.ra.rotation.set(lerp(0.15, 0.35, f), 0, lerp(0.25, 0.12, f)); p.rf.rotation.set(lerp(-0.6, -0.15, f), 0, 0);
-  p.ll.rotation.set(lerp(-0.12, 0.06, f), 0, 0); p.rl.rotation.set(lerp(0.15, 0.18, f), 0, 0);
+  const ad = p.FX ? Math.atan2(p.FX - p.W1, p.HH) : 0;   // nogi razem
+  p.ll.rotation.set(lerp(-0.12, 0.06, f), 0, ad); p.rl.rotation.set(lerp(0.15, 0.18, f), 0, -ad);
+  if (p.lt) { p.lt.rotation.x = p.rt.rotation.x = lerp(0.35, 0.95, f); p.ch.rotation.set(-0.12 * f, 0, 0); p.hd.rotation.set(lerp(-0.1, -0.75, f), 0, 0); }   // stopy obciągnięte, głowa patrzy przed siebie
   p.lk.rotation.set(lerp(0.35, 0.05, f), 0, 0); p.rk.rotation.set(lerp(0.55, 0.45, f), 0, 0);
 }
 
@@ -5702,7 +6276,8 @@ function collectSeasonMats() {
 }
 function applySeason(announce) {
   const s = season();
-  if (treeCrowns) {
+  if (treeModel) applyTreeSeason(s);
+  else if (treeCrowns) {
     const pal = SEASON_TREE[s], col = new THREE.Color();
     for (const ch of treeChunks) {
       ch.idx.forEach((i, k) => {
@@ -5751,10 +6326,15 @@ function buildXmasLights() {
   const pts = [[], [], [], []];
   let k = 0;
   const add = (x, y, z) => { pts[k++ % 4].push(x, y, z); };
-  // drzewa: spirala żarówek wokół korony (co drugie drzewo, max ~14 tys.)
-  const TMAX = 14000;
+  // drzewa: żarówki na gałęziach modelu (punkty z narzędzia) albo spirala wokół prostej korony (co drugie drzewo, max ~14 tys.)
+  const TMAX = 14000, AN = treeModel && treeModel.meta.anchors, v = new THREE.Vector3(), m4 = new THREE.Matrix4();
   treeSpots.forEach(([x, z, s], i) => {
     if (treeRnd[i] > 0.55 || k > TMAX) return;
+    if (AN) {
+      m4.fromArray(treeMat, i * 16); const off = Math.floor(treeRnd[i] * 97);
+      for (let j = 0; j < 7; j++) { v.fromArray(AN[(off + j * 2) % AN.length]).applyMatrix4(m4); add(v.x, v.y, v.z); }
+      return;
+    }
     const cy = groundAt(x, z) + 3.9 * s, R = 1.95 * s;
     for (let j = 0; j < 7; j++) {
       const ph = -0.45 + j * 0.17, a = j * 2.3 + treeRnd[i] * 6;
@@ -6924,10 +7504,10 @@ function netOnPos(d) {
   const lk = (d.l || []).join('|');
   if (lk !== p.lkey) {
     p.lkey = lk;
-    if (p.person) scene.remove(p.person.g);
-    const l = d.l || [];
-    p.person = makePerson(lookFrom({ outfit: l[0] || 'classic', hat: l[1] || 'cap', hair: l[2] || 'blond', glasses: l[3] || 'none' }, false));
-    scene.add(p.person.g);
+    const l = d.l || [], e = { outfit: l[0] || 'classic', hat: l[1] || 'cap', hair: l[2] || 'blond', glasses: l[3] || 'none' }, body = BODIES[l[4]] ? l[4] : null;
+    const dress = () => { if (p.person) { scene.remove(p.person.g); if (p.person.mat) p.person.mat.dispose(); } p.person = bodyReady(body) ? makeRealPerson(body, e, false) : makePerson(lookFrom(e, false)); scene.add(p.person.g); };
+    dress();
+    if (body && !bodyReady(body)) loadBody(body, ok => { if (ok && p.lkey === lk && NET.peers.get(p.id) === p) dress(); });   // 👧 / 👦 kolegi — po wczytaniu modelu
   }
   const vk = d.v ? d.v + ':' + (d.c || 0) : '';
   if (vk !== p.vkey) {
@@ -6953,7 +7533,7 @@ function netTick(dt) {
     NET.sendT = 0.5;
     const e = wardrobe.equip, r1 = n => Math.round(n * 10) / 10;
     const msg = { i: NET.me.id, n: NET.me.name, x: r1(indoor ? indoor.door.ax : f.x), y: r1(f.y || 0), z: r1(indoor ? indoor.door.az : f.z), h: Math.round(h * 100) / 100,
-      s: r1(v ? Math.abs(v.speed) : P.speed), in: indoor ? 1 : 0, l: [e.outfit, e.hat, e.hair, e.glasses || 'none'] };
+      s: r1(v ? Math.abs(v.speed) : P.speed), in: indoor ? 1 : 0, l: [e.outfit, e.hat, e.hair, e.glasses || 'none', wardrobe.body || ''] };
     if (v) { msg.v = v.type; msg.c = v.itemId ? vehColor(v.itemId) : (v.mesh.userData.color || 0x888888); }
     NET.ch.send({ type: 'broadcast', event: 'p', payload: msg });
     NET.last = { x: f.x, y: f.y || 0, z: f.z, h };
@@ -7212,7 +7792,7 @@ function renderMissionList() {
   TIERS.forEach((t, ti) => {
     const ms = MISSIONS.filter(m => m.tier === ti);
     const doneN = ms.filter(m => save.done[m.id]).length;
-    const lockedTxt = doneCount() < t.need ? ` · odblokuj: ${t.need} misji` : '';
+    const lockedTxt = !gcAdmin && doneCount() < t.need ? ` · odblokuj: ${t.need} misji` : '';
     html += `<div class="tier-label"><span style="color:${t.color}">${t.name}</span><span>${doneN}/${ms.length}${lockedTxt}</span></div>`;
     for (const m of ms) {
       const st = missionState(m), active = gps && gps.kind === 'mission' && gps.m === m;
@@ -7552,7 +8132,7 @@ function finishQuiz() {
   persist();
   refreshMarkers();
   quiz.stage = 'result';
-  quiz.summary = { pass, pct, money, xp, newlyUnlocked: TIERS.filter(t => prevCount < t.need && doneCount() >= t.need) };
+  quiz.summary = { pass, pct, money, xp, newlyUnlocked: gcAdmin ? [] : TIERS.filter(t => prevCount < t.need && doneCount() >= t.need) };
   pass ? Sound.passed() : Sound.failed();
   const color = TIERS[m.tier].color;
   const mistakes = (quiz.mistakes || []).map(x => `<div class="review-item">${esc(x.q.q).replace(/___/g, '<b>___</b>')}<br>Twoja odpowiedź: <s>${esc(x.given)}</s> · Poprawnie: <span class="ans">${esc(correctText(x.q))}</span></div>`).join('');
@@ -7649,7 +8229,9 @@ function spawnNPCs() {
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: npcLabelTexture(t.name, !!wardrobe.talked[t.id]), transparent: true, depthWrite: false, fog: false }));
     label.scale.set(4.6, 1.0, 1); label.position.set(x, PAVE_Y + 2.95, z);
     scene.add(label);
-    npcs.push({ t, p, x, z, label, face: Math.random() * 6, done: !!wardrobe.talked[t.id] });
+    const n = { t, p, x, z, label, face: Math.random() * 6, done: !!wardrobe.talked[t.id] };
+    npcs.push(n);
+    if (t.real && NPC_BODIES[t.real[0]]) { makeResident(n, t.real[0], npcLook(t.real.slice(1))); if (t.real[0] === 'mezczyzna') label.position.y += 0.22; }
   }
 }
 function refreshNpcLabel(n) {
@@ -7676,7 +8258,8 @@ function updateNPCs(dt) {
     n.p.la.rotation.x = -Math.sin(elapsed * 1.6 + n.x) * 0.05;
     n.p.rf.rotation.x = talking ? -0.7 + Math.sin(elapsed * 6) * 0.2 : -0.08;
     n.p.lf.rotation.x = -0.08;
-    n.p.g.position.y = SIDE_H + Math.sin(elapsed * 2 + n.z) * 0.01;
+    if (n.p.hd) { n.p.hd.rotation.set(talking ? Math.sin(elapsed * 4.3) * 0.05 : 0, Math.sin(elapsed * 0.5 + n.x) * (talking ? 0.05 : 0.14), talking ? Math.sin(elapsed * 1.9) * 0.04 : 0); n.p.ch.rotation.x = Math.sin(elapsed * 1.6 + n.x) * 0.01; }
+    n.p.g.position.y = PAVE_Y;   // (na mapach z danych chodnik jest na poziomie 0 — dawniej rozmówcy unosili się nad ziemią)
   }
   // kolizja: gracz nie przenika przez rozmówcę
   if (!P.car) for (const n of npcs) {
@@ -7843,8 +8426,10 @@ function renderShop() {
   $('shop-tabs').innerHTML = SHOP_CATS.map(([c, l]) => `<button class="xbtn ${c === shopCat ? 'on' : ''}" data-c="${c}">${l}</button>`).join('');
   $('shop-tabs').querySelectorAll('button').forEach(b => b.onclick = () => { shopCat = b.dataset.c; renderShop(); Sound.click(); });
   if (shopCat === 'settings') { renderSettings(); return; }
-  const items = SHOP.filter(i => i.cat === shopCat), eq = equippedId(shopCat);
-  $('shop-grid').innerHTML = items.map(it => {
+  const real = BODIES[wardrobe.body];
+  const items = SHOP.filter(i => i.cat === shopCat && !(real && i.id === 'hair_bald') && (real || i.id !== 'hair_own')), eq = equippedId(shopCat);
+  const note = real && shopCat === 'outfit' ? '👕 Strój zmienia kolory bluzy, spodni i butów Twojej postaci. „Klasyk” to jej własne ubranie.' : real && shopCat === 'hair' ? '💇 Twoja postać ma własną fryzurę — tutaj zmienisz kolor włosów.' : '';
+  $('shop-grid').innerHTML = (note ? `<div class="shop-item set-wide"><div class="si-ds">${note}</div></div>` : '') + items.map(it => {
     const own = !!wardrobe.owned[it.id], on = eq === it.id;
     if (it.gemSell) {
       const n = save.gems || 0;
@@ -7962,6 +8547,7 @@ function renderSettings() {
   const modes = Object.entries(SCOOTER_MODES).map(([k, s]) => `<button class="xbtn ${wardrobe.smode === k ? 'on' : ''}" data-sm="${k}">${k} · ${s.label} · ${s.kmh} km/h</button>`).join('');
   const se = SEASONS[seasonIdx], left = Math.max(1, Math.ceil((SEASON_LEN - seasonT) / 60));
   $('shop-grid').innerHTML = `
+    <div class="shop-item set-wide"><div class="si-nm">🧍 Twoja postać</div><div class="si-ds">Kim chcesz grać? Pieniądze, stroje, czapki i pojazdy zostają te same.</div><div class="body-tiles">${bodyTiles()}</div></div>
     <div class="shop-item set-wide"><div class="si-nm">🎨 Kolor pojazdu</div><div class="si-ds">Wybierz kolor dla każdego swojego pojazdu. Zmiana działa od razu — także w trakcie jazdy.</div></div>
     ${rows}
     <div class="shop-item set-wide"><div class="si-nm">🛴 Tryb hulajnogi</div><div class="si-ds">Eco — spokojnie i oszczędnie, S — sport, R — wyścig. W grze zmienisz go klawiszem <kbd>G</kbd> (na telefonie TRYB).</div><div class="set-modes">${modes}</div></div>
@@ -7969,6 +8555,7 @@ function renderSettings() {
     <div class="shop-item set-wide"><div class="si-nm">🏁 Tryb Drift</div><div class="si-ds">${hasDrift() ? 'Włączony: auta lekko uciekają tyłem w zakrętach, Spacja = ręczny do driftu. Wyłączony: auta trzymają się drogi, Spacja = hamulec. Klawisz <kbd>K</kbd>.' : 'Kupisz w sklepie (🔥) za $400. Bez niego auta jadą pewnie, bez poślizgów.'}</div>${hasDrift() ? `<div class="set-modes"><button class="xbtn ${driftOn() ? 'on' : ''}" data-drift="1">${driftOn() ? '✓ Włączony — wyłącz' : 'Włącz tryb Drift'}</button></div>` : ''}</div>
     <div class="shop-item set-wide"><div class="si-nm">🔦 Tryb urbex</div><div class="si-ds">Zwiedzanie opuszczonych budynków: latarka i GPS do najbliższej ruiny. Zaliczone: ${Object.keys(save.urbex || {}).length}/${ruins.length}. Klawisz <kbd>U</kbd>.</div><div class="set-modes"><button class="xbtn ${urbexMode ? 'on' : ''}" data-urbex="1">${urbexMode ? '✓ Włączony — wyłącz' : 'Włącz tryb urbex'}</button></div></div>
     <div class="shop-item set-wide"><div class="si-nm">${se.ico} Pora roku: ${se.name}</div><div class="si-ds">Pory roku zmieniają się co 3 dni gry (36 minut). Następna za ok. ${left} min.</div></div>`;
+  $('shop-grid').querySelectorAll('[data-body]').forEach(b => b.onclick = () => { Sound.click(); setBody(b.dataset.body); });
   $('shop-grid').querySelectorAll('[data-vc]').forEach(b => b.onclick = () => setVehColor(b.dataset.vc, +b.dataset.c));
   $('shop-grid').querySelectorAll('[data-sm]').forEach(b => b.onclick = () => setScooterMode(b.dataset.sm));
   $('shop-grid').querySelectorAll('[data-urbex]').forEach(b => b.onclick = () => toggleUrbex());
@@ -8024,6 +8611,10 @@ function initMapPicker() {
 }
 
 function startGame() {
+  if (!BODIES[wardrobe.body]) {   // pierwszy raz: najpierw wybór postaci
+    $('body-msg').hidden = false; const bp = $('body-pick'); bp.classList.remove('pulse'); void bp.offsetWidth; bp.classList.add('pulse'); bp.scrollIntoView({ block: 'center' });
+    return;
+  }
   Sound.init();
   NET.started = true; netJoin();
   $('start-ov').hidden = true; $('hud').hidden = false;
@@ -8044,6 +8635,7 @@ function startGame() {
     if (touchMode) setTimeout(() => toast('Lewy pad — ruch · przeciągnij palcem po ekranie — kamera · dotknij minimapy — mapa', '', 6500), 300);
   }
   if (first) setTimeout(() => setGPS({ kind: 'mission', m: first }), 900);
+  if (gcAdmin && adminNew) { adminNew = false; setTimeout(() => toast(`👑 Konto administratora: wszystkie misje i cały sklep są odblokowane, na koncie ${fmtMoney(save.money)}. Niewidzialność i tryb Drift włączysz w sklepie → ⚙️ Ustawienia.`, 'good', 9000), 2600); }
   const se = SEASONS[seasonIdx];
   setTimeout(() => toast(`${se.ico} Pora roku: <b>${se.name}</b> — ${se.sub}. Zmienia się co 3 dni gry (36 min).`, '', 6000), doneCount() === 0 ? 10800 : 1200);
   setTimeout(() => toast(`⏱ Na dojazd do każdej misji masz ${fmtTime(MISSION_TIME)} — nie zdążysz, wracasz na start.`, '', 5500), doneCount() === 0 ? 14000 : 4000);
@@ -8153,7 +8745,7 @@ async function boot() {
   const btn = $('btn-start');
   btn.disabled = true; btn.textContent = 'Ładowanie miasta…';
   // Zapis z serwera (migracja #72) wczytujemy równolegle z czcionkami — przed zbudowaniem świata.
-  const syncP = syncSaves().then(() => { if (GCS.changed) rebuildPlayer(); })   // strój / fryzura z zapisu na serwerze
+  const syncP = syncSaves().then(() => { adminUnlock(); if (GCS.changed) rebuildPlayer(); })   // strój / fryzura z zapisu na serwerze
     .catch(e => console.warn('[Grammar City] synchronizacja zapisu:', e));
   try {
     await Promise.race([
@@ -8201,17 +8793,21 @@ async function boot() {
   spawnPeds(REALMAP ? 64 : METRO ? 96 : 62);
   spawnAnimals();
   spawnNPCs();
+  peds.forEach(q => makeResident(q, ...residentFor(q.i)));   // 🧍 mieszkańcy z modeli 3D (podmiana po wczytaniu)
   buildMapCanvas();
   refreshNear(P.pos.x, P.pos.z);
   summonVehicle(true);   // własny pojazd (na start: hulajnoga Pixel Rider) stoi obok gracza
   resizeMinimap();
   refreshStartInfo();
   initMapPicker();
+  renderBodyPick(); if (BODIES[wardrobe.body]) loadBody(wardrobe.body, ok => { if (ok && player.real !== wardrobe.body) rebuildPlayer(); });
   btn.disabled = false; btn.textContent = doneCount() ? 'Kontynuuj grę' : ((MAPDEF && MAPDEF.enter) || 'Wejdź do miasta');
   btn.addEventListener('click', startGame);
   placeExitSigns();
   netInit();
   frame();
+  loadResidents();
+  loadTreeModel().then(tm => { if (tm) useTreeModel(tm); });   // 🌳 realistyczne drzewa (po starcie, w tle)
 }
 boot();
 })();

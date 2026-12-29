@@ -4,10 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🏝️ Skoczek — Sowie Fiszki</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="/fonts/exo-2_nunito.css" rel="stylesheet">
 <script src="data.js"></script>
+<script src="book-access.js"></script>
 <script src="game-stats.js"></script>
 <script src="distractors.js"></script>
 <style>
@@ -641,7 +640,7 @@ function spkForeign(text){
   try {
     const u = new SpeechSynthesisUtterance(text);
     const lang = (typeof bookLang === 'string' ? bookLang : 'en');
-    u.lang = lang === 'fr' ? 'fr-FR' : (lang === 'de' ? 'de-DE' : (lang === 'ru' ? 'ru-RU' : 'en-GB'));
+    u.lang = sfBcp(lang);
     const v = _voiceFor(u.lang); if (v) u.voice = v;
     u.rate = .92; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
   } catch(e) {}
@@ -892,7 +891,7 @@ function startGameFromSelector(){
   } else if (BOOKS[bId].units?.[uKey]) {
     (BOOKS[bId].units[uKey].words || []).forEach(w => allWords.push([w[0]||'', w[1]||'']));
   }
-  const filtered = allWords.filter(w => w[0] && w[1] && !/\s/.test(w[0].trim()) && !/\s/.test(w[1].trim()));
+  const filtered = allWords.filter(w => w[0] && w[1] && !/\s/.test(w[0].trim()) && sfOneWord(w[1], bookLang));
   if (filtered.length < 3) { alert('Ten unit ma za mało pojedynczych słówek (min 3).'); return; }
 
   activeWords = filtered;
@@ -1037,6 +1036,8 @@ function jpAnimateBlocks() {
   frame();
 }
 
+// 💪 Zła odpowiedź → „Powtórka błędów” w aplikacji (game-stats.js)
+function sfMiss(w){ try { const u = document.getElementById('unitSel').value; if (w && window.SF_STATS && SF_STATS.miss) SF_STATS.miss(document.getElementById('bookSel').value, u === '__all__' ? 'all' : u, w); } catch(e) {} }
 function jpChoose(block, opt) {
   if (jpLocked || !jpRunning) return;
   jpLocked = true;
@@ -1087,6 +1088,7 @@ function jpChoose(block, opt) {
       skRenderLives(Math.max(0, jpLives));
       block.classList.add('jb-wrong');
       playBad();
+      sfMiss(jpWords[jpIdx]);
       SKV.result(bIdx, false, cIdx);
 
       guyWrap.style.animation = 'jumpGuyFall .7s ease-in forwards';
