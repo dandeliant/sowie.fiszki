@@ -223,7 +223,14 @@ async function syncSaves() {
   let uid = null;
   try { const { data } = await sb.auth.getSession(); uid = data && data.session && data.session.user ? data.session.user.id : null; } catch (e) { return; }
   if (!uid) return;
-  const { data, error } = await sb.from('grammar_city_saves').select('slot,data').eq('user_id', uid);
+  const [{ data, error }, prof] = await Promise.all([
+    sb.from('grammar_city_saves').select('slot,data').eq('user_id', uid),
+    Promise.resolve(sb.from('profiles').select('is_admin').eq('id', uid).maybeSingle()).catch(() => null),
+  ]);
+  if (prof && !prof.error && prof.data) {
+    gcAdmin = prof.data.is_admin === true;
+    if (gcAdmin) writeJSON(ADMIN_KEY, 1); else { try { localStorage.removeItem(ADMIN_KEY); } catch (e) { /* ignore */ } }
+  }
   if (error) {   // bez migracji #72 — zapis zostaje tylko w tej przeglądarce
     if (!/grammar_city_saves|PGRST205|42P01/i.test((error.code || '') + ' ' + (error.message || ''))) console.warn('[Grammar City] odczyt z serwera:', error.message);
     return;
@@ -265,7 +272,23 @@ async function syncSaves() {
 // Statystyki gier Sowie Fiszki (../game-stats.js): XP z misji i rozmów jako punkty gry.
 window.GC_STATS_XP = () => save.xp;
 const doneCount = () => Object.keys(save.done).length;
-const isUnlocked = m => doneCount() >= TIERS[m.tier].need;
+// 👑 Administrator: wszystkie misje i cały sklep od razu, a przy każdym uruchomieniu gry na koncie jest co najmniej $10 000 000.
+// Rolę podaje profil w bazie (syncSaves); kopia w przeglądarce służy tylko grze bez internetu.
+const ADMIN_MONEY = 10000000, ADMIN_KEY = 'grammarCity.admin.' + GC_LOGIN;
+let gcAdmin = !GC_GUEST && readJSON(ADMIN_KEY) === 1, adminNew = false;
+function adminUnlock() {
+  if (!gcAdmin) return;
+  let ch = false;
+  if (!(save.money >= ADMIN_MONEY)) { save.money = ADMIN_MONEY; ch = true; }
+  // Świeżo dodane niewidzialność i drift są wyłączone — policja i prowadzenie aut zostają takie jak dotąd (klawisze I / K).
+  if (!wardrobe.owned.invis) wardrobe.invisOff = true;
+  if (!wardrobe.owned.drift) wardrobe.driftOff = true;
+  for (const it of SHOP) if (!it.consumable && !it.gemSell && !wardrobe.owned[it.id]) { wardrobe.owned[it.id] = 1; ch = adminNew = true; }
+  shownMoney = save.money;
+  if (ch && GCS.ok) persist();   // bez internetu tylko w pamięci — inaczej stary zapis z tego urządzenia wygrałby z nowszym na koncie
+  refreshMarkers(); refreshStartInfo();
+}
+const isUnlocked = m => gcAdmin || doneCount() >= TIERS[m.tier].need;
 const RANKS = [[0, 'Tourist'], [3, 'Newcomer'], [7, 'Local'], [10, 'Street Smart'], [15, 'City Boss'], [19, 'Grammar Legend']];
 
 // ---------------------------------------------------------------- renderer
@@ -7769,7 +7792,7 @@ function renderMissionList() {
   TIERS.forEach((t, ti) => {
     const ms = MISSIONS.filter(m => m.tier === ti);
     const doneN = ms.filter(m => save.done[m.id]).length;
-    const lockedTxt = doneCount() < t.need ? ` · odblokuj: ${t.need} misji` : '';
+    const lockedTxt = !gcAdmin && doneCount() < t.need ? ` · odblokuj: ${t.need} misji` : '';
     html += `<div class="tier-label"><span style="color:${t.color}">${t.name}</span><span>${doneN}/${ms.length}${lockedTxt}</span></div>`;
     for (const m of ms) {
       const st = missionState(m), active = gps && gps.kind === 'mission' && gps.m === m;
@@ -8109,7 +8132,7 @@ function finishQuiz() {
   persist();
   refreshMarkers();
   quiz.stage = 'result';
-  quiz.summary = { pass, pct, money, xp, newlyUnlocked: TIERS.filter(t => prevCount < t.need && doneCount() >= t.need) };
+  quiz.summary = { pass, pct, money, xp, newlyUnlocked: gcAdmin ? [] : TIERS.filter(t => prevCount < t.need && doneCount() >= t.need) };
   pass ? Sound.passed() : Sound.failed();
   const color = TIERS[m.tier].color;
   const mistakes = (quiz.mistakes || []).map(x => `<div class="review-item">${esc(x.q.q).replace(/___/g, '<b>___</b>')}<br>Twoja odpowiedź: <s>${esc(x.given)}</s> · Poprawnie: <span class="ans">${esc(correctText(x.q))}</span></div>`).join('');
@@ -8612,6 +8635,7 @@ function startGame() {
     if (touchMode) setTimeout(() => toast('Lewy pad — ruch · przeciągnij palcem po ekranie — kamera · dotknij minimapy — mapa', '', 6500), 300);
   }
   if (first) setTimeout(() => setGPS({ kind: 'mission', m: first }), 900);
+  if (gcAdmin && adminNew) { adminNew = false; setTimeout(() => toast(`👑 Konto administratora: wszystkie misje i cały sklep są odblokowane, na koncie ${fmtMoney(save.money)}. Niewidzialność i tryb Drift włączysz w sklepie → ⚙️ Ustawienia.`, 'good', 9000), 2600); }
   const se = SEASONS[seasonIdx];
   setTimeout(() => toast(`${se.ico} Pora roku: <b>${se.name}</b> — ${se.sub}. Zmienia się co 3 dni gry (36 min).`, '', 6000), doneCount() === 0 ? 10800 : 1200);
   setTimeout(() => toast(`⏱ Na dojazd do każdej misji masz ${fmtTime(MISSION_TIME)} — nie zdążysz, wracasz na start.`, '', 5500), doneCount() === 0 ? 14000 : 4000);
@@ -8721,7 +8745,7 @@ async function boot() {
   const btn = $('btn-start');
   btn.disabled = true; btn.textContent = 'Ładowanie miasta…';
   // Zapis z serwera (migracja #72) wczytujemy równolegle z czcionkami — przed zbudowaniem świata.
-  const syncP = syncSaves().then(() => { if (GCS.changed) rebuildPlayer(); })   // strój / fryzura z zapisu na serwerze
+  const syncP = syncSaves().then(() => { adminUnlock(); if (GCS.changed) rebuildPlayer(); })   // strój / fryzura z zapisu na serwerze
     .catch(e => console.warn('[Grammar City] synchronizacja zapisu:', e));
   try {
     await Promise.race([
