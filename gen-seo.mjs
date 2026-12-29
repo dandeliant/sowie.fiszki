@@ -7,6 +7,7 @@
 //    · /slownik/temat/<id>                                         — tematy ze słownika (tabela ze zdaniami)
 //    · /egzaminy/temat, /egzaminy/temat/<slug>                     — gramatyka do E8 i matury: teoria i ćwiczenia
 //    · /czasowniki-nieregularne, /generatory (lista TOOLS: gry otwarte dla Google — tytuł, opis i tekst na dole strony)
+//    · /instrukcja — instrukcja obsługi z docs/instrukcja/*.md (zapis i sprawdzanie braków: docs/instrukcja/strona.mjs)
 //    · sitemap.xml (cały plik; lastmod zmienia się tylko, gdy zmieniła się treść strony)
 //  oraz wstawia wspólne menu i stopkę w stronach pisanych ręcznie (HAND — między znacznikami MENU i STOPKA).
 //
@@ -21,9 +22,10 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { manual } from './docs/instrukcja/strona.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url)), SITE = 'https://sowiefiszki.com';
-const V = '1';   // ?v= przy site.css — podbij po zmianie site.css (sw.js trzyma pliki CSS w pamięci)
+const V = '2';   // ?v= przy site.css — podbij po zmianie site.css (sw.js trzyma pliki CSS w pamięci)
 const TODAY = new Date().toLocaleDateString('sv-SE');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,6 +50,7 @@ ${LEARN.map(l => `          <a href="${l[2]}"><i aria-hidden="true">${l[0]}</i>$
       <a href="/dla-nauczyciela">Dla nauczyciela</a>
       <a href="/dla-rodzica">Dla rodzica</a>
       <a href="/home.html#cennik">Cennik</a>
+      <a href="/instrukcja">Instrukcja</a>
       <a href="/faq">FAQ</a>
       <a href="/aktualnosci.html">Aktualności</a>
       <a href="/kontakt">Kontakt</a>
@@ -62,7 +65,7 @@ const FOOT = `<footer class="sf">
     <div><span class="sf-h">Nauka</span><a href="/slowka">Słówka: klasa 1–8</a><a href="/slownik">Słownik</a><a href="/slownik-obrazkowy">Słowniczek obrazkowy</a><a href="/czasowniki-nieregularne">Czasowniki nieregularne</a></div>
     <div><span class="sf-h">Egzaminy i quizy</span><a href="/egzaminy">Egzaminy</a><a href="/egzaminy/temat">Gramatyka z ćwiczeniami</a><a href="/E8English">E8 English</a><a href="/quizy-na-swieta">Quizy na święta</a></div>
     <div><span class="sf-h">Dla kogo</span><a href="/dla-nauczyciela">Dla nauczyciela</a><a href="/dla-rodzica">Dla rodzica</a><a href="/home.html#cennik">Cennik</a><a href="/filmy">Filmy</a><a href="/sklep.html" class="staff-only" hidden>Sklep</a></div>
-    <div><span class="sf-h">Sowie Fiszki</span><a href="/o-nas">O nas</a><a href="/kontakt">Kontakt</a><a href="/faq">FAQ</a><a href="/aktualnosci.html">Aktualności</a></div>
+    <div><span class="sf-h">Sowie Fiszki</span><a href="/o-nas">O nas</a><a href="/kontakt">Kontakt</a><a href="/faq">FAQ</a><a href="/instrukcja">Instrukcja obsługi</a><a href="/aktualnosci.html">Aktualności</a></div>
   </div>
   <div class="sf-b">
     <p><a href="/regulamin">Regulamin</a> · <a href="/polityka">Polityka prywatności</a> · <a href="/home.html#disclaimer">Informacja prawna</a></p>
@@ -75,7 +78,7 @@ const MARK = '<!-- Strona z generatora gen-seo.mjs — nie poprawiaj ręcznie --
 
 const OUT = new Map(), URLS = [];   // plik → treść; adresy do mapy strony
 const ld = o => '<script type="application/ld+json">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>';
-/** p: { url, title, desc, h1, crumbs: [[nazwa, adres]…], body, ld?, og?, wide?, pri? } */
+/** p: { url, title, desc, h1, crumbs: [[nazwa, adres]…], body, ld?, og?, wide?, pri?, head?, tail? } */
 function page(p) {
   const file = p.url.slice(1) + '/index.html', crumbs = [['Strona główna', '/home.html'], ...p.crumbs, [p.h1Short || p.h1, p.url]], og = SITE + '/' + (p.og || 'og-image.png');
   const bc = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c[0], item: SITE + c[1] })) };
@@ -108,7 +111,7 @@ function page(p) {
 <link href="${FONTS}" rel="stylesheet">
 <link rel="stylesheet" href="/site.css?v=${V}">
 <script src="/site.js"></script>
-${ld(bc)}${(p.ld || []).map(x => '\n' + ld(x)).join('')}
+${ld(bc)}${(p.ld || []).map(x => '\n' + ld(x)).join('')}${p.head ? '\n' + p.head : ''}
 </head>
 <body class="sp">
 ${MARK}
@@ -119,7 +122,7 @@ ${MENU}
 ${p.body}
 </main>
 ${FOOT}
-<script src="/consent.js" defer></script>
+<script src="/consent.js" defer></script>${p.tail ? '\n' + p.tail : ''}
 </body>
 </html>
 `);
@@ -403,6 +406,11 @@ const has = u => !/^\/(egzaminy\/temat|slowka)\//.test(u) || OUT.has(u.slice(1) 
 
 const oldMap = {}; if (fs.existsSync(path.join(ROOT, 'sitemap.xml'))) for (const m of read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)</g)) oldMap[m[1]] = m[2];
 const gitDate = f => { try { const o = { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }; if (execFileSync('git', ['status', '--porcelain', '--', f], o).trim()) return TODAY; return execFileSync('git', ['log', '-1', '--format=%cs', '--', f], o).trim() || TODAY; } catch (e) { return TODAY; } };
+// ── ❓ instrukcja obsługi (docs/instrukcja) ──
+const MAN = manual({ ROOT, read, esc, date: gitDate('docs/instrukcja') });
+page({ url: '/instrukcja', title: 'Instrukcja obsługi — jak korzystać z aplikacji · Sowie Fiszki', desc: 'Jak działają Sowie Fiszki: tryby nauki, gry, karty pracy, konto rodzica i nauczyciela. Opis każdej funkcji krok po kroku, z wyszukiwarką.', h1: 'Instrukcja obsługi', crumbs: [], wide: true, pri: '0.7', body: MAN.body, head: MAN.head, tail: MAN.tail,
+  ld: [{ '@context': 'https://schema.org', '@type': 'TechArticle', headline: 'Instrukcja obsługi Sowich Fiszek', url: SITE + '/instrukcja', inLanguage: 'pl', dateModified: gitDate('docs/instrukcja'), isAccessibleForFree: true, publisher: { '@type': 'Organization', name: 'Sowie Fiszki', url: SITE + '/' } }] });
+
 const map = [];
 for (const [f, u, freq, pri] of [...HAND, ...OTHER, ...TOOLS.map(t => [t[0], '/' + t[0], 'monthly', '0.7'])]) if (u) map.push([u, gitDate(f), freq, pri]);
 for (const [f, s] of OUT) { const c = save(f, s), u = URLS.find(x => x.file === f); map.push([u.url, c ? TODAY : oldMap[SITE + u.url] || TODAY, u.freq, u.pri]); }
@@ -415,6 +423,8 @@ ${map.map(m => `  <url><loc>${SITE + esc(m[0])}</loc><lastmod>${m[1]}</lastmod><
 
 // strony, których już nie ma w danych → usuń (tylko pliki z generatora)
 const walk = d => fs.existsSync(path.join(ROOT, d)) ? fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]) : [];
-for (const f of ['slowka', 'slownik/temat', 'egzaminy/temat', 'czasowniki-nieregularne', 'generatory'].flatMap(walk)) if (!OUT.has(f) && read(f).includes(MARK)) { fs.unlinkSync(path.join(ROOT, f)); console.log('usunięta stara strona', f); }
+for (const f of ['slowka', 'slownik/temat', 'egzaminy/temat', 'czasowniki-nieregularne', 'generatory', 'instrukcja'].flatMap(walk)) if (!OUT.has(f) && read(f).includes(MARK)) { fs.unlinkSync(path.join(ROOT, f)); console.log('usunięta stara strona', f); }
 const kb = [...OUT.values()].reduce((s, x) => s + Buffer.byteLength(x), 0) / 1024;
 console.log(`✅ ${OUT.size} stron (${Math.round(kb)} KB), ${map.length} adresów w sitemap.xml, zmienionych plików: ${changed}`);
+if (MAN.err.length || MAN.need.length) { console.error('\n⚠️  INSTRUKCJA (docs/instrukcja) — do poprawy:\n' + [...MAN.err, ...MAN.need.map(x => 'brak opisu → ' + x)].map(x => '   · ' + x).join('\n')); process.exitCode = 1; }
+else console.log(`❓ instrukcja: ${MAN.chapters} rozdziałów, ${MAN.cards} opisów — wszystko z aplikacji jest opisane`);

@@ -598,6 +598,20 @@ Moduł `window.sfClass` (osobny `<script>` na końcu app.html), ekran `#sClassTo
 - **🩺 Błędy aplikacji** — kolejka `_errQ` w `<head>` app.html (pomija błędy sieci i rozszerzeń), wysyłka po zalogowaniu, lista: Panel nauczyciela → „Błędy aplikacji” (admin). Bez loginów i adresów.
 - Testy: `hw-t.js` (T, `pre=hw-pre.js`), `hw-s.js` (S1, `pre=hw-s-pre.js`), `err-t.js` (A), `cls-t.js`; baza: `test-m125.mjs`.
 
+## ❓ Instrukcja obsługi `/instrukcja` (SW v1.349, 29.12.2026)
+
+Prośba właściciela: jedna instrukcja do wszystkiego (każdy tryb, gra, karta pracy, panel), na stronie i na bieżąco aktualna. Zastąpiła stary dokument Google.
+
+- **Treść:** `docs/instrukcja/NN-nazwa.md` — 20 rozdziałów, 233 opisy. Zapis (nagłówki z `{id}`, krótki opis `=`, słowa kluczowe `?`, klucze `@ mode: act: app:`, wskazówka `>`, uwaga `!`, wiersz `:: 🖨️ Druk | …`, link `[[id|tekst]]`, `{promo|w promocji|po}`) jest opisany na początku `docs/instrukcja/strona.mjs`. Rozdział albo opis tylko dla jednej roli: `[u]` / `[r]` / `[n]` po `{id}`.
+- **Strona:** `node gen-seo.mjs` → `instrukcja/index.html` (jeden plik, styl `strona.css` i skrypt `strona.js` w środku; działa też bez JavaScriptu). Nie poprawiaj `instrukcja/index.html` ręcznie. „Ostatnia aktualizacja” = data ostatniej zmiany w `docs/instrukcja`.
+- **Sprawdzanie braków przy każdym uruchomieniu:** wszystkie tryby z `setMode(…)`, kafelki `SF_ACTS`, gry `SF_APPS` (bez `admin: 1`) i kafelki Panelu nauczyciela (bez sekcji administratora) muszą mieć opis; błędem są też opisy rzeczy, których już nie ma, powtórzone `id`, zepsute linki i słowa zakazane (`NO`: narzędzia admina, nazwy wydawnictw). Kod wyjścia 1 = lista rzeczy do poprawy, strony i tak powstają.
+- **Czego nie piszemy (decyzja właściciela):** rzeczy tylko dla administratora, zabezpieczenia i progi strażników, podręczniki wydawnictw — zamiast nich „gotowy zestaw słówek”, o który można poprosić.
+- **Na stronie:** wyszukiwarka bez polskich znaków (najpierw nazwy i słowa kluczowe, potem treść, na końcu krótszy rdzeń słowa), wybór „Pokaż instrukcję dla: Wszystkich / Ucznia / Rodzica / Nauczyciela”, link do każdego opisu (`/instrukcja#wisielec`), adres z rolą `?dla=nauczyciel` i pytaniem `?q=…`, druk całości albo rozdziału.
+- **Wejścia:** menu i stopka stron publicznych, `/faq`, `/kontakt`, `/dla-nauczyciela`, `/dla-rodzica`, nagłówek aplikacji (❓), kafelek „Instrukcja” w Panelu nauczyciela. Menu ma teraz o jeden link więcej, dlatego przycisk ☰ pojawia się od 1070 px (było 940) — w `site.css` i `site.js`.
+- Testy (serwer `node .claude/sftest/pub-server.js`): `ins-t.js 1280|360`, `menu-w.js [strona]`.
+
+**🎮 `/play` bez kodu (SW v1.349):** adres z tablicy w „Gramy wszyscy” (`sowiefiszki.com/play`) otwierał logowanie albo ekran startowy; teraz od razu pokazuje „Dołącz do gry” (`_sfPlayJoin` w `_liveAutoGuest` → `maybeAutoOpenLiveJoin`), także bez konta. Test: `play-t.js`.
+
 ## 🌐 Strony publiczne i `gen-seo.mjs` (SW v1.344)
 Wspólny wygląd: `site.css` (`body.sp`), wspólny skrypt: `site.js` (menu na telefonie, wejście bez konta, 🔊 i druk list, promocja: klasa `html.promo` przełącza `.p-on` / `.p-off` według `PROMO_END`). `node gen-seo.mjs` (ok. 12 s) tworzy `/slowka/…`, `/slownik/temat/…`, `/egzaminy/temat/…`, `/czasowniki-nieregularne` i `sitemap.xml`. Uruchom po zmianie `data.js`, `slownik-*.js`, `egzaminy-data.js` albo menu. Wygenerowanych plików nie poprawiaj ręcznie. Menu i stopka są tylko w `gen-seo.mjs` — wstawia je na strony z listy `HAND` między `<!-- MENU … -->` i `<!-- STOPKA … -->`. Nowa strona publiczna → `HAND` albo `OTHER`. Po zmianie `site.css` podbij `V` w `gen-seo.mjs` (i wpis w sw.js). Zrzuty: `img/home/` (`.claude/sftest/pub-shots.js`). Testy: `pub-server.js` (port 8799), `pub-tour.sh`, `pub-t.js`, `pub-promo.js`, `pub-print.js`, `pub-links.mjs`.
 

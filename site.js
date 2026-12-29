@@ -27,14 +27,14 @@
     var sn = document.querySelector('.sn'); if (!sn) return;
     var more = sn.querySelector('.sn-more');
     if (t.closest('.sn-burger')) { menu(!sn.classList.contains('open')); return; }
-    if (t.closest('.sn-menu a')) { menu(false); if (more && innerWidth > 940) more.open = false; return; }
-    if (!t.closest('.sn')) { menu(false); if (more && innerWidth > 940) more.open = false; }
+    if (t.closest('.sn-menu a')) { menu(false); if (more && innerWidth > 1070) more.open = false; return; }
+    if (!t.closest('.sn')) { menu(false); if (more && innerWidth > 1070) more.open = false; }
   });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     var sn = document.querySelector('.sn'), more = sn && sn.querySelector('.sn-more');
     if (sn && sn.classList.contains('open')) { menu(false); sn.querySelector('.sn-burger').focus(); }
-    else if (more && more.open && innerWidth > 940) { more.open = false; more.querySelector('summary').focus(); }
+    else if (more && more.open && innerWidth > 1070) { more.open = false; more.querySelector('summary').focus(); }
   });
 
   function menu(on) {
