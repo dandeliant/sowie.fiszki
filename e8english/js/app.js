@@ -101,12 +101,15 @@
 
     go(route) {
       global.E8.tts && global.E8.tts.stop();
+      this.closeWindow();
       if (this.focusMode) this.setFocusMode(false);
       const target = '#/' + route.replace(/^#?\/?/, '');
       if (location.hash === target) this.render();
       else location.hash = target;
     },
     rerender() { this.render(); },
+    /** Okno („Więcej” → Menu, limit Free…) nie może zostać na nowym ekranie — zasłaniało go i menu „nie działało”. */
+    closeWindow() { const h = U.$('#modal-host'); if (h && h.innerHTML) U.closeModal(); },
 
     setFocusMode(on) {
       this.focusMode = on;
@@ -786,6 +789,7 @@
     if (!location.hash) location.hash = role === 'parent' ? '#/parent' : role === 'teacher' ? '#/teacher' : (st().profile.onboarded ? '#/home' : '#/landing');
     window.addEventListener('hashchange', () => {
       if (app.focusMode) app.setFocusMode(false);
+      app.closeWindow();   // także „wstecz” w telefonie
       app.render();
     });
     window.addEventListener('beforeunload', () => ST.save());

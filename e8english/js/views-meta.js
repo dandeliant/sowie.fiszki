@@ -950,13 +950,14 @@
    * ===================================================================== */
   views.plans = {
     title: 'Plany E8',
-    data: null, loading: false, error: null,
+    data: null, loading: false, error: null, errorAt: 0,
     load(force) {
       if (!isAccount() || !CL().isAdmin() || this.loading) return;
+      if (this.error && !force && Date.now() - this.errorAt < 15000) return;   // po błędzie nie pytaj bazy w kółko — ekran przerysowywał się bez przerwy i menu nie działało
       if (this.data && !force) return;
       this.loading = true;
       CL().adminOverview().then((d) => { this.data = d; this.error = null; })
-        .catch((e) => { this.error = /e8_|PGRST202|does not exist|Could not find/.test(String(e && (e.message || e.code))) ? 'migration' : String((e && e.message) || e); })
+        .catch((e) => { this.error = /e8_|PGRST202|does not exist|Could not find/.test(String(e && (e.message || e.code))) ? 'migration' : String((e && e.message) || e); this.errorAt = Date.now(); })
         .finally(() => { this.loading = false; const a = global.E8.app; if (a.current && a.current.name === 'plans') a.rerender(); });
     },
     async set(login, plan, until, note) {
@@ -974,7 +975,7 @@
         <button class="btn btn-ghost btn-sm" data-act="plans-refresh">↻ Odśwież</button></div>`;
       if (!isAccount() || !CL().isAdmin()) return head + U.emptyState('🔒', 'Tylko dla administratora', '');
       if (this.error === 'migration') return head + U.emptyState('🛠️', 'Wymaga migracji #110', 'Uruchom e8-english.sql w Supabase → SQL Editor.');
-      if (!this.data) { this.load(); return head + (this.error ? U.emptyState('⚠️', 'Błąd', esc(this.error)) : loadingCard('Wczytuję…')); }
+      if (!this.data) { this.load(); return head + (this.error ? U.emptyState('⚠️', 'Nie udało się wczytać planów', this.error + ' — kliknij „↻ Odśwież”.') : loadingCard('Wczytuję…')); }
       const d = this.data, until30 = new Date(Date.now() + 30 * E.util.DAY).toISOString().slice(0, 10);
       return head + `
       <div class="grid g3" style="margin-bottom:18px">
