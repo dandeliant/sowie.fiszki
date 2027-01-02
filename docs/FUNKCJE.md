@@ -742,3 +742,25 @@ Duży kurs każdego języka dla osób zaczynających od zera, złożony ze słó
 - **🔐 Zmiana hasła przez ucznia:** `DB.getMyPassSelf()` = zgoda nauczyciela (`pass_self`, #125) albo konto założone samodzielnie (`profiles.created_by` puste → `_profile.ownAccount`). Konto demonstracyjne `uczen` nigdy (`sfIsDemo` w `sfClass.passRender`, `_demoGuard` w `changeMyPassword`).
 - **🎧 Mini-dialogi:** `dialogs.for_all` (#126); bez migracji `DB.hasDialogScope()` = false i opisy „kto widzi” znikają. Ołówek i kosz tylko przy dialogach, które można zmienić (`dlgMine`), administrator ma w edytorze „🌍 Widoczny dla wszystkich”, zapis nie zmienia autora. Wynik pytań zeruje się przy każdym otwarciu dialogu.
 - Test: `m126-t.js` (`pre=m126-pre.js`, me=T/A/S1/S2/S3/P, `mig=0`).
+
+## 📚 Książki po angielsku (`/ksiazki`, 2.01.2027)
+
+Publiczna strona (bez logowania) z dwiema książkami z domeny publicznej w całości po angielsku: „Alice’s Adventures in Wonderland” (12 rozdziałów, lektor en-GB) i „The Wonderful Wizard of Oz” (24 rozdziały, lektor en-US). Adresy: `/ksiazki`, `/ksiazki/alice`, `/ksiazki/oz` (rewrites w `vercel.json`; `/książki` przekierowuje). Na razie bez linku w menu, aplikacji i sitemap.
+
+**Pliki.** `ksiazki.html` (znaczniki i style), `ksiazki/ksiazki.js` (cała logika), `ksiazki/alice.js`, `ksiazki/oz.js` (teksty) i `ksiazki/slowa.js` (słownik) — trzy ostatnie są **generowane, nie poprawiaj ich ręcznie**. `ksiazki/img/`: okładki, `a1–a12` / `o1–o24` (plansze rozdziałów, `-m` = miniatura), `t1–t42` (rysunki Tenniela), ozdoby półki, `og.jpg`.
+
+**Widok.** Półka 3D w samym CSS: trzy osobne sceny (`#rigA` blat, `#rigE` krawędź, `#rig` książki), bo w jednej Chrome gubił kawałki stykających się płaszczyzn. Najechanie (na telefonie pierwsze stuknięcie) → książka wysuwa się, a dymek pokazuje opis i „Czytasz rozdział…”. Kliknięcie → lot z półki, otwarcie okładki, strona tytułowa. Kartki zwijają się z pasków (`NS`), można je przeciągać; przycisk „Czytnik” przełącza na przewijany tekst. Okno niższe niż 480 px (`LOW`, telefon poziomo) → zawsze czytnik (`md()`). Bez animacji, gdy wyłączone w aplikacji (`fiszki_card_anim`) albo w systemie. `--cb` = wysokość paska zgody na cookies.
+
+**Podział na strony** (`paginate`) zależy od rozmiaru okna, czcionki i wielkości liter; miejsce czytania jest zapisane jako rozdział + akapit + litera (`S.pos`), nie numer strony.
+
+**Dymek.** `hit` znajduje słowo pod palcem, potem najdłuższy pasujący zwrot z listy tej książki, potem słowo (forma → podstawa). Link „Więcej w słowniku” tylko, gdy hasło jest w `/slownik`.
+
+**Słownik.** `node docs/ksiazki/slowa.mjs [1]` składa `slowa.js` ze słówek z data.js i plików w `docs/ksiazki/slowa/`: `lem1–5.txt` (hasła), `wlasne.txt` (poprawki, **wygrywają**), `podstawy.txt` i `formy.json` (formy → podstawa), `zwroty-alice.txt`, `zwroty-oz.txt` (fragment tekstu | zwrot | znaczenie w tym miejscu). Poprawka znaczenia → dopisz w `wlasne.txt`; słowo ma nie trafiać na listę rozdziału → `SKIP` w `slowa.mjs`. Skrypt wypisuje słowa bez tłumaczenia (ma być „brak”). Teksty: `docs/ksiazki/tekst.mjs <katalog z pobranymi książkami>` (wydania Standard Ebooks, CC0), opisy rysunków: `opisy-rysunkow.json`.
+
+**Zapis słówek.** Bez konta: `localStorage['sf_ksiazki_gosc']`. Po zalogowaniu: własny podręcznik ucznia (#109) `my_ksalice…` / `my_ksoz…` w `fiszki_mybooks_<login>` z `dirty: true` (wysyła go aplikacja), rozdział książki = rozdział podręcznika; słówka zapisane przed zalogowaniem przechodzą na konto. Format musi zgadzać się z `_mbToBook` (test `ks-u.js`).
+
+**Quiz** na końcu rozdziału: 8 pytań „Co tu znaczy…?” w zdaniu z książki, najpierw słówka zapisane przez czytającego; złe odpowiedzi z `distractors.js` z `typos: false` (bez tego moduł dokłada słowa z literówką).
+
+**Prawa.** Carroll, Baum i Tenniel — domena publiczna; kolorowe plansze, okładki i ozdoby powstały dla Sowich Fiszek (Higgsfield, konto właściciela). Nowa książka: sprawdź też prawa do przekładu i rysunków, dopisz `META` w `ksiazki.js`, plik tekstu, zwroty i `rewrites`.
+
+Testy (`SF_BASE=http://sftest.localhost:<port> node .claude/sftest/dict-cdp.js .claude/sftest/<plik> <katalog> [arg]`): `ks-a` (półka i otwarcie), `ks-h` (dymek), `ks-t` (`d|ph,1|2|3` — funkcje), `ks-k` (klawiatura, wstecz), `ks-p` (`książka,szer,wys,litery,czcionka` — czy cały tekst jest na stronach), `ks-w` (quiz), `ks-u` (konto), `ks-g` (pierwsza wizyta, małe ekrany). Prawdziwa mysz nad oknem testu potrafi zamknąć dymek — wtedy powtórz.
