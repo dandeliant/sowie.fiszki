@@ -52,7 +52,7 @@ Słówko, które już trochę znasz, zaczyna od dalszego kroku. Po błędzie cof
 1. Przeczytaj słówko i odpowiedz w myślach.
 2. Kliknij kartkę — odwróci się i pokaże tłumaczenie ze zdaniem.
 3. Oceń, jak było: **😰 Trudne**, **🤔 Średnie** albo **😎 Łatwe**.
-Kartkę możesz też przesunąć: **w lewo** = nie umiem, **w prawo** = umiem.
+Nad kartką są dwie strzałki: czerwona **Nie umiem** w lewo i zielona **Znam** w prawo. Przesuń kartkę palcem albo myszką w wybraną stronę. Możesz też kliknąć samą strzałkę.
 - 😰 Trudne wróci za chwilę, 🤔 Średnie trochę później, 😎 Łatwe przybliża słówko do opanowania.
 - 🎙️ Mikrofonem nagrasz swoją wymowę i porównasz ją z lektorem. Nagranie zostaje tylko na Twoim urządzeniu.
 > Oceniaj szczerze. Za fiszki nie ma punktów, więc nie warto oszukiwać samego siebie.
@@ -89,6 +89,8 @@ Część liter jest na swoim miejscu, a pasujące klocki leżą na tacy. Przeci�
 ? luka w zdaniu gap uzupełnij zdanie
 @ mode:gap
 Czytasz zdanie i jego tłumaczenie, a potem wpisujesz słówko w odpowiedniej formie. Czasem trzeba je odmienić, na przykład **work** → **works**. Przycisk **🙈 Nie wiem** daje podpowiedzi po kolei, tak jak w ✏️ Wpisz. Po dobrej odpowiedzi lektor czyta całe zdanie.
+- 🔊 Na początku lektor sam czyta zdanie po polsku, a potem w języku, którego się uczysz. W miejscu luki robi przerwę, więc nie zdradza odpowiedzi.
+- Chcesz posłuchać jeszcze raz? Kliknij 🔊 przy wybranym zdaniu.
 :: ⭐ Punkty | 3 za dobrą odpowiedź za pierwszym razem
 
 ### 🔀 Rozsypanka {tryb-rozsypanka}
@@ -152,6 +154,9 @@ Działa jak zwykłe dyktando, tylko z pełnym zdaniem. Możesz zwolnić nagranie
 1. Zobacz słówko po polsku.
 2. Kliknij mikrofon i powiedz tłumaczenie.
 3. Na ekranie pojawi się to, co usłyszał program.
+4. Przy pomyłce zobaczysz i usłyszysz poprawną odpowiedź. Kliknij 🔊, żeby posłuchać jeszcze raz, albo mikrofon, żeby powtórzyć na głos.
+5. Kliknij **Dalej →**, gdy chcesz przejść do następnego słówka.
+Nie znasz słówka? Kliknij **🙈 Nie wiem — pokaż**.
 Przy pierwszym użyciu przeglądarka zapyta o zgodę na mikrofon. Kliknij **Zezwól**.
 ! Rozpoznawanie mowy działa w Chrome i Edge i wymaga internetu.
 :: ⭐ Punkty | 3 za dobrą odpowiedź za pierwszym razem
@@ -159,7 +164,7 @@ Przy pierwszym użyciu przeglądarka zapyta o zgodę na mikrofon. Kliknij **Zezw
 ### 🎤 Mów całymi zdaniami {tryb-mow-zdania}
 = Tłumaczysz na głos całe zdanie.
 @ mode:speakSent
-Widzisz zdanie po polsku i mówisz je w języku obcym. Trudno? Kliknij **💡 Pokaż podpowiedź**. Najlepiej ćwiczyć w cichym miejscu, wtedy program lepiej słyszy.
+Widzisz zdanie po polsku i mówisz je w języku obcym. Trudno? Kliknij **💡 Pokaż podpowiedź**. Przy pomyłce zobaczysz i usłyszysz całe poprawne zdanie. Możesz je powtórzyć, a potem kliknąć **Dalej →**. Najlepiej ćwiczyć w cichym miejscu, wtedy program lepiej słyszy.
 :: ⭐ Punkty | 3 za dobrą odpowiedź za pierwszym razem
 
 ## Zabawy ze słówkami {grupa-zabawy}
